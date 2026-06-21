@@ -5,6 +5,7 @@
 
 use std::path::Path;
 use windows::core::{HSTRING, PCWSTR};
+use windows::Win32::Foundation::RECT;
 use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_ALL};
 use windows::Win32::UI::Shell::{
     DesktopWallpaper, IDesktopWallpaper, DESKTOP_WALLPAPER_POSITION, DWPOS_FIT,
@@ -42,4 +43,14 @@ pub fn set_wallpaper(
         dw.SetWallpaper(PCWSTR(monitor_id.as_ptr()), &wide)?;
     }
     Ok(())
+}
+
+/// Rectangle (coordonnées virtuelles) du moniteur d'index `index`.
+///
+/// Sert à afficher la résolution de chaque écran dans le panneau de revue.
+pub fn monitor_rect(dw: &IDesktopWallpaper, index: u32) -> windows::core::Result<RECT> {
+    unsafe {
+        let id = dw.GetMonitorDevicePathAt(index)?;
+        dw.GetMonitorRECT(PCWSTR(id.as_ptr()))
+    }
 }
