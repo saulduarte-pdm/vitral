@@ -150,7 +150,10 @@ mod tests {
         pl.order = ["a", "b", "c", "d"].iter().map(PathBuf::from).collect();
         pl.cursor = 2; // "a" et "b" déjà montrés, prochain = "c"
         pl.remove(Path::new("a")); // index 0 < curseur -> curseur décrémenté
-        assert_eq!(pl.order, vec![PathBuf::from("b"), PathBuf::from("c"), PathBuf::from("d")]);
+        assert_eq!(
+            pl.order,
+            vec![PathBuf::from("b"), PathBuf::from("c"), PathBuf::from("d")]
+        );
         assert_eq!(pl.cursor, 1); // pointe toujours sur "c"
         assert_eq!(pl.next_batch(1).unwrap(), vec![PathBuf::from("c")]);
     }

@@ -506,17 +506,37 @@ git commit -m "feat: revue par écran, bannissement, Corbeille, remplacement aut
 
 But : 4 actions (revue en cours, revue précédentes, suivant, pause) déclenchées par des raccourcis globaux, configurables dans l'UI, persistés, avec détection de conflit. Réveil de l'UI fenêtre masquée.
 
+> **STATUT : LIVRÉ (2026-06-21), barrière complète verte (24 tests).**
+> Commits : `07cbcba` (config), `f717ee1` (hotkeys + dispatch), `3049a61` (UI + conflit).
+> Version résolue : `global-hotkey 0.6.4`.
+>
+> Déviations imposées par l'API réelle (vs code de référence du plan) :
+> 1. `GlobalHotKeyEvent::set_event_handler` (OnceCell) invalide `receiver()` : on ne peut pas
+>    utiliser les deux. Solution retenue : `Arc<SharedState>` (map id->action + file `pending`) ;
+>    le handler remplit la file et appelle `request_repaint()`, `poll()` draine la file.
+>    (Le `poll()` du plan via `GlobalHotKeyEvent::receiver().try_recv()` est donc abandonné.)
+> 2. `GlobalHotKeyManager::new()` renvoie `Result`, pas `Option` -> `.ok()?`.
+> 3. egui ne remonte pas la touche Windows (interceptée OS) et `egui::Modifiers` n'a pas de
+>    champ `super`. La case « Win » est un booléen manuel (`capture_win`, défaut true), pas une
+>    détection d'event. Champ `capture_mods: egui::Modifiers` du plan remplacé par 4 bool.
+> 4. Modificateurs : un seul bloc de cases en haut de section (au lieu de 4 cases par ligne
+>    d'action). Pas de perte fonctionnelle : on coche avant chaque « Définir la touche », donc
+>    chaque action peut avoir des modificateurs distincts ; seule l'ergonomie diffère.
+> 5. Fenêtre élargie 540 -> 640 px pour loger la section « Raccourcis ».
+> 6. `apply()` désenregistre réellement via `manager.unregister_all(&registered)` (le plan
+>    laissait l'option ouverte).
+
 ## Task 2.1 : dépendance et struct `Hotkeys`
 
 **Files:**
 - Modify: `Cargo.toml`, `src/config.rs`
 - Test: `src/config.rs`
 
-- [ ] **Step 1 : ajouter la dépendance**
+- [x] **Step 1 : ajouter la dépendance**
 
 Dans `Cargo.toml [dependencies]` : `global-hotkey = "0.6"` (vérifier la version résolue ; ajuster si besoin).
 
-- [ ] **Step 2 : test d'échec — défauts et round-trip**
+- [x] **Step 2 : test d'échec — défauts et round-trip**
 
 Dans `config::tests` :
 ```rust
@@ -537,7 +557,7 @@ fn config_sans_hotkeys_migre_vers_defaut() {
 }
 ```
 
-- [ ] **Step 3 : implémenter `Hotkeys`**
+- [x] **Step 3 : implémenter `Hotkeys`**
 
 Dans `src/config.rs` :
 ```rust
@@ -563,7 +583,7 @@ impl Default for Hotkeys {
 ```
 Dans `struct Config`, ajouter `#[serde(default)] pub hotkeys: Hotkeys,` et dans `Default` `hotkeys: Hotkeys::default(),`. Adapter les constructions de `Config` dans les tests existants (ajouter `hotkeys: Hotkeys::default()`, `banned: Vec::new()` là où un littéral complet est utilisé) — ou utiliser `..Default::default()`.
 
-- [ ] **Step 4 : vérifier le format de chaîne global-hotkey**
+- [x] **Step 4 : vérifier le format de chaîne global-hotkey**
 
 Écrire un test prouvant que les défauts se parsent :
 ```rust
@@ -578,7 +598,7 @@ fn hotkeys_defaut_parsent() {
 ```
 Si le parsing échoue, corriger le format des défauts selon ce que `HotKey::from_str` accepte (vérifier la doc/source de global-hotkey résolu : modificateurs `super`/`shift`/`control`/`alt` + `Code` type `KeyV`, `Space`).
 
-- [ ] **Step 5 : tests au vert + commit**
+- [x] **Step 5 : tests au vert + commit**
 
 Run: `cargo test config::`
 ```
@@ -592,7 +612,7 @@ git commit -m "feat(config): hotkeys configurables + defauts"
 - Create: `src/hotkeys.rs`
 - Modify: `src/main.rs` (`mod hotkeys;`)
 
-- [ ] **Step 1 : définir l'action et le manager**
+- [x] **Step 1 : définir l'action et le manager**
 
 ```rust
 //! Raccourcis clavier globaux (global-hotkey). Event-driven : aucun polling.
@@ -669,7 +689,7 @@ impl HotkeyManager {
 ```
 Note : vérifier dans la version résolue de global-hotkey : `register`, `unregister_all`, `HotKey::id()`, `GlobalHotKeyEvent { id, state }`, `HotKeyState::Pressed`, `GlobalHotKeyEvent::receiver()`/`set_event_handler`. Adapter `apply` pour réellement désenregistrer (probablement `self.manager.unregister_all(&keys)` ou recréer le manager).
 
-- [ ] **Step 2 : intégration dans `main.rs`**
+- [x] **Step 2 : intégration dans `main.rs`**
 
 Champs `App` :
 ```rust
@@ -719,7 +739,7 @@ Ajouter `handle_hotkey` :
 ```
 En Phase 2, pour la mise au premier plan, utiliser directement dans `update` (où `ctx` est dispo) `ctx.send_viewport_cmd(egui::ViewportCommand::Focus);` après le drainage si `self.review` vient d'être activé. Simplifier : stocker l'action et appliquer Focus dans `update`. (La gestion fine show/hide arrive en Phase 3.)
 
-- [ ] **Step 3 : barrière + commit**
+- [x] **Step 3 : barrière + commit**
 
 ```
 cargo fmt && cargo clippy --all-targets -- -D warnings && cargo test && cargo build --release
@@ -732,7 +752,7 @@ git commit -m "feat(hotkeys): raccourcis globaux + dispatch"
 **Files:**
 - Modify: `src/main.rs`
 
-- [ ] **Step 1 : état de capture**
+- [x] **Step 1 : état de capture**
 
 Champs `App` :
 ```rust
@@ -741,7 +761,7 @@ Champs `App` :
 ```
 (Approche capture par cases de modificateurs + touche principale, robuste y compris pour la touche Windows que egui ne rapporte pas toujours.)
 
-- [ ] **Step 2 : section UI**
+- [x] **Step 2 : section UI**
 
 Ajouter une section repliable « Raccourcis » : pour chaque action, afficher la combinaison courante (depuis `self.config.hotkeys`), 4 cases à cocher `Ctrl / Alt / Maj / Win`, et un bouton « Définir la touche » qui passe en capture. En capture, lire `ctx.input(|i| i.events)` pour la première `egui::Event::Key { key, pressed: true, .. }`, convertir `key` en `Code` global-hotkey via une fonction `egui_key_to_code(key) -> Option<&str>` (table : `Key::A..Key::Z` -> `"KeyA".."KeyZ"`, `Key::Num0..9` -> `"Digit0".."Digit9"`, `Key::Space` -> `"Space"`, flèches, etc.), construire la chaîne `"<mods>+<Code>"` selon les cases, l'écrire dans `self.config.hotkeys`, sauvegarder, et appeler `self.reapply_hotkeys()`.
 Bouton « Réinitialiser » : `self.config.hotkeys = Hotkeys::default(); save; reapply`.
@@ -756,7 +776,7 @@ Bouton « Réinitialiser » : `self.config.hotkeys = Hotkeys::default(); save; r
 ```
 Afficher en rouge les actions présentes dans `self.hotkey_conflicts` avec le texte « déjà utilisé, choisis-en une autre ».
 
-- [ ] **Step 3 : test de la conversion de touche**
+- [x] **Step 3 : test de la conversion de touche**
 
 Rendre `egui_key_to_code` pure et testable :
 ```rust
@@ -771,7 +791,7 @@ mod hotkey_ui_tests {
 }
 ```
 
-- [ ] **Step 4 : barrière + commit**
+- [x] **Step 4 : barrière + commit**
 
 ```
 cargo fmt && cargo clippy --all-targets -- -D warnings && cargo test && cargo build --release
