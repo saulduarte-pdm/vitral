@@ -17,6 +17,9 @@ pub struct Config {
     pub folders: Vec<PathBuf>,
     /// Intervalle de rotation en secondes.
     pub interval_secs: u64,
+    /// Images bannies : exclues de la rotation, fichiers non touchés.
+    #[serde(default)]
+    pub banned: Vec<PathBuf>,
 }
 
 impl Default for Config {
@@ -24,6 +27,7 @@ impl Default for Config {
         Self {
             folders: Vec::new(),
             interval_secs: 300,
+            banned: Vec::new(),
         }
     }
 }
@@ -66,10 +70,20 @@ mod tests {
         let config = Config {
             folders: vec![PathBuf::from("C:/a"), PathBuf::from("D:/b")],
             interval_secs: 600,
+            banned: vec![PathBuf::from("C:/a/bad.jpg")],
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
         assert_eq!(config, loaded);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn config_sans_banned_migre_vers_vide() {
+        let path = temp_path("banned_migr");
+        std::fs::write(&path, r#"{"folders":[],"interval_secs":300}"#).unwrap();
+        let loaded = Config::load(&path);
+        assert!(loaded.banned.is_empty());
         let _ = std::fs::remove_file(&path);
     }
 
