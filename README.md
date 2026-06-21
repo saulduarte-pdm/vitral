@@ -17,6 +17,15 @@ silencieux entre deux changements, aucune image chargée en RAM.
 - Lancement optionnel au démarrage de Windows (activable/désactivable).
 - Image mise à l'échelle de l'écran en conservant le ratio (mode FIT, centré).
 - Configuration persistée en JSON, écrite uniquement sur action utilisateur.
+- Revue et nettoyage des fonds par écran : Ouvrir dans la visionneuse Windows,
+  Bannir durablement de la rotation (fichier intact) ou envoyer à la Corbeille
+  (opération réversible) ; remplacement automatique par écran après bannissement
+  ou suppression du lot en cours.
+- Raccourcis clavier globaux personnalisables (fonctionnent fenêtre active ou
+  masquée) avec détection de conflit.
+- Fonctionnement en arrière-plan via l'icône de zone de notification (tray) :
+  fermer ou réduire la fenêtre masque l'interface sans arrêter la rotation ; menu
+  tray pour les actions principales ; argument `--tray` pour démarrer masqué.
 
 ## Contraintes de conception (parti pris MAO)
 
@@ -65,10 +74,12 @@ action utilisateur (ajout/suppression de dossier, modification d'intervalle).
 
 Structure :
 
-| Champ           | Type              | Description                                  |
-| --------------- | ----------------- | -------------------------------------------- |
-| `folders`       | liste de chemins  | Dossiers sources scannés (non récursif).     |
-| `interval_secs` | entier (secondes) | Intervalle de rotation. Minimum 5 s (clampé).|
+| Champ           | Type              | Description                                                                                            |
+| --------------- | ----------------- | ------------------------------------------------------------------------------------------------------ |
+| `folders`       | liste de chemins  | Dossiers sources scannés (non récursif).                                                               |
+| `interval_secs` | entier (secondes) | Intervalle de rotation. Minimum 5 s (clampé).                                                         |
+| `banned`        | liste de chemins  | Images exclues durablement de la rotation (fichiers non supprimés). Absent => liste vide.             |
+| `hotkeys`       | objet (4 champs)  | Combinaisons de touches des quatre actions (`review_current`, `review_previous`, `next`, `pause`). Absent => valeurs par défaut. |
 
 Exemple (voir aussi `config.example.json`) :
 
@@ -100,7 +111,9 @@ Plusieurs options, de la plus simple à la plus automatique :
   ```
 
 - **Au démarrage de Windows** : cocher la case dédiée dans l'application
-  (voir « Utilisation »).
+  (voir « Utilisation »). L'application se lancera masquée dans le tray.
+- **Démarrage masqué** : lancer avec l'argument `--tray` pour démarrer
+  directement en arrière-plan, sans afficher la fenêtre.
 
 Note : le raccourci et l'option « démarrage » pointent vers le chemin exact de
 l'exécutable. Pour une installation pérenne, copier `wallpaper-rotator.exe` dans
@@ -129,8 +142,9 @@ Lancer `wallpaper-rotator.exe`. La fenêtre expose :
   premier lot, puis change à chaque intervalle) ou l'arrête. Au premier
   démarrage, un scan est lancé si aucune liste n'existe encore.
 - **Lancer au démarrage de Windows** : case à cocher. Activée, elle inscrit
-  l'exécutable courant dans la clé de registre `HKCU\...\Run` ; désactivée, elle
-  retire l'entrée. L'état affiché reflète le contenu réel du registre.
+  l'exécutable courant dans la clé de registre `HKCU\...\Run` avec l'argument
+  `--tray` (l'application démarrera masquée) ; désactivée, elle retire l'entrée.
+  L'état affiché reflète le contenu réel du registre.
 - **Barre de statut** : nombre d'écrans/d'images, état de la dernière action.
 
 Les images sont affichées en mode FIT : mises à l'échelle de l'écran en
@@ -139,6 +153,77 @@ l'image diffère de celui de l'écran).
 
 Flux typique : ajouter un ou plusieurs dossiers, vérifier le nombre d'images
 trouvé, régler l'intervalle, puis Démarrer.
+
+### Revue et nettoyage des fonds par écran
+
+Deux boutons permettent d'accéder aux panneaux de revue :
+
+- **Revoir en cours** : affiche le lot de fonds actuellement appliqués sur les
+  écrans.
+- **Revoir précédentes** : affiche le lot précédent (celui appliqué avant le
+  dernier changement).
+
+Chaque panneau liste les fonds par écran, avec le numéro d'écran, sa résolution
+(par exemple 2560x1440) et le nom de fichier de l'image. Le chemin complet
+s'affiche au survol.
+
+Pour chaque image, trois actions sont disponibles :
+
+- **Ouvrir** : ouvre l'image dans la visionneuse Windows par défaut. Aucune
+  image n'est décodée ou chargée par l'application.
+- **Bannir** : exclut l'image durablement de la rotation. Le fichier n'est pas
+  supprimé. La liste des images bannies est persistée dans `config.json` (champ
+  `banned`) et l'image ne réapparaît pas, même après Rafraîchir.
+- **Corbeille** : envoie le fichier à la Corbeille Windows. L'opération est
+  réversible depuis la Corbeille.
+
+Après un **Bannir** ou une **Corbeille** appliqués à une image du lot **en
+cours**, l'écran concerné reçoit immédiatement une nouvelle image de
+remplacement (remplacement automatique par écran).
+
+### Raccourcis clavier globaux
+
+La section **Raccourcis** (repliable) de la fenêtre permet de personnaliser
+quatre actions accessibles par raccourci clavier global, y compris lorsque la
+fenêtre est masquée ou qu'une autre application est au premier plan.
+
+Raccourcis par défaut :
+
+| Action              | Raccourci par défaut |
+| ------------------- | -------------------- |
+| Revoir en cours     | Win+Maj+V            |
+| Revoir précédentes  | Win+Maj+B            |
+| Image suivante      | Win+Maj+N            |
+| Pause / Reprise     | Win+Maj+Espace       |
+
+Pour modifier un raccourci : cocher les modificateurs souhaités (Ctrl, Alt, Maj,
+Win), puis cliquer sur **Définir la touche** et appuyer sur la touche principale.
+Le bouton **Réinitialiser les raccourcis** restaure les valeurs par défaut.
+
+Si un raccourci ne peut pas être enregistré (combinaison déjà réservée par
+Windows ou une autre application), il est signalé en rouge avec la mention
+« déjà utilisé ». Choisir une autre combinaison résout le conflit. Les raccourcis
+sont persistés dans `config.json` (champ `hotkeys`).
+
+### Arrière-plan et icône de zone de notification (tray)
+
+L'application place une icône dans la zone de notification (systray) dès le
+lancement.
+
+- Fermer la fenêtre (bouton X) ou la réduire (minimize) ne quitte **pas**
+  l'application : la fenêtre est simplement masquée et la rotation continue en
+  arrière-plan.
+- Un **clic droit** sur l'icône ouvre le menu tray :
+  - **Image suivante** : change immédiatement les fonds.
+  - **Pause / Reprise** : suspend ou reprend la rotation automatique.
+  - **Revoir en cours** : ouvre le panneau de revue du lot actif.
+  - **Afficher la fenêtre** : ramène la fenêtre principale au premier plan.
+  - **Quitter** : seule option qui termine réellement l'application.
+- Lancer l'exécutable avec l'argument `--tray` démarre l'application
+  directement masquée (uniquement présente dans le tray, aucune fenêtre
+  affichée).
+- L'option « Lancer au démarrage de Windows » inscrit l'exécutable avec
+  `--tray` : à chaque démarrage de session, l'application se lance masquée.
 
 ## Checklist de test manuel
 
@@ -154,9 +239,52 @@ Ces points ne sont pas couverts par les tests automatiques (COM / GUI / multi-
 - [ ] Comportement réel sur 1, 2 et 3 écrans (une image distincte par écran).
 - [ ] Affichage FIT : image entière visible, centrée, mise à l'échelle.
 - [ ] Lancement au démarrage : cocher la case, redémarrer la session Windows,
-      vérifier que l'application se lance ; décocher, vérifier qu'elle ne se
-      lance plus.
+      vérifier que l'application se lance masquée dans le tray ; décocher,
+      vérifier qu'elle ne se lance plus.
 - [ ] Persistance : fermer puis rouvrir l'application, la config est conservée.
+- [ ] **Revoir en cours** : ouvrir le panneau, vérifier numéro d'écran,
+      résolution et nom de fichier pour chaque écran ; vérifier chemin complet
+      au survol.
+- [ ] **Revoir précédentes** : même vérification sur le lot précédent.
+- [ ] **Ouvrir** : cliquer Ouvrir sur une image, vérifier qu'elle s'ouvre dans
+      la visionneuse Windows par défaut sans que l'application décode l'image.
+- [ ] **Bannir** : bannir une image du lot en cours, vérifier que l'écran
+      reçoit immédiatement un remplacement et que l'image n'apparaît plus après
+      Rafraîchir ; vérifier qu'elle est présente dans `config.json` (champ
+      `banned`) et que le fichier source est intact.
+- [ ] **Corbeille** : envoyer une image du lot en cours à la Corbeille, vérifier
+      le remplacement automatique, puis restaurer depuis la Corbeille pour
+      vérifier le caractère réversible.
+- [ ] **Persistance des images bannies** : redémarrer l'application, rafraîchir ;
+      les images bannies ne doivent pas réapparaître.
+- [ ] **Raccourci Win+Maj+V (Revoir en cours)** : fenêtre active puis fenêtre
+      masquée, le panneau de revue s'ouvre dans les deux cas.
+- [ ] **Raccourci Win+Maj+B (Revoir précédentes)** : même test.
+- [ ] **Raccourci Win+Maj+N (Image suivante)** : les fonds changent immédiatement.
+- [ ] **Raccourci Win+Maj+Espace (Pause / Reprise)** : la rotation se suspend
+      puis reprend.
+- [ ] **Changer un raccourci** : modifier les modificateurs et la touche
+      principale dans la section Raccourcis, vérifier que le nouveau raccourci
+      fonctionne et l'ancien non ; vérifier la persistance dans `config.json`.
+- [ ] **Conflit signalé** : saisir une combinaison déjà réservée, vérifier
+      l'affichage en rouge avec la mention « déjà utilisé ».
+- [ ] **Réinitialiser les raccourcis** : cliquer le bouton, vérifier le retour
+      aux valeurs par défaut.
+- [ ] **X / minimize masquent la fenêtre** : fermer ou réduire la fenêtre,
+      vérifier que l'icône tray est présente et que la rotation continue (les
+      fonds changent à l'heure prévue).
+- [ ] **Menu tray — Image suivante** : vérifier le changement immédiat des fonds.
+- [ ] **Menu tray — Pause / Reprise** : vérifier la suspension et la reprise.
+- [ ] **Menu tray — Revoir en cours** : vérifier l'ouverture du panneau de revue.
+- [ ] **Menu tray — Afficher la fenêtre** : vérifier que la fenêtre principale
+      revient au premier plan.
+- [ ] **Menu tray — Quitter** : vérifier que l'application se termine
+      complètement (icône disparaît, processus absent du Gestionnaire des tâches).
+- [ ] **Argument `--tray`** : lancer `wallpaper-rotator.exe --tray`, vérifier
+      qu'aucune fenêtre n'apparaît et que l'icône tray est présente.
+- [ ] **Démarrage Windows masqué** : activer « Lancer au démarrage de Windows »,
+      redémarrer la session, vérifier que l'application démarre uniquement dans
+      le tray (aucune fenêtre).
 
 ## Choix techniques
 

@@ -11,7 +11,38 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 - Option « Lancer au démarrage de Windows » (case à cocher), gérée via la clé de
   registre utilisateur `HKCU\...\Run` : activation et désactivation, sans
-  privilège administrateur ni tâche planifiée.
+  privilège administrateur ni tâche planifiée. L'exécutable est inscrit avec
+  l'argument `--tray` afin que l'application démarre masquée à chaque ouverture
+  de session.
+- Revue des fonds par écran : bouton « Revoir en cours » (lot actif) et bouton
+  « Revoir précédentes » (lot précédent). Chaque entrée affiche le numéro
+  d'écran, sa résolution (par exemple 2560x1440) et le nom de fichier de l'image ;
+  le chemin complet s'affiche au survol.
+- Action **Ouvrir** dans le panneau de revue : ouvre l'image dans la visionneuse
+  Windows par défaut sans que l'application décode ou charge l'image en mémoire.
+- Action **Bannir** dans le panneau de revue : exclut durablement l'image de la
+  rotation sans supprimer le fichier. La liste des images bannies est persistée
+  dans `config.json` (champ `banned`) et survivent aux Rafraîchir et redémarrages.
+- Action **Corbeille** dans le panneau de revue : envoie le fichier à la Corbeille
+  Windows (opération réversible depuis la Corbeille). Après un bannissement ou une
+  suppression portant sur le lot en cours, l'écran concerné reçoit immédiatement
+  une nouvelle image de remplacement (remplacement automatique par écran).
+- Raccourcis clavier globaux personnalisables, actifs que la fenêtre soit au
+  premier plan ou masquée. Quatre actions avec combinaisons par défaut :
+  Win+Maj+V (Revoir en cours), Win+Maj+B (Revoir précédentes), Win+Maj+N (Image
+  suivante), Win+Maj+Espace (Pause / Reprise). Section « Raccourcis » repliable
+  dans la fenêtre : cases à cocher de modificateurs, bouton « Définir la touche »
+  et bouton « Réinitialiser les raccourcis ». Détection de conflit : une
+  combinaison non enregistrable (déjà réservée par Windows ou une autre
+  application) est signalée en rouge avec la mention « déjà utilisé ». Les
+  raccourcis sont persistés dans `config.json` (champ `hotkeys`).
+- Icône de zone de notification (tray) et fonctionnement en arrière-plan :
+  fermer la fenêtre (bouton X) ou la réduire (minimize) masque l'interface sans
+  arrêter la rotation. Menu tray (clic droit) : « Image suivante »,
+  « Pause / Reprise », « Revoir en cours », « Afficher la fenêtre » et
+  « Quitter » (seule option qui termine réellement l'application). Argument
+  `--tray` : démarre l'application directement masquée, présente uniquement dans
+  la zone de notification.
 
 ### Modifié
 
