@@ -1,0 +1,28 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Installer la toolchain Rust (MSVC)
+        run: rustup update stable --no-self-update && rustup default stable
+
+      - name: Build (release)
+        run: cargo build --release
+
+      - name: Publier le binaire sur la release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: target/release/wallpaper-rotator.exe
+          generate_release_notes: true

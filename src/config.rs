@@ -1,0 +1,101 @@
+//! Persistance minimale de la configuration (chemins + intervalle).
+//!
+//! La configuration n'est écrite sur disque que sur action utilisateur
+//! (ajout/suppression de dossier, modification d'intervalle). Aucune
+//! écriture périodique, aucun log.
+
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
+
+/// Intervalle minimal autorisé (secondes), pour éviter un spam involontaire.
+pub const MIN_INTERVAL_SECS: u64 = 5;
+
+/// Configuration persistée sur disque.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Config {
+    /// Dossiers d'images sélectionnés par l'utilisateur.
+    pub folders: Vec<PathBuf>,
+    /// Intervalle de rotation en secondes.
+    pub interval_secs: u64,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            folders: Vec::new(),
+            interval_secs: 300,
+        }
+    }
+}
+
+impl Config {
+    /// Charge la config depuis `path`, ou renvoie une config par défaut
+    /// si le fichier est absent ou invalide. L'intervalle lu est toujours
+    /// ramené au minimum autorisé (`MIN_INTERVAL_SECS`).
+    pub fn load(path: &Path) -> Self {
+        let mut config: Self = std::fs::read_to_string(path)
+            .ok()
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or_default();
+        config.interval_secs = config.interval_secs.max(MIN_INTERVAL_SECS);
+        config
+    }
+
+    /// Écrit la config sur disque. Appelée uniquement sur action utilisateur.
+    pub fn save(&self, path: &Path) -> std::io::Result<()> {
+        let json = serde_json::to_string_pretty(self).map_err(std::io::Error::other)?;
+        std::fs::write(path, json)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    /// Génère un chemin de fichier temporaire unique (sans dépendance externe).
+    fn temp_path(tag: &str) -> PathBuf {
+        static COUNTER: AtomicU32 = AtomicU32::new(0);
+        let n = COUNTER.fetch_add(1, Ordering::Relaxed);
+        std::env::temp_dir().join(format!("wr_cfg_{tag}_{}_{n}.json", std::process::id()))
+    }
+
+    #[test]
+    fn round_trip_preserve_les_donnees() {
+        let path = temp_path("roundtrip");
+        let config = Config {
+            folders: vec![PathBuf::from("C:/a"), PathBuf::from("D:/b")],
+            interval_secs: 600,
+        };
+        config.save(&path).unwrap();
+        let loaded = Config::load(&path);
+        assert_eq!(config, loaded);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn fichier_absent_renvoie_defaut() {
+        let path = temp_path("absent");
+        let _ = std::fs::remove_file(&path); // garantit l'absence
+        let loaded = Config::load(&path);
+        assert_eq!(loaded, Config::default());
+    }
+
+    #[test]
+    fn intervalle_clampe_au_minimum() {
+        let path = temp_path("clamp");
+        std::fs::write(&path, r#"{"folders":[],"interval_secs":1}"#).unwrap();
+        let loaded = Config::load(&path);
+        assert_eq!(loaded.interval_secs, MIN_INTERVAL_SECS);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn intervalle_valide_inchange() {
+        let path = temp_path("valide");
+        std::fs::write(&path, r#"{"folders":[],"interval_secs":600}"#).unwrap();
+        let loaded = Config::load(&path);
+        assert_eq!(loaded.interval_secs, 600);
+        let _ = std::fs::remove_file(&path);
+    }
+}

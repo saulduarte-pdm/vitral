@@ -1,0 +1,28 @@
+# Artefacts de compilation Rust
+/target
+
+# Fichiers de sauvegarde rustfmt
+**/*.rs.bk
+
+# Cargo.lock : VOLONTAIREMENT versionne.
+# Ce projet produit un binaire (application), pas une bibliotheque ;
+# committer Cargo.lock garantit des builds reproductibles. Ne pas l'ignorer.
+# (entree laissee en commentaire pour documenter le choix)
+# Cargo.lock
+
+# Configuration locale de l'utilisateur (chemins de dossiers, intervalle).
+# Specifique a chaque machine, ne doit pas etre committee.
+config.json
+
+# Logs de build locaux
+build_debug.log
+build_release.log
+
+# Artefacts IDE et outils
+.vscode/
+.idea/
+.claude/
+
+# Fichiers Windows
+Thumbs.db
+desktop.ini

@@ -1,0 +1,190 @@
+//! Scan des dossiers et gestion de l'ordre aléatoire sans répétition.
+//!
+//! Le scan est non récursif et ponctuel (démarrage / Rafraîchir uniquement).
+//! Seules les entrées de répertoire sont lues ; aucune image n'est ouverte.
+
+use rand::seq::SliceRandom;
+use std::path::{Path, PathBuf};
+
+/// Extensions d'images reconnues (comparaison insensible à la casse).
+const EXTENSIONS: &[&str] = &["jpg", "jpeg", "png", "bmp", "gif", "tiff", "webp"];
+
+/// Scanne les dossiers fournis (non récursif) et renvoie la liste des
+/// chemins d'images valides.
+///
+/// Ne lit que les métadonnées d'entrée de répertoire ; n'ouvre jamais
+/// les fichiers image. Les dossiers illisibles sont ignorés silencieusement.
+pub fn scan_folders(folders: &[PathBuf]) -> Vec<PathBuf> {
+    let mut paths = Vec::new();
+    for folder in folders {
+        let Ok(entries) = std::fs::read_dir(folder) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if is_image(&path) {
+                paths.push(path);
+            }
+        }
+    }
+    paths
+}
+
+/// Teste si l'extension du fichier correspond à une image supportée.
+fn is_image(path: &Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .map(|e| EXTENSIONS.contains(&e.to_ascii_lowercase().as_str()))
+        .unwrap_or(false)
+}
+
+/// File d'attente garantissant qu'aucune image ne repasse avant que toutes
+/// aient été affichées (shuffle initial + curseur, remélange à l'épuisement).
+pub struct Playlist {
+    order: Vec<PathBuf>,
+    cursor: usize,
+}
+
+impl Playlist {
+    /// Construit une playlist mélangée (Fisher-Yates) à partir des chemins fournis.
+    pub fn new(mut paths: Vec<PathBuf>) -> Self {
+        paths.shuffle(&mut rand::thread_rng());
+        Self {
+            order: paths,
+            cursor: 0,
+        }
+    }
+
+    /// Nombre total d'images dans la playlist.
+    ///
+    /// Conservée pour la cohérence de l'API (paire avec `is_empty`) et la
+    /// couverture de test ; non appelée par l'interface graphique.
+    #[allow(dead_code)]
+    pub fn len(&self) -> usize {
+        self.order.len()
+    }
+
+    /// Indique si la playlist est vide.
+    pub fn is_empty(&self) -> bool {
+        self.order.is_empty()
+    }
+
+    /// Renvoie les `count` prochaines images (une par écran), remélangeant
+    /// le lot complet quand le curseur atteint la fin.
+    ///
+    /// Renvoie `None` si la playlist est vide. Si `count` dépasse le nombre
+    /// d'images, certaines images peuvent apparaître plusieurs fois dans le
+    /// même batch (cas d'un seul fichier pour plusieurs écrans).
+    pub fn next_batch(&mut self, count: usize) -> Option<Vec<PathBuf>> {
+        if self.order.is_empty() {
+            return None;
+        }
+        let mut batch = Vec::with_capacity(count);
+        for _ in 0..count {
+            if self.cursor >= self.order.len() {
+                self.order.shuffle(&mut rand::thread_rng());
+                self.cursor = 0;
+            }
+            batch.push(self.order[self.cursor].clone());
+            self.cursor += 1;
+        }
+        Some(batch)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashSet;
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    /// Crée un dossier temporaire unique et y dépose les fichiers nommés.
+    fn make_dir(files: &[&str]) -> PathBuf {
+        static COUNTER: AtomicU32 = AtomicU32::new(0);
+        let n = COUNTER.fetch_add(1, Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("wr_scan_{}_{n}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for f in files {
+            std::fs::write(dir.join(f), b"x").unwrap();
+        }
+        dir
+    }
+
+    #[test]
+    fn is_image_casse_insensible() {
+        assert!(is_image(Path::new("a.PNG")));
+        assert!(is_image(Path::new("b.JpG")));
+        assert!(is_image(Path::new("c.webp")));
+    }
+
+    #[test]
+    fn is_image_rejette_non_images_et_sans_extension() {
+        assert!(!is_image(Path::new("a.txt")));
+        assert!(!is_image(Path::new("b.docx")));
+        assert!(!is_image(Path::new("sans_extension")));
+    }
+
+    #[test]
+    fn scan_filtre_les_images_et_ignore_le_reste() {
+        let dir = make_dir(&["a.jpg", "b.PNG", "notes.txt", "archive.zip"]);
+        let found = scan_folders(std::slice::from_ref(&dir));
+        assert_eq!(found.len(), 2);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn scan_ignore_dossier_illisible() {
+        let dir = make_dir(&["a.jpg"]);
+        let missing = std::env::temp_dir().join("wr_scan_inexistant_xyz_123");
+        let _ = std::fs::remove_dir_all(&missing);
+        // Un dossier illisible/inexistant est ignoré, les autres sont scannés.
+        let found = scan_folders(&[missing, dir.clone()]);
+        assert_eq!(found.len(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn playlist_vide_renvoie_none() {
+        let mut pl = Playlist::new(Vec::new());
+        assert!(pl.is_empty());
+        assert_eq!(pl.len(), 0);
+        assert_eq!(pl.next_batch(2), None);
+    }
+
+    #[test]
+    fn batch_a_la_taille_du_nombre_d_ecrans() {
+        let paths = vec![PathBuf::from("a"), PathBuf::from("b"), PathBuf::from("c")];
+        let mut pl = Playlist::new(paths);
+        assert_eq!(pl.next_batch(3).unwrap().len(), 3);
+        assert_eq!(pl.next_batch(1).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn aucune_repetition_avant_epuisement() {
+        let paths: Vec<PathBuf> = (0..6).map(|i| PathBuf::from(i.to_string())).collect();
+        let mut pl = Playlist::new(paths.clone());
+        // Un cycle complet, une image à la fois : toutes distinctes.
+        let mut seen = Vec::new();
+        for _ in 0..paths.len() {
+            seen.push(pl.next_batch(1).unwrap().remove(0));
+        }
+        let unique: HashSet<_> = seen.iter().collect();
+        assert_eq!(unique.len(), paths.len());
+        let expected: HashSet<_> = paths.iter().collect();
+        assert_eq!(unique, expected);
+    }
+
+    #[test]
+    fn remelange_en_bout_de_liste() {
+        let paths: Vec<PathBuf> = (0..4).map(|i| PathBuf::from(i.to_string())).collect();
+        let valid: HashSet<_> = paths.iter().cloned().collect();
+        let mut pl = Playlist::new(paths);
+        // Premier cycle complet, puis on franchit la limite : remélange.
+        let _ = pl.next_batch(4).unwrap();
+        let second = pl.next_batch(4).unwrap();
+        assert_eq!(second.len(), 4);
+        for p in &second {
+            assert!(valid.contains(p));
+        }
+    }
+}

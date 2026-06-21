@@ -1,0 +1,80 @@
+//! Gestion du lancement automatique au démarrage de Windows.
+//!
+//! S'appuie sur la clé de registre par utilisateur
+//! `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` : mécanisme natif,
+//! sans privilège administrateur, sans tâche planifiée ni service résident,
+//! cohérent avec la sobriété visée. Le registre est la seule source de vérité ;
+//! aucun état n'est dupliqué dans `config.json`.
+
+use windows::core::{w, PCWSTR};
+use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS, E_FAIL};
+use windows::Win32::System::Registry::{
+    RegCloseKey, RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW, RegSetValueExW, HKEY,
+    HKEY_CURRENT_USER, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_SZ,
+};
+
+/// Sous-clé `Run` de l'utilisateur courant.
+const RUN_SUBKEY: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
+/// Nom de la valeur identifiant cette application dans la clé `Run`.
+const VALUE_NAME: PCWSTR = w!("WallpaperRotator");
+
+/// Indique si le lancement au démarrage est actuellement actif, c'est-à-dire
+/// si la valeur de l'application est présente dans la clé `Run`.
+///
+/// En cas d'échec d'ouverture du registre, renvoie `false`.
+pub fn is_enabled() -> bool {
+    unsafe {
+        let mut hkey = HKEY::default();
+        if RegOpenKeyExW(HKEY_CURRENT_USER, RUN_SUBKEY, 0, KEY_QUERY_VALUE, &mut hkey)
+            != ERROR_SUCCESS
+        {
+            return false;
+        }
+        let present = RegQueryValueExW(hkey, VALUE_NAME, None, None, None, None) == ERROR_SUCCESS;
+        let _ = RegCloseKey(hkey);
+        present
+    }
+}
+
+/// Active ou désactive le lancement au démarrage de Windows.
+///
+/// À l'activation, écrit le chemin de l'exécutable courant (entre guillemets,
+/// pour gérer les espaces) dans la clé `Run`. À la désactivation, supprime la
+/// valeur ; une valeur déjà absente est traitée comme un succès.
+pub fn set_enabled(enable: bool) -> windows::core::Result<()> {
+    // La commande est préparée avant d'ouvrir la clé, pour ne pas laisser de
+    // handle ouvert si la résolution du chemin de l'exécutable échoue.
+    let command_wide: Option<Vec<u16>> = if enable {
+        let exe =
+            std::env::current_exe().map_err(|_| windows::core::Error::from_hresult(E_FAIL))?;
+        let command = format!("\"{}\"", exe.display());
+        Some(command.encode_utf16().chain(std::iter::once(0)).collect())
+    } else {
+        None
+    };
+
+    unsafe {
+        let mut hkey = HKEY::default();
+        RegOpenKeyExW(HKEY_CURRENT_USER, RUN_SUBKEY, 0, KEY_SET_VALUE, &mut hkey).ok()?;
+
+        let outcome = match &command_wide {
+            Some(wide) => {
+                // REG_SZ attend les octets bruts de la chaîne large (UTF-16),
+                // terminateur nul inclus.
+                let bytes = std::slice::from_raw_parts(wide.as_ptr() as *const u8, wide.len() * 2);
+                RegSetValueExW(hkey, VALUE_NAME, 0, REG_SZ, Some(bytes))
+            }
+            None => {
+                let status = RegDeleteValueW(hkey, VALUE_NAME);
+                if status == ERROR_FILE_NOT_FOUND {
+                    ERROR_SUCCESS
+                } else {
+                    status
+                }
+            }
+        };
+
+        let _ = RegCloseKey(hkey);
+        outcome.ok()
+    }
+}

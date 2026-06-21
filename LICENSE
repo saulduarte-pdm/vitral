@@ -1,0 +1,22 @@
+<À COMPLÉTER : choix de licence — MIT / Apache-2.0 / autre>
+
+Aucune licence n'a encore été choisie pour ce projet. Tant que ce fichier
+n'est pas complété, le code reste sous droit d'auteur par défaut (tous droits
+réservés), ce qui n'autorise ni la réutilisation ni la redistribution.
+
+Pour publier le projet, remplacer ce fichier par le texte complet de la licence
+retenue, en renseignant l'année et le détenteur du copyright :
+
+  <À COMPLÉTER : année, ex. 2026>
+  <À COMPLÉTER : nom du détenteur du copyright>
+
+Options usuelles :
+
+- MIT : licence permissive courte. Texte de référence :
+  https://opensource.org/license/mit/
+
+- Apache-2.0 : licence permissive avec clause de brevet. Texte de référence :
+  https://www.apache.org/licenses/LICENSE-2.0.txt
+
+Penser à aligner le champ « Licence » du README et l'éventuel champ
+`license` de `Cargo.toml` sur le choix final.
