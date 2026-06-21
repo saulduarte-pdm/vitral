@@ -69,6 +69,22 @@ impl Playlist {
         self.order.is_empty()
     }
 
+    /// Retire toutes les occurrences de `path` de la playlist en préservant la
+    /// cohérence du curseur (les éléments déjà passés restent passés).
+    pub fn remove(&mut self, path: &Path) {
+        let mut i = 0;
+        while i < self.order.len() {
+            if self.order[i] == path {
+                self.order.remove(i);
+                if self.cursor > i {
+                    self.cursor -= 1;
+                }
+            } else {
+                i += 1;
+            }
+        }
+    }
+
     /// Renvoie les `count` prochaines images (une par écran), remélangeant
     /// le lot complet quand le curseur atteint la fin.
     ///
@@ -108,6 +124,42 @@ mod tests {
             std::fs::write(dir.join(f), b"x").unwrap();
         }
         dir
+    }
+
+    #[test]
+    fn remove_elimine_toutes_les_occurrences_durablement() {
+        // Entrée avec doublons : toutes les occurrences doivent disparaître.
+        let mut pl = Playlist::new(vec![
+            PathBuf::from("a"),
+            PathBuf::from("b"),
+            PathBuf::from("a"),
+            PathBuf::from("c"),
+        ]);
+        pl.remove(Path::new("a"));
+        assert_eq!(pl.len(), 2);
+        // "a" ne réapparaît jamais, même après remélanges.
+        for _ in 0..20 {
+            assert_ne!(pl.next_batch(1).unwrap().remove(0), PathBuf::from("a"));
+        }
+    }
+
+    #[test]
+    fn remove_ajuste_le_curseur() {
+        // État déterministe (accès aux champs privés depuis le sous-module test).
+        let mut pl = Playlist::new(vec![PathBuf::from("x")]);
+        pl.order = ["a", "b", "c", "d"].iter().map(PathBuf::from).collect();
+        pl.cursor = 2; // "a" et "b" déjà montrés, prochain = "c"
+        pl.remove(Path::new("a")); // index 0 < curseur -> curseur décrémenté
+        assert_eq!(pl.order, vec![PathBuf::from("b"), PathBuf::from("c"), PathBuf::from("d")]);
+        assert_eq!(pl.cursor, 1); // pointe toujours sur "c"
+        assert_eq!(pl.next_batch(1).unwrap(), vec![PathBuf::from("c")]);
+    }
+
+    #[test]
+    fn remove_absent_ne_change_rien() {
+        let mut pl = Playlist::new(vec![PathBuf::from("a"), PathBuf::from("b")]);
+        pl.remove(Path::new("zzz"));
+        assert_eq!(pl.len(), 2);
     }
 
     #[test]
