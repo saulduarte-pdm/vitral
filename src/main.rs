@@ -11,6 +11,7 @@ mod hotkeys;
 mod scanner;
 mod shellops;
 mod startup;
+mod tray;
 mod wallpaper;
 
 use config::{Config, Hotkeys, MIN_INTERVAL_SECS};
@@ -59,6 +60,10 @@ struct App {
     capture_shift: bool,
     /// Touche Windows / Super (non remontée par egui, gérée via case à cocher).
     capture_win: bool,
+    /// Icone de zone de notification (None si creation echoue).
+    tray: Option<tray::Tray>,
+    /// Vrai quand l'utilisateur a demande a quitter (autorise la fermeture).
+    quitting: bool,
 }
 
 impl App {
@@ -97,6 +102,8 @@ impl App {
             capture_alt: false,
             capture_shift: true,
             capture_win: true,
+            tray: tray::Tray::new(),
+            quitting: false,
         }
     }
 
@@ -218,10 +225,13 @@ impl App {
 
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        // Installe le handler global-hotkey une seule fois (OnceCell interne).
+        // Installe les handlers une seule fois (OnceCell interne).
         if !self.hotkey_handler_set {
             if let Some(mgr) = self.hotkeys.as_ref() {
                 mgr.install_handler(ctx.clone());
+            }
+            if let Some(t) = self.tray.as_ref() {
+                t.install_handler(ctx.clone());
             }
             self.hotkey_handler_set = true;
         }
@@ -231,6 +241,38 @@ impl eframe::App for App {
             self.hotkeys.as_ref().map(|m| m.poll()).unwrap_or_default();
         for action in actions {
             self.handle_hotkey(action, ctx);
+        }
+
+        // Draine et dispatch les actions du menu tray.
+        let tray_actions: Vec<tray::TrayAction> =
+            self.tray.as_ref().map(|t| t.poll()).unwrap_or_default();
+        for action in tray_actions {
+            match action {
+                tray::TrayAction::Next => self.apply_next(),
+                tray::TrayAction::Pause => self.running = !self.running,
+                tray::TrayAction::ReviewCurrent => {
+                    self.review = Some(ReviewKind::Current);
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                }
+                tray::TrayAction::Show => {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                }
+                tray::TrayAction::Quit => {
+                    self.quitting = true;
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                }
+            }
+        }
+
+        // Fermeture (X) ou minimisation -> masquer dans le tray (sauf si on quitte).
+        if ctx.input(|i| i.viewport().close_requested()) && !self.quitting {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+        }
+        if ctx.input(|i| i.viewport().minimized == Some(true)) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
         }
 
         // Capture de touche pour redéfinir un raccourci : lit la prochaine
@@ -586,10 +628,13 @@ fn main() -> eframe::Result<()> {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
     }
 
+    let start_hidden = std::env::args().any(|a| a == "--tray");
+
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([520.0, 640.0])
-            .with_resizable(true),
+            .with_resizable(true)
+            .with_visible(!start_hidden),
         ..Default::default()
     };
 

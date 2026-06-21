@@ -47,7 +47,7 @@ pub fn set_enabled(enable: bool) -> windows::core::Result<()> {
     let command_wide: Option<Vec<u16>> = if enable {
         let exe =
             std::env::current_exe().map_err(|_| windows::core::Error::from_hresult(E_FAIL))?;
-        let command = format!("\"{}\"", exe.display());
+        let command = format!("\"{}\" --tray", exe.display());
         Some(command.encode_utf16().chain(std::iter::once(0)).collect())
     } else {
         None
