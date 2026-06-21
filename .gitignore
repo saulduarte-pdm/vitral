@@ -18,6 +18,9 @@ config.json
 build_debug.log
 build_release.log
 
+# Brief de mission interne (non publie)
+CLAUDE_CODE_PROMPT.md
+
 # Artefacts IDE et outils
 .vscode/
 .idea/
