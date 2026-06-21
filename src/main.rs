@@ -8,6 +8,7 @@
 
 mod config;
 mod scanner;
+mod shellops;
 mod startup;
 mod wallpaper;
 
