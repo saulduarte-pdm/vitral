@@ -203,7 +203,11 @@ impl eframe::App for App {
                             if ui.small_button("✕").clicked() {
                                 to_remove = Some(i);
                             }
-                            ui.label(f.display().to_string());
+                            let full = f.display().to_string();
+                            // Tronqué pour ne pas forcer la largeur de la fenêtre ;
+                            // chemin complet au survol.
+                            ui.add(egui::Label::new(&full).truncate())
+                                .on_hover_text(&full);
                         });
                     }
                 });
@@ -273,7 +277,11 @@ impl eframe::App for App {
                         .map(|n| n.to_string_lossy().into_owned())
                         .unwrap_or_default();
                     ui.horizontal(|ui| {
-                        ui.label(format!("Écran {} ({dims}) — {name}", i + 1));
+                        ui.add(
+                            egui::Label::new(format!("Écran {} ({dims}) — {name}", i + 1))
+                                .truncate(),
+                        )
+                        .on_hover_text(path.display().to_string());
                         if ui.small_button("Ouvrir").clicked() {
                             shellops::open_in_viewer(path);
                         }
@@ -341,7 +349,7 @@ fn main() -> eframe::Result<()> {
 
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([420.0, 480.0])
+            .with_inner_size([520.0, 540.0])
             .with_resizable(true),
         ..Default::default()
     };
