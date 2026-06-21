@@ -3,6 +3,7 @@ name = "wallpaper-rotator"
 version = "0.1.0"
 edition = "2021"
 description = "Rotation discrète de fonds d'écran multiécran pour Windows 11 (contexte MAO)"
+license = "MIT"
 
 [dependencies]
 eframe = { version = "0.29", default-features = false, features = ["glow", "default_fonts"] }

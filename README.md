@@ -5,7 +5,7 @@ machine de MAO (production audio temps réel) : empreinte minimale, disque
 silencieux entre deux changements, aucune image chargée en RAM.
 
 ![Plateforme](https://img.shields.io/badge/plateforme-Windows%2011-blue)
-![Licence](https://img.shields.io/badge/licence-%3CÀ%20COMPLÉTER%3E-lightgrey)
+![Licence](https://img.shields.io/badge/licence-MIT-blue)
 
 ## Fonctionnalités
 
@@ -317,4 +317,5 @@ Ces points ne sont pas couverts par les tests automatiques (COM / GUI / multi-
 
 ## Licence
 
-<À COMPLÉTER : licence — voir le fichier `LICENSE`>
+Distribué sous licence MIT. Voir le fichier [`LICENSE`](LICENSE) pour le texte
+complet. Copyright (c) 2026 SaulDuarte.

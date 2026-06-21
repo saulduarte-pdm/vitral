@@ -1,22 +1,21 @@
-<À COMPLÉTER : choix de licence — MIT / Apache-2.0 / autre>
+MIT License
 
-Aucune licence n'a encore été choisie pour ce projet. Tant que ce fichier
-n'est pas complété, le code reste sous droit d'auteur par défaut (tous droits
-réservés), ce qui n'autorise ni la réutilisation ni la redistribution.
+Copyright (c) 2026 SaulDuarte
 
-Pour publier le projet, remplacer ce fichier par le texte complet de la licence
-retenue, en renseignant l'année et le détenteur du copyright :
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
 
-  <À COMPLÉTER : année, ex. 2026>
-  <À COMPLÉTER : nom du détenteur du copyright>
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
 
-Options usuelles :
-
-- MIT : licence permissive courte. Texte de référence :
-  https://opensource.org/license/mit/
-
-- Apache-2.0 : licence permissive avec clause de brevet. Texte de référence :
-  https://www.apache.org/licenses/LICENSE-2.0.txt
-
-Penser à aligner le champ « Licence » du README et l'éventuel champ
-`license` de `Cargo.toml` sur le choix final.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
