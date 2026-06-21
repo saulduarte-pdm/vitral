@@ -807,6 +807,20 @@ git commit -m "feat(hotkeys): personnalisation UI + detection de conflit"
 
 But : icône zone de notification avec menu ; X et minimize -> masquer dans le tray ; quitter via le menu ; lancement masqué au démarrage (`--tray`).
 
+> **STATUT : LIVRÉ (2026-06-21), barrière complète verte (24 tests).**
+> Commits : `fda9c1c` (tray + arrière-plan + arg `--tray`, Tasks 3.1 et 3.2 fusionnées),
+> `969f9a5` (docs, Task 3.3). Version résolue : `tray-icon 0.19.3` (muda 0.15.3).
+>
+> Déviations imposées par l'API réelle (vs code de référence du plan) :
+> 1. `MenuEvent::set_event_handler` désactive `MenuEvent::receiver()` (mutuellement
+>    exclusifs, doc muda). Même solution que les hotkeys : `Arc<SharedState>` rempli
+>    par le handler (qui appelle `request_repaint()`) et drainé par `poll()`. Le
+>    `poll()` du plan via `MenuEvent::receiver().try_recv()` est donc abandonné.
+> 2. `MenuItem::id()` renvoie `&MenuId` et les items sont consommés par `append_items` :
+>    on clone les 5 `MenuId` AVANT l'append, et `Tray` les stocke (au lieu des `MenuItem`).
+> 3. Handlers tray installés dans le bloc `if !self.hotkey_handler_set` existant, via
+>    `Tray::install_handler(ctx)` (parallèle à `HotkeyManager::install_handler`).
+
 ## Task 3.1 : dépendance + module `tray`
 
 **Files:**
