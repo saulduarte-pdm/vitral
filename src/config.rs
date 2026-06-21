@@ -10,6 +10,34 @@ use std::path::{Path, PathBuf};
 /// Intervalle minimal autorisé (secondes), pour éviter un spam involontaire.
 pub const MIN_INTERVAL_SECS: u64 = 5;
 
+/// Combinaisons de raccourcis clavier globaux.
+///
+/// Le format texte est celui de `global_hotkey::hotkey::HotKey::from_str` :
+/// modificateurs séparés par `+` en premier, puis la touche physique (Code).
+/// Exemple : `"super+shift+KeyV"`.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Hotkeys {
+    /// Raccourci pour ouvrir la revue des images en cours.
+    pub review_current: String,
+    /// Raccourci pour ouvrir la revue des images précédentes.
+    pub review_previous: String,
+    /// Raccourci pour passer au lot suivant immédiatement.
+    pub next: String,
+    /// Raccourci pour basculer pause/reprise.
+    pub pause: String,
+}
+
+impl Default for Hotkeys {
+    fn default() -> Self {
+        Self {
+            review_current: "super+shift+KeyV".into(),
+            review_previous: "super+shift+KeyB".into(),
+            next: "super+shift+KeyN".into(),
+            pause: "super+shift+Space".into(),
+        }
+    }
+}
+
 /// Configuration persistée sur disque.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Config {
@@ -20,6 +48,9 @@ pub struct Config {
     /// Images bannies : exclues de la rotation, fichiers non touchés.
     #[serde(default)]
     pub banned: Vec<PathBuf>,
+    /// Raccourcis clavier globaux personnalisés.
+    #[serde(default)]
+    pub hotkeys: Hotkeys,
 }
 
 impl Default for Config {
@@ -28,6 +59,7 @@ impl Default for Config {
             folders: Vec::new(),
             interval_secs: 300,
             banned: Vec::new(),
+            hotkeys: Hotkeys::default(),
         }
     }
 }
@@ -71,6 +103,7 @@ mod tests {
             folders: vec![PathBuf::from("C:/a"), PathBuf::from("D:/b")],
             interval_secs: 600,
             banned: vec![PathBuf::from("C:/a/bad.jpg")],
+            hotkeys: Hotkeys::default(),
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -111,5 +144,33 @@ mod tests {
         let loaded = Config::load(&path);
         assert_eq!(loaded.interval_secs, 600);
         let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn hotkeys_defaut_non_vides() {
+        let h = Hotkeys::default();
+        assert!(!h.review_current.is_empty());
+        assert!(!h.review_previous.is_empty());
+        assert!(!h.next.is_empty());
+        assert!(!h.pause.is_empty());
+    }
+
+    #[test]
+    fn config_sans_hotkeys_migre_vers_defaut() {
+        let path = temp_path("hk_migr");
+        std::fs::write(&path, r#"{"folders":[],"interval_secs":300}"#).unwrap();
+        let loaded = Config::load(&path);
+        assert_eq!(loaded.hotkeys, Hotkeys::default());
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn hotkeys_defaut_parsent() {
+        use std::str::FromStr;
+        let h = Hotkeys::default();
+        for s in [&h.review_current, &h.review_previous, &h.next, &h.pause] {
+            global_hotkey::hotkey::HotKey::from_str(s)
+                .unwrap_or_else(|e| panic!("combo non parsable '{s}': {e}"));
+        }
     }
 }
