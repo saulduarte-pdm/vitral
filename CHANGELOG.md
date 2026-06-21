@@ -80,5 +80,5 @@ Première version.
 - Tests unitaires : playlist, scan/filtre d'extensions, round-trip et clamp de
   la configuration.
 
-[Non publié]: https://github.com/<À COMPLÉTER : owner>/<À COMPLÉTER : repo>/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/<À COMPLÉTER : owner>/<À COMPLÉTER : repo>/releases/tag/v0.1.0
+[Non publié]: https://github.com/SaulDuarte/iwallpaper/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/SaulDuarte/iwallpaper/releases/tag/v0.1.0
