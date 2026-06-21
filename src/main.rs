@@ -684,9 +684,17 @@ fn main() -> eframe::Result<()> {
     // passe par l'icone tray. Au demarrage masque (--tray), on la place hors ecran
     // plutot que de la cacher, sinon la boucle eframe ne tournerait pas (rotation
     // et menu tray inertes). Voir hide_to_tray / show_from_tray.
+    // Icone de la fenetre (titre, Alt-Tab) : RGBA brut embarque, aucun decodage.
+    let icon = egui::IconData {
+        rgba: include_bytes!("../assets/icon-64.rgba").to_vec(),
+        width: 64,
+        height: 64,
+    };
+
     let mut viewport = egui::ViewportBuilder::default()
         .with_inner_size([520.0, 640.0])
         .with_resizable(true)
+        .with_icon(icon)
         .with_taskbar(false);
     if start_hidden {
         viewport = viewport.with_position(OFFSCREEN_POS);

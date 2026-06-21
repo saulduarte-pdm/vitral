@@ -159,15 +159,8 @@ impl Tray {
     }
 }
 
-/// Icone 32x32 generee en memoire (aucun fichier asset). Bleu plein.
+/// Icone 32x32 de la zone de notification : RGBA brut embarque (aucun decodage).
 fn make_icon() -> Icon {
-    const N: u32 = 32;
-    let mut rgba = vec![0u8; (N * N * 4) as usize];
-    for px in rgba.chunks_exact_mut(4) {
-        px[0] = 40;
-        px[1] = 90;
-        px[2] = 200;
-        px[3] = 255;
-    }
-    Icon::from_rgba(rgba, N, N).expect("icone valide")
+    let rgba = include_bytes!("../assets/icon-32.rgba").to_vec();
+    Icon::from_rgba(rgba, 32, 32).expect("icone valide")
 }
