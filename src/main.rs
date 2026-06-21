@@ -13,7 +13,7 @@ mod shellops;
 mod startup;
 mod wallpaper;
 
-use config::{Config, MIN_INTERVAL_SECS};
+use config::{Config, Hotkeys, MIN_INTERVAL_SECS};
 use scanner::{scan_folders, Playlist};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -48,11 +48,17 @@ struct App {
     /// Gestionnaire de raccourcis globaux (None si init échoue).
     hotkeys: Option<hotkeys::HotkeyManager>,
     /// Actions dont l'enregistrement a échoué (conflit ou combo invalide).
-    // Utilisé dans la section UI raccourcis (Task 2.3).
-    #[allow(dead_code)]
     hotkey_conflicts: Vec<hotkeys::HotkeyAction>,
     /// Vrai une fois le handler GlobalHotKeyEvent installé (OnceCell).
     hotkey_handler_set: bool,
+    /// Action en cours de capture (attend la prochaine touche pressée).
+    capturing: Option<hotkeys::HotkeyAction>,
+    /// Modificateurs sélectionnés dans l'UI de capture.
+    capture_ctrl: bool,
+    capture_alt: bool,
+    capture_shift: bool,
+    /// Touche Windows / Super (non remontée par egui, gérée via case à cocher).
+    capture_win: bool,
 }
 
 impl App {
@@ -86,6 +92,11 @@ impl App {
             hotkeys: hk,
             hotkey_conflicts,
             hotkey_handler_set: false,
+            capturing: None,
+            capture_ctrl: false,
+            capture_alt: false,
+            capture_shift: true,
+            capture_win: true,
         }
     }
 
@@ -165,8 +176,6 @@ impl App {
     }
 
     /// Réenregistre les raccourcis depuis la config et sauvegarde.
-    // Appelé depuis la section UI raccourcis (Task 2.3).
-    #[allow(dead_code)]
     fn reapply_hotkeys(&mut self) {
         if let Some(mgr) = self.hotkeys.as_mut() {
             self.hotkey_conflicts = mgr.apply(&self.config.hotkeys);
@@ -222,6 +231,44 @@ impl eframe::App for App {
             self.hotkeys.as_ref().map(|m| m.poll()).unwrap_or_default();
         for action in actions {
             self.handle_hotkey(action, ctx);
+        }
+
+        // Capture de touche pour redéfinir un raccourci : lit la prochaine
+        // Event::Key pressée et construit la chaîne combo.
+        if self.capturing.is_some() {
+            let pressed_code: Option<&'static str> = ctx.input(|i| {
+                i.events.iter().find_map(|e| match e {
+                    egui::Event::Key {
+                        key, pressed: true, ..
+                    } => egui_key_to_code(*key),
+                    _ => None,
+                })
+            });
+            if let Some(code) = pressed_code {
+                let combo = build_combo_str(
+                    self.capture_ctrl,
+                    self.capture_alt,
+                    self.capture_shift,
+                    self.capture_win,
+                    code,
+                );
+                let action = self.capturing.take().unwrap();
+                match action {
+                    hotkeys::HotkeyAction::ReviewCurrent => {
+                        self.config.hotkeys.review_current = combo;
+                    }
+                    hotkeys::HotkeyAction::ReviewPrevious => {
+                        self.config.hotkeys.review_previous = combo;
+                    }
+                    hotkeys::HotkeyAction::Next => {
+                        self.config.hotkeys.next = combo;
+                    }
+                    hotkeys::HotkeyAction::Pause => {
+                        self.config.hotkeys.pause = combo;
+                    }
+                }
+                self.reapply_hotkeys();
+            }
         }
 
         // Timer : on n'agit que si l'instant prévu est dépassé.
@@ -356,6 +403,66 @@ impl eframe::App for App {
                 }
             }
 
+            // Section repliable de personnalisation des raccourcis.
+            ui.separator();
+            egui::CollapsingHeader::new("Raccourcis").show(ui, |ui| {
+                // Modificateurs communs aux cases de la capture.
+                ui.horizontal(|ui| {
+                    ui.label("Modificateurs :");
+                    ui.checkbox(&mut self.capture_ctrl, "Ctrl");
+                    ui.checkbox(&mut self.capture_alt, "Alt");
+                    ui.checkbox(&mut self.capture_shift, "Maj");
+                    ui.checkbox(&mut self.capture_win, "Win");
+                });
+                ui.add_space(4.0);
+
+                let action_defs: [(hotkeys::HotkeyAction, &str); 4] = [
+                    (hotkeys::HotkeyAction::ReviewCurrent, "Revoir en cours"),
+                    (hotkeys::HotkeyAction::ReviewPrevious, "Revoir precedentes"),
+                    (hotkeys::HotkeyAction::Next, "Image suivante"),
+                    (hotkeys::HotkeyAction::Pause, "Pause / Reprise"),
+                ];
+                let combos = [
+                    self.config.hotkeys.review_current.clone(),
+                    self.config.hotkeys.review_previous.clone(),
+                    self.config.hotkeys.next.clone(),
+                    self.config.hotkeys.pause.clone(),
+                ];
+
+                let mut reset = false;
+                let mut set_action: Option<hotkeys::HotkeyAction> = None;
+
+                for ((action, label), combo) in action_defs.iter().zip(combos.iter()) {
+                    let is_conflict = self.hotkey_conflicts.contains(action);
+                    ui.horizontal(|ui| {
+                        ui.label(*label);
+                        if is_conflict {
+                            ui.colored_label(egui::Color32::RED, format!("{combo} (deja utilise)"));
+                        } else {
+                            ui.label(combo.as_str());
+                        }
+                        if self.capturing == Some(*action) {
+                            ui.label("Appuie sur une touche...");
+                        } else if ui.small_button("Definir la touche").clicked() {
+                            set_action = Some(*action);
+                        }
+                    });
+                }
+
+                ui.add_space(4.0);
+                if ui.button("Reinitialiser les raccourcis").clicked() {
+                    reset = true;
+                }
+
+                if let Some(action) = set_action {
+                    self.capturing = Some(action);
+                }
+                if reset {
+                    self.config.hotkeys = Hotkeys::default();
+                    self.reapply_hotkeys();
+                }
+            });
+
             ui.separator();
             if ui
                 .checkbox(
@@ -399,6 +506,80 @@ fn pick_folder_dialog() -> Option<PathBuf> {
     rfd::FileDialog::new().pick_folder()
 }
 
+/// Convertit une touche egui en code physique global-hotkey (`"KeyV"`, `"Space"`, etc.).
+///
+/// Renvoie `None` pour les touches non prises en charge (modificateurs, touches
+/// système, etc.). Fonction pure pour faciliter les tests unitaires.
+fn egui_key_to_code(key: egui::Key) -> Option<&'static str> {
+    use egui::Key::*;
+    match key {
+        A => Some("KeyA"),
+        B => Some("KeyB"),
+        C => Some("KeyC"),
+        D => Some("KeyD"),
+        E => Some("KeyE"),
+        F => Some("KeyF"),
+        G => Some("KeyG"),
+        H => Some("KeyH"),
+        I => Some("KeyI"),
+        J => Some("KeyJ"),
+        K => Some("KeyK"),
+        L => Some("KeyL"),
+        M => Some("KeyM"),
+        N => Some("KeyN"),
+        O => Some("KeyO"),
+        P => Some("KeyP"),
+        Q => Some("KeyQ"),
+        R => Some("KeyR"),
+        S => Some("KeyS"),
+        T => Some("KeyT"),
+        U => Some("KeyU"),
+        V => Some("KeyV"),
+        W => Some("KeyW"),
+        X => Some("KeyX"),
+        Y => Some("KeyY"),
+        Z => Some("KeyZ"),
+        Num0 => Some("Digit0"),
+        Num1 => Some("Digit1"),
+        Num2 => Some("Digit2"),
+        Num3 => Some("Digit3"),
+        Num4 => Some("Digit4"),
+        Num5 => Some("Digit5"),
+        Num6 => Some("Digit6"),
+        Num7 => Some("Digit7"),
+        Num8 => Some("Digit8"),
+        Num9 => Some("Digit9"),
+        Space => Some("Space"),
+        ArrowDown => Some("ArrowDown"),
+        ArrowLeft => Some("ArrowLeft"),
+        ArrowRight => Some("ArrowRight"),
+        ArrowUp => Some("ArrowUp"),
+        _ => None,
+    }
+}
+
+/// Construit la chaîne combo global-hotkey à partir des modificateurs et du code.
+///
+/// Ordre des modificateurs : super (Win), shift, control, alt — conformément
+/// à la convention de `HotKey::into_string` de la crate.
+fn build_combo_str(ctrl: bool, alt: bool, shift: bool, win: bool, code: &str) -> String {
+    let mut s = String::new();
+    if win {
+        s.push_str("super+");
+    }
+    if shift {
+        s.push_str("shift+");
+    }
+    if ctrl {
+        s.push_str("control+");
+    }
+    if alt {
+        s.push_str("alt+");
+    }
+    s.push_str(code);
+    s
+}
+
 fn main() -> eframe::Result<()> {
     // COM en STA pour IDesktopWallpaper (compatible avec l'init STA de rfd).
     unsafe {
@@ -407,7 +588,7 @@ fn main() -> eframe::Result<()> {
 
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([520.0, 540.0])
+            .with_inner_size([520.0, 640.0])
             .with_resizable(true),
         ..Default::default()
     };
@@ -422,4 +603,43 @@ fn main() -> eframe::Result<()> {
         CoUninitialize();
     }
     result
+}
+
+#[cfg(test)]
+mod hotkey_ui_tests {
+    use super::{build_combo_str, egui_key_to_code};
+
+    #[test]
+    fn mappe_lettres_et_espace() {
+        assert_eq!(egui_key_to_code(egui::Key::V), Some("KeyV"));
+        assert_eq!(egui_key_to_code(egui::Key::Space), Some("Space"));
+    }
+
+    #[test]
+    fn mappe_chiffres() {
+        assert_eq!(egui_key_to_code(egui::Key::Num0), Some("Digit0"));
+        assert_eq!(egui_key_to_code(egui::Key::Num9), Some("Digit9"));
+    }
+
+    #[test]
+    fn mappe_fleches() {
+        assert_eq!(egui_key_to_code(egui::Key::ArrowUp), Some("ArrowUp"));
+        assert_eq!(egui_key_to_code(egui::Key::ArrowDown), Some("ArrowDown"));
+    }
+
+    #[test]
+    fn build_combo_super_shift() {
+        assert_eq!(
+            build_combo_str(false, false, true, true, "KeyV"),
+            "super+shift+KeyV"
+        );
+    }
+
+    #[test]
+    fn build_combo_ctrl_alt() {
+        assert_eq!(
+            build_combo_str(true, true, false, false, "KeyN"),
+            "control+alt+KeyN"
+        );
+    }
 }
