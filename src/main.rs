@@ -7,6 +7,7 @@
 #![windows_subsystem = "windows"] // pas de console au lancement
 
 mod config;
+mod hotkeys;
 mod scanner;
 mod shellops;
 mod startup;
@@ -44,6 +45,14 @@ struct App {
     previous_batch: Vec<PathBuf>,
     /// Lot affiché par le panneau de revue, le cas échéant.
     review: Option<ReviewKind>,
+    /// Gestionnaire de raccourcis globaux (None si init échoue).
+    hotkeys: Option<hotkeys::HotkeyManager>,
+    /// Actions dont l'enregistrement a échoué (conflit ou combo invalide).
+    // Utilisé dans la section UI raccourcis (Task 2.3).
+    #[allow(dead_code)]
+    hotkey_conflicts: Vec<hotkeys::HotkeyAction>,
+    /// Vrai une fois le handler GlobalHotKeyEvent installé (OnceCell).
+    hotkey_handler_set: bool,
 }
 
 impl App {
@@ -55,6 +64,11 @@ impl App {
             wallpaper::create_desktop_wallpaper().expect("Échec init IDesktopWallpaper");
         let interval_input = config.interval_secs.to_string();
         let launch_at_startup = startup::is_enabled();
+        let mut hk = hotkeys::HotkeyManager::new();
+        let mut hotkey_conflicts = Vec::new();
+        if let Some(mgr) = hk.as_mut() {
+            hotkey_conflicts = mgr.apply(&config.hotkeys);
+        }
         Self {
             config,
             config_path,
@@ -69,6 +83,9 @@ impl App {
             current_batch: Vec::new(),
             previous_batch: Vec::new(),
             review: None,
+            hotkeys: hk,
+            hotkey_conflicts,
+            hotkey_handler_set: false,
         }
     }
 
@@ -147,6 +164,32 @@ impl App {
         self.status = "Image bannie".into();
     }
 
+    /// Réenregistre les raccourcis depuis la config et sauvegarde.
+    // Appelé depuis la section UI raccourcis (Task 2.3).
+    #[allow(dead_code)]
+    fn reapply_hotkeys(&mut self) {
+        if let Some(mgr) = self.hotkeys.as_mut() {
+            self.hotkey_conflicts = mgr.apply(&self.config.hotkeys);
+        }
+        let _ = self.config.save(&self.config_path);
+    }
+
+    /// Traite une action issue d'un raccourci global.
+    fn handle_hotkey(&mut self, action: hotkeys::HotkeyAction, ctx: &egui::Context) {
+        use hotkeys::HotkeyAction::*;
+        match action {
+            ReviewCurrent => {
+                self.review = Some(ReviewKind::Current);
+                ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+            }
+            ReviewPrevious => {
+                self.review = Some(ReviewKind::Previous);
+            }
+            Next => self.apply_next(),
+            Pause => self.running = !self.running,
+        }
+    }
+
     /// Envoie `path` à la Corbeille et retire l'image de la rotation.
     fn recycle(&mut self, path: PathBuf, screen: usize, kind: ReviewKind) {
         match shellops::recycle(&path) {
@@ -166,6 +209,21 @@ impl App {
 
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // Installe le handler global-hotkey une seule fois (OnceCell interne).
+        if !self.hotkey_handler_set {
+            if let Some(mgr) = self.hotkeys.as_ref() {
+                mgr.install_handler(ctx.clone());
+            }
+            self.hotkey_handler_set = true;
+        }
+
+        // Draine les raccourcis en attente et dispatch.
+        let actions: Vec<hotkeys::HotkeyAction> =
+            self.hotkeys.as_ref().map(|m| m.poll()).unwrap_or_default();
+        for action in actions {
+            self.handle_hotkey(action, ctx);
+        }
+
         // Timer : on n'agit que si l'instant prévu est dépassé.
         if self.running && Instant::now() >= self.next_tick {
             self.apply_next();
