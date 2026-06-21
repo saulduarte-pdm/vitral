@@ -64,11 +64,22 @@ struct App {
     tray: Option<tray::Tray>,
     /// Vrai quand l'utilisateur a demande a quitter (autorise la fermeture).
     quitting: bool,
+    /// Vrai quand la fenetre est "masquee" (deplacee hors ecran). eframe ne tourne
+    /// pas la boucle d'une fenetre reellement cachee (Visible(false)) : on garde
+    /// donc la fenetre visible mais hors ecran pour que rotation et menu tray
+    /// continuent de fonctionner en arriere-plan.
+    hidden: bool,
+    /// Derniere position a l'ecran, restauree a l'affichage depuis le tray.
+    shown_pos: Option<egui::Pos2>,
 }
+
+/// Position hors ecran (valeur utilisee par Windows pour les fenetres masquees).
+const OFFSCREEN_POS: egui::Pos2 = egui::pos2(-32000.0, -32000.0);
 
 impl App {
     /// Initialise l'app : instance wallpaper (COM déjà init), config chargée.
-    fn new() -> Self {
+    /// `start_hidden` : la fenetre demarre hors ecran (lancement `--tray`).
+    fn new(start_hidden: bool) -> Self {
         let config_path = config_path();
         let config = Config::load(&config_path);
         let (dw, monitor_count) =
@@ -104,7 +115,27 @@ impl App {
             capture_win: true,
             tray: tray::Tray::new(),
             quitting: false,
+            hidden: start_hidden,
+            shown_pos: None,
         }
+    }
+
+    /// Masque la fenetre en la deplacant hors ecran (la boucle continue de tourner,
+    /// contrairement a un vrai masquage qui figerait rotation et menu tray).
+    fn hide_to_tray(&mut self, ctx: &egui::Context) {
+        if let Some(rect) = ctx.input(|i| i.viewport().outer_rect) {
+            self.shown_pos = Some(rect.min);
+        }
+        ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(OFFSCREEN_POS));
+        self.hidden = true;
+    }
+
+    /// Ramene la fenetre a l'ecran (position memorisee) et lui donne le focus.
+    fn show_from_tray(&mut self, ctx: &egui::Context) {
+        let pos = self.shown_pos.unwrap_or(egui::pos2(300.0, 200.0));
+        ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos));
+        ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+        self.hidden = false;
     }
 
     /// Ouvre le dialogue natif de sélection de dossier et ajoute le résultat.
@@ -252,12 +283,10 @@ impl eframe::App for App {
                 tray::TrayAction::Pause => self.running = !self.running,
                 tray::TrayAction::ReviewCurrent => {
                     self.review = Some(ReviewKind::Current);
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                    self.show_from_tray(ctx);
                 }
                 tray::TrayAction::Show => {
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                    self.show_from_tray(ctx);
                 }
                 tray::TrayAction::Quit => {
                     self.quitting = true;
@@ -266,13 +295,21 @@ impl eframe::App for App {
             }
         }
 
+        // Memorise la position courante tant que la fenetre est a l'ecran.
+        if !self.hidden {
+            if let Some(rect) = ctx.input(|i| i.viewport().outer_rect) {
+                self.shown_pos = Some(rect.min);
+            }
+        }
+
         // Fermeture (X) ou minimisation -> masquer dans le tray (sauf si on quitte).
         if ctx.input(|i| i.viewport().close_requested()) && !self.quitting {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+            self.hide_to_tray(ctx);
         }
-        if ctx.input(|i| i.viewport().minimized == Some(true)) {
-            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+        if !self.hidden && ctx.input(|i| i.viewport().minimized == Some(true)) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+            self.hide_to_tray(ctx);
         }
 
         // Capture de touche pour redéfinir un raccourci : lit la prochaine
@@ -351,10 +388,11 @@ impl eframe::App for App {
                                 to_remove = Some(i);
                             }
                             let full = f.display().to_string();
-                            // Tronqué pour ne pas forcer la largeur de la fenêtre ;
-                            // chemin complet au survol.
-                            ui.add(egui::Label::new(&full).truncate())
-                                .on_hover_text(&full);
+                            // Troncature manuelle (debut elide) : l'option
+                            // `Label::truncate()` d'egui provoque une boucle de
+                            // repaint permanente (la largeur du galley oscille).
+                            // On garde le chemin complet au survol.
+                            ui.label(elide_start(&full, 52)).on_hover_text(&full);
                         });
                     }
                 });
@@ -600,6 +638,18 @@ fn egui_key_to_code(key: egui::Key) -> Option<&'static str> {
     }
 }
 
+/// Tronque `s` par le debut (en preservant la fin, plus parlante pour un chemin)
+/// a au plus `max` caracteres, prefixe d'une ellipse si raccourci.
+fn elide_start(s: &str, max: usize) -> String {
+    let chars: Vec<char> = s.chars().collect();
+    if chars.len() <= max {
+        return s.to_string();
+    }
+    let keep = max.saturating_sub(1);
+    let tail: String = chars[chars.len() - keep..].iter().collect();
+    format!("…{tail}")
+}
+
 /// Construit la chaîne combo global-hotkey à partir des modificateurs et du code.
 ///
 /// Ordre des modificateurs : super (Win), shift, control, alt — conformément
@@ -630,18 +680,27 @@ fn main() -> eframe::Result<()> {
 
     let start_hidden = std::env::args().any(|a| a == "--tray");
 
+    // La fenetre n'apparait pas dans la barre des taches (ni Alt-Tab) : l'acces
+    // passe par l'icone tray. Au demarrage masque (--tray), on la place hors ecran
+    // plutot que de la cacher, sinon la boucle eframe ne tournerait pas (rotation
+    // et menu tray inertes). Voir hide_to_tray / show_from_tray.
+    let mut viewport = egui::ViewportBuilder::default()
+        .with_inner_size([520.0, 640.0])
+        .with_resizable(true)
+        .with_taskbar(false);
+    if start_hidden {
+        viewport = viewport.with_position(OFFSCREEN_POS);
+    }
+
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_inner_size([520.0, 640.0])
-            .with_resizable(true)
-            .with_visible(!start_hidden),
+        viewport,
         ..Default::default()
     };
 
     let result = eframe::run_native(
         "Wallpaper Rotator",
         options,
-        Box::new(|_cc| Ok(Box::new(App::new()))),
+        Box::new(move |_cc| Ok(Box::new(App::new(start_hidden)))),
     );
 
     unsafe {
@@ -686,5 +745,16 @@ mod hotkey_ui_tests {
             build_combo_str(true, true, false, false, "KeyN"),
             "control+alt+KeyN"
         );
+    }
+
+    #[test]
+    fn elide_court_inchange() {
+        assert_eq!(super::elide_start("abc", 10), "abc");
+    }
+
+    #[test]
+    fn elide_long_garde_la_fin() {
+        // 10 caracteres max -> ellipse + 9 derniers.
+        assert_eq!(super::elide_start("0123456789ABCDEF", 10), "…789ABCDEF");
     }
 }
