@@ -19,6 +19,13 @@ use std::time::{Duration, Instant};
 use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
 use windows::Win32::UI::Shell::IDesktopWallpaper;
 
+/// Quel lot le panneau de revue affiche.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ReviewKind {
+    Current,
+    Previous,
+}
+
 /// État de l'application maintenu par egui entre les frames.
 struct App {
     config: Config,
@@ -31,6 +38,12 @@ struct App {
     status: String,
     interval_input: String,
     launch_at_startup: bool,
+    /// Lot actuellement affiché (un chemin par moniteur).
+    current_batch: Vec<PathBuf>,
+    /// Lot précédemment affiché.
+    previous_batch: Vec<PathBuf>,
+    /// Lot affiché par le panneau de revue, le cas échéant.
+    review: Option<ReviewKind>,
 }
 
 impl App {
@@ -53,6 +66,9 @@ impl App {
             status: format!("{monitor_count} écran(s) détecté(s)"),
             interval_input,
             launch_at_startup,
+            current_batch: Vec::new(),
+            previous_batch: Vec::new(),
+            review: None,
         }
     }
 
@@ -66,9 +82,14 @@ impl App {
         }
     }
 
-    /// (Re)scanne les dossiers et reconstruit la playlist.
+    /// (Re)scanne les dossiers et reconstruit la playlist, en excluant les
+    /// images bannies.
     fn refresh(&mut self) {
-        let paths = scan_folders(&self.config.folders);
+        let banned = &self.config.banned;
+        let paths: Vec<PathBuf> = scan_folders(&self.config.folders)
+            .into_iter()
+            .filter(|p| !banned.contains(p))
+            .collect();
         let count = paths.len();
         self.playlist = Some(Playlist::new(paths));
         self.status = format!("{count} image(s) trouvée(s)");
@@ -85,13 +106,60 @@ impl App {
             return;
         }
         if let Some(batch) = pl.next_batch(self.monitor_count as usize) {
+            self.previous_batch = std::mem::take(&mut self.current_batch);
             for (i, path) in batch.iter().enumerate() {
                 if let Err(e) = wallpaper::set_wallpaper(&self.dw, i as u32, path) {
                     self.status = format!("Erreur: {e}");
                     return;
                 }
             }
+            self.current_batch = batch;
             self.status = "Fond(s) appliqué(s)".into();
+        }
+    }
+
+    /// Tire une nouvelle image pour l'écran `i` et l'applique immédiatement.
+    fn replace_on_screen(&mut self, i: usize) {
+        if let Some(pl) = self.playlist.as_mut() {
+            if let Some(mut batch) = pl.next_batch(1) {
+                let path = batch.remove(0);
+                if wallpaper::set_wallpaper(&self.dw, i as u32, &path).is_ok()
+                    && i < self.current_batch.len()
+                {
+                    self.current_batch[i] = path;
+                }
+            }
+        }
+    }
+
+    /// Bannit `path` (exclu durablement, fichier intact).
+    fn ban(&mut self, path: PathBuf, screen: usize, kind: ReviewKind) {
+        if !self.config.banned.contains(&path) {
+            self.config.banned.push(path.clone());
+            let _ = self.config.save(&self.config_path);
+        }
+        if let Some(pl) = self.playlist.as_mut() {
+            pl.remove(&path);
+        }
+        if kind == ReviewKind::Current {
+            self.replace_on_screen(screen);
+        }
+        self.status = "Image bannie".into();
+    }
+
+    /// Envoie `path` à la Corbeille et retire l'image de la rotation.
+    fn recycle(&mut self, path: PathBuf, screen: usize, kind: ReviewKind) {
+        match shellops::recycle(&path) {
+            Ok(()) => {
+                if let Some(pl) = self.playlist.as_mut() {
+                    pl.remove(&path);
+                }
+                if kind == ReviewKind::Current {
+                    self.replace_on_screen(screen);
+                }
+                self.status = "Image envoyée à la Corbeille".into();
+            }
+            Err(e) => self.status = format!("Erreur Corbeille: {e}"),
         }
     }
 }
@@ -173,6 +241,52 @@ impl eframe::App for App {
                     self.apply_next();
                     self.next_tick =
                         Instant::now() + Duration::from_secs(self.config.interval_secs);
+                }
+            }
+
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                if ui.button("Revoir en cours").clicked() {
+                    self.review = Some(ReviewKind::Current);
+                }
+                if ui.button("Revoir précédentes").clicked() {
+                    self.review = Some(ReviewKind::Previous);
+                }
+            });
+
+            if let Some(kind) = self.review {
+                let batch = match kind {
+                    ReviewKind::Current => self.current_batch.clone(),
+                    ReviewKind::Previous => self.previous_batch.clone(),
+                };
+                ui.separator();
+                ui.label(match kind {
+                    ReviewKind::Current => "Images en cours :",
+                    ReviewKind::Previous => "Images précédentes :",
+                });
+                for (i, path) in batch.iter().enumerate() {
+                    let dims = wallpaper::monitor_rect(&self.dw, i as u32)
+                        .map(|r| format!("{}x{}", r.right - r.left, r.bottom - r.top))
+                        .unwrap_or_default();
+                    let name = path
+                        .file_name()
+                        .map(|n| n.to_string_lossy().into_owned())
+                        .unwrap_or_default();
+                    ui.horizontal(|ui| {
+                        ui.label(format!("Écran {} ({dims}) — {name}", i + 1));
+                        if ui.small_button("Ouvrir").clicked() {
+                            shellops::open_in_viewer(path);
+                        }
+                        if ui.small_button("Bannir").clicked() {
+                            self.ban(path.clone(), i, kind);
+                        }
+                        if ui.small_button("Corbeille").clicked() {
+                            self.recycle(path.clone(), i, kind);
+                        }
+                    });
+                }
+                if ui.button("Fermer la revue").clicked() {
+                    self.review = None;
                 }
             }
 
