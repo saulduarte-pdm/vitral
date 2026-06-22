@@ -27,6 +27,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: rustsec/audit-check@v2
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install cargo-audit
+        run: cargo install cargo-audit --locked
+      - name: Audit
+        # cargo audit echoue sur une vulnerabilite reelle ; les avis "warning"
+        # (crates non maintenues, transitives de rfd cote Linux) restent visibles
+        # sans bloquer. Aucun appel a l'API Check Runs (pas de droit checks:write
+        # requis sur depot prive).
+        run: cargo audit
