@@ -148,8 +148,15 @@ impl App {
         if let Some(folder) = pick_folder_dialog() {
             if !self.config.folders.contains(&folder) {
                 self.config.folders.push(folder);
-                let _ = self.config.save(&self.config_path);
+                self.persist();
             }
+        }
+    }
+
+    /// Sauvegarde la config et signale tout echec dans la barre de statut.
+    fn persist(&mut self) {
+        if let Err(e) = self.config.save(&self.config_path) {
+            self.status = format!("Erreur sauvegarde config: {e}");
         }
     }
 
@@ -207,7 +214,7 @@ impl App {
     fn ban(&mut self, path: PathBuf, screen: usize, kind: ReviewKind) {
         if !self.config.banned.contains(&path) {
             self.config.banned.push(path.clone());
-            let _ = self.config.save(&self.config_path);
+            self.persist();
         }
         if let Some(pl) = self.playlist.as_mut() {
             pl.remove(&path);
@@ -223,7 +230,7 @@ impl App {
         if let Some(mgr) = self.hotkeys.as_mut() {
             self.hotkey_conflicts = mgr.apply(&self.config.hotkeys);
         }
-        let _ = self.config.save(&self.config_path);
+        self.persist();
     }
 
     /// Traite une action issue d'un raccourci global.
@@ -412,7 +419,7 @@ impl eframe::App for App {
                 });
             if let Some(i) = to_remove {
                 self.config.folders.remove(i);
-                let _ = self.config.save(&self.config_path);
+                self.persist();
             }
 
             ui.separator();
@@ -425,7 +432,7 @@ impl eframe::App for App {
                     }
                     // On resynchronise toujours le champ sur la valeur réelle.
                     self.interval_input = self.config.interval_secs.to_string();
-                    let _ = self.config.save(&self.config_path);
+                    self.persist();
                 }
             });
 
