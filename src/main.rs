@@ -356,11 +356,14 @@ impl eframe::App for App {
             self.next_tick = Instant::now() + Duration::from_secs(self.config.interval_secs);
         }
 
-        // Sommeil réel : egui est event-driven. On ne programme un réveil que
-        // si on tourne. Sans interaction ni tick, aucune frame n'est rendue.
+        // Sommeil réel : egui est event-driven. En rotation, on programme un
+        // unique réveil a l'instant exact du prochain tick (et non un réveil par
+        // seconde) : la boucle dort entièrement entre deux changements de fond.
+        // Les raccourcis et le menu tray réveillent la boucle en cross-thread,
+        // donc la réactivité reste intacte malgré l'absence de réveil périodique.
         if self.running {
             let remaining = self.next_tick.saturating_duration_since(Instant::now());
-            ctx.request_repaint_after(remaining.min(Duration::from_secs(1)));
+            ctx.request_repaint_after(remaining);
         }
 
         egui::CentralPanel::default().show(ctx, |ui| {
@@ -462,11 +465,13 @@ impl eframe::App for App {
                         .map(|n| n.to_string_lossy().into_owned())
                         .unwrap_or_default();
                     ui.horizontal(|ui| {
-                        ui.add(
-                            egui::Label::new(format!("Écran {} ({dims}) — {name}", i + 1))
-                                .truncate(),
-                        )
-                        .on_hover_text(path.display().to_string());
+                        // Troncature manuelle (debut elide), comme la liste des
+                        // dossiers : `Label::truncate()` provoque une boucle de
+                        // repaint permanente (largeur du galley qui oscille -> ~60fps,
+                        // ventilo a fond). Chemin complet au survol.
+                        let line = format!("Écran {} ({dims}) — {name}", i + 1);
+                        ui.label(elide_start(&line, 52))
+                            .on_hover_text(path.display().to_string());
                         if ui.small_button("Ouvrir").clicked() {
                             shellops::open_in_viewer(path);
                         }
