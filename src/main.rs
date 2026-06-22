@@ -8,6 +8,7 @@
 
 mod config;
 mod hotkeys;
+mod instance;
 mod scanner;
 mod shellops;
 mod startup;
