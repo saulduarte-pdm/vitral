@@ -52,9 +52,15 @@ impl Primary {
     /// Lance le thread waker : dort sur l'event, reveille la boucle eframe en
     /// cross-thread quand une seconde instance le signale. Sans effet si l'event
     /// n'a pas pu etre cree.
+    ///
+    /// Note : tant que ce thread n'est pas demarre (entre `acquire()` dans
+    /// `main()` et le premier `update()`), un signal d'une seconde instance est
+    /// consomme par l'event auto-reset sans personne en attente, donc perdu. La
+    /// fenetre temporelle est negligeable (demarrage seul).
     pub fn install_waker(&self, ctx: egui::Context) {
         // HANDLE n'est pas Send : on transporte la valeur brute (isize) et on
-        // reconstruit le handle dans le thread. Il reste valide tout le process.
+        // reconstruit le handle dans le thread. Le thread est detache ; a l'arret
+        // du process, Drop peut fermer l'event pendant qu'il attend (voir SAFETY).
         let Some(event) = self.event else {
             return;
         };
@@ -63,7 +69,9 @@ impl Primary {
         std::thread::spawn(move || {
             let event = HANDLE(event_raw as *mut c_void);
             loop {
-                // SAFETY: `event` reste valide tant que la Primary vit.
+                // SAFETY: WaitForSingleObject valide le handle cote noyau ; l'appel
+                // reste sain meme si Drop a ferme l'event entre-temps (il retourne
+                // alors WAIT_FAILED, et la boucle sort via le `break` ci-dessous).
                 let r = unsafe { WaitForSingleObject(event, INFINITE) };
                 if r != WAIT_OBJECT_0 {
                     break; // event ferme (arret du process) ou erreur.
@@ -102,8 +110,13 @@ impl Drop for Primary {
 /// (affichage de sa fenetre) et renvoie `AlreadyRunning` ; l'appelant doit alors
 /// sortir sans rien initialiser d'autre.
 pub fn acquire() -> InstanceState {
-    // SAFETY: appels Win32 sur des noms valides ; handles geres par Primary/Drop.
-    unsafe {
+    // Bloc unsafe restreint aux seuls appels Win32 ; la construction du Primary
+    // (pur Rust) est faite en dehors.
+    let (mutex, event) = unsafe {
+        // SAFETY: noms d'objets valides ; les handles renvoyes sont confies a
+        // Primary (et fermes par son Drop) ou fermes ici dans les chemins de
+        // sortie anticipee.
+
         // CreateMutexW renvoie un handle meme si le mutex existe deja ; c'est
         // GetLastError qui distingue le cas "deja cree".
         let mutex = match CreateMutexW(None, false, MUTEX_NAME) {
@@ -127,13 +140,14 @@ pub fn acquire() -> InstanceState {
         // initial_state=false). En cas d'echec, on reste l'instance unique mais
         // sans reveil (event = None).
         let event = CreateEventW(None, false, false, EVENT_NAME).ok();
+        (mutex, event)
+    };
 
-        InstanceState::Primary(Primary {
-            mutex,
-            event,
-            shared: Arc::new(Shared {
-                show_requested: Mutex::new(false),
-            }),
-        })
-    }
+    InstanceState::Primary(Primary {
+        mutex,
+        event,
+        shared: Arc::new(Shared {
+            show_requested: Mutex::new(false),
+        }),
+    })
 }
