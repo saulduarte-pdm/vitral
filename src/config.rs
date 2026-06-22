@@ -173,4 +173,16 @@ mod tests {
                 .unwrap_or_else(|e| panic!("combo non parsable '{s}': {e}"));
         }
     }
+
+    #[test]
+    fn save_echoue_sur_chemin_invalide() {
+        // Parent inexistant -> l'ecriture doit echouer (Err remontable a l'UI).
+        let bad = std::env::temp_dir()
+            .join("wr_dossier_inexistant_xyz")
+            .join("sub")
+            .join("config.json");
+        let _ = std::fs::remove_dir_all(bad.parent().unwrap().parent().unwrap());
+        let cfg = Config::default();
+        assert!(cfg.save(&bad).is_err());
+    }
 }
