@@ -72,6 +72,9 @@ struct App {
     hidden: bool,
     /// Derniere position a l'ecran, restauree a l'affichage depuis le tray.
     shown_pos: Option<egui::Pos2>,
+    /// Garde mono-instance : conserve les handles vivants et reveille la fenetre
+    /// quand une seconde instance est lancee.
+    instance: instance::Primary,
 }
 
 /// Position hors ecran (valeur utilisee par Windows pour les fenetres masquees).
@@ -80,7 +83,7 @@ const OFFSCREEN_POS: egui::Pos2 = egui::pos2(-32000.0, -32000.0);
 impl App {
     /// Initialise l'app : instance wallpaper (COM déjà init), config chargée.
     /// `start_hidden` : la fenetre demarre hors ecran (lancement `--tray`).
-    fn new(start_hidden: bool) -> Self {
+    fn new(start_hidden: bool, instance: instance::Primary) -> Self {
         let config_path = config_path();
         let config = Config::load(&config_path);
         let (dw, monitor_count) =
@@ -118,6 +121,7 @@ impl App {
             quitting: false,
             hidden: start_hidden,
             shown_pos: None,
+            instance,
         }
     }
 
@@ -265,6 +269,7 @@ impl eframe::App for App {
             if let Some(t) = self.tray.as_ref() {
                 t.install_handler(ctx.clone());
             }
+            self.instance.install_waker(ctx.clone());
             self.hotkey_handler_set = true;
         }
 
@@ -294,6 +299,11 @@ impl eframe::App for App {
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 }
             }
+        }
+
+        // Reveil demande par une seconde instance : ramener la fenetre.
+        if self.instance.take_show_request() {
+            self.show_from_tray(ctx);
         }
 
         // Memorise la position courante tant que la fenetre est a l'ecran.
@@ -679,6 +689,13 @@ fn build_combo_str(ctrl: bool, alt: bool, shift: bool, win: bool, code: &str) ->
 }
 
 fn main() -> eframe::Result<()> {
+    // Unicite : si une instance tourne deja, on la reveille et on sort sans rien
+    // initialiser (ni COM, ni fenetre, ni tray).
+    let primary = match instance::acquire() {
+        instance::InstanceState::AlreadyRunning => return Ok(()),
+        instance::InstanceState::Primary(p) => p,
+    };
+
     // COM en STA pour IDesktopWallpaper (compatible avec l'init STA de rfd).
     unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
@@ -714,7 +731,7 @@ fn main() -> eframe::Result<()> {
     let result = eframe::run_native(
         "Wallpaper Rotator",
         options,
-        Box::new(move |_cc| Ok(Box::new(App::new(start_hidden)))),
+        Box::new(move |_cc| Ok(Box::new(App::new(start_hidden, primary)))),
     );
 
     unsafe {
