@@ -85,26 +85,31 @@ impl Playlist {
         }
     }
 
-    /// Renvoie les `count` prochaines images (une par écran), remélangeant
-    /// le lot complet quand le curseur atteint la fin.
+    /// Renvoie les prochaines images (une par écran) sans jamais remélanger.
     ///
-    /// Renvoie `None` si la playlist est vide. Si `count` dépasse le nombre
-    /// d'images, certaines images peuvent apparaître plusieurs fois dans le
-    /// même batch (cas d'un seul fichier pour plusieurs écrans).
+    /// Avance le curseur d'au plus `count` éléments. Renvoie un lot partiel
+    /// (de 1 à `count` éléments) quand il reste moins d'images que d'écrans,
+    /// puis `None` une fois la liste épuisée. À l'épuisement, la rotation
+    /// s'arrête : aucune image n'est reproposée tant qu'un nouveau cycle n'est
+    /// pas relancé (réinitialisation manuelle ou nouvelles images).
     pub fn next_batch(&mut self, count: usize) -> Option<Vec<PathBuf>> {
-        if self.order.is_empty() {
+        if self.cursor >= self.order.len() {
             return None;
         }
         let mut batch = Vec::with_capacity(count);
-        for _ in 0..count {
-            if self.cursor >= self.order.len() {
-                self.order.shuffle(&mut rand::thread_rng());
-                self.cursor = 0;
-            }
+        while batch.len() < count && self.cursor < self.order.len() {
             batch.push(self.order[self.cursor].clone());
             self.cursor += 1;
         }
         Some(batch)
+    }
+
+    /// Indique si toutes les images de la playlist ont été tirées (curseur en
+    /// bout de liste). Une playlist vide est considérée épuisée.
+    // Utilisee par l'App au lot suivant ; pour l'instant exercee par les tests.
+    #[allow(dead_code)]
+    pub fn is_exhausted(&self) -> bool {
+        self.cursor >= self.order.len()
     }
 }
 
@@ -128,7 +133,7 @@ mod tests {
 
     #[test]
     fn remove_elimine_toutes_les_occurrences_durablement() {
-        // Entrée avec doublons : toutes les occurrences doivent disparaître.
+        // Entree avec doublons : toutes les occurrences doivent disparaitre.
         let mut pl = Playlist::new(vec![
             PathBuf::from("a"),
             PathBuf::from("b"),
@@ -137,9 +142,9 @@ mod tests {
         ]);
         pl.remove(Path::new("a"));
         assert_eq!(pl.len(), 2);
-        // "a" ne réapparaît jamais, même après remélanges.
-        for _ in 0..20 {
-            assert_ne!(pl.next_batch(1).unwrap().remove(0), PathBuf::from("a"));
+        // Aucun tirage restant n'est "a" (on ne depasse pas la longueur).
+        while let Some(batch) = pl.next_batch(1) {
+            assert_ne!(batch[0], PathBuf::from("a"));
         }
     }
 
@@ -207,11 +212,14 @@ mod tests {
     }
 
     #[test]
-    fn batch_a_la_taille_du_nombre_d_ecrans() {
+    fn batch_a_la_taille_du_nombre_d_ecrans_puis_partiel_puis_none() {
         let paths = vec![PathBuf::from("a"), PathBuf::from("b"), PathBuf::from("c")];
         let mut pl = Playlist::new(paths);
+        // Premier lot plein.
         assert_eq!(pl.next_batch(3).unwrap().len(), 3);
-        assert_eq!(pl.next_batch(1).unwrap().len(), 1);
+        // Plus rien : epuise, on renvoie None (pas de remelange).
+        assert!(pl.is_exhausted());
+        assert_eq!(pl.next_batch(1), None);
     }
 
     #[test]
@@ -230,16 +238,15 @@ mod tests {
     }
 
     #[test]
-    fn remelange_en_bout_de_liste() {
-        let paths: Vec<PathBuf> = (0..4).map(|i| PathBuf::from(i.to_string())).collect();
-        let valid: HashSet<_> = paths.iter().cloned().collect();
+    fn lot_partiel_quand_count_depasse_le_restant() {
+        let paths = vec![PathBuf::from("a"), PathBuf::from("b"), PathBuf::from("c")];
         let mut pl = Playlist::new(paths);
-        // Premier cycle complet, puis on franchit la limite : remélange.
-        let _ = pl.next_batch(4).unwrap();
-        let second = pl.next_batch(4).unwrap();
-        assert_eq!(second.len(), 4);
-        for p in &second {
-            assert!(valid.contains(p));
-        }
+        // 2 deja tires, il reste 1 image.
+        let _ = pl.next_batch(2).unwrap();
+        // Demande de 3, mais une seule reste : lot partiel de taille 1.
+        let last = pl.next_batch(3).unwrap();
+        assert_eq!(last.len(), 1);
+        // Ensuite epuise.
+        assert_eq!(pl.next_batch(1), None);
     }
 }
