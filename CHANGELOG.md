@@ -7,6 +7,8 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [0.2.0] - 2026-06-24
+
 ### Ajouté
 
 - Option « Lancer au démarrage de Windows » (case à cocher), gérée via la clé de
@@ -43,18 +45,21 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
   « Quitter » (seule option qui termine réellement l'application). Argument
   `--tray` : démarre l'application directement masquée, présente uniquement dans
   la zone de notification.
+- Arrêt à l'épuisement : la rotation s'arrête une fois toutes les images d'un
+  dossier affichées, au lieu de remélanger en boucle. L'historique des images
+  vues est persisté dans `state.json` (fichier séparé de `config.json`, écrit à
+  chaque fond appliqué). Une image neuve déposée dans un dossier réactive
+  automatiquement ce dossier au Rafraîchir ou au redémarrage.
+- Compteur « vues / total » par dossier dans la fenêtre, avec la mention
+  « épuisé » en ambre lorsque toutes les images d'un dossier ont été vues. Bouton
+  « Recommencer » par dossier (efface les vues de ce dossier) et bouton global
+  « Tout réinitialiser le cycle ».
 
 ### Modifié
 
 - Mode d'affichage des fonds passé de `DWPOS_FILL` (remplissage avec recadrage) à
   `DWPOS_FIT` (image entière mise à l'échelle de l'écran, centrée, ratio
   préservé).
-
-### À venir (idées)
-
-- Workflow de release GitHub Actions (`.github/workflows/release.yml`) publiant
-  le binaire Windows sur un tag `v*`. Présent dans le dépôt, à activer/ajuster
-  selon le dépôt cible.
 
 ## [0.1.0] - 2026-06-21
 
@@ -80,5 +85,6 @@ Première version.
 - Tests unitaires : playlist, scan/filtre d'extensions, round-trip et clamp de
   la configuration.
 
-[Non publié]: https://github.com/Sauldu/iwallpaper/compare/v0.1.0...HEAD
+[Non publié]: https://github.com/Sauldu/iwallpaper/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Sauldu/iwallpaper/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Sauldu/iwallpaper/releases/tag/v0.1.0
