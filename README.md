@@ -11,12 +11,15 @@ silencieux entre deux changements, aucune image chargée en RAM.
 
 - Une image différente par moniteur (1, 2 ou 3+ écrans).
 - Sélection de plusieurs dossiers sources (dialogue natif Windows).
-- Ordre aléatoire sans répétition avant épuisement de la liste.
+- Ordre aléatoire sans répétition ; la rotation s'arrête une fois toutes les images vues (historique des vues persistant).
 - Intervalle de rotation configurable (minimum 5 s).
 - Démarrage/arrêt et rafraîchissement manuel des dossiers.
 - Lancement optionnel au démarrage de Windows (activable/désactivable).
 - Image mise à l'échelle de l'écran en conservant le ratio (mode FIT, centré).
 - Configuration persistée en JSON, écrite uniquement sur action utilisateur.
+- Compteur « vues / total » par dossier, avec « Recommencer » par dossier et
+  « Tout réinitialiser le cycle » (réinitialisation manuelle des vues).
+- Scan des sous-dossiers optionnel (case « Inclure les sous-dossiers »).
 - Revue et nettoyage des fonds par écran : Ouvrir dans la visionneuse Windows,
   Bannir durablement de la rotation (fichier intact) ou envoyer à la Corbeille
   (opération réversible) ; remplacement automatique par écran après bannissement
@@ -76,10 +79,11 @@ Structure :
 
 | Champ           | Type              | Description                                                                                            |
 | --------------- | ----------------- | ------------------------------------------------------------------------------------------------------ |
-| `folders`       | liste de chemins  | Dossiers sources scannés (non récursif).                                                               |
+| `folders`       | liste de chemins  | Dossiers sources scannés (sous-dossiers inclus si `recursive` est vrai).                                |
 | `interval_secs` | entier (secondes) | Intervalle de rotation. Minimum 5 s (clampé).                                                         |
 | `banned`        | liste de chemins  | Images exclues durablement de la rotation (fichiers non supprimés). Absent => liste vide.             |
 | `hotkeys`       | objet (4 champs)  | Combinaisons de touches des quatre actions (`review_current`, `review_previous`, `next`, `pause`). Absent => valeurs par défaut. |
+| `recursive`     | booléen           | Inclure les sous-dossiers lors du scan. Absent => vrai (récursif).                                      |
 
 Exemple (voir aussi `config.example.json`) :
 
@@ -134,6 +138,13 @@ Lancer `wallpaper-rotator.exe`. La fenêtre expose :
   (les doublons sont ignorés). Sauvegarde immédiate de `config.json`.
 - **Rafraîchir les dossiers** : rescanne tous les dossiers et reconstruit la
   liste de lecture mélangée.
+- **Inclure les sous-dossiers** : case à cocher (activée par défaut) ; activée,
+  le scan descend aussi dans les sous-dossiers des dossiers listés. Tout
+  changement relance un scan.
+- **Compteur par dossier** : chaque dossier affiche « vues / total » (mention
+  « épuisé » quand tout est vu), un bouton **Recommencer** (efface les vues de
+  ce dossier, inactif si aucune vue) et, plus bas, **Tout réinitialiser le
+  cycle** pour remettre tous les dossiers à zéro vue.
 - **Liste des dossiers** : chaque entrée a un bouton de suppression. La
   suppression sauvegarde `config.json`.
 - **Intervalle (s)** : champ texte ; la valeur est appliquée à la perte de
@@ -235,6 +246,11 @@ Ces points ne sont pas couverts par les tests automatiques (COM / GUI / multi-
 - [ ] Suppression d'un dossier de la liste.
 - [ ] Démarrer puis Arrêter la rotation.
 - [ ] Rafraîchir après ajout/retrait de fichiers dans un dossier.
+- [ ] **Inclure les sous-dossiers** : cocher/décocher la case, vérifier que le
+      total d'un dossier contenant des sous-dossiers d'images change en
+      conséquence.
+- [ ] **Recommencer grisé** : un dossier à 0 vue affiche le bouton
+      « Recommencer » inactif (grisé) ; un dossier avec des vues l'affiche actif.
 - [ ] Changement d'intervalle (y compris valeur < 5 s, qui doit être clampée).
 - [ ] Comportement réel sur 1, 2 et 3 écrans (une image distincte par écran).
 - [ ] Affichage FIT : image entière visible, centrée, mise à l'échelle.
@@ -305,15 +321,16 @@ Ces points ne sont pas couverts par les tests automatiques (COM / GUI / multi-
 
 ## Limites connues
 
-- Scan **non récursif** : seules les images directement contenues dans les
-  dossiers listés sont prises en compte (pas les sous-dossiers).
+- Scan récursif **optionnel** : par défaut les sous-dossiers sont inclus ;
+  décocher « Inclure les sous-dossiers » limite le scan aux images directement
+  contenues dans les dossiers listés.
 - Le scan est ponctuel : les fichiers ajoutés/supprimés après le dernier scan ne
   sont pris en compte qu'au prochain **Rafraîchir** (ou redémarrage).
 - S'il y a **plus d'écrans que d'images**, une même image peut apparaître sur
   plusieurs écrans dans un même lot.
-- Le mélange étant aléatoire, deux lots consécutifs peuvent réutiliser une image
-  juste après un remélange de fin de liste, mais jamais avant épuisement complet
-  du cycle en cours.
+- La rotation s'arrête une fois toutes les images vues : aucune image n'est
+  reproposée tant que le cycle n'est pas réinitialisé (« Recommencer » ou « Tout
+  réinitialiser le cycle ») ou qu'une nouvelle image n'apparaît dans un dossier.
 
 ## Licence
 
