@@ -7,6 +7,16 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+
+- Scan des sous-dossiers optionnel (case « Inclure les sous-dossiers », champ
+  `recursive` dans `config.json`, activé par défaut).
+
+### Modifié
+
+- Le bouton « Recommencer » d'un dossier est désormais toujours visible, grisé
+  tant qu'aucune image de ce dossier n'a été vue.
+
 ## [0.2.0] - 2026-06-24
 
 ### Ajouté
