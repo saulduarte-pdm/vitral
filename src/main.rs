@@ -225,7 +225,7 @@ impl App {
             .folders
             .iter()
             .map(|folder| {
-                let imgs: Vec<PathBuf> = scan_folders(std::slice::from_ref(folder))
+                let imgs: Vec<PathBuf> = scan_folders(std::slice::from_ref(folder), false)
                     .into_iter()
                     .filter(|p| !banned.contains(p))
                     .collect();

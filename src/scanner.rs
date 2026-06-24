@@ -1,6 +1,6 @@
 //! Scan des dossiers et gestion de l'ordre aléatoire sans répétition.
 //!
-//! Le scan est non récursif et ponctuel (démarrage / Rafraîchir uniquement).
+//! Le scan est ponctuel (démarrage / Rafraîchir) et recursif sur option.
 //! Seules les entrées de répertoire sont lues ; aucune image n'est ouverte.
 
 use rand::seq::SliceRandom;
@@ -9,20 +9,32 @@ use std::path::{Path, PathBuf};
 /// Extensions d'images reconnues (comparaison insensible à la casse).
 const EXTENSIONS: &[&str] = &["jpg", "jpeg", "png", "bmp", "gif", "tiff", "webp"];
 
-/// Scanne les dossiers fournis (non récursif) et renvoie la liste des
-/// chemins d'images valides.
+/// Scanne les dossiers fournis et renvoie la liste des chemins d'images valides.
 ///
-/// Ne lit que les métadonnées d'entrée de répertoire ; n'ouvre jamais
-/// les fichiers image. Les dossiers illisibles sont ignorés silencieusement.
-pub fn scan_folders(folders: &[PathBuf]) -> Vec<PathBuf> {
+/// Si `recursive` est vrai, le parcours descend dans les sous-dossiers via une
+/// pile iterative. Les liens symboliques de repertoire ne sont pas suivis :
+/// `DirEntry::file_type` ne traverse pas les liens, donc un repertoire lie a son
+/// `is_dir()` faux et n'est jamais empile (pas de boucle ni de reparse point).
+///
+/// Ne lit que les metadonnees d'entree de repertoire ; n'ouvre jamais les
+/// fichiers image. Les dossiers illisibles sont ignores silencieusement.
+pub fn scan_folders(folders: &[PathBuf], recursive: bool) -> Vec<PathBuf> {
     let mut paths = Vec::new();
-    for folder in folders {
-        let Ok(entries) = std::fs::read_dir(folder) else {
+    let mut stack: Vec<PathBuf> = folders.to_vec();
+    while let Some(dir) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&dir) else {
             continue;
         };
         for entry in entries.flatten() {
+            let Ok(file_type) = entry.file_type() else {
+                continue;
+            };
             let path = entry.path();
-            if is_image(&path) {
+            if file_type.is_dir() {
+                if recursive {
+                    stack.push(path);
+                }
+            } else if is_image(&path) {
                 paths.push(path);
             }
         }
@@ -189,7 +201,7 @@ mod tests {
     #[test]
     fn scan_filtre_les_images_et_ignore_le_reste() {
         let dir = make_dir(&["a.jpg", "b.PNG", "notes.txt", "archive.zip"]);
-        let found = scan_folders(std::slice::from_ref(&dir));
+        let found = scan_folders(std::slice::from_ref(&dir), false);
         assert_eq!(found.len(), 2);
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -200,8 +212,30 @@ mod tests {
         let missing = std::env::temp_dir().join("wr_scan_inexistant_xyz_123");
         let _ = std::fs::remove_dir_all(&missing);
         // Un dossier illisible/inexistant est ignoré, les autres sont scannés.
-        let found = scan_folders(&[missing, dir.clone()]);
+        let found = scan_folders(&[missing, dir.clone()], false);
         assert_eq!(found.len(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn scan_recursif_inclut_les_sous_dossiers() {
+        let dir = make_dir(&["top.jpg", "notes.txt"]);
+        let sub = dir.join("sub");
+        std::fs::create_dir_all(&sub).unwrap();
+        std::fs::write(sub.join("deep.png"), b"x").unwrap();
+        let found = scan_folders(std::slice::from_ref(&dir), true);
+        assert_eq!(found.len(), 2); // top.jpg + sub/deep.png
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn scan_non_recursif_ignore_les_sous_dossiers() {
+        let dir = make_dir(&["top.jpg"]);
+        let sub = dir.join("sub");
+        std::fs::create_dir_all(&sub).unwrap();
+        std::fs::write(sub.join("deep.png"), b"x").unwrap();
+        let found = scan_folders(std::slice::from_ref(&dir), false);
+        assert_eq!(found.len(), 1); // seulement top.jpg
         let _ = std::fs::remove_dir_all(&dir);
     }
 
