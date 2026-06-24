@@ -13,7 +13,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Installer la toolchain Rust (MSVC)
         run: rustup update stable --no-self-update && rustup default stable
@@ -22,7 +22,7 @@ jobs:
         run: cargo build --release
 
       - name: Publier le binaire sur la release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: target/release/wallpaper-rotator.exe
           generate_release_notes: true
