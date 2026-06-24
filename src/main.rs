@@ -540,9 +540,12 @@ impl eframe::App for App {
                             } else {
                                 ui.label(format!("{seen}/{total}"));
                             }
-                            // Recommencer ce dossier : actif seulement si des
-                            // images de ce dossier sont vues.
-                            if seen > 0 && ui.small_button("Recommencer").clicked() {
+                            // Recommencer ce dossier : toujours visible, inactif
+                            // tant qu'aucune image de ce dossier n'est vue.
+                            if ui
+                                .add_enabled(seen > 0, egui::Button::new("Recommencer").small())
+                                .clicked()
+                            {
                                 reset_folder = Some(i);
                             }
                         });
