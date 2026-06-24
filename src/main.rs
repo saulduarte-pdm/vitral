@@ -12,6 +12,7 @@ mod instance;
 mod scanner;
 mod shellops;
 mod startup;
+mod state;
 mod tray;
 mod wallpaper;
 
