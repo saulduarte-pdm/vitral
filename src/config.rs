@@ -38,6 +38,18 @@ impl Default for Hotkeys {
     }
 }
 
+/// Préférence de thème de l'interface.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum ThemeMode {
+    /// Thème clair forcé.
+    Light,
+    /// Thème sombre forcé.
+    Dark,
+    /// Suivi du thème système (Windows clair / sombre).
+    #[default]
+    Auto,
+}
+
 /// Configuration persistée sur disque.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Config {
@@ -54,6 +66,9 @@ pub struct Config {
     /// Inclure les sous-dossiers lors du scan (scan recursif).
     #[serde(default = "default_recursive")]
     pub recursive: bool,
+    /// Préférence de thème : clair, sombre ou auto (suivi système).
+    #[serde(default)]
+    pub theme: ThemeMode,
 }
 
 /// Valeur par defaut du champ `recursive` (vrai) pour les configs anciennes
@@ -70,6 +85,7 @@ impl Default for Config {
             banned: Vec::new(),
             hotkeys: Hotkeys::default(),
             recursive: true,
+            theme: ThemeMode::Auto,
         }
     }
 }
@@ -115,6 +131,7 @@ mod tests {
             banned: vec![PathBuf::from("C:/a/bad.jpg")],
             hotkeys: Hotkeys::default(),
             recursive: false,
+            theme: ThemeMode::Light,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -128,6 +145,15 @@ mod tests {
         std::fs::write(&path, r#"{"folders":[],"interval_secs":300}"#).unwrap();
         let loaded = Config::load(&path);
         assert!(loaded.recursive);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn config_sans_theme_migre_vers_auto() {
+        let path = temp_path("theme_migr");
+        std::fs::write(&path, r#"{"folders":[],"interval_secs":300}"#).unwrap();
+        let loaded = Config::load(&path);
+        assert_eq!(loaded.theme, ThemeMode::Auto);
         let _ = std::fs::remove_file(&path);
     }
 

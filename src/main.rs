@@ -16,7 +16,7 @@ mod state;
 mod tray;
 mod wallpaper;
 
-use config::{Config, Hotkeys, MIN_INTERVAL_SECS};
+use config::{Config, Hotkeys, ThemeMode, MIN_INTERVAL_SECS};
 use scanner::{scan_folders, Playlist};
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -376,8 +376,20 @@ impl App {
     }
 }
 
+/// Convertit la préférence de thème persistée en préférence egui.
+fn theme_preference(mode: ThemeMode) -> egui::ThemePreference {
+    match mode {
+        ThemeMode::Light => egui::ThemePreference::Light,
+        ThemeMode::Dark => egui::ThemePreference::Dark,
+        ThemeMode::Auto => egui::ThemePreference::System,
+    }
+}
+
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // Applique la préférence de thème (clair / sombre / suivi système).
+        ctx.set_theme(theme_preference(self.config.theme));
+
         // Installe les handlers une seule fois (OnceCell interne).
         if !self.hotkey_handler_set {
             if let Some(mgr) = self.hotkeys.as_ref() {
@@ -753,6 +765,23 @@ impl eframe::App for App {
                     }
                 }
             }
+
+            ui.horizontal(|ui| {
+                ui.label("Thème :");
+                let mut changed = false;
+                changed |= ui
+                    .selectable_value(&mut self.config.theme, ThemeMode::Light, "Clair")
+                    .clicked();
+                changed |= ui
+                    .selectable_value(&mut self.config.theme, ThemeMode::Dark, "Sombre")
+                    .clicked();
+                changed |= ui
+                    .selectable_value(&mut self.config.theme, ThemeMode::Auto, "Auto")
+                    .clicked();
+                if changed {
+                    self.persist();
+                }
+            });
 
             ui.separator();
             ui.label(&self.status);
