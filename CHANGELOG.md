@@ -7,6 +7,12 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+
+- Réglage de thème de l'interface : « Clair », « Sombre » ou « Auto » (suivi du
+  thème clair/sombre de Windows). Sélecteur dans la fenêtre, choix persisté dans
+  `config.json` (champ `theme`, défaut « Auto »).
+
 ## [0.3.0] - 2026-06-24
 
 ### Ajouté
