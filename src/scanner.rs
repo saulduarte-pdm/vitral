@@ -39,7 +39,7 @@ fn is_image(path: &Path) -> bool {
 }
 
 /// File d'attente garantissant qu'aucune image ne repasse avant que toutes
-/// aient été affichées (shuffle initial + curseur, remélange à l'épuisement).
+/// aient été affichées (shuffle initial + curseur, arrêt à l'épuisement).
 pub struct Playlist {
     order: Vec<PathBuf>,
     cursor: usize,
