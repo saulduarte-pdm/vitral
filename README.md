@@ -7,6 +7,8 @@ silencieux entre deux changements, aucune image chargée en RAM.
 ![Plateforme](https://img.shields.io/badge/plateforme-Windows%2011-blue)
 ![Licence](https://img.shields.io/badge/licence-MIT-blue)
 
+![Aperçu de l'interface](assets/screenshot.png)
+
 ## Fonctionnalités
 
 - Une image différente par moniteur (1, 2 ou 3+ écrans).
@@ -40,6 +42,18 @@ L'application est pensée pour ne jamais perturber un traitement audio temps ré
 - attente dormante via le timer d'egui (`request_repaint_after`), pas de thread
   de polling ;
 - pas de log permanent, pas de cache, pas de miniatures, pas de base de données.
+
+## Téléchargement
+
+Un binaire Windows précompilé est attaché à chaque version sur la page
+[Releases](https://github.com/Sauldu/iwallpaper/releases) (fichier
+`wallpaper-rotator.exe`). Aucune installation : l'exécutable est autonome.
+
+> Note : l'exécutable n'est pas signé numériquement. Au premier lancement,
+> Windows SmartScreen peut afficher un avertissement « Windows a protégé votre
+> ordinateur ». Cliquer sur « Informations complémentaires » puis « Exécuter
+> quand même ». C'est le comportement normal pour un binaire open source non
+> signé ; pour éviter tout doute, compiler depuis les sources (voir ci-dessous).
 
 ## Prérequis
 
