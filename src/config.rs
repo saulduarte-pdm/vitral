@@ -51,6 +51,15 @@ pub struct Config {
     /// Raccourcis clavier globaux personnalisés.
     #[serde(default)]
     pub hotkeys: Hotkeys,
+    /// Inclure les sous-dossiers lors du scan (scan recursif).
+    #[serde(default = "default_recursive")]
+    pub recursive: bool,
+}
+
+/// Valeur par defaut du champ `recursive` (vrai) pour les configs anciennes
+/// qui ne contiennent pas encore le champ.
+fn default_recursive() -> bool {
+    true
 }
 
 impl Default for Config {
@@ -60,6 +69,7 @@ impl Default for Config {
             interval_secs: 300,
             banned: Vec::new(),
             hotkeys: Hotkeys::default(),
+            recursive: true,
         }
     }
 }
@@ -104,10 +114,20 @@ mod tests {
             interval_secs: 600,
             banned: vec![PathBuf::from("C:/a/bad.jpg")],
             hotkeys: Hotkeys::default(),
+            recursive: false,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
         assert_eq!(config, loaded);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn config_sans_recursive_migre_vers_true() {
+        let path = temp_path("recursive_migr");
+        std::fs::write(&path, r#"{"folders":[],"interval_secs":300}"#).unwrap();
+        let loaded = Config::load(&path);
+        assert!(loaded.recursive);
         let _ = std::fs::remove_file(&path);
     }
 
