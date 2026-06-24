@@ -65,6 +65,10 @@ impl Playlist {
     }
 
     /// Indique si la playlist est vide.
+    ///
+    /// Conservee pour la coherence de l'API (paire avec `len`) ; appelee
+    /// dans les tests et l'UI future.
+    #[allow(dead_code)]
     pub fn is_empty(&self) -> bool {
         self.order.is_empty()
     }
@@ -106,8 +110,6 @@ impl Playlist {
 
     /// Indique si toutes les images de la playlist ont été tirées (curseur en
     /// bout de liste). Une playlist vide est considérée épuisée.
-    // Utilisee par l'App au lot suivant ; pour l'instant exercee par les tests.
-    #[allow(dead_code)]
     pub fn is_exhausted(&self) -> bool {
         self.cursor >= self.order.len()
     }

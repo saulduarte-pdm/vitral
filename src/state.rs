@@ -8,8 +8,6 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 /// Etat persiste : ensemble des images deja affichees au moins une fois.
-// Pas encore cable a l'App ; le cablage est prevu dans la tache suivante.
-#[allow(dead_code)]
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct State {
     /// Chemins des images deja affichees (vues), serialises en liste.
@@ -17,7 +15,6 @@ pub struct State {
     pub seen: Vec<PathBuf>,
 }
 
-#[allow(dead_code)]
 impl State {
     /// Charge l'etat depuis `path`, ou renvoie un etat vide si le fichier est
     /// absent ou invalide.

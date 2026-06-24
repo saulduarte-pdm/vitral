@@ -18,6 +18,7 @@ mod wallpaper;
 
 use config::{Config, Hotkeys, MIN_INTERVAL_SECS};
 use scanner::{scan_folders, Playlist};
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
@@ -30,6 +31,29 @@ enum ReviewKind {
     Previous,
 }
 
+/// Resultat de l'evaluation de l'etat de rotation, pour le libelle de statut.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum RotationStatus {
+    /// Aucune image scannee (dossiers vides ou non rafraichis).
+    NoImages,
+    /// Des images existent mais toutes ont deja ete vues.
+    AllSeen,
+    /// Nombre d'images encore non vues a proposer.
+    Remaining(usize),
+}
+
+/// Determine l'etat de rotation a partir du total d'images scannees (hors
+/// bannies) et du nombre d'images non encore vues. Fonction pure (testable).
+fn rotation_status(total: usize, unseen: usize) -> RotationStatus {
+    if total == 0 {
+        RotationStatus::NoImages
+    } else if unseen == 0 {
+        RotationStatus::AllSeen
+    } else {
+        RotationStatus::Remaining(unseen)
+    }
+}
+
 /// État de l'application maintenu par egui entre les frames.
 struct App {
     config: Config,
@@ -37,6 +61,15 @@ struct App {
     dw: IDesktopWallpaper,
     monitor_count: u32,
     playlist: Option<Playlist>,
+    /// Historique persiste des images deja affichees.
+    state: state::State,
+    /// Chemin du fichier d'etat (a cote de l'executable).
+    state_path: PathBuf,
+    /// Ensemble en memoire des images vues, pour des tests d'appartenance O(1).
+    seen: HashSet<PathBuf>,
+    /// Images non bannies scannees par dossier (parallele a config.folders),
+    /// rempli au refresh ; sert au compteur vues/total sans relecture disque.
+    folder_images: Vec<Vec<PathBuf>>,
     running: bool,
     next_tick: Instant,
     status: String,
@@ -87,6 +120,9 @@ impl App {
     fn new(start_hidden: bool, instance: instance::Primary) -> Self {
         let config_path = config_path();
         let config = Config::load(&config_path);
+        let state_path = state_path();
+        let state = state::State::load(&state_path);
+        let seen: HashSet<PathBuf> = state.seen.iter().cloned().collect();
         let (dw, monitor_count) =
             wallpaper::create_desktop_wallpaper().expect("Échec init IDesktopWallpaper");
         let interval_input = config.interval_secs.to_string();
@@ -102,6 +138,10 @@ impl App {
             dw,
             monitor_count,
             playlist: None,
+            state,
+            state_path,
+            seen,
+            folder_images: Vec::new(),
             running: false,
             next_tick: Instant::now(),
             status: format!("{monitor_count} écran(s) détecté(s)"),
@@ -154,6 +194,17 @@ impl App {
         }
     }
 
+    /// Synchronise `state.seen` depuis l'ensemble en memoire et sauvegarde
+    /// l'etat. Tout echec d'ecriture est signale dans la barre de statut.
+    fn persist_state(&mut self) {
+        let mut seen: Vec<PathBuf> = self.seen.iter().cloned().collect();
+        seen.sort();
+        self.state.seen = seen;
+        if let Err(e) = self.state.save(&self.state_path) {
+            self.status = format!("Erreur sauvegarde etat: {e}");
+        }
+    }
+
     /// Sauvegarde la config et signale tout echec dans la barre de statut.
     fn persist(&mut self) {
         if let Err(e) = self.config.save(&self.config_path) {
@@ -161,54 +212,111 @@ impl App {
         }
     }
 
-    /// (Re)scanne les dossiers et reconstruit la playlist, en excluant les
-    /// images bannies.
+    /// (Re)scanne les dossiers et reconstruit la playlist avec les seules images
+    /// non bannies et non vues. Met a jour le cache par dossier, purge de
+    /// l'historique les images qui ont disparu, puis fixe le statut.
     fn refresh(&mut self) {
         let banned = &self.config.banned;
-        let paths: Vec<PathBuf> = scan_folders(&self.config.folders)
-            .into_iter()
-            .filter(|p| !banned.contains(p))
+
+        // Scan par dossier : conserve la correspondance pour le compteur UI.
+        let mut all: Vec<PathBuf> = Vec::new();
+        self.folder_images = self
+            .config
+            .folders
+            .iter()
+            .map(|folder| {
+                let imgs: Vec<PathBuf> = scan_folders(std::slice::from_ref(folder))
+                    .into_iter()
+                    .filter(|p| !banned.contains(p))
+                    .collect();
+                all.extend(imgs.iter().cloned());
+                imgs
+            })
             .collect();
-        let count = paths.len();
-        self.playlist = Some(Playlist::new(paths));
-        self.status = format!("{count} image(s) trouvée(s)");
+
+        // Purge des orphelins : ne garder dans `seen` que des images encore
+        // presentes au scan (fichier supprime ou dossier retire de la config).
+        let present: HashSet<&PathBuf> = all.iter().collect();
+        let before = self.seen.len();
+        self.seen.retain(|p| present.contains(p));
+        if self.seen.len() != before {
+            self.persist_state();
+        }
+
+        // Images encore a voir = scannees, non vues.
+        let unseen: Vec<PathBuf> = all
+            .iter()
+            .filter(|p| !self.seen.contains(*p))
+            .cloned()
+            .collect();
+        let total = all.len();
+        let remaining = unseen.len();
+        self.playlist = Some(Playlist::new(unseen));
+
+        self.status = match rotation_status(total, remaining) {
+            RotationStatus::NoImages => "Aucune image. Clique sur Rafraîchir.".into(),
+            RotationStatus::AllSeen => "Toutes les images ont été vues. Recommencer ?".into(),
+            RotationStatus::Remaining(n) => format!("{n} image(s) à voir"),
+        };
     }
 
-    /// Applique un batch d'images (une par moniteur) immédiatement.
+    /// Applique un batch d'images (une par moniteur) immédiatement, marque les
+    /// images affichées comme vues et persiste l'historique. À l'épuisement,
+    /// arrête la rotation et l'indique.
     fn apply_next(&mut self) {
         let Some(pl) = self.playlist.as_mut() else {
             return;
         };
-        if pl.is_empty() {
-            self.status = "Aucune image. Clique sur Rafraîchir.".into();
+        let Some(batch) = pl.next_batch(self.monitor_count as usize) else {
+            // Plus aucune image non vue : arrêt complet.
             self.running = false;
+            self.status = "Toutes les images ont été vues. Recommencer ?".into();
             return;
-        }
-        if let Some(batch) = pl.next_batch(self.monitor_count as usize) {
-            self.previous_batch = std::mem::take(&mut self.current_batch);
-            for (i, path) in batch.iter().enumerate() {
-                if let Err(e) = wallpaper::set_wallpaper(&self.dw, i as u32, path) {
-                    self.status = format!("Erreur: {e}");
-                    return;
-                }
+        };
+        self.previous_batch = std::mem::take(&mut self.current_batch);
+        for (i, path) in batch.iter().enumerate() {
+            if let Err(e) = wallpaper::set_wallpaper(&self.dw, i as u32, path) {
+                self.status = format!("Erreur: {e}");
+                return;
             }
-            self.current_batch = batch;
+        }
+        for path in &batch {
+            self.seen.insert(path.clone());
+        }
+        self.persist_state();
+        self.current_batch = batch;
+        // Si la playlist est maintenant épuisée (dernier lot, éventuellement
+        // partiel), on le signale et on arrête la rotation.
+        if self
+            .playlist
+            .as_ref()
+            .map(|p| p.is_exhausted())
+            .unwrap_or(true)
+        {
+            self.running = false;
+            self.status = "Dernières images. Toutes les images ont été vues.".into();
+        } else {
             self.status = "Fond(s) appliqué(s)".into();
         }
     }
 
-    /// Tire une nouvelle image pour l'écran `i` et l'applique immédiatement.
+    /// Tire une nouvelle image non vue pour l'écran `i` et l'applique. Marque
+    /// l'image vue et persiste l'historique. Sans image disponible, ne fait rien.
     fn replace_on_screen(&mut self, i: usize) {
-        if let Some(pl) = self.playlist.as_mut() {
-            if let Some(mut batch) = pl.next_batch(1) {
-                let path = batch.remove(0);
-                if wallpaper::set_wallpaper(&self.dw, i as u32, &path).is_ok()
-                    && i < self.current_batch.len()
-                {
-                    self.current_batch[i] = path;
-                }
-            }
+        let Some(pl) = self.playlist.as_mut() else {
+            return;
+        };
+        let Some(mut batch) = pl.next_batch(1) else {
+            return;
+        };
+        let path = batch.remove(0);
+        if wallpaper::set_wallpaper(&self.dw, i as u32, &path).is_ok()
+            && i < self.current_batch.len()
+        {
+            self.current_batch[i] = path.clone();
         }
+        self.seen.insert(path);
+        self.persist_state();
     }
 
     /// Bannit `path` (exclu durablement, fichier intact).
@@ -605,6 +713,14 @@ fn config_path() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("config.json"))
 }
 
+/// Chemin du fichier d'etat (a cote de l'executable).
+fn state_path() -> PathBuf {
+    std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|d| d.join("state.json")))
+        .unwrap_or_else(|| PathBuf::from("state.json"))
+}
+
 /// Dialogue natif Windows de sélection de dossier (rfd, backend Win32).
 fn pick_folder_dialog() -> Option<PathBuf> {
     rfd::FileDialog::new().pick_folder()
@@ -750,7 +866,7 @@ fn main() -> eframe::Result<()> {
 
 #[cfg(test)]
 mod hotkey_ui_tests {
-    use super::{build_combo_str, egui_key_to_code};
+    use super::{build_combo_str, egui_key_to_code, rotation_status, RotationStatus};
 
     #[test]
     fn mappe_lettres_et_espace() {
@@ -784,6 +900,21 @@ mod hotkey_ui_tests {
             build_combo_str(true, true, false, false, "KeyN"),
             "control+alt+KeyN"
         );
+    }
+
+    #[test]
+    fn statut_aucune_image_quand_total_nul() {
+        assert_eq!(rotation_status(0, 0), RotationStatus::NoImages);
+    }
+
+    #[test]
+    fn statut_toutes_vues_quand_aucune_restante() {
+        assert_eq!(rotation_status(10, 0), RotationStatus::AllSeen);
+    }
+
+    #[test]
+    fn statut_restantes_sinon() {
+        assert_eq!(rotation_status(10, 3), RotationStatus::Remaining(3));
     }
 
     #[test]
