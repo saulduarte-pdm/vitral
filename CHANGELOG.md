@@ -7,6 +7,8 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [0.4.0] - 2026-06-24
+
 ### Ajouté
 
 - Réglage de thème de l'interface : « Clair », « Sombre » ou « Auto » (suivi du
@@ -103,7 +105,8 @@ Première version.
 - Tests unitaires : playlist, scan/filtre d'extensions, round-trip et clamp de
   la configuration.
 
-[Non publié]: https://github.com/Sauldu/iwallpaper/compare/v0.3.0...HEAD
+[Non publié]: https://github.com/Sauldu/iwallpaper/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/Sauldu/iwallpaper/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Sauldu/iwallpaper/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Sauldu/iwallpaper/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Sauldu/iwallpaper/releases/tag/v0.1.0
