@@ -509,26 +509,66 @@ impl eframe::App for App {
             ui.add_space(4.0);
             ui.label("Dossiers :");
             let mut to_remove = None;
+            let mut reset_folder = None;
             egui::ScrollArea::vertical()
                 .max_height(140.0)
                 .show(ui, |ui| {
                     for (i, f) in self.config.folders.iter().enumerate() {
+                        // Compteur vues/total derive du cache et de l'ensemble seen
+                        // (aucune relecture disque). Cache vide avant le 1er refresh.
+                        let images = self.folder_images.get(i);
+                        let total = images.map(|v| v.len()).unwrap_or(0);
+                        let seen = images
+                            .map(|v| v.iter().filter(|p| self.seen.contains(*p)).count())
+                            .unwrap_or(0);
                         ui.horizontal(|ui| {
                             if ui.small_button("✕").clicked() {
                                 to_remove = Some(i);
                             }
                             let full = f.display().to_string();
-                            // Troncature manuelle (debut elide) : l'option
-                            // `Label::truncate()` d'egui provoque une boucle de
-                            // repaint permanente (la largeur du galley oscille).
-                            // On garde le chemin complet au survol.
-                            ui.label(elide_start(&full, 52)).on_hover_text(&full);
+                            // Troncature manuelle (debut elide) : `Label::truncate()`
+                            // provoque une boucle de repaint permanente. Chemin
+                            // complet au survol.
+                            ui.label(elide_start(&full, 40)).on_hover_text(&full);
+                            // Compteur vues/total ; "epuise" quand tout est vu.
+                            if total > 0 && seen >= total {
+                                ui.colored_label(
+                                    egui::Color32::from_rgb(180, 140, 0),
+                                    format!("epuise {seen}/{total}"),
+                                );
+                            } else {
+                                ui.label(format!("{seen}/{total}"));
+                            }
+                            // Recommencer ce dossier : actif seulement si des
+                            // images de ce dossier sont vues.
+                            if seen > 0 && ui.small_button("Recommencer").clicked() {
+                                reset_folder = Some(i);
+                            }
                         });
                     }
                 });
             if let Some(i) = to_remove {
                 self.config.folders.remove(i);
+                // Garder le cache aligne sur la liste des dossiers.
+                if i < self.folder_images.len() {
+                    self.folder_images.remove(i);
+                }
                 self.persist();
+            }
+            if let Some(i) = reset_folder {
+                if let Some(images) = self.folder_images.get(i) {
+                    for p in images.clone() {
+                        self.seen.remove(&p);
+                    }
+                }
+                self.persist_state();
+                self.refresh();
+            }
+            if ui.button("Tout réinitialiser le cycle").clicked() {
+                self.seen.clear();
+                self.persist_state();
+                self.refresh();
+                self.status = "Cycle réinitialisé.".into();
             }
 
             ui.separator();
