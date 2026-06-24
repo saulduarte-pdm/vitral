@@ -225,10 +225,11 @@ impl App {
             .folders
             .iter()
             .map(|folder| {
-                let imgs: Vec<PathBuf> = scan_folders(std::slice::from_ref(folder), false)
-                    .into_iter()
-                    .filter(|p| !banned.contains(p))
-                    .collect();
+                let imgs: Vec<PathBuf> =
+                    scan_folders(std::slice::from_ref(folder), self.config.recursive)
+                        .into_iter()
+                        .filter(|p| !banned.contains(p))
+                        .collect();
                 all.extend(imgs.iter().cloned());
                 imgs
             })
@@ -569,6 +570,17 @@ impl eframe::App for App {
                 self.persist_state();
                 self.refresh();
                 self.status = "Cycle réinitialisé.".into();
+            }
+
+            ui.add_space(4.0);
+            let mut recursive = self.config.recursive;
+            if ui
+                .checkbox(&mut recursive, "Inclure les sous-dossiers")
+                .changed()
+            {
+                self.config.recursive = recursive;
+                self.persist();
+                self.refresh();
             }
 
             ui.separator();
