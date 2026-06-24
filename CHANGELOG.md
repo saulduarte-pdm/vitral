@@ -7,6 +7,16 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Modifié
+
+- À l'épuisement du stock (toutes les images vues), le bureau passe désormais en
+  noir uni au lieu de rester figé sur la dernière image, pour signaler qu'il faut
+  recharger ou recommencer le cycle. Chaque image, y compris la dernière, reste
+  affichée son intervalle normal ; le noir n'apparaît qu'une fois qu'il n'y a plus
+  rien à montrer. L'écran noir est levé automatiquement dès que des images
+  redeviennent disponibles (« Recommencer », « Tout réinitialiser le cycle »,
+  « Rafraîchir les dossiers » avec de nouveaux fichiers).
+
 ## [0.4.0] - 2026-06-24
 
 ### Ajouté

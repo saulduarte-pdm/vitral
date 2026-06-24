@@ -254,6 +254,13 @@ impl App {
         let remaining = unseen.len();
         self.playlist = Some(Playlist::new(unseen));
 
+        // Des images sont de nouveau à voir (recharge, « Recommencer », « Tout
+        // réinitialiser », nouveaux fichiers) : on lève un éventuel écran noir
+        // d'épuisement pour que le bureau réaffiche les fonds assignés.
+        if remaining > 0 {
+            let _ = wallpaper::restore_wallpaper(&self.dw);
+        }
+
         self.status = match rotation_status(total, remaining) {
             RotationStatus::NoImages => "Aucune image. Clique sur Rafraîchir.".into(),
             RotationStatus::AllSeen => "Toutes les images ont été vues. Recommencer ?".into(),
@@ -269,9 +276,13 @@ impl App {
             return;
         };
         let Some(batch) = pl.next_batch(self.monitor_count as usize) else {
-            // Plus aucune image non vue : arrêt complet.
+            // Plus aucune image non vue : on bascule tout le bureau en noir uni
+            // comme signal "stock épuisé, recharger" et on arrête la rotation.
+            // Les dernières images ont déjà eu leur tour à l'écran au tick
+            // précédent ; c'est ce tick-ci, qui ne trouve plus rien, qui noircit.
+            let _ = wallpaper::show_solid_black(&self.dw);
             self.running = false;
-            self.status = "Toutes les images ont été vues. Recommencer ?".into();
+            self.status = "Stock épuisé : écran noir. Recharger ou recommencer.".into();
             return;
         };
         self.previous_batch = std::mem::take(&mut self.current_batch);
@@ -286,19 +297,19 @@ impl App {
         }
         self.persist_state();
         self.current_batch = batch;
-        // Si la playlist est maintenant épuisée (dernier lot, éventuellement
-        // partiel), on le signale et on arrête la rotation.
-        if self
+        // On garde la rotation active même sur le dernier lot : chaque image,
+        // y compris la dernière, reste affichée son intervalle. C'est le tick
+        // suivant (plus aucune image) qui passera l'écran en noir.
+        self.status = if self
             .playlist
             .as_ref()
             .map(|p| p.is_exhausted())
             .unwrap_or(true)
         {
-            self.running = false;
-            self.status = "Dernières images. Toutes les images ont été vues.".into();
+            "Dernières images affichées.".into()
         } else {
-            self.status = "Fond(s) appliqué(s)".into();
-        }
+            "Fond(s) appliqué(s)".into()
+        };
     }
 
     /// Tire une nouvelle image non vue pour l'écran `i` et l'applique. Marque
