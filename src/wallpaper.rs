@@ -28,6 +28,15 @@ pub fn create_desktop_wallpaper() -> windows::core::Result<(IDesktopWallpaper, u
     }
 }
 
+/// Renvoie le nombre courant de moniteurs connus du shell.
+///
+/// A re-interroger a chaque rotation : la topologie d'affichage peut changer
+/// pendant l'execution (ecran allume/eteint, branche/debranche). Un compte fige
+/// au demarrage laisserait des ecrans hors rotation si la config evolue ensuite.
+pub fn monitor_count(dw: &IDesktopWallpaper) -> windows::core::Result<u32> {
+    unsafe { dw.GetMonitorDevicePathCount() }
+}
+
 /// Définit l'image `path` sur le moniteur d'index `monitor_index`.
 ///
 /// `dw` est l'instance COM partagée. Le chemin est converti en chaîne

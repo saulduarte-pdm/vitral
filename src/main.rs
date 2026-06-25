@@ -272,6 +272,13 @@ impl App {
     /// images affichées comme vues et persiste l'historique. À l'épuisement,
     /// arrête la rotation et l'indique.
     fn apply_next(&mut self) {
+        // La topologie d'affichage a pu changer depuis le lancement (ecran
+        // rallume/rebranche) : on relit le nombre de moniteurs a chaque rotation
+        // plutot que de se fier au compte fige au demarrage, qui laisserait sinon
+        // des ecrans apparus apres coup hors rotation.
+        if let Ok(n) = wallpaper::monitor_count(&self.dw) {
+            self.monitor_count = n;
+        }
         let Some(pl) = self.playlist.as_mut() else {
             return;
         };
@@ -286,21 +293,27 @@ impl App {
             return;
         };
         self.previous_batch = std::mem::take(&mut self.current_batch);
+        // Un ecran qui echoue (ex: index transitoirement invalide apres un
+        // changement de topologie) ne doit pas figer les autres : on note la
+        // derniere erreur et on continue. Seules les images reellement appliquees
+        // sont marquees vues, pour qu'une image non affichee puisse repasser.
+        let mut last_err = None;
         for (i, path) in batch.iter().enumerate() {
-            if let Err(e) = wallpaper::set_wallpaper(&self.dw, i as u32, path) {
-                self.status = format!("Erreur: {e}");
-                return;
+            match wallpaper::set_wallpaper(&self.dw, i as u32, path) {
+                Ok(()) => {
+                    self.seen.insert(path.clone());
+                }
+                Err(e) => last_err = Some(e),
             }
-        }
-        for path in &batch {
-            self.seen.insert(path.clone());
         }
         self.persist_state();
         self.current_batch = batch;
         // On garde la rotation active même sur le dernier lot : chaque image,
         // y compris la dernière, reste affichée son intervalle. C'est le tick
         // suivant (plus aucune image) qui passera l'écran en noir.
-        self.status = if self
+        self.status = if let Some(e) = last_err {
+            format!("Erreur sur un ecran (autres appliques): {e}")
+        } else if self
             .playlist
             .as_ref()
             .map(|p| p.is_exhausted())
