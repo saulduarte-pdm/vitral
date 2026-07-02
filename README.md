@@ -55,6 +55,16 @@ Un binaire Windows précompilé est attaché à chaque version sur la page
 > quand même ». C'est le comportement normal pour un binaire open source non
 > signé ; pour éviter tout doute, compiler depuis les sources (voir ci-dessous).
 
+Pour vérifier l'intégrité du binaire après téléchargement, comparer l'empreinte
+SHA256 affichée par la commande suivante avec la valeur du fichier
+`wallpaper-rotator.exe.sha256` joint à la release :
+
+```powershell
+(Get-FileHash wallpaper-rotator.exe -Algorithm SHA256).Hash
+```
+
+Les deux valeurs doivent être identiques (casse non significative).
+
 ## Prérequis
 
 - Windows 11.
