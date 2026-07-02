@@ -67,6 +67,9 @@ struct App {
     state_path: PathBuf,
     /// Ensemble en memoire des images vues, pour des tests d'appartenance O(1).
     seen: HashSet<PathBuf>,
+    /// Ensemble en memoire des images que le shell n'a pas su appliquer (illisibles).
+    /// Exclues du compteur et de la rotation jusqu'a une reinitialisation complete.
+    unreadable: HashSet<PathBuf>,
     /// Images non bannies scannees par dossier (parallele a config.folders),
     /// rempli au refresh ; sert au compteur vues/total sans relecture disque.
     folder_images: Vec<Vec<PathBuf>>,
@@ -123,6 +126,7 @@ impl App {
         let state_path = state_path();
         let state = state::State::load(&state_path);
         let seen: HashSet<PathBuf> = state.seen.iter().cloned().collect();
+        let unreadable: HashSet<PathBuf> = state.unreadable.iter().cloned().collect();
         let (dw, monitor_count) =
             wallpaper::create_desktop_wallpaper().expect("Échec init IDesktopWallpaper");
         let interval_input = config.interval_secs.to_string();
@@ -141,6 +145,7 @@ impl App {
             state,
             state_path,
             seen,
+            unreadable,
             folder_images: Vec::new(),
             running: false,
             next_tick: Instant::now(),
@@ -200,6 +205,9 @@ impl App {
         let mut seen: Vec<PathBuf> = self.seen.iter().cloned().collect();
         seen.sort();
         self.state.seen = seen;
+        let mut unreadable: Vec<PathBuf> = self.unreadable.iter().cloned().collect();
+        unreadable.sort();
+        self.state.unreadable = unreadable;
         if let Err(e) = self.state.save(&self.state_path) {
             self.status = format!("Erreur sauvegarde etat: {e}");
         }
@@ -217,19 +225,23 @@ impl App {
     /// l'historique les images qui ont disparu, puis fixe le statut.
     fn refresh(&mut self) {
         let banned = &self.config.banned;
+        let unreadable = &self.unreadable;
+        let recursive = self.config.recursive;
 
         // Scan par dossier : conserve la correspondance pour le compteur UI.
+        // On ecarte les bannies et les illisibles : elles ne comptent ni dans le
+        // total affiche, ni dans la rotation. Un dossier dont il ne reste que des
+        // illisibles atteint donc bien "epuise" au lieu de rester bloque.
         let mut all: Vec<PathBuf> = Vec::new();
         self.folder_images = self
             .config
             .folders
             .iter()
             .map(|folder| {
-                let imgs: Vec<PathBuf> =
-                    scan_folders(std::slice::from_ref(folder), self.config.recursive)
-                        .into_iter()
-                        .filter(|p| !banned.contains(p))
-                        .collect();
+                let imgs: Vec<PathBuf> = scan_folders(std::slice::from_ref(folder), recursive)
+                    .into_iter()
+                    .filter(|p| !banned.contains(p) && !unreadable.contains(p))
+                    .collect();
                 all.extend(imgs.iter().cloned());
                 imgs
             })
@@ -240,7 +252,15 @@ impl App {
         let present: HashSet<&PathBuf> = all.iter().collect();
         let before = self.seen.len();
         self.seen.retain(|p| present.contains(p));
-        if self.seen.len() != before {
+        let seen_changed = self.seen.len() != before;
+
+        // Purge des illisibles disparus du disque : `all` les exclut deja, donc on
+        // teste l'existence du fichier (ensemble minuscule, cout negligeable).
+        let before_unreadable = self.unreadable.len();
+        self.unreadable.retain(|p| p.exists());
+        let unreadable_changed = self.unreadable.len() != before_unreadable;
+
+        if seen_changed || unreadable_changed {
             self.persist_state();
         }
 
@@ -303,7 +323,18 @@ impl App {
                 Ok(()) => {
                     self.seen.insert(path.clone());
                 }
-                Err(e) => last_err = Some(e),
+                // Le shell refuse le fichier (format illisible, corrompu, video
+                // renommee) : on l'exclut durablement du cycle et du compteur
+                // (retente seulement sur "Tout reinitialiser le cycle"), au lieu
+                // de le laisser consomme-mais-non-vu, ce qui bloquait le dossier
+                // sous son total sans jamais l'epuiser.
+                Err(wallpaper::SetError::Image(e)) => {
+                    self.unreadable.insert(path.clone());
+                    last_err = Some(e.to_string());
+                }
+                // Echec transitoire (index ecran momentanement invalide) : on ne
+                // bannit pas l'image, elle pourra repasser a un prochain cycle.
+                Err(wallpaper::SetError::Monitor(e)) => last_err = Some(e.to_string()),
             }
         }
         self.persist_state();
@@ -606,6 +637,9 @@ impl eframe::App for App {
             }
             if ui.button("Tout réinitialiser le cycle").clicked() {
                 self.seen.clear();
+                // On retente aussi les fichiers marques illisibles : la
+                // reinitialisation complete repart d'une ardoise vierge.
+                self.unreadable.clear();
                 self.persist_state();
                 self.refresh();
                 self.status = "Cycle réinitialisé.".into();

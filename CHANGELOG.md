@@ -7,6 +7,18 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Corrigé
+
+- Les fichiers à extension d'image valide que Windows ne sait pas appliquer comme
+  fond (formats illisibles, fichiers corrompus, vidéos renommées) ne bloquent plus
+  le compteur d'un dossier. Auparavant ils étaient tirés par la rotation mais
+  jamais marqués vus : le dossier restait coincé sous son total (ex. 371/375) sans
+  jamais afficher « epuise », alors que le bureau passait pourtant en noir. Ils
+  sont désormais détectés à l'échec d'application, mémorisés dans `state.json`
+  (champ `unreadable`) puis exclus du compteur et de la rotation. « Tout
+  réinitialiser le cycle » les retente. Un échec transitoire de moniteur
+  (changement de topologie) n'exclut pas l'image.
+
 ### Modifié
 
 - À l'épuisement du stock (toutes les images vues), le bureau passe désormais en

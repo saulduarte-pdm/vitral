@@ -37,19 +37,37 @@ pub fn monitor_count(dw: &IDesktopWallpaper) -> windows::core::Result<u32> {
     unsafe { dw.GetMonitorDevicePathCount() }
 }
 
+/// Echec d'application d'un fond, selon l'etape qui a echoue.
+///
+/// La distinction est importante pour le cycle : un echec `Monitor` est
+/// transitoire (index d'ecran momentanement invalide apres un changement de
+/// topologie) et l'image doit pouvoir repasser ; un echec `Image` signifie que
+/// le shell ne sait pas decoder/appliquer ce fichier, qui doit alors etre exclu
+/// du compteur et de la rotation.
+pub enum SetError {
+    /// Resolution de l'identifiant moniteur impossible (topologie transitoire).
+    Monitor(windows::core::Error),
+    /// Le shell n'a pas pu appliquer le fichier (format illisible / corrompu).
+    Image(windows::core::Error),
+}
+
 /// Définit l'image `path` sur le moniteur d'index `monitor_index`.
 ///
 /// `dw` est l'instance COM partagée. Le chemin est converti en chaîne
-/// large (UTF-16) pour l'API Win32.
+/// large (UTF-16) pour l'API Win32. L'erreur renvoyee distingue un probleme de
+/// moniteur (transitoire) d'un fichier que le shell refuse (illisible).
 pub fn set_wallpaper(
     dw: &IDesktopWallpaper,
     monitor_index: u32,
     path: &Path,
-) -> windows::core::Result<()> {
+) -> Result<(), SetError> {
     unsafe {
-        let monitor_id = dw.GetMonitorDevicePathAt(monitor_index)?;
+        let monitor_id = dw
+            .GetMonitorDevicePathAt(monitor_index)
+            .map_err(SetError::Monitor)?;
         let wide = HSTRING::from(path.as_os_str());
-        dw.SetWallpaper(PCWSTR(monitor_id.as_ptr()), &wide)?;
+        dw.SetWallpaper(PCWSTR(monitor_id.as_ptr()), &wide)
+            .map_err(SetError::Image)?;
     }
     Ok(())
 }

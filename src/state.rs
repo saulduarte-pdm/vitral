@@ -13,6 +13,12 @@ pub struct State {
     /// Chemins des images deja affichees (vues), serialises en liste.
     #[serde(default)]
     pub seen: Vec<PathBuf>,
+    /// Chemins des images que le shell n'a pas su appliquer (formats illisibles,
+    /// fichiers corrompus, videos renommees). Exclues du compteur et de la
+    /// rotation jusqu'a "Tout reinitialiser le cycle". Detectees a l'echec
+    /// d'application, pas au scan (l'extension seule ne suffit pas a les reperer).
+    #[serde(default)]
+    pub unreadable: Vec<PathBuf>,
 }
 
 impl State {
@@ -50,10 +56,23 @@ mod tests {
         let path = temp_path("roundtrip");
         let state = State {
             seen: vec![PathBuf::from("C:/a/x.jpg"), PathBuf::from("D:/b/y.png")],
+            unreadable: vec![PathBuf::from("C:/a/casse.webp")],
         };
         state.save(&path).unwrap();
         let loaded = State::load(&path);
         assert_eq!(state, loaded);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn json_sans_champ_unreadable_migre_vers_vide() {
+        // Ancien etat (anterieur au suivi des illisibles) : champ absent -> vide,
+        // sans perdre les images deja vues.
+        let path = temp_path("migr_unreadable");
+        std::fs::write(&path, r#"{"seen":["C:/a/x.jpg"]}"#).unwrap();
+        let loaded = State::load(&path);
+        assert_eq!(loaded.seen, vec![PathBuf::from("C:/a/x.jpg")]);
+        assert!(loaded.unreadable.is_empty());
         let _ = std::fs::remove_file(&path);
     }
 
