@@ -21,6 +21,9 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ### Corrigé
 
+- Un échec d'initialisation du gestionnaire de fonds d'écran Windows au
+  démarrage affiche désormais une boîte de dialogue explicative au lieu
+  d'un arrêt brutal sans message.
 - Les fichiers à extension d'image valide que Windows ne sait pas appliquer comme
   fond (formats illisibles, fichiers corrompus, vidéos renommées) ne bloquent plus
   le compteur d'un dossier. Auparavant ils étaient tirés par la rotation mais

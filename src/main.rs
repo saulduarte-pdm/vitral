@@ -129,8 +129,22 @@ impl App {
         let state = state::State::load(&state_path);
         let seen: HashSet<PathBuf> = state.seen.iter().cloned().collect();
         let unreadable: HashSet<PathBuf> = state.unreadable.iter().cloned().collect();
-        let (dw, monitor_count) =
-            wallpaper::create_desktop_wallpaper().expect("Échec init IDesktopWallpaper");
+        let (dw, monitor_count) = match wallpaper::create_desktop_wallpaper() {
+            Ok(pair) => pair,
+            Err(e) => {
+                rfd::MessageDialog::new()
+                    .set_title("Wallpaper Rotator - erreur fatale")
+                    .set_description(format!(
+                        "Impossible d'initialiser le gestionnaire de fonds d'ecran \
+                         Windows (IDesktopWallpaper). Verifiez que la session est \
+                         interactive et que les pilotes graphiques fonctionnent \
+                         correctement.\n\nDetail : {e}"
+                    ))
+                    .set_buttons(rfd::MessageButtons::Ok)
+                    .show();
+                std::process::exit(1);
+            }
+        };
         let interval_input = config.interval_secs.to_string();
         let launch_at_startup = startup::is_enabled();
         let mut hk = hotkeys::HotkeyManager::new();
@@ -529,22 +543,23 @@ impl eframe::App for App {
                     self.capture_win,
                     code,
                 );
-                let action = self.capturing.take().unwrap();
-                match action {
-                    hotkeys::HotkeyAction::ReviewCurrent => {
-                        self.config.hotkeys.review_current = combo;
+                if let Some(action) = self.capturing.take() {
+                    match action {
+                        hotkeys::HotkeyAction::ReviewCurrent => {
+                            self.config.hotkeys.review_current = combo;
+                        }
+                        hotkeys::HotkeyAction::ReviewPrevious => {
+                            self.config.hotkeys.review_previous = combo;
+                        }
+                        hotkeys::HotkeyAction::Next => {
+                            self.config.hotkeys.next = combo;
+                        }
+                        hotkeys::HotkeyAction::Pause => {
+                            self.config.hotkeys.pause = combo;
+                        }
                     }
-                    hotkeys::HotkeyAction::ReviewPrevious => {
-                        self.config.hotkeys.review_previous = combo;
-                    }
-                    hotkeys::HotkeyAction::Next => {
-                        self.config.hotkeys.next = combo;
-                    }
-                    hotkeys::HotkeyAction::Pause => {
-                        self.config.hotkeys.pause = combo;
-                    }
+                    self.reapply_hotkeys();
                 }
-                self.reapply_hotkeys();
             }
         }
 
