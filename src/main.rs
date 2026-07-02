@@ -16,7 +16,7 @@ mod state;
 mod tray;
 mod wallpaper;
 
-use config::{Config, Hotkeys, ThemeMode, MIN_INTERVAL_SECS};
+use config::{Config, FolderSort, Hotkeys, ThemeMode, MIN_INTERVAL_SECS};
 use scanner::{scan_folders, Playlist};
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -98,6 +98,8 @@ struct App {
     capture_shift: bool,
     /// Touche Windows / Super (non remontée par egui, gérée via case à cocher).
     capture_win: bool,
+    /// Filtre textuel de la liste des dossiers (non persiste).
+    filter_input: String,
     /// Icone de zone de notification (None si creation echoue).
     tray: Option<tray::Tray>,
     /// Vrai quand l'utilisateur a demande a quitter (autorise la fermeture).
@@ -163,6 +165,7 @@ impl App {
             capture_alt: false,
             capture_shift: true,
             capture_win: true,
+            filter_input: String::new(),
             tray: tray::Tray::new(),
             quitting: false,
             hidden: start_hidden,
@@ -561,101 +564,8 @@ impl eframe::App for App {
             ctx.request_repaint_after(remaining);
         }
 
-        egui::CentralPanel::default().show(ctx, |ui| {
-            ui.heading("Wallpaper Rotator");
-            ui.separator();
-
-            ui.horizontal(|ui| {
-                if ui.button("Ajouter un dossier").clicked() {
-                    self.pick_folder();
-                }
-                if ui.button("Rafraîchir les dossiers").clicked() {
-                    self.refresh();
-                }
-            });
-
-            ui.add_space(4.0);
-            ui.label("Dossiers :");
-            let mut to_remove = None;
-            let mut reset_folder = None;
-            egui::ScrollArea::vertical()
-                .max_height(140.0)
-                .show(ui, |ui| {
-                    for (i, f) in self.config.folders.iter().enumerate() {
-                        // Compteur vues/total derive du cache et de l'ensemble seen
-                        // (aucune relecture disque). Cache vide avant le 1er refresh.
-                        let images = self.folder_images.get(i);
-                        let total = images.map(|v| v.len()).unwrap_or(0);
-                        let seen = images
-                            .map(|v| v.iter().filter(|p| self.seen.contains(*p)).count())
-                            .unwrap_or(0);
-                        ui.horizontal(|ui| {
-                            if ui.small_button("✕").clicked() {
-                                to_remove = Some(i);
-                            }
-                            let full = f.display().to_string();
-                            // Troncature manuelle (debut elide) : `Label::truncate()`
-                            // provoque une boucle de repaint permanente. Chemin
-                            // complet au survol.
-                            ui.label(elide_start(&full, 40)).on_hover_text(&full);
-                            // Compteur vues/total ; "epuise" quand tout est vu.
-                            if total > 0 && seen >= total {
-                                ui.colored_label(
-                                    egui::Color32::from_rgb(180, 140, 0),
-                                    format!("epuise {seen}/{total}"),
-                                );
-                            } else {
-                                ui.label(format!("{seen}/{total}"));
-                            }
-                            // Recommencer ce dossier : toujours visible, inactif
-                            // tant qu'aucune image de ce dossier n'est vue.
-                            if ui
-                                .add_enabled(seen > 0, egui::Button::new("Recommencer").small())
-                                .clicked()
-                            {
-                                reset_folder = Some(i);
-                            }
-                        });
-                    }
-                });
-            if let Some(i) = to_remove {
-                self.config.folders.remove(i);
-                // Garder le cache aligne sur la liste des dossiers.
-                if i < self.folder_images.len() {
-                    self.folder_images.remove(i);
-                }
-                self.persist();
-            }
-            if let Some(i) = reset_folder {
-                if let Some(images) = self.folder_images.get(i) {
-                    for p in images.clone() {
-                        self.seen.remove(&p);
-                    }
-                }
-                self.persist_state();
-                self.refresh();
-            }
-            if ui.button("Tout réinitialiser le cycle").clicked() {
-                self.seen.clear();
-                // On retente aussi les fichiers marques illisibles : la
-                // reinitialisation complete repart d'une ardoise vierge.
-                self.unreadable.clear();
-                self.persist_state();
-                self.refresh();
-                self.status = "Cycle réinitialisé.".into();
-            }
-
-            ui.add_space(4.0);
-            let mut recursive = self.config.recursive;
-            if ui
-                .checkbox(&mut recursive, "Inclure les sous-dossiers")
-                .changed()
-            {
-                self.config.recursive = recursive;
-                self.persist();
-                self.refresh();
-            }
-
+        // REGLE EGUI : TopBottomPanel doit etre declare AVANT le CentralPanel.
+        egui::TopBottomPanel::bottom("panneau_bas").show(ctx, |ui| {
             ui.separator();
             ui.horizontal(|ui| {
                 ui.label("Intervalle (s) :");
@@ -844,6 +754,189 @@ impl eframe::App for App {
             ui.separator();
             ui.label(&self.status);
         });
+
+        egui::CentralPanel::default().show(ctx, |ui| {
+            ui.heading("Wallpaper Rotator");
+            ui.separator();
+
+            ui.horizontal(|ui| {
+                if ui.button("Ajouter un dossier").clicked() {
+                    self.pick_folder();
+                }
+                if ui.button("Rafraîchir les dossiers").clicked() {
+                    self.refresh();
+                }
+            });
+
+            if ui.button("Tout réinitialiser le cycle").clicked() {
+                self.seen.clear();
+                // On retente aussi les fichiers marques illisibles : la
+                // reinitialisation complete repart d'une ardoise vierge.
+                self.unreadable.clear();
+                self.persist_state();
+                self.refresh();
+                self.status = "Cycle réinitialisé.".into();
+            }
+
+            ui.add_space(4.0);
+            let mut recursive = self.config.recursive;
+            if ui
+                .checkbox(&mut recursive, "Inclure les sous-dossiers")
+                .changed()
+            {
+                self.config.recursive = recursive;
+                self.persist();
+                self.refresh();
+            }
+
+            // Calcul des infos par dossier pour la synthese et le tri.
+            let infos: Vec<FolderInfo> = self
+                .config
+                .folders
+                .iter()
+                .enumerate()
+                .map(|(i, f)| {
+                    let images = self.folder_images.get(i);
+                    let total = images.map(|v| v.len()).unwrap_or(0);
+                    let vues = images
+                        .map(|v| v.iter().filter(|p| self.seen.contains(*p)).count())
+                        .unwrap_or(0);
+                    FolderInfo {
+                        chemin: f.display().to_string(),
+                        vues,
+                        total,
+                    }
+                })
+                .collect();
+
+            let n_dossiers = infos.len();
+            let n_epuises = infos
+                .iter()
+                .filter(|info| info.total > 0 && info.vues >= info.total)
+                .count();
+            let total_vues: usize = infos.iter().map(|info| info.vues).sum();
+            let total_images: usize = infos.iter().map(|info| info.total).sum();
+            let ordre = ordre_dossiers(&infos, self.config.folder_sort, &self.filter_input);
+            let n_affiches = ordre.len();
+
+            // Ligne de synthese.
+            ui.horizontal(|ui| {
+                ui.label(format!("{n_dossiers} dossiers"));
+                ui.label("—");
+                if n_epuises > 0 {
+                    ui.colored_label(
+                        egui::Color32::from_rgb(180, 140, 0),
+                        format!("{n_epuises} epuises"),
+                    );
+                } else {
+                    ui.label(format!("{n_epuises} epuises"));
+                }
+                ui.label(format!("— {total_vues}/{total_images} vues"));
+                if !self.filter_input.is_empty() {
+                    ui.label(format!("— affiches : {n_affiches}/{n_dossiers}"));
+                }
+            });
+
+            // Controles tri + filtre.
+            ui.horizontal(|ui| {
+                let mut sort_changed = false;
+                egui::ComboBox::from_label("Tri")
+                    .selected_text(match self.config.folder_sort {
+                        FolderSort::Ajout => "Ordre d'ajout",
+                        FolderSort::Nom => "Nom",
+                        FolderSort::Avancement => "Avancement",
+                    })
+                    .show_ui(ui, |ui| {
+                        sort_changed |= ui
+                            .selectable_value(
+                                &mut self.config.folder_sort,
+                                FolderSort::Ajout,
+                                "Ordre d'ajout",
+                            )
+                            .clicked();
+                        sort_changed |= ui
+                            .selectable_value(&mut self.config.folder_sort, FolderSort::Nom, "Nom")
+                            .clicked();
+                        sort_changed |= ui
+                            .selectable_value(
+                                &mut self.config.folder_sort,
+                                FolderSort::Avancement,
+                                "Avancement",
+                            )
+                            .clicked();
+                    });
+                if sort_changed {
+                    self.persist();
+                }
+                ui.label("Filtrer :");
+                ui.text_edit_singleline(&mut self.filter_input);
+                if ui.small_button("Effacer").clicked() {
+                    self.filter_input.clear();
+                }
+            });
+
+            // Liste des dossiers : toute la hauteur restante du CentralPanel.
+            let mut to_remove = None;
+            let mut reset_folder = None;
+            egui::ScrollArea::vertical()
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    for &idx in &ordre {
+                        let f = &self.config.folders[idx];
+                        // Compteur vues/total derive du cache et de l'ensemble seen
+                        // (aucune relecture disque). Cache vide avant le 1er refresh.
+                        let images = self.folder_images.get(idx);
+                        let total = images.map(|v| v.len()).unwrap_or(0);
+                        let seen = images
+                            .map(|v| v.iter().filter(|p| self.seen.contains(*p)).count())
+                            .unwrap_or(0);
+                        ui.horizontal(|ui| {
+                            if ui.small_button("✕").clicked() {
+                                to_remove = Some(idx);
+                            }
+                            let full = f.display().to_string();
+                            // Troncature manuelle (debut elide) : `Label::truncate()`
+                            // provoque une boucle de repaint permanente. Chemin
+                            // complet au survol.
+                            ui.label(elide_start(&full, 40)).on_hover_text(&full);
+                            // Compteur vues/total ; "epuise" quand tout est vu.
+                            if total > 0 && seen >= total {
+                                ui.colored_label(
+                                    egui::Color32::from_rgb(180, 140, 0),
+                                    format!("epuise {seen}/{total}"),
+                                );
+                            } else {
+                                ui.label(format!("{seen}/{total}"));
+                            }
+                            // Recommencer ce dossier : toujours visible, inactif
+                            // tant qu'aucune image de ce dossier n'est vue.
+                            if ui
+                                .add_enabled(seen > 0, egui::Button::new("Recommencer").small())
+                                .clicked()
+                            {
+                                reset_folder = Some(idx);
+                            }
+                        });
+                    }
+                });
+            if let Some(i) = to_remove {
+                self.config.folders.remove(i);
+                // Garder le cache aligne sur la liste des dossiers.
+                if i < self.folder_images.len() {
+                    self.folder_images.remove(i);
+                }
+                self.persist();
+            }
+            if let Some(i) = reset_folder {
+                if let Some(images) = self.folder_images.get(i) {
+                    for p in images.clone() {
+                        self.seen.remove(&p);
+                    }
+                }
+                self.persist_state();
+                self.refresh();
+            }
+        });
     }
 }
 
@@ -932,6 +1025,52 @@ fn elide_start(s: &str, max: usize) -> String {
     format!("…{tail}")
 }
 
+/// Informations resumees sur un dossier pour le tri et la synthese de la liste.
+pub struct FolderInfo {
+    pub chemin: String,
+    pub vues: usize,
+    pub total: usize,
+}
+
+/// Renvoie les indices originaux de `infos` selon le tri et le filtre.
+/// Le filtre est une sous-chaine insensible a la casse sur le chemin complet.
+/// Un filtre vide laisse passer tous les dossiers.
+/// La fonction ne modifie jamais l'ordre de config.folders ni de folder_images.
+pub fn ordre_dossiers(infos: &[FolderInfo], tri: FolderSort, filtre: &str) -> Vec<usize> {
+    let filtre_lower = filtre.to_lowercase();
+    let mut indices: Vec<usize> = (0..infos.len())
+        .filter(|&i| {
+            filtre_lower.is_empty() || infos[i].chemin.to_lowercase().contains(&filtre_lower)
+        })
+        .collect();
+    match tri {
+        FolderSort::Ajout => {}
+        FolderSort::Nom => {
+            indices.sort_by(|&a, &b| {
+                infos[a]
+                    .chemin
+                    .to_lowercase()
+                    .cmp(&infos[b].chemin.to_lowercase())
+            });
+        }
+        FolderSort::Avancement => {
+            indices.sort_by(|&a, &b| {
+                let ratio = |info: &FolderInfo| -> (bool, std::cmp::Reverse<u64>) {
+                    if info.total == 0 {
+                        // total nul : place en dernier
+                        return (true, std::cmp::Reverse(0));
+                    }
+                    // Ratio en millionieme pour eviter la division flottante
+                    let r = info.vues as u64 * 1_000_000 / info.total as u64;
+                    (false, std::cmp::Reverse(r))
+                };
+                ratio(&infos[a]).cmp(&ratio(&infos[b]))
+            });
+        }
+    }
+    indices
+}
+
 /// Construit la chaîne combo global-hotkey à partir des modificateurs et du code.
 ///
 /// Ordre des modificateurs : super (Win), shift, control, alt — conformément
@@ -1004,6 +1143,72 @@ fn main() -> eframe::Result<()> {
         CoUninitialize();
     }
     result
+}
+
+#[cfg(test)]
+mod ordre_dossiers_tests {
+    use super::{ordre_dossiers, FolderInfo, FolderSort};
+
+    fn fi(chemin: &str, vues: usize, total: usize) -> FolderInfo {
+        FolderInfo {
+            chemin: chemin.into(),
+            vues,
+            total,
+        }
+    }
+
+    #[test]
+    fn ordre_dossiers_ajout_preserve_ordre() {
+        let infos = vec![fi("alpha", 0, 1), fi("beta", 0, 1), fi("gamma", 0, 1)];
+        let res = ordre_dossiers(&infos, FolderSort::Ajout, "");
+        assert_eq!(res, vec![0, 1, 2]);
+    }
+
+    #[test]
+    fn ordre_dossiers_nom_tri_insensible() {
+        let infos = vec![fi("Zebra", 0, 0), fi("apple", 0, 0), fi("Mango", 0, 0)];
+        let res = ordre_dossiers(&infos, FolderSort::Nom, "");
+        // insensible a la casse : apple(1), mango(2), zebra(0)
+        assert_eq!(res, vec![1, 2, 0]);
+    }
+
+    #[test]
+    fn ordre_dossiers_avancement_decroissant() {
+        // index 0: 2/4 ratio=500_000
+        // index 1: 3/3 ratio=1_000_000
+        // index 2: 0/5 ratio=0
+        // index 3: total==0 -> place en dernier
+        let infos = vec![fi("a", 2, 4), fi("b", 3, 3), fi("c", 0, 5), fi("d", 0, 0)];
+        let res = ordre_dossiers(&infos, FolderSort::Avancement, "");
+        assert_eq!(res, vec![1, 0, 2, 3]);
+    }
+
+    #[test]
+    fn ordre_dossiers_filtre_sous_chaine() {
+        // "Artist" -> "artist" contient "art" (debut)
+        // "zebra"  -> "zebra" ne contient pas "art"
+        // "Martial" -> "martial" contient "art" (m-a-r-t...)
+        let infos = vec![fi("Artist", 0, 0), fi("zebra", 0, 0), fi("Martial", 0, 0)];
+        let res = ordre_dossiers(&infos, FolderSort::Ajout, "art");
+        assert_eq!(res, vec![0, 2]);
+    }
+
+    #[test]
+    fn ordre_dossiers_filtre_vide_tout_passe() {
+        let infos = vec![fi("a", 0, 0), fi("b", 0, 0), fi("c", 0, 0)];
+        let res = ordre_dossiers(&infos, FolderSort::Ajout, "");
+        assert_eq!(res.len(), 3);
+    }
+
+    #[test]
+    fn ordre_dossiers_indices_originaux_preservation() {
+        let infos = vec![fi("Zebra", 0, 0), fi("Apple", 0, 0), fi("Mango", 0, 0)];
+        let reference = ["Zebra", "Apple", "Mango"];
+        let ordre = ordre_dossiers(&infos, FolderSort::Nom, "");
+        // Premier indice renvoye = Apple (alphabetiquement premier)
+        let premier_idx = ordre[0];
+        assert_eq!(reference[premier_idx], "Apple");
+    }
 }
 
 #[cfg(test)]

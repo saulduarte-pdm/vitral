@@ -38,6 +38,18 @@ impl Default for Hotkeys {
     }
 }
 
+/// Ordre de tri de la liste des dossiers dans l'interface.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum FolderSort {
+    /// Ordre d'ajout (ordre de config.folders, stable).
+    #[default]
+    Ajout,
+    /// Tri alphabetique insensible a la casse sur le chemin complet.
+    Nom,
+    /// Tri par taux de progression decroissant (plus avance en tete).
+    Avancement,
+}
+
 /// Préférence de thème de l'interface.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum ThemeMode {
@@ -69,6 +81,9 @@ pub struct Config {
     /// Préférence de thème : clair, sombre ou auto (suivi système).
     #[serde(default)]
     pub theme: ThemeMode,
+    /// Ordre de tri de la liste des dossiers dans l'interface.
+    #[serde(default)]
+    pub folder_sort: FolderSort,
 }
 
 /// Valeur par defaut du champ `recursive` (vrai) pour les configs anciennes
@@ -86,6 +101,7 @@ impl Default for Config {
             hotkeys: Hotkeys::default(),
             recursive: true,
             theme: ThemeMode::Auto,
+            folder_sort: FolderSort::Ajout,
         }
     }
 }
@@ -132,6 +148,7 @@ mod tests {
             hotkeys: Hotkeys::default(),
             recursive: false,
             theme: ThemeMode::Light,
+            folder_sort: FolderSort::Ajout,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -230,5 +247,32 @@ mod tests {
         let _ = std::fs::remove_dir_all(bad.parent().unwrap().parent().unwrap());
         let cfg = Config::default();
         assert!(cfg.save(&bad).is_err());
+    }
+
+    #[test]
+    fn config_sans_folder_sort_migre_vers_ajout() {
+        let path = temp_path("folder_sort_migr");
+        std::fs::write(&path, r#"{"folders":[],"interval_secs":300}"#).unwrap();
+        let loaded = Config::load(&path);
+        assert_eq!(loaded.folder_sort, FolderSort::Ajout);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn round_trip_preserve_folder_sort_nom() {
+        let path = temp_path("folder_sort_nom");
+        let config = Config {
+            folders: vec![],
+            interval_secs: 300,
+            banned: vec![],
+            hotkeys: Hotkeys::default(),
+            recursive: true,
+            theme: ThemeMode::Auto,
+            folder_sort: FolderSort::Nom,
+        };
+        config.save(&path).unwrap();
+        let loaded = Config::load(&path);
+        assert_eq!(loaded.folder_sort, FolderSort::Nom);
+        let _ = std::fs::remove_file(&path);
     }
 }

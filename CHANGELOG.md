@@ -7,6 +7,18 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+
+- Refonte de la liste des dossiers : elle occupe désormais toute la hauteur
+  disponible de la fenêtre. Ajout d'un tri (« Ordre d'ajout », « Nom »,
+  « Avancement » — les dossiers épuisés en tête), persisté dans `config.json`
+  (champ `folder_sort`), d'un filtre texte (sous-chaîne du chemin, insensible
+  à la casse, non persisté) et d'une ligne de synthèse (« N dossiers —
+  E épuisés — X/Y vues »). Les contrôles (intervalle, revue, raccourcis,
+  démarrage, thème, statut) sont regroupés dans un panneau bas.
+- Chaque release GitHub est accompagnée d'un fichier `wallpaper-rotator.exe.sha256`
+  pour vérifier l'intégrité du binaire téléchargé (instructions dans le README).
+
 ### Corrigé
 
 - Les fichiers à extension d'image valide que Windows ne sait pas appliquer comme
