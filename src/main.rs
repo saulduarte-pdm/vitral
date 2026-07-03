@@ -706,33 +706,34 @@ impl eframe::App for App {
                     ReviewKind::Current => "Images en cours :",
                     ReviewKind::Previous => "Images précédentes :",
                 });
-                for (i, path) in batch.iter().enumerate() {
-                    let dims = wallpaper::monitor_rect(&self.dw, i as u32)
-                        .map(|r| format!("{}x{}", r.right - r.left, r.bottom - r.top))
-                        .unwrap_or_default();
-                    let name = path
-                        .file_name()
-                        .map(|n| n.to_string_lossy().into_owned())
-                        .unwrap_or_default();
-                    ui.horizontal(|ui| {
-                        // Troncature manuelle (debut elide), comme la liste des
-                        // dossiers : `Label::truncate()` provoque une boucle de
-                        // repaint permanente (largeur du galley qui oscille -> ~60fps,
-                        // ventilo a fond). Chemin complet au survol.
-                        let line = format!("Écran {} ({dims}) — {name}", i + 1);
-                        ui.label(elide_start(&line, 52))
-                            .on_hover_text(path.display().to_string());
-                        if ui.small_button("Ouvrir").clicked() {
-                            shellops::open_in_viewer(path);
-                        }
-                        if ui.small_button("Bannir").clicked() {
-                            self.ban(path.clone(), i, kind);
-                        }
-                        if ui.small_button("Corbeille").clicked() {
-                            self.recycle(path.clone(), i, kind);
+                egui::ScrollArea::vertical()
+                    .id_salt("revue_scroll")
+                    .max_height(160.0)
+                    .show(ui, |ui| {
+                        for (i, path) in batch.iter().enumerate() {
+                            let dims = wallpaper::monitor_rect(&self.dw, i as u32)
+                                .map(|r| format!("{}x{}", r.right - r.left, r.bottom - r.top))
+                                .unwrap_or_default();
+                            let name = path
+                                .file_name()
+                                .map(|n| n.to_string_lossy().into_owned())
+                                .unwrap_or_default();
+                            ui.horizontal(|ui| {
+                                let line = format!("Ecran {} ({dims}) — {name}", i + 1);
+                                ui.label(elide_start(&line, 52))
+                                    .on_hover_text(path.display().to_string());
+                                if ui.small_button("Ouvrir").clicked() {
+                                    shellops::open_in_viewer(path);
+                                }
+                                if ui.small_button("Bannir").clicked() {
+                                    self.ban(path.clone(), i, kind);
+                                }
+                                if ui.small_button("Corbeille").clicked() {
+                                    self.recycle(path.clone(), i, kind);
+                                }
+                            });
                         }
                     });
-                }
                 if ui.button("Fermer la revue").clicked() {
                     self.review = None;
                 }
@@ -772,9 +773,12 @@ impl eframe::App for App {
                     ui.horizontal(|ui| {
                         ui.label(*label);
                         if is_conflict {
-                            ui.colored_label(egui::Color32::RED, format!("{combo} (deja utilise)"));
+                            ui.colored_label(
+                                egui::Color32::RED,
+                                format!("{} (deja utilise)", display_combo(combo)),
+                            );
                         } else {
-                            ui.label(combo.as_str());
+                            ui.label(display_combo(combo));
                         }
                         if self.capturing == Some(*action) {
                             ui.label("Appuie sur une touche...");
@@ -797,6 +801,43 @@ impl eframe::App for App {
                     self.reapply_hotkeys();
                 }
             });
+
+            // Section repliable des bannissements.
+            ui.separator();
+            let n_ban = self.config.banned.len();
+            let ban_header = if n_ban == 0 {
+                "Bannissements".to_string()
+            } else {
+                format!("Bannissements ({n_ban})")
+            };
+            let mut to_unban: Option<usize> = None;
+            egui::CollapsingHeader::new(ban_header)
+                .id_salt("bannissements")
+                .show(ui, |ui| {
+                    if self.config.banned.is_empty() {
+                        ui.label("Aucune image bannie.");
+                    } else {
+                        egui::ScrollArea::vertical()
+                            .id_salt("ban_scroll")
+                            .max_height(130.0)
+                            .show(ui, |ui| {
+                                for (i, path) in self.config.banned.iter().enumerate() {
+                                    ui.horizontal(|ui| {
+                                        ui.label(elide_start(&path.display().to_string(), 42))
+                                            .on_hover_text(path.display().to_string());
+                                        if ui.small_button("Debannir").clicked() {
+                                            to_unban = Some(i);
+                                        }
+                                    });
+                                }
+                            });
+                    }
+                });
+            if let Some(i) = to_unban {
+                self.config.banned.remove(i);
+                self.persist();
+                self.refresh();
+            }
 
             ui.separator();
             if ui
@@ -989,6 +1030,7 @@ impl eframe::App for App {
                         // Compteur vues/total derive du cache et de l'ensemble seen
                         // (aucune relecture disque). Cache vide avant le 1er refresh.
                         let images = self.folder_images.get(idx);
+                        let scanned = images.is_some();
                         let total = images.map(|v| v.len()).unwrap_or(0);
                         let seen = images
                             .map(|v| v.iter().filter(|p| self.seen.contains(*p)).count())
@@ -1002,8 +1044,13 @@ impl eframe::App for App {
                             // provoque une boucle de repaint permanente. Chemin
                             // complet au survol.
                             ui.label(elide_start(&full, 40)).on_hover_text(&full);
-                            // Compteur vues/total ; "epuise" quand tout est vu.
-                            if total > 0 && seen >= total {
+                            // Compteur vues/total ; orange si epuise, rouge si vide.
+                            if scanned && total == 0 {
+                                ui.colored_label(
+                                    egui::Color32::from_rgb(200, 80, 0),
+                                    "aucune image",
+                                );
+                            } else if total > 0 && seen >= total {
                                 ui.colored_label(
                                     egui::Color32::from_rgb(180, 140, 0),
                                     format!("epuise {seen}/{total}"),
@@ -1178,6 +1225,36 @@ fn elide_start(s: &str, max: usize) -> String {
     let keep = max.saturating_sub(1);
     let tail: String = chars[chars.len() - keep..].iter().collect();
     format!("…{tail}")
+}
+
+/// Formate un combo de raccourci pour l'affichage (notation technique -> lisible).
+/// "super+shift+KeyV" -> "Win+Maj+V", "super+shift+Space" -> "Win+Maj+Espace".
+fn display_combo(combo: &str) -> String {
+    combo
+        .split('+')
+        .map(|p| match p {
+            "super" => "Win".to_string(),
+            "shift" => "Maj".to_string(),
+            "ctrl" => "Ctrl".to_string(),
+            "alt" => "Alt".to_string(),
+            "Space" => "Espace".to_string(),
+            "Enter" => "Entree".to_string(),
+            "Escape" => "Echap".to_string(),
+            "Backspace" => "Retarr".to_string(),
+            "Delete" => "Suppr".to_string(),
+            "Tab" => "Tab".to_string(),
+            "ArrowUp" => "Haut".to_string(),
+            "ArrowDown" => "Bas".to_string(),
+            "ArrowLeft" => "Gauche".to_string(),
+            "ArrowRight" => "Droite".to_string(),
+            other => other
+                .strip_prefix("Key")
+                .or_else(|| other.strip_prefix("Digit"))
+                .unwrap_or(other)
+                .to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join("+")
 }
 
 /// Informations resumees sur un dossier pour le tri et la synthese de la liste.
