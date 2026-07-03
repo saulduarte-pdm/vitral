@@ -7,6 +7,8 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [0.5.0] - 2026-07-03
+
 ### Ajouté
 
 - Refonte de la liste des dossiers : elle occupe désormais toute la hauteur
@@ -18,6 +20,23 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
   démarrage, thème, statut) sont regroupés dans un panneau bas.
 - Chaque release GitHub est accompagnée d'un fichier `wallpaper-rotator.exe.sha256`
   pour vérifier l'intégrité du binaire téléchargé (instructions dans le README).
+- Fenêtre auto-dimensionnée : la hauteur s'adapte au contenu (nombre de dossiers,
+  état de la revue, sections repliées) et reste plafonnée à la zone de travail.
+- Ancrage de la fenêtre au-dessus de l'icône tray à chaque affichage
+  (coin inférieur droit de la zone de travail, via `SPI_GETWORKAREA`).
+- Config et état migrés vers `%APPDATA%\WallpaperRotator\` (config.json,
+  state.json). Migration transparente depuis l'ancien emplacement (à côté de
+  l'exe) au premier lancement. Crash recovery : si l'application s'est arrêtée
+  anormalement, les données survivent et sont rechargées.
+- Label « aucune image » (orange-rouge) sur les dossiers scannés mais vides,
+  distingué visuellement de l'état « pas encore scanné ».
+- Les raccourcis s'affichent en notation lisible (« Win+Maj+V » au lieu de
+  « super+shift+KeyV »).
+- Section « Bannissements » repliable dans le panneau bas : liste les images
+  bannies avec un bouton « Débannir » par image. Le nombre d'images bannies
+  est visible dans le titre de la section.
+- `ScrollArea` dans le panneau de revue, plafonnée à 160 px : la revue ne
+  déborde plus avec 6+ moniteurs.
 
 ### Corrigé
 
@@ -28,11 +47,24 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
   fond (formats illisibles, fichiers corrompus, vidéos renommées) ne bloquent plus
   le compteur d'un dossier. Auparavant ils étaient tirés par la rotation mais
   jamais marqués vus : le dossier restait coincé sous son total (ex. 371/375) sans
-  jamais afficher « epuise », alors que le bureau passait pourtant en noir. Ils
+  jamais afficher « épuisé », alors que le bureau passait pourtant en noir. Ils
   sont désormais détectés à l'échec d'application, mémorisés dans `state.json`
   (champ `unreadable`) puis exclus du compteur et de la rotation. « Tout
   réinitialiser le cycle » les retente. Un échec transitoire de moniteur
   (changement de topologie) n'exclut pas l'image.
+- `replace_on_screen` (remplacement d'une image bannie ou recyclée sur un écran)
+  ne marquait pas l'image illisible comme telle en cas d'erreur shell ; elle
+  repassait indéfiniment dans la rotation.
+- Supprimer un dossier de la liste n'invalidait pas la playlist courante : les
+  images du dossier pouvaient encore apparaître jusqu'au prochain « Rafraîchir ».
+- `config.json` et `state.json` sont désormais écrits de façon atomique (fichier
+  temporaire `.tmp` puis renommage). Un crash pendant l'écriture ne corrompt plus
+  le fichier existant.
+- Ajouter deux fois le même dossier avec une capitalisation différente créait un
+  doublon sur Windows (chemins case-insensitifs). La vérification d'unicité est
+  maintenant insensible à la casse.
+- Bannir une image ne la retirait pas immédiatement de l'historique vu : le
+  compteur « vues/total » pouvait rester faux jusqu'au prochain Rafraîchir.
 
 ### Modifié
 
@@ -142,7 +174,8 @@ Première version.
 - Tests unitaires : playlist, scan/filtre d'extensions, round-trip et clamp de
   la configuration.
 
-[Non publié]: https://github.com/Sauldu/iwallpaper/compare/v0.4.0...HEAD
+[Non publié]: https://github.com/Sauldu/iwallpaper/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/Sauldu/iwallpaper/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Sauldu/iwallpaper/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Sauldu/iwallpaper/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Sauldu/iwallpaper/compare/v0.1.0...v0.2.0
