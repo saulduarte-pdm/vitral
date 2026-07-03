@@ -109,6 +109,7 @@ struct App {
     /// donc la fenetre visible mais hors ecran pour que rotation et menu tray
     /// continuent de fonctionner en arriere-plan.
     hidden: bool,
+    wants_tray_anchor: bool,
     last_auto_size: Option<egui::Vec2>,
     central_used_h: f32,
     bottom_used_h: f32,
@@ -224,6 +225,7 @@ impl App {
             tray: tray::Tray::new(),
             quitting: false,
             hidden: start_hidden,
+            wants_tray_anchor: false,
             last_auto_size: None,
             central_used_h: 0.0,
             bottom_used_h: 0.0,
@@ -240,11 +242,13 @@ impl App {
 
     /// Ramene la fenetre a l'ecran (position memorisee) et lui donne le focus.
     fn show_from_tray(&mut self, ctx: &egui::Context) {
-        let pos = tray_anchor_pos(ctx);
-        ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos));
         ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
         self.hidden = false;
         self.last_auto_size = None;
+        // OuterPosition differe jusqu'a ce que l'auto-sizing ait stabilise la taille
+        // (wants_tray_anchor = true). Si on positionnait ici, la taille courante
+        // (hors-ecran) pourrait ne pas correspondre a la taille finale.
+        self.wants_tray_anchor = true;
     }
 
     /// Ouvre le dialogue natif de sélection de dossiers (multi) et ajoute les résultats.
@@ -1048,9 +1052,16 @@ impl eframe::App for App {
                 MIN_WIDTH,
                 (self.central_used_h + self.bottom_used_h).clamp(MIN_HEIGHT, max_h),
             );
-            if Some(desired) != self.last_auto_size {
+            let size_stable = Some(desired) == self.last_auto_size;
+            if !size_stable {
                 ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(desired));
                 self.last_auto_size = Some(desired);
+            } else if self.wants_tray_anchor {
+                // Taille stabilisee : outer_rect reflete la vraie hauteur finale.
+                // On peut maintenant placer la fenetre avec precision.
+                let pos = tray_anchor_pos(ctx);
+                ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos));
+                self.wants_tray_anchor = false;
             }
         }
     }
