@@ -110,6 +110,8 @@ struct App {
     /// continuent de fonctionner en arriere-plan.
     hidden: bool,
     last_auto_size: Option<egui::Vec2>,
+    central_used_h: f32,
+    bottom_used_h: f32,
     /// Garde mono-instance : conserve les handles vivants et reveille la fenetre
     /// quand une seconde instance est lancee.
     instance: instance::Primary,
@@ -118,7 +120,6 @@ struct App {
 /// Position hors ecran (valeur utilisee par Windows pour les fenetres masquees).
 const OFFSCREEN_POS: egui::Pos2 = egui::pos2(-32000.0, -32000.0);
 
-const MAX_FOLDER_LIST_PX: f32 = 220.0;
 const MIN_WIDTH: f32 = 520.0;
 const MIN_HEIGHT: f32 = 260.0;
 const TRAY_MARGIN: f32 = 8.0;
@@ -148,10 +149,15 @@ fn work_area_rect() -> windows::Win32::Foundation::RECT {
 
 fn tray_anchor_pos(ctx: &egui::Context) -> egui::Pos2 {
     let work = work_area_rect();
+    let ppp = ctx.pixels_per_point();
     let win_size = ctx
         .input(|i| i.viewport().outer_rect.map(|r| r.size()))
         .unwrap_or(egui::vec2(MIN_WIDTH, MIN_HEIGHT));
-    tray_anchor_pos_from_rect(work.right, work.bottom, win_size)
+    tray_anchor_pos_from_rect(
+        (work.right as f32 / ppp).round() as i32,
+        (work.bottom as f32 / ppp).round() as i32,
+        win_size,
+    )
 }
 
 impl App {
@@ -219,6 +225,8 @@ impl App {
             quitting: false,
             hidden: start_hidden,
             last_auto_size: None,
+            central_used_h: 0.0,
+            bottom_used_h: 0.0,
             instance,
         }
     }
@@ -236,6 +244,7 @@ impl App {
         ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos));
         ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
         self.hidden = false;
+        self.last_auto_size = None;
     }
 
     /// Ouvre le dialogue natif de sélection de dossier et ajoute le résultat.
@@ -793,6 +802,7 @@ impl eframe::App for App {
 
             ui.separator();
             ui.label(&self.status);
+            self.bottom_used_h = ui.min_rect().height();
         });
 
         egui::CentralPanel::default().show(ctx, |ui| {
@@ -915,12 +925,20 @@ impl eframe::App for App {
                 }
             });
 
-            // Liste des dossiers : toute la hauteur restante du CentralPanel.
+            // Liste des dossiers : occupe tout l'espace disponible jusqu'au
+            // bord de la zone de travail, puis scrolle.
+            let above_list_h = ui.cursor().top() - ui.min_rect().min.y;
+            let list_max_h = {
+                let w = work_area_rect();
+                let ppp = ctx.pixels_per_point();
+                let work_h = (w.bottom - w.top) as f32 / ppp;
+                (work_h - self.bottom_used_h - above_list_h - TRAY_MARGIN).max(100.0)
+            };
             let mut to_remove = None;
             let mut reset_folder = None;
             egui::ScrollArea::vertical()
                 .auto_shrink([false, true])
-                .max_height(MAX_FOLDER_LIST_PX)
+                .max_height(list_max_h)
                 .show(ui, |ui| {
                     for &idx in &ordre {
                         let f = &self.config.folders[idx];
@@ -977,15 +995,16 @@ impl eframe::App for App {
                 self.persist_state();
                 self.refresh();
             }
+            self.central_used_h = ui.min_rect().height();
         });
 
         if !self.hidden {
             let work = work_area_rect();
-            let max_h = ((work.bottom - work.top) as f32).max(MIN_HEIGHT);
-            let used = ctx.used_size();
+            let ppp = ctx.pixels_per_point();
+            let max_h = ((work.bottom - work.top) as f32 / ppp).max(MIN_HEIGHT);
             let desired = egui::vec2(
-                used.x.max(MIN_WIDTH),
-                used.y.clamp(MIN_HEIGHT, max_h),
+                MIN_WIDTH,
+                (self.central_used_h + self.bottom_used_h).clamp(MIN_HEIGHT, max_h),
             );
             if Some(desired) != self.last_auto_size {
                 ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(desired));
