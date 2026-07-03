@@ -109,8 +109,6 @@ struct App {
     /// donc la fenetre visible mais hors ecran pour que rotation et menu tray
     /// continuent de fonctionner en arriere-plan.
     hidden: bool,
-    /// Derniere position a l'ecran, restauree a l'affichage depuis le tray.
-    shown_pos: Option<egui::Pos2>,
     /// Garde mono-instance : conserve les handles vivants et reveille la fenetre
     /// quand une seconde instance est lancee.
     instance: instance::Primary,
@@ -129,6 +127,30 @@ fn tray_anchor_pos_from_rect(work_right: i32, work_bottom: i32, win_size: egui::
         work_right as f32 - win_size.x - TRAY_MARGIN,
         work_bottom as f32 - win_size.y - TRAY_MARGIN,
     )
+}
+
+fn work_area_rect() -> windows::Win32::Foundation::RECT {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        SystemParametersInfoW, SPI_GETWORKAREA, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
+    };
+    let mut rect = windows::Win32::Foundation::RECT::default();
+    unsafe {
+        let _ = SystemParametersInfoW(
+            SPI_GETWORKAREA,
+            0,
+            Some(std::ptr::addr_of_mut!(rect) as *mut core::ffi::c_void),
+            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+        );
+    }
+    rect
+}
+
+fn tray_anchor_pos(ctx: &egui::Context) -> egui::Pos2 {
+    let work = work_area_rect();
+    let win_size = ctx
+        .input(|i| i.viewport().inner_rect.map(|r| r.size()))
+        .unwrap_or(egui::vec2(MIN_WIDTH, MIN_HEIGHT));
+    tray_anchor_pos_from_rect(work.right, work.bottom, win_size)
 }
 
 impl App {
@@ -195,7 +217,6 @@ impl App {
             tray: tray::Tray::new(),
             quitting: false,
             hidden: start_hidden,
-            shown_pos: None,
             instance,
         }
     }
@@ -203,16 +224,13 @@ impl App {
     /// Masque la fenetre en la deplacant hors ecran (la boucle continue de tourner,
     /// contrairement a un vrai masquage qui figerait rotation et menu tray).
     fn hide_to_tray(&mut self, ctx: &egui::Context) {
-        if let Some(rect) = ctx.input(|i| i.viewport().outer_rect) {
-            self.shown_pos = Some(rect.min);
-        }
         ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(OFFSCREEN_POS));
         self.hidden = true;
     }
 
     /// Ramene la fenetre a l'ecran (position memorisee) et lui donne le focus.
     fn show_from_tray(&mut self, ctx: &egui::Context) {
-        let pos = self.shown_pos.unwrap_or(egui::pos2(300.0, 200.0));
+        let pos = tray_anchor_pos(ctx);
         ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos));
         ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
         self.hidden = false;
@@ -517,13 +535,6 @@ impl eframe::App for App {
         // Reveil demande par une seconde instance : ramener la fenetre.
         if self.instance.take_show_request() {
             self.show_from_tray(ctx);
-        }
-
-        // Memorise la position courante tant que la fenetre est a l'ecran.
-        if !self.hidden {
-            if let Some(rect) = ctx.input(|i| i.viewport().outer_rect) {
-                self.shown_pos = Some(rect.min);
-            }
         }
 
         // Fermeture (X) ou minimisation -> masquer dans le tray (sauf si on quitte).
@@ -1305,7 +1316,7 @@ mod hotkey_ui_tests {
 
 #[cfg(test)]
 mod tray_tests {
-    use super::{tray_anchor_pos_from_rect, TRAY_MARGIN};
+    use super::tray_anchor_pos_from_rect;
 
     #[test]
     fn tray_anchor_pos_coin_bas_droit() {
