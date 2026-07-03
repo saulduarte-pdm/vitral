@@ -122,7 +122,9 @@ impl Config {
     /// Écrit la config sur disque. Appelée uniquement sur action utilisateur.
     pub fn save(&self, path: &Path) -> std::io::Result<()> {
         let json = serde_json::to_string_pretty(self).map_err(std::io::Error::other)?;
-        std::fs::write(path, json)
+        let tmp = path.with_extension("tmp");
+        std::fs::write(&tmp, &json)?;
+        std::fs::rename(&tmp, path)
     }
 }
 

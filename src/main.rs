@@ -256,7 +256,8 @@ impl App {
         if let Some(folders) = rfd::FileDialog::new().pick_folders() {
             let mut changed = false;
             for folder in folders {
-                if !self.config.folders.contains(&folder) {
+                let lower = folder.to_string_lossy().to_lowercase();
+                if !self.config.folders.iter().any(|f| f.to_string_lossy().to_lowercase() == lower) {
                     self.config.folders.push(folder);
                     changed = true;
                 }
@@ -385,6 +386,8 @@ impl App {
         // derniere erreur et on continue. Seules les images reellement appliquees
         // sont marquees vues, pour qu'une image non affichee puisse repasser.
         let mut last_err = None;
+        let seen_before = self.seen.len();
+        let unreadable_before = self.unreadable.len();
         for (i, path) in batch.iter().enumerate() {
             match wallpaper::set_wallpaper(&self.dw, i as u32, path) {
                 Ok(()) => {
@@ -404,7 +407,9 @@ impl App {
                 Err(wallpaper::SetError::Monitor(e)) => last_err = Some(e.to_string()),
             }
         }
-        self.persist_state();
+        if self.seen.len() != seen_before || self.unreadable.len() != unreadable_before {
+            self.persist_state();
+        }
         self.current_batch = batch;
         // On garde la rotation active même sur le dernier lot : chaque image,
         // y compris la dernière, reste affichée son intervalle. C'est le tick
@@ -458,11 +463,14 @@ impl App {
             self.config.banned.push(path.clone());
             self.persist();
         }
+        self.seen.remove(&path);
         if let Some(pl) = self.playlist.as_mut() {
             pl.remove(&path);
         }
         if kind == ReviewKind::Current {
             self.replace_on_screen(screen);
+        } else {
+            self.persist_state();
         }
         self.status = "Image bannie".into();
     }
@@ -1083,6 +1091,7 @@ impl eframe::App for App {
                     self.folder_images.remove(i);
                 }
                 self.persist();
+                self.refresh();
             }
             if let Some(i) = reset_folder {
                 if let Some(images) = self.folder_images.get(i) {
@@ -1278,12 +1287,12 @@ pub fn ordre_dossiers(infos: &[FolderInfo], tri: FolderSort, filtre: &str) -> Ve
     match tri {
         FolderSort::Ajout => {}
         FolderSort::Nom => {
-            indices.sort_by(|&a, &b| {
-                infos[a]
-                    .chemin
-                    .to_lowercase()
-                    .cmp(&infos[b].chemin.to_lowercase())
-            });
+            let mut keyed: Vec<(usize, String)> = indices
+                .iter()
+                .map(|&i| (i, infos[i].chemin.to_lowercase()))
+                .collect();
+            keyed.sort_by(|(_, a), (_, b)| a.cmp(b));
+            indices = keyed.into_iter().map(|(i, _)| i).collect();
         }
         FolderSort::Avancement => {
             indices.sort_by(|&a, &b| {
