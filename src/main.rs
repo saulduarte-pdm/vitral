@@ -109,6 +109,7 @@ struct App {
     /// donc la fenetre visible mais hors ecran pour que rotation et menu tray
     /// continuent de fonctionner en arriere-plan.
     hidden: bool,
+    last_auto_size: Option<egui::Vec2>,
     /// Garde mono-instance : conserve les handles vivants et reveille la fenetre
     /// quand une seconde instance est lancee.
     instance: instance::Primary,
@@ -217,6 +218,7 @@ impl App {
             tray: tray::Tray::new(),
             quitting: false,
             hidden: start_hidden,
+            last_auto_size: None,
             instance,
         }
     }
@@ -917,7 +919,8 @@ impl eframe::App for App {
             let mut to_remove = None;
             let mut reset_folder = None;
             egui::ScrollArea::vertical()
-                .auto_shrink([false, false])
+                .auto_shrink([false, true])
+                .max_height(MAX_FOLDER_LIST_PX)
                 .show(ui, |ui| {
                     for &idx in &ordre {
                         let f = &self.config.folders[idx];
@@ -975,6 +978,20 @@ impl eframe::App for App {
                 self.refresh();
             }
         });
+
+        if !self.hidden {
+            let work = work_area_rect();
+            let max_h = (work.bottom - work.top) as f32;
+            let used = ctx.used_size();
+            let desired = egui::vec2(
+                used.x.max(MIN_WIDTH),
+                used.y.clamp(MIN_HEIGHT, max_h),
+            );
+            if Some(desired) != self.last_auto_size {
+                ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(desired));
+                self.last_auto_size = Some(desired);
+            }
+        }
     }
 }
 
@@ -1158,7 +1175,7 @@ fn main() -> eframe::Result<()> {
     };
 
     let mut viewport = egui::ViewportBuilder::default()
-        .with_inner_size([520.0, 640.0])
+        .with_inner_size([520.0, 260.0])
         .with_resizable(true)
         .with_icon(icon)
         .with_taskbar(false);
