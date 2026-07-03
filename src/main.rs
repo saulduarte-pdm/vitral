@@ -981,7 +981,7 @@ impl eframe::App for App {
 
         if !self.hidden {
             let work = work_area_rect();
-            let max_h = (work.bottom - work.top) as f32;
+            let max_h = ((work.bottom - work.top) as f32).max(MIN_HEIGHT);
             let used = ctx.used_size();
             let desired = egui::vec2(
                 used.x.max(MIN_WIDTH),
