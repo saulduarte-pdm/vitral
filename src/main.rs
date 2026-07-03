@@ -148,7 +148,7 @@ fn work_area_rect() -> windows::Win32::Foundation::RECT {
 fn tray_anchor_pos(ctx: &egui::Context) -> egui::Pos2 {
     let work = work_area_rect();
     let win_size = ctx
-        .input(|i| i.viewport().inner_rect.map(|r| r.size()))
+        .input(|i| i.viewport().outer_rect.map(|r| r.size()))
         .unwrap_or(egui::vec2(MIN_WIDTH, MIN_HEIGHT));
     tray_anchor_pos_from_rect(work.right, work.bottom, win_size)
 }
