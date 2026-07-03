@@ -119,6 +119,18 @@ struct App {
 /// Position hors ecran (valeur utilisee par Windows pour les fenetres masquees).
 const OFFSCREEN_POS: egui::Pos2 = egui::pos2(-32000.0, -32000.0);
 
+const MAX_FOLDER_LIST_PX: f32 = 220.0;
+const MIN_WIDTH: f32 = 520.0;
+const MIN_HEIGHT: f32 = 260.0;
+const TRAY_MARGIN: f32 = 8.0;
+
+fn tray_anchor_pos_from_rect(work_right: i32, work_bottom: i32, win_size: egui::Vec2) -> egui::Pos2 {
+    egui::pos2(
+        work_right as f32 - win_size.x - TRAY_MARGIN,
+        work_bottom as f32 - win_size.y - TRAY_MARGIN,
+    )
+}
+
 impl App {
     /// Initialise l'app : instance wallpaper (COM déjà init), config chargée.
     /// `start_hidden` : la fenetre demarre hors ecran (lancement `--tray`).
@@ -1288,5 +1300,30 @@ mod hotkey_ui_tests {
     fn elide_long_garde_la_fin() {
         // 10 caracteres max -> ellipse + 9 derniers.
         assert_eq!(super::elide_start("0123456789ABCDEF", 10), "…789ABCDEF");
+    }
+}
+
+#[cfg(test)]
+mod tray_tests {
+    use super::{tray_anchor_pos_from_rect, TRAY_MARGIN};
+
+    #[test]
+    fn tray_anchor_pos_coin_bas_droit() {
+        // Zone de travail 1920 x 1040 (barre des taches 40px en bas)
+        // Fenetre 520 x 300
+        // x attendu = 1920 - 520 - 8 = 1392
+        // y attendu = 1040 - 300 - 8 = 732
+        let pos = tray_anchor_pos_from_rect(1920, 1040, egui::vec2(520.0, 300.0));
+        assert_eq!(pos, egui::pos2(1392.0, 732.0));
+    }
+
+    #[test]
+    fn tray_anchor_pos_barre_gauche() {
+        // right = 1920, bottom = 1080
+        // Fenetre 520 x 300
+        // x = 1920 - 520 - 8 = 1392
+        // y = 1080 - 300 - 8 = 772
+        let pos = tray_anchor_pos_from_rect(1920, 1080, egui::vec2(520.0, 300.0));
+        assert_eq!(pos, egui::pos2(1392.0, 772.0));
     }
 }
