@@ -434,12 +434,22 @@ impl App {
             return;
         };
         let path = batch.remove(0);
-        if wallpaper::set_wallpaper(&self.dw, i as u32, &path).is_ok()
-            && i < self.current_batch.len()
-        {
-            self.current_batch[i] = path.clone();
+        match wallpaper::set_wallpaper(&self.dw, i as u32, &path) {
+            Ok(()) => {
+                if i < self.current_batch.len() {
+                    self.current_batch[i] = path.clone();
+                }
+                self.seen.insert(path);
+            }
+            Err(wallpaper::SetError::Image(_)) => {
+                // Le shell refuse le fichier : on l'exclut comme dans apply_next.
+                self.unreadable.insert(path);
+            }
+            Err(wallpaper::SetError::Monitor(_)) => {
+                // Topologie transitoire : l'image n'est ni vue ni exclue,
+                // elle repassera au prochain cycle.
+            }
         }
-        self.seen.insert(path);
         self.persist_state();
     }
 
