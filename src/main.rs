@@ -111,6 +111,7 @@ struct App {
     hidden: bool,
     last_auto_size: Option<egui::Vec2>,
     central_used_h: f32,
+    bottom_used_h: f32,
     /// Garde mono-instance : conserve les handles vivants et reveille la fenetre
     /// quand une seconde instance est lancee.
     instance: instance::Primary,
@@ -225,6 +226,7 @@ impl App {
             hidden: start_hidden,
             last_auto_size: None,
             central_used_h: 0.0,
+            bottom_used_h: 0.0,
             instance,
         }
     }
@@ -628,9 +630,16 @@ impl eframe::App for App {
             ctx.request_repaint_after(remaining);
         }
 
+        // Barre de titre : outer - inner. Fallback 32 px si viewports pas encore remplis.
+        let title_bar_h = ctx.input(|i| {
+            i.viewport()
+                .outer_rect
+                .zip(i.viewport().inner_rect)
+                .map(|(o, r)| (o.height() - r.height()).max(0.0))
+                .unwrap_or(32.0)
+        });
+
         // REGLE EGUI : TopBottomPanel doit etre declare AVANT le CentralPanel.
-        // available_rect() avant/apres donne la hauteur exacte allouee au panneau.
-        let rect_before_bottom = ctx.available_rect();
         egui::TopBottomPanel::bottom("panneau_bas").show(ctx, |ui| {
             ui.separator();
             ui.horizontal(|ui| {
@@ -819,8 +828,10 @@ impl eframe::App for App {
 
             ui.separator();
             ui.label(&self.status);
+            // Capture apres le dernier widget : min_rect.height() = hauteur du
+            // contenu du panneau, independante de la taille de la fenetre.
+            self.bottom_used_h = ui.min_rect().height();
         });
-        let bottom_panel_h = rect_before_bottom.height() - ctx.available_rect().height();
 
         egui::CentralPanel::default().show(ctx, |ui| {
             ui.heading("Wallpaper Rotator");
@@ -936,8 +947,8 @@ impl eframe::App for App {
                     self.persist();
                 }
                 ui.label("Filtrer :");
-                ui.text_edit_singleline(&mut self.filter_input);
-                if ui.small_button("Effacer").clicked() {
+                ui.add(egui::TextEdit::singleline(&mut self.filter_input).desired_width(130.0));
+                if ui.button("Effacer").clicked() {
                     self.filter_input.clear();
                 }
             });
@@ -950,14 +961,12 @@ impl eframe::App for App {
                 let w = work_area_rect();
                 let ppp = ctx.pixels_per_point();
                 let work_h = (w.bottom - w.top) as f32 / ppp;
-                (work_h - bottom_panel_h - above_list_h - TRAY_MARGIN).max(100.0)
+                // Soustrait barre de titre + panneau bas + contenu au-dessus + marges.
+                (work_h - title_bar_h - self.bottom_used_h - above_list_h - TRAY_MARGIN * 2.0)
+                    .max(100.0)
             };
             let mut to_remove = None;
             let mut reset_folder = None;
-            // list_content_h : hauteur reelle du contenu (inner Ui du ScrollArea
-            // a un espace virtuel infini, son min_rect donne le total meme si le
-            // outer est contraint par une fenetre trop petite).
-            let mut list_content_h = 0.0_f32;
             egui::ScrollArea::vertical()
                 .auto_shrink([false, true])
                 .max_height(list_max_h)
@@ -999,9 +1008,14 @@ impl eframe::App for App {
                             }
                         });
                     }
-                    list_content_h = ui.min_rect().height();
                 });
-            self.central_used_h = above_list_h + list_content_h.min(list_max_h);
+            // Auto-sizing base sur le nombre TOTAL de dossiers (pas la liste filtree)
+            // pour eviter qu'un InnerSize soit envoye a chaque frappe dans le filtre
+            // (ce qui ferait perdre le focus au champ de saisie).
+            let row_h = ctx.style().spacing.interact_size.y
+                + ctx.style().spacing.item_spacing.y;
+            let full_list_h = (self.config.folders.len() as f32 * row_h).min(list_max_h);
+            self.central_used_h = above_list_h + full_list_h;
             if let Some(i) = to_remove {
                 self.config.folders.remove(i);
                 // Garder le cache aligne sur la liste des dossiers.
@@ -1021,13 +1035,18 @@ impl eframe::App for App {
             }
         });
 
-        if !self.hidden {
+        let is_maximized = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
+        if !self.hidden && !is_maximized {
             let work = work_area_rect();
             let ppp = ctx.pixels_per_point();
-            let max_h = ((work.bottom - work.top) as f32 / ppp).max(MIN_HEIGHT);
+            let work_h = (work.bottom - work.top) as f32 / ppp;
+            // max_h = zone de travail - barre de titre - marges : garantit que la
+            // fenetre (inner + title_bar) tient dans la zone et que l'ancrage tray
+            // ne produit pas de position negative.
+            let max_h = (work_h - title_bar_h - TRAY_MARGIN * 2.0).max(MIN_HEIGHT);
             let desired = egui::vec2(
                 MIN_WIDTH,
-                (self.central_used_h + bottom_panel_h).clamp(MIN_HEIGHT, max_h),
+                (self.central_used_h + self.bottom_used_h).clamp(MIN_HEIGHT, max_h),
             );
             if Some(desired) != self.last_auto_size {
                 ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(desired));
