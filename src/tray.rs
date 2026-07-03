@@ -21,6 +21,7 @@ use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 /// Action issue du menu tray.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum TrayAction {
+    StartStop,
     Next,
     Pause,
     ReviewCurrent,
@@ -46,6 +47,7 @@ struct SharedState {
 pub struct Tray {
     _icon: TrayIcon,
     /// Identifiants des elements de menu (copies a la creation, avant transfert).
+    startstop_id: MenuId,
     next_id: MenuId,
     pause_id: MenuId,
     review_id: MenuId,
@@ -58,6 +60,7 @@ impl Tray {
     /// Cree l'icone tray et son menu. Renvoie None si la creation echoue.
     pub fn new() -> Option<Self> {
         let menu = Menu::new();
+        let startstop = MenuItem::new("Demarrer / Arreter", true, None);
         let next = MenuItem::new("Image suivante", true, None);
         let pause = MenuItem::new("Pause / Reprise", true, None);
         let review = MenuItem::new("Revoir en cours", true, None);
@@ -65,6 +68,7 @@ impl Tray {
         let quit = MenuItem::new("Quitter", true, None);
 
         // Copies des identifiants avant que les items soient consommes par append_items.
+        let startstop_id = startstop.id().clone();
         let next_id = next.id().clone();
         let pause_id = pause.id().clone();
         let review_id = review.id().clone();
@@ -72,6 +76,7 @@ impl Tray {
         let quit_id = quit.id().clone();
 
         menu.append_items(&[
+            &startstop,
             &next,
             &pause,
             &review,
@@ -90,6 +95,7 @@ impl Tray {
 
         Some(Self {
             _icon: tray,
+            startstop_id,
             next_id,
             pause_id,
             review_id,
@@ -122,6 +128,7 @@ impl Tray {
         });
 
         let shared = Arc::clone(&self.shared);
+        let startstop_id = self.startstop_id.clone();
         let next_id = self.next_id.clone();
         let pause_id = self.pause_id.clone();
         let review_id = self.review_id.clone();
@@ -129,7 +136,9 @@ impl Tray {
         let quit_id = self.quit_id.clone();
 
         MenuEvent::set_event_handler(Some(move |ev: MenuEvent| {
-            let action = if ev.id == next_id {
+            let action = if ev.id == startstop_id {
+                Some(TrayAction::StartStop)
+            } else if ev.id == next_id {
                 Some(TrayAction::Next)
             } else if ev.id == pause_id {
                 Some(TrayAction::Pause)

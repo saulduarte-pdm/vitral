@@ -111,7 +111,6 @@ struct App {
     hidden: bool,
     last_auto_size: Option<egui::Vec2>,
     central_used_h: f32,
-    bottom_used_h: f32,
     /// Garde mono-instance : conserve les handles vivants et reveille la fenetre
     /// quand une seconde instance est lancee.
     instance: instance::Primary,
@@ -226,7 +225,6 @@ impl App {
             hidden: start_hidden,
             last_auto_size: None,
             central_used_h: 0.0,
-            bottom_used_h: 0.0,
             instance,
         }
     }
@@ -247,11 +245,17 @@ impl App {
         self.last_auto_size = None;
     }
 
-    /// Ouvre le dialogue natif de sélection de dossier et ajoute le résultat.
-    fn pick_folder(&mut self) {
-        if let Some(folder) = pick_folder_dialog() {
-            if !self.config.folders.contains(&folder) {
-                self.config.folders.push(folder);
+    /// Ouvre le dialogue natif de sélection de dossiers (multi) et ajoute les résultats.
+    fn pick_folders(&mut self) {
+        if let Some(folders) = rfd::FileDialog::new().pick_folders() {
+            let mut changed = false;
+            for folder in folders {
+                if !self.config.folders.contains(&folder) {
+                    self.config.folders.push(folder);
+                    changed = true;
+                }
+            }
+            if changed {
                 self.persist();
             }
         }
@@ -528,6 +532,17 @@ impl eframe::App for App {
         for action in tray_actions {
             match action {
                 tray::TrayAction::Next => self.apply_next(),
+                tray::TrayAction::StartStop => {
+                    self.running = !self.running;
+                    if self.running {
+                        if self.playlist.is_none() {
+                            self.refresh();
+                        }
+                        self.apply_next();
+                        self.next_tick =
+                            Instant::now() + Duration::from_secs(self.config.interval_secs);
+                    }
+                }
                 tray::TrayAction::Pause => self.running = !self.running,
                 tray::TrayAction::ReviewCurrent => {
                     self.review = Some(ReviewKind::Current);
@@ -614,6 +629,8 @@ impl eframe::App for App {
         }
 
         // REGLE EGUI : TopBottomPanel doit etre declare AVANT le CentralPanel.
+        // available_rect() avant/apres donne la hauteur exacte allouee au panneau.
+        let rect_before_bottom = ctx.available_rect();
         egui::TopBottomPanel::bottom("panneau_bas").show(ctx, |ui| {
             ui.separator();
             ui.horizontal(|ui| {
@@ -802,8 +819,8 @@ impl eframe::App for App {
 
             ui.separator();
             ui.label(&self.status);
-            self.bottom_used_h = ui.min_rect().height();
         });
+        let bottom_panel_h = rect_before_bottom.height() - ctx.available_rect().height();
 
         egui::CentralPanel::default().show(ctx, |ui| {
             ui.heading("Wallpaper Rotator");
@@ -811,7 +828,7 @@ impl eframe::App for App {
 
             ui.horizontal(|ui| {
                 if ui.button("Ajouter un dossier").clicked() {
-                    self.pick_folder();
+                    self.pick_folders();
                 }
                 if ui.button("Rafraîchir les dossiers").clicked() {
                     self.refresh();
@@ -927,15 +944,20 @@ impl eframe::App for App {
 
             // Liste des dossiers : occupe tout l'espace disponible jusqu'au
             // bord de la zone de travail, puis scrolle.
+            // above_list_h = hauteur de tout le contenu place avant la liste.
             let above_list_h = ui.cursor().top() - ui.min_rect().min.y;
             let list_max_h = {
                 let w = work_area_rect();
                 let ppp = ctx.pixels_per_point();
                 let work_h = (w.bottom - w.top) as f32 / ppp;
-                (work_h - self.bottom_used_h - above_list_h - TRAY_MARGIN).max(100.0)
+                (work_h - bottom_panel_h - above_list_h - TRAY_MARGIN).max(100.0)
             };
             let mut to_remove = None;
             let mut reset_folder = None;
+            // list_content_h : hauteur reelle du contenu (inner Ui du ScrollArea
+            // a un espace virtuel infini, son min_rect donne le total meme si le
+            // outer est contraint par une fenetre trop petite).
+            let mut list_content_h = 0.0_f32;
             egui::ScrollArea::vertical()
                 .auto_shrink([false, true])
                 .max_height(list_max_h)
@@ -977,7 +999,9 @@ impl eframe::App for App {
                             }
                         });
                     }
+                    list_content_h = ui.min_rect().height();
                 });
+            self.central_used_h = above_list_h + list_content_h.min(list_max_h);
             if let Some(i) = to_remove {
                 self.config.folders.remove(i);
                 // Garder le cache aligne sur la liste des dossiers.
@@ -995,7 +1019,6 @@ impl eframe::App for App {
                 self.persist_state();
                 self.refresh();
             }
-            self.central_used_h = ui.min_rect().height();
         });
 
         if !self.hidden {
@@ -1004,7 +1027,7 @@ impl eframe::App for App {
             let max_h = ((work.bottom - work.top) as f32 / ppp).max(MIN_HEIGHT);
             let desired = egui::vec2(
                 MIN_WIDTH,
-                (self.central_used_h + self.bottom_used_h).clamp(MIN_HEIGHT, max_h),
+                (self.central_used_h + bottom_panel_h).clamp(MIN_HEIGHT, max_h),
             );
             if Some(desired) != self.last_auto_size {
                 ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(desired));
@@ -1028,11 +1051,6 @@ fn state_path() -> PathBuf {
         .ok()
         .and_then(|p| p.parent().map(|d| d.join("state.json")))
         .unwrap_or_else(|| PathBuf::from("state.json"))
-}
-
-/// Dialogue natif Windows de sélection de dossier (rfd, backend Win32).
-fn pick_folder_dialog() -> Option<PathBuf> {
-    rfd::FileDialog::new().pick_folder()
 }
 
 /// Convertit une touche egui en code physique global-hotkey (`"KeyV"`, `"Space"`, etc.).
