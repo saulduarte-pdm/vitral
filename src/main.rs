@@ -342,12 +342,11 @@ impl App {
         let remaining = unseen.len();
         self.playlist = Some(Playlist::new(unseen));
 
-        // Des images sont de nouveau à voir (recharge, « Recommencer », « Tout
-        // réinitialiser », nouveaux fichiers) : on lève un éventuel écran noir
-        // d'épuisement pour que le bureau réaffiche les fonds assignés.
-        if remaining > 0 {
-            let _ = wallpaper::restore_wallpaper(&self.dw);
-        }
+        // Reactive toujours l'affichage des fonds : si l'app a crashe apres un
+        // ecran noir d'epuisement, le prochain lancement restaure le bureau sans
+        // intervention manuelle. Enable(true) est idempotent quand le fond est
+        // deja actif.
+        let _ = wallpaper::restore_wallpaper(&self.dw);
 
         self.status = match rotation_status(total, remaining) {
             RotationStatus::NoImages => "Aucune image. Clique sur Rafraîchir.".into(),
@@ -1077,20 +1076,44 @@ impl eframe::App for App {
     }
 }
 
-/// Chemin du fichier de config (à côté de l'exécutable).
-fn config_path() -> PathBuf {
-    std::env::current_exe()
-        .ok()
-        .and_then(|p| p.parent().map(|d| d.join("config.json")))
-        .unwrap_or_else(|| PathBuf::from("config.json"))
+/// Dossier de donnees utilisateur : %APPDATA%\WallpaperRotator\.
+/// Cree le dossier s'il n'existe pas encore. Fallback sur le dossier courant
+/// si APPDATA est absent (environnement tres degrade).
+fn appdata_dir() -> PathBuf {
+    let base = std::env::var_os("APPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."));
+    let dir = base.join("WallpaperRotator");
+    let _ = std::fs::create_dir_all(&dir);
+    dir
 }
 
-/// Chemin du fichier d'etat (a cote de l'executable).
+/// Chemin canonique dans %APPDATA%, avec migration transparente depuis
+/// l'ancien emplacement (a cote de l'exe). La copie est non-destructive :
+/// l'ancien fichier est conserve pour ne pas casser les installations existantes.
+fn appdata_path(filename: &str) -> PathBuf {
+    let new = appdata_dir().join(filename);
+    if !new.exists() {
+        if let Some(old) = std::env::current_exe()
+            .ok()
+            .and_then(|p| p.parent().map(|d| d.join(filename)))
+        {
+            if old.exists() {
+                let _ = std::fs::copy(&old, &new);
+            }
+        }
+    }
+    new
+}
+
+/// Chemin du fichier de config (%APPDATA%\WallpaperRotator\config.json).
+fn config_path() -> PathBuf {
+    appdata_path("config.json")
+}
+
+/// Chemin du fichier d'etat (%APPDATA%\WallpaperRotator\state.json).
 fn state_path() -> PathBuf {
-    std::env::current_exe()
-        .ok()
-        .and_then(|p| p.parent().map(|d| d.join("state.json")))
-        .unwrap_or_else(|| PathBuf::from("state.json"))
+    appdata_path("state.json")
 }
 
 /// Convertit une touche egui en code physique global-hotkey (`"KeyV"`, `"Space"`, etc.).
