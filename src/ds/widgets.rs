@@ -20,11 +20,14 @@ pub fn status_label(ui: &mut Ui, text: &str, kind: StatusKind) -> Response {
 }
 
 /// Truncates `s` from the start, keeping at most `max` chars.
-/// Prepends "..." if truncated.
+/// Prepends "…" if truncated.
 pub fn elide_start(s: &str, max: usize) -> String {
     let chars: Vec<char> = s.chars().collect();
     if chars.len() <= max {
         return s.to_string();
+    }
+    if max == 0 {
+        return String::new();
     }
     let keep = max.saturating_sub(1);
     let tail: String = chars[chars.len() - keep..].iter().collect();
