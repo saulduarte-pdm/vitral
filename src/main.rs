@@ -727,7 +727,7 @@ impl eframe::App for App {
                                 .unwrap_or_default();
                             ui.horizontal(|ui| {
                                 let line = format!("Ecran {} ({dims}) — {name}", i + 1);
-                                ui.label(elide_start(&line, 52))
+                                ui.label(elide_start(&line, ELIDE_REVIEW))
                                     .on_hover_text(path.display().to_string());
                                 if ui.small_button("Ouvrir").clicked() {
                                     shellops::open_in_viewer(path);
@@ -830,7 +830,7 @@ impl eframe::App for App {
                             .show(ui, |ui| {
                                 for (i, path) in self.config.banned.iter().enumerate() {
                                     ui.horizontal(|ui| {
-                                        ui.label(elide_start(&path.display().to_string(), 42))
+                                        ui.label(elide_start(&path.display().to_string(), ELIDE_BAN))
                                             .on_hover_text(path.display().to_string());
                                         if ui.small_button("Debannir").clicked() {
                                             to_unban = Some(i);
@@ -1050,7 +1050,7 @@ impl eframe::App for App {
                             // Troncature manuelle (debut elide) : `Label::truncate()`
                             // provoque une boucle de repaint permanente. Chemin
                             // complet au survol.
-                            ui.label(elide_start(&full, 40)).on_hover_text(&full);
+                            ui.label(elide_start(&full, ELIDE_FOLDER)).on_hover_text(&full);
                             // Compteur vues/total ; orange si epuise, rouge si vide.
                             if scanned && total == 0 {
                                 ui.colored_label(
@@ -1360,7 +1360,7 @@ fn main() -> eframe::Result<()> {
     };
 
     let mut viewport = egui::ViewportBuilder::default()
-        .with_inner_size([520.0, 260.0])
+        .with_inner_size([WINDOW_MIN_W, WINDOW_MIN_H])
         .with_resizable(true)
         .with_icon(icon)
         .with_taskbar(false);
