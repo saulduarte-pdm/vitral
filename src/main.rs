@@ -27,6 +27,7 @@ use windows::Win32::UI::Shell::IDesktopWallpaper;
 
 use crate::ds::tokens::*;
 use crate::ds::widgets::*;
+use crate::ds::layouts::*;
 
 /// Quel lot le panneau de revue affiche.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -709,34 +710,31 @@ impl eframe::App for App {
                     ReviewKind::Current => "Images en cours :",
                     ReviewKind::Previous => "Images précédentes :",
                 });
-                egui::ScrollArea::vertical()
-                    .id_salt("revue_scroll")
-                    .max_height(SCROLL_REVIEW_H)
-                    .show(ui, |ui| {
-                        for (i, path) in batch.iter().enumerate() {
-                            let dims = wallpaper::monitor_rect(&self.dw, i as u32)
-                                .map(|r| format!("{}x{}", r.right - r.left, r.bottom - r.top))
-                                .unwrap_or_default();
-                            let name = path
-                                .file_name()
-                                .map(|n| n.to_string_lossy().into_owned())
-                                .unwrap_or_default();
-                            ui.horizontal(|ui| {
-                                let line = format!("Ecran {} ({dims}) — {name}", i + 1);
-                                ui.label(elide_start(&line, ELIDE_REVIEW))
-                                    .on_hover_text(path.display().to_string());
-                                if ui.small_button("Ouvrir").clicked() {
-                                    shellops::open_in_viewer(path);
-                                }
-                                if ui.small_button("Bannir").clicked() {
-                                    self.ban(path.clone(), i, kind);
-                                }
-                                if ui.small_button("Corbeille").clicked() {
-                                    self.recycle(path.clone(), i, kind);
-                                }
-                            });
-                        }
-                    });
+                bounded_scroll(ui, "revue_scroll", SCROLL_REVIEW_H, |ui| {
+                    for (i, path) in batch.iter().enumerate() {
+                        let dims = wallpaper::monitor_rect(&self.dw, i as u32)
+                            .map(|r| format!("{}x{}", r.right - r.left, r.bottom - r.top))
+                            .unwrap_or_default();
+                        let name = path
+                            .file_name()
+                            .map(|n| n.to_string_lossy().into_owned())
+                            .unwrap_or_default();
+                        ui.horizontal(|ui| {
+                            let line = format!("Ecran {} ({dims}) — {name}", i + 1);
+                            ui.label(elide_start(&line, ELIDE_REVIEW))
+                                .on_hover_text(path.display().to_string());
+                            if ui.small_button("Ouvrir").clicked() {
+                                shellops::open_in_viewer(path);
+                            }
+                            if ui.small_button("Bannir").clicked() {
+                                self.ban(path.clone(), i, kind);
+                            }
+                            if ui.small_button("Corbeille").clicked() {
+                                self.recycle(path.clone(), i, kind);
+                            }
+                        });
+                    }
+                });
                 if ui.button("Fermer la revue").clicked() {
                     self.review = None;
                 }
@@ -744,7 +742,7 @@ impl eframe::App for App {
 
             // Section repliable de personnalisation des raccourcis.
             ui.separator();
-            egui::CollapsingHeader::new("Raccourcis").show(ui, |ui| {
+            collapsing_section(ui, "Raccourcis", None, |ui| {
                 // Modificateurs communs aux cases de la capture.
                 ui.horizontal(|ui| {
                     ui.label("Modificateurs :");
@@ -815,27 +813,22 @@ impl eframe::App for App {
                 format!("Bannissements ({n_ban})")
             };
             let mut to_unban: Option<usize> = None;
-            egui::CollapsingHeader::new(ban_header)
-                .id_salt("bannissements")
-                .show(ui, |ui| {
-                    if self.config.banned.is_empty() {
-                        ui.label("Aucune image bannie.");
-                    } else {
-                        egui::ScrollArea::vertical()
-                            .id_salt("ban_scroll")
-                            .max_height(SCROLL_BAN_H)
-                            .show(ui, |ui| {
-                                for (i, path) in self.config.banned.iter().enumerate() {
-                                    ui.horizontal(|ui| {
-                                        path_label(ui, &path.display().to_string(), ELIDE_BAN);
-                                        if ui.small_button("Debannir").clicked() {
-                                            to_unban = Some(i);
-                                        }
-                                    });
+            collapsing_section(ui, &ban_header, Some("bannissements"), |ui| {
+                if self.config.banned.is_empty() {
+                    ui.label("Aucune image bannie.");
+                } else {
+                    bounded_scroll(ui, "ban_scroll", SCROLL_BAN_H, |ui| {
+                        for (i, path) in self.config.banned.iter().enumerate() {
+                            ui.horizontal(|ui| {
+                                path_label(ui, &path.display().to_string(), ELIDE_BAN);
+                                if ui.small_button("Debannir").clicked() {
+                                    to_unban = Some(i);
                                 }
                             });
-                    }
-                });
+                        }
+                    });
+                }
+            });
             if let Some(i) = to_unban {
                 self.config.banned.remove(i);
                 self.persist();
