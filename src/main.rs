@@ -7,6 +7,7 @@
 #![windows_subsystem = "windows"] // pas de console au lancement
 
 mod config;
+mod ds;
 mod hotkeys;
 mod instance;
 mod scanner;
@@ -23,6 +24,8 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
 use windows::Win32::UI::Shell::IDesktopWallpaper;
+
+use crate::ds::*;
 
 /// Quel lot le panneau de revue affiche.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -121,10 +124,6 @@ struct App {
 /// Position hors ecran (valeur utilisee par Windows pour les fenetres masquees).
 const OFFSCREEN_POS: egui::Pos2 = egui::pos2(-32000.0, -32000.0);
 
-const MIN_WIDTH: f32 = 520.0;
-const MIN_HEIGHT: f32 = 260.0;
-const TRAY_MARGIN: f32 = 8.0;
-
 fn tray_anchor_pos_from_rect(work_right: i32, work_bottom: i32, win_size: egui::Vec2) -> egui::Pos2 {
     egui::pos2(
         work_right as f32 - win_size.x - TRAY_MARGIN,
@@ -153,7 +152,7 @@ fn tray_anchor_pos(ctx: &egui::Context) -> egui::Pos2 {
     let ppp = ctx.pixels_per_point();
     let win_size = ctx
         .input(|i| i.viewport().outer_rect.map(|r| r.size()))
-        .unwrap_or(egui::vec2(MIN_WIDTH, MIN_HEIGHT));
+        .unwrap_or(egui::vec2(WINDOW_MIN_W, WINDOW_MIN_H));
     tray_anchor_pos_from_rect(
         (work.right as f32 / ppp).round() as i32,
         (work.bottom as f32 / ppp).round() as i32,
@@ -676,13 +675,8 @@ impl eframe::App for App {
                 }
             });
 
-            ui.add_space(6.0);
-            let label = if self.running {
-                "Arrêter"
-            } else {
-                "Démarrer"
-            };
-            if ui.button(label).clicked() {
+            ui.add_space(SPACING_SM);
+            if toggle_button(ui, self.running, "Arrêter", "Démarrer") {
                 self.running = !self.running;
                 if self.running {
                     if self.playlist.is_none() {
@@ -694,7 +688,7 @@ impl eframe::App for App {
                 }
             }
 
-            ui.add_space(4.0);
+            ui.add_space(SPACING_XS);
             ui.horizontal(|ui| {
                 if ui.button("Revoir en cours").clicked() {
                     self.review = Some(ReviewKind::Current);
@@ -714,34 +708,31 @@ impl eframe::App for App {
                     ReviewKind::Current => "Images en cours :",
                     ReviewKind::Previous => "Images précédentes :",
                 });
-                egui::ScrollArea::vertical()
-                    .id_salt("revue_scroll")
-                    .max_height(160.0)
-                    .show(ui, |ui| {
-                        for (i, path) in batch.iter().enumerate() {
-                            let dims = wallpaper::monitor_rect(&self.dw, i as u32)
-                                .map(|r| format!("{}x{}", r.right - r.left, r.bottom - r.top))
-                                .unwrap_or_default();
-                            let name = path
-                                .file_name()
-                                .map(|n| n.to_string_lossy().into_owned())
-                                .unwrap_or_default();
-                            ui.horizontal(|ui| {
-                                let line = format!("Ecran {} ({dims}) — {name}", i + 1);
-                                ui.label(elide_start(&line, 52))
-                                    .on_hover_text(path.display().to_string());
-                                if ui.small_button("Ouvrir").clicked() {
-                                    shellops::open_in_viewer(path);
-                                }
-                                if ui.small_button("Bannir").clicked() {
-                                    self.ban(path.clone(), i, kind);
-                                }
-                                if ui.small_button("Corbeille").clicked() {
-                                    self.recycle(path.clone(), i, kind);
-                                }
-                            });
-                        }
-                    });
+                bounded_scroll(ui, "revue_scroll", SCROLL_REVIEW_H, |ui| {
+                    for (i, path) in batch.iter().enumerate() {
+                        let dims = wallpaper::monitor_rect(&self.dw, i as u32)
+                            .map(|r| format!("{}x{}", r.right - r.left, r.bottom - r.top))
+                            .unwrap_or_default();
+                        let name = path
+                            .file_name()
+                            .map(|n| n.to_string_lossy().into_owned())
+                            .unwrap_or_default();
+                        ui.horizontal(|ui| {
+                            let line = format!("Ecran {} ({dims}) — {name}", i + 1);
+                            ui.label(elide_start(&line, ELIDE_REVIEW))
+                                .on_hover_text(path.display().to_string());
+                            if ui.small_button("Ouvrir").clicked() {
+                                shellops::open_in_viewer(path);
+                            }
+                            if ui.small_button("Bannir").clicked() {
+                                self.ban(path.clone(), i, kind);
+                            }
+                            if ui.small_button("Corbeille").clicked() {
+                                self.recycle(path.clone(), i, kind);
+                            }
+                        });
+                    }
+                });
                 if ui.button("Fermer la revue").clicked() {
                     self.review = None;
                 }
@@ -749,7 +740,7 @@ impl eframe::App for App {
 
             // Section repliable de personnalisation des raccourcis.
             ui.separator();
-            egui::CollapsingHeader::new("Raccourcis").show(ui, |ui| {
+            collapsing_section(ui, "Raccourcis", None, |ui| {
                 // Modificateurs communs aux cases de la capture.
                 ui.horizontal(|ui| {
                     ui.label("Modificateurs :");
@@ -758,7 +749,7 @@ impl eframe::App for App {
                     ui.checkbox(&mut self.capture_shift, "Maj");
                     ui.checkbox(&mut self.capture_win, "Win");
                 });
-                ui.add_space(4.0);
+                ui.add_space(SPACING_XS);
 
                 let action_defs: [(hotkeys::HotkeyAction, &str); 4] = [
                     (hotkeys::HotkeyAction::ReviewCurrent, "Revoir en cours"),
@@ -781,9 +772,10 @@ impl eframe::App for App {
                     ui.horizontal(|ui| {
                         ui.label(*label);
                         if is_conflict {
-                            ui.colored_label(
-                                egui::Color32::RED,
-                                format!("{} (deja utilise)", display_combo(combo)),
+                            status_label(
+                                ui,
+                                &format!("{} (deja utilise)", display_combo(combo)),
+                                StatusKind::Error,
                             );
                         } else {
                             ui.label(display_combo(combo));
@@ -796,7 +788,7 @@ impl eframe::App for App {
                     });
                 }
 
-                ui.add_space(4.0);
+                ui.add_space(SPACING_XS);
                 if ui.button("Reinitialiser les raccourcis").clicked() {
                     reset = true;
                 }
@@ -819,28 +811,22 @@ impl eframe::App for App {
                 format!("Bannissements ({n_ban})")
             };
             let mut to_unban: Option<usize> = None;
-            egui::CollapsingHeader::new(ban_header)
-                .id_salt("bannissements")
-                .show(ui, |ui| {
-                    if self.config.banned.is_empty() {
-                        ui.label("Aucune image bannie.");
-                    } else {
-                        egui::ScrollArea::vertical()
-                            .id_salt("ban_scroll")
-                            .max_height(130.0)
-                            .show(ui, |ui| {
-                                for (i, path) in self.config.banned.iter().enumerate() {
-                                    ui.horizontal(|ui| {
-                                        ui.label(elide_start(&path.display().to_string(), 42))
-                                            .on_hover_text(path.display().to_string());
-                                        if ui.small_button("Debannir").clicked() {
-                                            to_unban = Some(i);
-                                        }
-                                    });
+            collapsing_section(ui, &ban_header, Some("bannissements"), |ui| {
+                if self.config.banned.is_empty() {
+                    ui.label("Aucune image bannie.");
+                } else {
+                    bounded_scroll(ui, "ban_scroll", SCROLL_BAN_H, |ui| {
+                        for (i, path) in self.config.banned.iter().enumerate() {
+                            ui.horizontal(|ui| {
+                                path_label(ui, &path.display().to_string(), ELIDE_BAN);
+                                if ui.small_button("Debannir").clicked() {
+                                    to_unban = Some(i);
                                 }
                             });
-                    }
-                });
+                        }
+                    });
+                }
+            });
             if let Some(i) = to_unban {
                 self.config.banned.remove(i);
                 self.persist();
@@ -848,13 +834,7 @@ impl eframe::App for App {
             }
 
             ui.separator();
-            if ui
-                .checkbox(
-                    &mut self.launch_at_startup,
-                    "Lancer au démarrage de Windows",
-                )
-                .changed()
-            {
+            if setting_checkbox(ui, &mut self.launch_at_startup, "Lancer au démarrage de Windows") {
                 match startup::set_enabled(self.launch_at_startup) {
                     Ok(()) => {
                         self.status = if self.launch_at_startup {
@@ -918,12 +898,9 @@ impl eframe::App for App {
                 self.status = "Cycle réinitialisé.".into();
             }
 
-            ui.add_space(4.0);
+            ui.add_space(SPACING_XS);
             let mut recursive = self.config.recursive;
-            if ui
-                .checkbox(&mut recursive, "Inclure les sous-dossiers")
-                .changed()
-            {
+            if setting_checkbox(ui, &mut recursive, "Inclure les sous-dossiers") {
                 self.config.recursive = recursive;
                 self.persist();
                 self.refresh();
@@ -964,10 +941,7 @@ impl eframe::App for App {
                 ui.label(format!("{n_dossiers} dossiers"));
                 ui.label("—");
                 if n_epuises > 0 {
-                    ui.colored_label(
-                        egui::Color32::from_rgb(180, 140, 0),
-                        format!("{n_epuises} epuises"),
-                    );
+                    status_label(ui, &format!("{n_epuises} epuises"), StatusKind::Warning);
                 } else {
                     ui.label(format!("{n_epuises} epuises"));
                 }
@@ -1009,7 +983,7 @@ impl eframe::App for App {
                     self.persist();
                 }
                 ui.label("Filtrer :");
-                ui.add(egui::TextEdit::singleline(&mut self.filter_input).desired_width(130.0));
+                ui.add(egui::TextEdit::singleline(&mut self.filter_input).desired_width(FILTER_INPUT_W));
                 if ui.button("Effacer").clicked() {
                     self.filter_input.clear();
                 }
@@ -1051,18 +1025,12 @@ impl eframe::App for App {
                             // Troncature manuelle (debut elide) : `Label::truncate()`
                             // provoque une boucle de repaint permanente. Chemin
                             // complet au survol.
-                            ui.label(elide_start(&full, 40)).on_hover_text(&full);
+                            path_label(ui, &full, ELIDE_FOLDER);
                             // Compteur vues/total ; orange si epuise, rouge si vide.
                             if scanned && total == 0 {
-                                ui.colored_label(
-                                    egui::Color32::from_rgb(200, 80, 0),
-                                    "aucune image",
-                                );
+                                status_label(ui, "aucune image", StatusKind::Empty);
                             } else if total > 0 && seen >= total {
-                                ui.colored_label(
-                                    egui::Color32::from_rgb(180, 140, 0),
-                                    format!("epuise {seen}/{total}"),
-                                );
+                                status_label(ui, &format!("epuise {seen}/{total}"), StatusKind::Warning);
                             } else {
                                 ui.label(format!("{seen}/{total}"));
                             }
@@ -1112,10 +1080,10 @@ impl eframe::App for App {
             // max_h = zone de travail - barre de titre - marges : garantit que la
             // fenetre (inner + title_bar) tient dans la zone et que l'ancrage tray
             // ne produit pas de position negative.
-            let max_h = (work_h - title_bar_h - TRAY_MARGIN * 2.0).max(MIN_HEIGHT);
+            let max_h = (work_h - title_bar_h - TRAY_MARGIN * 2.0).max(WINDOW_MIN_H);
             let desired = egui::vec2(
-                MIN_WIDTH,
-                (self.central_used_h + self.bottom_used_h).clamp(MIN_HEIGHT, max_h),
+                WINDOW_MIN_W,
+                (self.central_used_h + self.bottom_used_h).clamp(WINDOW_MIN_H, max_h),
             );
             let size_stable = Some(desired) == self.last_auto_size;
             if !size_stable {
@@ -1224,17 +1192,6 @@ fn egui_key_to_code(key: egui::Key) -> Option<&'static str> {
     }
 }
 
-/// Tronque `s` par le debut (en preservant la fin, plus parlante pour un chemin)
-/// a au plus `max` caracteres, prefixe d'une ellipse si raccourci.
-fn elide_start(s: &str, max: usize) -> String {
-    let chars: Vec<char> = s.chars().collect();
-    if chars.len() <= max {
-        return s.to_string();
-    }
-    let keep = max.saturating_sub(1);
-    let tail: String = chars[chars.len() - keep..].iter().collect();
-    format!("…{tail}")
-}
 
 /// Formate un combo de raccourci pour l'affichage (notation technique -> lisible).
 /// "super+shift+KeyV" -> "Win+Maj+V", "super+shift+Space" -> "Win+Maj+Espace".
@@ -1361,7 +1318,7 @@ fn main() -> eframe::Result<()> {
     };
 
     let mut viewport = egui::ViewportBuilder::default()
-        .with_inner_size([520.0, 260.0])
+        .with_inner_size([WINDOW_MIN_W, WINDOW_MIN_H])
         .with_resizable(true)
         .with_icon(icon)
         .with_taskbar(false);
