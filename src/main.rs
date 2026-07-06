@@ -25,9 +25,7 @@ use std::time::{Duration, Instant};
 use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
 use windows::Win32::UI::Shell::IDesktopWallpaper;
 
-use crate::ds::tokens::*;
-use crate::ds::widgets::*;
-use crate::ds::layouts::*;
+use crate::ds::*;
 
 /// Quel lot le panneau de revue affiche.
 #[derive(Clone, Copy, PartialEq, Eq)]

@@ -24,7 +24,6 @@ pub const ELIDE_BAN: usize    = 42;
 pub const ELIDE_FOLDER: usize = 40;
 
 // Widget dimensions
-#[allow(dead_code)]
 pub const FILTER_INPUT_W: f32 = 130.0;
 
 #[cfg(test)]
