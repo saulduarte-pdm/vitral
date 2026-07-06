@@ -26,6 +26,7 @@ use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTME
 use windows::Win32::UI::Shell::IDesktopWallpaper;
 
 use crate::ds::tokens::*;
+use crate::ds::widgets::*;
 
 /// Quel lot le panneau de revue affiche.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -676,12 +677,7 @@ impl eframe::App for App {
             });
 
             ui.add_space(SPACING_SM);
-            let label = if self.running {
-                "Arrêter"
-            } else {
-                "Démarrer"
-            };
-            if ui.button(label).clicked() {
+            if toggle_button(ui, self.running, "Arrêter", "Démarrer") {
                 self.running = !self.running;
                 if self.running {
                     if self.playlist.is_none() {
@@ -780,9 +776,10 @@ impl eframe::App for App {
                     ui.horizontal(|ui| {
                         ui.label(*label);
                         if is_conflict {
-                            ui.colored_label(
-                                egui::Color32::RED,
-                                format!("{} (deja utilise)", display_combo(combo)),
+                            status_label(
+                                ui,
+                                &format!("{} (deja utilise)", display_combo(combo)),
+                                StatusKind::Error,
                             );
                         } else {
                             ui.label(display_combo(combo));
@@ -830,8 +827,7 @@ impl eframe::App for App {
                             .show(ui, |ui| {
                                 for (i, path) in self.config.banned.iter().enumerate() {
                                     ui.horizontal(|ui| {
-                                        ui.label(elide_start(&path.display().to_string(), ELIDE_BAN))
-                                            .on_hover_text(path.display().to_string());
+                                        path_label(ui, &path.display().to_string(), ELIDE_BAN);
                                         if ui.small_button("Debannir").clicked() {
                                             to_unban = Some(i);
                                         }
@@ -847,13 +843,7 @@ impl eframe::App for App {
             }
 
             ui.separator();
-            if ui
-                .checkbox(
-                    &mut self.launch_at_startup,
-                    "Lancer au démarrage de Windows",
-                )
-                .changed()
-            {
+            if setting_checkbox(ui, &mut self.launch_at_startup, "Lancer au démarrage de Windows") {
                 match startup::set_enabled(self.launch_at_startup) {
                     Ok(()) => {
                         self.status = if self.launch_at_startup {
@@ -919,10 +909,7 @@ impl eframe::App for App {
 
             ui.add_space(SPACING_XS);
             let mut recursive = self.config.recursive;
-            if ui
-                .checkbox(&mut recursive, "Inclure les sous-dossiers")
-                .changed()
-            {
+            if setting_checkbox(ui, &mut recursive, "Inclure les sous-dossiers") {
                 self.config.recursive = recursive;
                 self.persist();
                 self.refresh();
@@ -963,10 +950,7 @@ impl eframe::App for App {
                 ui.label(format!("{n_dossiers} dossiers"));
                 ui.label("—");
                 if n_epuises > 0 {
-                    ui.colored_label(
-                        egui::Color32::from_rgb(180, 140, 0),
-                        format!("{n_epuises} epuises"),
-                    );
+                    status_label(ui, &format!("{n_epuises} epuises"), StatusKind::Warning);
                 } else {
                     ui.label(format!("{n_epuises} epuises"));
                 }
@@ -1050,18 +1034,12 @@ impl eframe::App for App {
                             // Troncature manuelle (debut elide) : `Label::truncate()`
                             // provoque une boucle de repaint permanente. Chemin
                             // complet au survol.
-                            ui.label(elide_start(&full, ELIDE_FOLDER)).on_hover_text(&full);
+                            path_label(ui, &full, ELIDE_FOLDER);
                             // Compteur vues/total ; orange si epuise, rouge si vide.
                             if scanned && total == 0 {
-                                ui.colored_label(
-                                    egui::Color32::from_rgb(200, 80, 0),
-                                    "aucune image",
-                                );
+                                status_label(ui, "aucune image", StatusKind::Empty);
                             } else if total > 0 && seen >= total {
-                                ui.colored_label(
-                                    egui::Color32::from_rgb(180, 140, 0),
-                                    format!("epuise {seen}/{total}"),
-                                );
+                                status_label(ui, &format!("epuise {seen}/{total}"), StatusKind::Warning);
                             } else {
                                 ui.label(format!("{seen}/{total}"));
                             }
@@ -1223,17 +1201,6 @@ fn egui_key_to_code(key: egui::Key) -> Option<&'static str> {
     }
 }
 
-/// Tronque `s` par le debut (en preservant la fin, plus parlante pour un chemin)
-/// a au plus `max` caracteres, prefixe d'une ellipse si raccourci.
-fn elide_start(s: &str, max: usize) -> String {
-    let chars: Vec<char> = s.chars().collect();
-    if chars.len() <= max {
-        return s.to_string();
-    }
-    let keep = max.saturating_sub(1);
-    let tail: String = chars[chars.len() - keep..].iter().collect();
-    format!("…{tail}")
-}
 
 /// Formate un combo de raccourci pour l'affichage (notation technique -> lisible).
 /// "super+shift+KeyV" -> "Win+Maj+V", "super+shift+Space" -> "Win+Maj+Espace".
