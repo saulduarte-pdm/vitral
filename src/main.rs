@@ -25,6 +25,8 @@ use std::time::{Duration, Instant};
 use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
 use windows::Win32::UI::Shell::IDesktopWallpaper;
 
+use crate::ds::tokens::*;
+
 /// Quel lot le panneau de revue affiche.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum ReviewKind {
@@ -122,10 +124,6 @@ struct App {
 /// Position hors ecran (valeur utilisee par Windows pour les fenetres masquees).
 const OFFSCREEN_POS: egui::Pos2 = egui::pos2(-32000.0, -32000.0);
 
-const MIN_WIDTH: f32 = 520.0;
-const MIN_HEIGHT: f32 = 260.0;
-const TRAY_MARGIN: f32 = 8.0;
-
 fn tray_anchor_pos_from_rect(work_right: i32, work_bottom: i32, win_size: egui::Vec2) -> egui::Pos2 {
     egui::pos2(
         work_right as f32 - win_size.x - TRAY_MARGIN,
@@ -154,7 +152,7 @@ fn tray_anchor_pos(ctx: &egui::Context) -> egui::Pos2 {
     let ppp = ctx.pixels_per_point();
     let win_size = ctx
         .input(|i| i.viewport().outer_rect.map(|r| r.size()))
-        .unwrap_or(egui::vec2(MIN_WIDTH, MIN_HEIGHT));
+        .unwrap_or(egui::vec2(WINDOW_MIN_W, WINDOW_MIN_H));
     tray_anchor_pos_from_rect(
         (work.right as f32 / ppp).round() as i32,
         (work.bottom as f32 / ppp).round() as i32,
@@ -677,7 +675,7 @@ impl eframe::App for App {
                 }
             });
 
-            ui.add_space(6.0);
+            ui.add_space(SPACING_SM);
             let label = if self.running {
                 "Arrêter"
             } else {
@@ -695,7 +693,7 @@ impl eframe::App for App {
                 }
             }
 
-            ui.add_space(4.0);
+            ui.add_space(SPACING_XS);
             ui.horizontal(|ui| {
                 if ui.button("Revoir en cours").clicked() {
                     self.review = Some(ReviewKind::Current);
@@ -717,7 +715,7 @@ impl eframe::App for App {
                 });
                 egui::ScrollArea::vertical()
                     .id_salt("revue_scroll")
-                    .max_height(160.0)
+                    .max_height(SCROLL_REVIEW_H)
                     .show(ui, |ui| {
                         for (i, path) in batch.iter().enumerate() {
                             let dims = wallpaper::monitor_rect(&self.dw, i as u32)
@@ -759,7 +757,7 @@ impl eframe::App for App {
                     ui.checkbox(&mut self.capture_shift, "Maj");
                     ui.checkbox(&mut self.capture_win, "Win");
                 });
-                ui.add_space(4.0);
+                ui.add_space(SPACING_XS);
 
                 let action_defs: [(hotkeys::HotkeyAction, &str); 4] = [
                     (hotkeys::HotkeyAction::ReviewCurrent, "Revoir en cours"),
@@ -797,7 +795,7 @@ impl eframe::App for App {
                     });
                 }
 
-                ui.add_space(4.0);
+                ui.add_space(SPACING_XS);
                 if ui.button("Reinitialiser les raccourcis").clicked() {
                     reset = true;
                 }
@@ -828,7 +826,7 @@ impl eframe::App for App {
                     } else {
                         egui::ScrollArea::vertical()
                             .id_salt("ban_scroll")
-                            .max_height(130.0)
+                            .max_height(SCROLL_BAN_H)
                             .show(ui, |ui| {
                                 for (i, path) in self.config.banned.iter().enumerate() {
                                     ui.horizontal(|ui| {
@@ -919,7 +917,7 @@ impl eframe::App for App {
                 self.status = "Cycle réinitialisé.".into();
             }
 
-            ui.add_space(4.0);
+            ui.add_space(SPACING_XS);
             let mut recursive = self.config.recursive;
             if ui
                 .checkbox(&mut recursive, "Inclure les sous-dossiers")
@@ -1010,7 +1008,7 @@ impl eframe::App for App {
                     self.persist();
                 }
                 ui.label("Filtrer :");
-                ui.add(egui::TextEdit::singleline(&mut self.filter_input).desired_width(130.0));
+                ui.add(egui::TextEdit::singleline(&mut self.filter_input).desired_width(FILTER_INPUT_W));
                 if ui.button("Effacer").clicked() {
                     self.filter_input.clear();
                 }
@@ -1113,10 +1111,10 @@ impl eframe::App for App {
             // max_h = zone de travail - barre de titre - marges : garantit que la
             // fenetre (inner + title_bar) tient dans la zone et que l'ancrage tray
             // ne produit pas de position negative.
-            let max_h = (work_h - title_bar_h - TRAY_MARGIN * 2.0).max(MIN_HEIGHT);
+            let max_h = (work_h - title_bar_h - TRAY_MARGIN * 2.0).max(WINDOW_MIN_H);
             let desired = egui::vec2(
-                MIN_WIDTH,
-                (self.central_used_h + self.bottom_used_h).clamp(MIN_HEIGHT, max_h),
+                WINDOW_MIN_W,
+                (self.central_used_h + self.bottom_used_h).clamp(WINDOW_MIN_H, max_h),
             );
             let size_stable = Some(desired) == self.last_auto_size;
             if !size_stable {
