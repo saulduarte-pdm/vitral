@@ -7,6 +7,7 @@
 #![windows_subsystem = "windows"] // pas de console au lancement
 
 mod config;
+mod ds;
 mod hotkeys;
 mod instance;
 mod scanner;
