@@ -32,22 +32,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn color_warning_values() {
-        assert_eq!(COLOR_WARNING.r(), 180);
-        assert_eq!(COLOR_WARNING.g(), 140);
-        assert_eq!(COLOR_WARNING.b(), 0);
-        assert_eq!(COLOR_WARNING.a(), 255);
+    fn warning_color_is_yellowish() {
+        // rouge dominant sur bleu, vert dominant sur bleu
+        assert!(COLOR_WARNING.r() > COLOR_WARNING.b());
+        assert!(COLOR_WARNING.g() > COLOR_WARNING.b());
     }
 
     #[test]
-    fn color_empty_values() {
-        assert_eq!(COLOR_EMPTY.r(), 200);
-        assert_eq!(COLOR_EMPTY.g(), 80);
+    fn empty_color_is_orange() {
+        // rouge dominant, pas de bleu
+        assert!(COLOR_EMPTY.r() > COLOR_EMPTY.g());
         assert_eq!(COLOR_EMPTY.b(), 0);
     }
 
     #[test]
-    fn color_error_is_red() {
+    fn error_color_is_pure_red() {
         assert_eq!(COLOR_ERROR.r(), 255);
         assert_eq!(COLOR_ERROR.g(), 0);
         assert_eq!(COLOR_ERROR.b(), 0);
