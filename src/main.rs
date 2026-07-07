@@ -8,6 +8,7 @@
 
 mod config;
 mod ds;
+mod folders;
 mod hotkeys;
 mod instance;
 mod scanner;
@@ -26,6 +27,7 @@ use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTME
 use windows::Win32::UI::Shell::IDesktopWallpaper;
 
 use crate::ds::*;
+use crate::folders::{FolderInfo, ordre_dossiers};
 
 /// Quel lot le panneau de revue affiche.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -1223,51 +1225,6 @@ fn display_combo(combo: &str) -> String {
         .join("+")
 }
 
-/// Informations resumees sur un dossier pour le tri et la synthese de la liste.
-pub struct FolderInfo {
-    pub chemin: String,
-    pub vues: usize,
-    pub total: usize,
-}
-
-/// Renvoie les indices originaux de `infos` selon le tri et le filtre.
-/// Le filtre est une sous-chaine insensible a la casse sur le chemin complet.
-/// Un filtre vide laisse passer tous les dossiers.
-/// La fonction ne modifie jamais l'ordre de config.folders ni de folder_images.
-pub fn ordre_dossiers(infos: &[FolderInfo], tri: FolderSort, filtre: &str) -> Vec<usize> {
-    let filtre_lower = filtre.to_lowercase();
-    let mut indices: Vec<usize> = (0..infos.len())
-        .filter(|&i| {
-            filtre_lower.is_empty() || infos[i].chemin.to_lowercase().contains(&filtre_lower)
-        })
-        .collect();
-    match tri {
-        FolderSort::Ajout => {}
-        FolderSort::Nom => {
-            let mut keyed: Vec<(usize, String)> = indices
-                .iter()
-                .map(|&i| (i, infos[i].chemin.to_lowercase()))
-                .collect();
-            keyed.sort_by(|(_, a), (_, b)| a.cmp(b));
-            indices = keyed.into_iter().map(|(i, _)| i).collect();
-        }
-        FolderSort::Avancement => {
-            indices.sort_by(|&a, &b| {
-                let ratio = |info: &FolderInfo| -> (bool, std::cmp::Reverse<u64>) {
-                    if info.total == 0 {
-                        // total nul : place en dernier
-                        return (true, std::cmp::Reverse(0));
-                    }
-                    // Ratio en millionieme pour eviter la division flottante
-                    let r = info.vues as u64 * 1_000_000 / info.total as u64;
-                    (false, std::cmp::Reverse(r))
-                };
-                ratio(&infos[a]).cmp(&ratio(&infos[b]))
-            });
-        }
-    }
-    indices
-}
 
 /// Construit la chaîne combo global-hotkey à partir des modificateurs et du code.
 ///
@@ -1343,71 +1300,6 @@ fn main() -> eframe::Result<()> {
     result
 }
 
-#[cfg(test)]
-mod ordre_dossiers_tests {
-    use super::{ordre_dossiers, FolderInfo, FolderSort};
-
-    fn fi(chemin: &str, vues: usize, total: usize) -> FolderInfo {
-        FolderInfo {
-            chemin: chemin.into(),
-            vues,
-            total,
-        }
-    }
-
-    #[test]
-    fn ordre_dossiers_ajout_preserve_ordre() {
-        let infos = vec![fi("alpha", 0, 1), fi("beta", 0, 1), fi("gamma", 0, 1)];
-        let res = ordre_dossiers(&infos, FolderSort::Ajout, "");
-        assert_eq!(res, vec![0, 1, 2]);
-    }
-
-    #[test]
-    fn ordre_dossiers_nom_tri_insensible() {
-        let infos = vec![fi("Zebra", 0, 0), fi("apple", 0, 0), fi("Mango", 0, 0)];
-        let res = ordre_dossiers(&infos, FolderSort::Nom, "");
-        // insensible a la casse : apple(1), mango(2), zebra(0)
-        assert_eq!(res, vec![1, 2, 0]);
-    }
-
-    #[test]
-    fn ordre_dossiers_avancement_decroissant() {
-        // index 0: 2/4 ratio=500_000
-        // index 1: 3/3 ratio=1_000_000
-        // index 2: 0/5 ratio=0
-        // index 3: total==0 -> place en dernier
-        let infos = vec![fi("a", 2, 4), fi("b", 3, 3), fi("c", 0, 5), fi("d", 0, 0)];
-        let res = ordre_dossiers(&infos, FolderSort::Avancement, "");
-        assert_eq!(res, vec![1, 0, 2, 3]);
-    }
-
-    #[test]
-    fn ordre_dossiers_filtre_sous_chaine() {
-        // "Artist" -> "artist" contient "art" (debut)
-        // "zebra"  -> "zebra" ne contient pas "art"
-        // "Martial" -> "martial" contient "art" (m-a-r-t...)
-        let infos = vec![fi("Artist", 0, 0), fi("zebra", 0, 0), fi("Martial", 0, 0)];
-        let res = ordre_dossiers(&infos, FolderSort::Ajout, "art");
-        assert_eq!(res, vec![0, 2]);
-    }
-
-    #[test]
-    fn ordre_dossiers_filtre_vide_tout_passe() {
-        let infos = vec![fi("a", 0, 0), fi("b", 0, 0), fi("c", 0, 0)];
-        let res = ordre_dossiers(&infos, FolderSort::Ajout, "");
-        assert_eq!(res.len(), 3);
-    }
-
-    #[test]
-    fn ordre_dossiers_indices_originaux_preservation() {
-        let infos = vec![fi("Zebra", 0, 0), fi("Apple", 0, 0), fi("Mango", 0, 0)];
-        let reference = ["Zebra", "Apple", "Mango"];
-        let ordre = ordre_dossiers(&infos, FolderSort::Nom, "");
-        // Premier indice renvoye = Apple (alphabetiquement premier)
-        let premier_idx = ordre[0];
-        assert_eq!(reference[premier_idx], "Apple");
-    }
-}
 
 #[cfg(test)]
 mod hotkey_ui_tests {
