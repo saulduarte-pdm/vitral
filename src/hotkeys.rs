@@ -127,3 +127,152 @@ impl HotkeyManager {
         }
     }
 }
+
+/// Convertit une touche egui en code physique global-hotkey ("KeyV", "Space", etc.).
+/// Renvoie None pour les touches non prises en charge (modificateurs, touches systeme, etc.).
+pub fn egui_key_to_code(key: egui::Key) -> Option<&'static str> {
+    use egui::Key::*;
+    match key {
+        A => Some("KeyA"),
+        B => Some("KeyB"),
+        C => Some("KeyC"),
+        D => Some("KeyD"),
+        E => Some("KeyE"),
+        F => Some("KeyF"),
+        G => Some("KeyG"),
+        H => Some("KeyH"),
+        I => Some("KeyI"),
+        J => Some("KeyJ"),
+        K => Some("KeyK"),
+        L => Some("KeyL"),
+        M => Some("KeyM"),
+        N => Some("KeyN"),
+        O => Some("KeyO"),
+        P => Some("KeyP"),
+        Q => Some("KeyQ"),
+        R => Some("KeyR"),
+        S => Some("KeyS"),
+        T => Some("KeyT"),
+        U => Some("KeyU"),
+        V => Some("KeyV"),
+        W => Some("KeyW"),
+        X => Some("KeyX"),
+        Y => Some("KeyY"),
+        Z => Some("KeyZ"),
+        Num0 => Some("Digit0"),
+        Num1 => Some("Digit1"),
+        Num2 => Some("Digit2"),
+        Num3 => Some("Digit3"),
+        Num4 => Some("Digit4"),
+        Num5 => Some("Digit5"),
+        Num6 => Some("Digit6"),
+        Num7 => Some("Digit7"),
+        Num8 => Some("Digit8"),
+        Num9 => Some("Digit9"),
+        Space => Some("Space"),
+        ArrowDown => Some("ArrowDown"),
+        ArrowLeft => Some("ArrowLeft"),
+        ArrowRight => Some("ArrowRight"),
+        ArrowUp => Some("ArrowUp"),
+        _ => None,
+    }
+}
+
+/// Formate un combo de raccourci pour l'affichage (notation technique -> lisible).
+/// "super+shift+KeyV" -> "Win+Maj+V", "super+shift+Space" -> "Win+Maj+Espace".
+pub fn display_combo(combo: &str) -> String {
+    combo
+        .split('+')
+        .map(|p| match p {
+            "super" => "Win".to_string(),
+            "shift" => "Maj".to_string(),
+            "ctrl" => "Ctrl".to_string(),
+            "alt" => "Alt".to_string(),
+            "Space" => "Espace".to_string(),
+            "Enter" => "Entree".to_string(),
+            "Escape" => "Echap".to_string(),
+            "Backspace" => "Retarr".to_string(),
+            "Delete" => "Suppr".to_string(),
+            "Tab" => "Tab".to_string(),
+            "ArrowUp" => "Haut".to_string(),
+            "ArrowDown" => "Bas".to_string(),
+            "ArrowLeft" => "Gauche".to_string(),
+            "ArrowRight" => "Droite".to_string(),
+            other => other
+                .strip_prefix("Key")
+                .or_else(|| other.strip_prefix("Digit"))
+                .unwrap_or(other)
+                .to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join("+")
+}
+
+/// Construit la chaine combo global-hotkey a partir des modificateurs et du code.
+/// Ordre des modificateurs : super (Win), shift, control, alt.
+pub fn build_combo_str(ctrl: bool, alt: bool, shift: bool, win: bool, code: &str) -> String {
+    let mut s = String::new();
+    if win {
+        s.push_str("super+");
+    }
+    if shift {
+        s.push_str("shift+");
+    }
+    if ctrl {
+        s.push_str("control+");
+    }
+    if alt {
+        s.push_str("alt+");
+    }
+    s.push_str(code);
+    s
+}
+
+#[cfg(test)]
+mod hotkey_ui_tests {
+    use super::{build_combo_str, display_combo, egui_key_to_code};
+
+    #[test]
+    fn mappe_lettres_et_espace() {
+        assert_eq!(egui_key_to_code(egui::Key::V), Some("KeyV"));
+        assert_eq!(egui_key_to_code(egui::Key::Space), Some("Space"));
+    }
+
+    #[test]
+    fn mappe_chiffres() {
+        assert_eq!(egui_key_to_code(egui::Key::Num0), Some("Digit0"));
+        assert_eq!(egui_key_to_code(egui::Key::Num9), Some("Digit9"));
+    }
+
+    #[test]
+    fn mappe_fleches() {
+        assert_eq!(egui_key_to_code(egui::Key::ArrowUp), Some("ArrowUp"));
+        assert_eq!(egui_key_to_code(egui::Key::ArrowDown), Some("ArrowDown"));
+    }
+
+    #[test]
+    fn build_combo_super_shift() {
+        assert_eq!(
+            build_combo_str(false, false, true, true, "KeyV"),
+            "super+shift+KeyV"
+        );
+    }
+
+    #[test]
+    fn build_combo_ctrl_alt() {
+        assert_eq!(
+            build_combo_str(true, true, false, false, "KeyN"),
+            "control+alt+KeyN"
+        );
+    }
+
+    #[test]
+    fn display_combo_super_shift_key() {
+        assert_eq!(display_combo("super+shift+KeyV"), "Win+Maj+V");
+    }
+
+    #[test]
+    fn display_combo_espace() {
+        assert_eq!(display_combo("super+shift+Space"), "Win+Maj+Espace");
+    }
+}

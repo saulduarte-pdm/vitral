@@ -604,12 +604,12 @@ impl eframe::App for App {
                 i.events.iter().find_map(|e| match e {
                     egui::Event::Key {
                         key, pressed: true, ..
-                    } => egui_key_to_code(*key),
+                    } => hotkeys::egui_key_to_code(*key),
                     _ => None,
                 })
             });
             if let Some(code) = pressed_code {
-                let combo = build_combo_str(
+                let combo = hotkeys::build_combo_str(
                     self.capture_ctrl,
                     self.capture_alt,
                     self.capture_shift,
@@ -776,11 +776,11 @@ impl eframe::App for App {
                         if is_conflict {
                             status_label(
                                 ui,
-                                &format!("{} (deja utilise)", display_combo(combo)),
+                                &format!("{} (deja utilise)", hotkeys::display_combo(combo)),
                                 StatusKind::Error,
                             );
                         } else {
-                            ui.label(display_combo(combo));
+                            ui.label(hotkeys::display_combo(combo));
                         }
                         if self.capturing == Some(*action) {
                             ui.label("Appuie sur une touche...");
@@ -1142,112 +1142,6 @@ fn state_path() -> PathBuf {
     appdata_path("state.json")
 }
 
-/// Convertit une touche egui en code physique global-hotkey (`"KeyV"`, `"Space"`, etc.).
-///
-/// Renvoie `None` pour les touches non prises en charge (modificateurs, touches
-/// système, etc.). Fonction pure pour faciliter les tests unitaires.
-fn egui_key_to_code(key: egui::Key) -> Option<&'static str> {
-    use egui::Key::*;
-    match key {
-        A => Some("KeyA"),
-        B => Some("KeyB"),
-        C => Some("KeyC"),
-        D => Some("KeyD"),
-        E => Some("KeyE"),
-        F => Some("KeyF"),
-        G => Some("KeyG"),
-        H => Some("KeyH"),
-        I => Some("KeyI"),
-        J => Some("KeyJ"),
-        K => Some("KeyK"),
-        L => Some("KeyL"),
-        M => Some("KeyM"),
-        N => Some("KeyN"),
-        O => Some("KeyO"),
-        P => Some("KeyP"),
-        Q => Some("KeyQ"),
-        R => Some("KeyR"),
-        S => Some("KeyS"),
-        T => Some("KeyT"),
-        U => Some("KeyU"),
-        V => Some("KeyV"),
-        W => Some("KeyW"),
-        X => Some("KeyX"),
-        Y => Some("KeyY"),
-        Z => Some("KeyZ"),
-        Num0 => Some("Digit0"),
-        Num1 => Some("Digit1"),
-        Num2 => Some("Digit2"),
-        Num3 => Some("Digit3"),
-        Num4 => Some("Digit4"),
-        Num5 => Some("Digit5"),
-        Num6 => Some("Digit6"),
-        Num7 => Some("Digit7"),
-        Num8 => Some("Digit8"),
-        Num9 => Some("Digit9"),
-        Space => Some("Space"),
-        ArrowDown => Some("ArrowDown"),
-        ArrowLeft => Some("ArrowLeft"),
-        ArrowRight => Some("ArrowRight"),
-        ArrowUp => Some("ArrowUp"),
-        _ => None,
-    }
-}
-
-
-/// Formate un combo de raccourci pour l'affichage (notation technique -> lisible).
-/// "super+shift+KeyV" -> "Win+Maj+V", "super+shift+Space" -> "Win+Maj+Espace".
-fn display_combo(combo: &str) -> String {
-    combo
-        .split('+')
-        .map(|p| match p {
-            "super" => "Win".to_string(),
-            "shift" => "Maj".to_string(),
-            "ctrl" => "Ctrl".to_string(),
-            "alt" => "Alt".to_string(),
-            "Space" => "Espace".to_string(),
-            "Enter" => "Entree".to_string(),
-            "Escape" => "Echap".to_string(),
-            "Backspace" => "Retarr".to_string(),
-            "Delete" => "Suppr".to_string(),
-            "Tab" => "Tab".to_string(),
-            "ArrowUp" => "Haut".to_string(),
-            "ArrowDown" => "Bas".to_string(),
-            "ArrowLeft" => "Gauche".to_string(),
-            "ArrowRight" => "Droite".to_string(),
-            other => other
-                .strip_prefix("Key")
-                .or_else(|| other.strip_prefix("Digit"))
-                .unwrap_or(other)
-                .to_string(),
-        })
-        .collect::<Vec<_>>()
-        .join("+")
-}
-
-
-/// Construit la chaîne combo global-hotkey à partir des modificateurs et du code.
-///
-/// Ordre des modificateurs : super (Win), shift, control, alt — conformément
-/// à la convention de `HotKey::into_string` de la crate.
-fn build_combo_str(ctrl: bool, alt: bool, shift: bool, win: bool, code: &str) -> String {
-    let mut s = String::new();
-    if win {
-        s.push_str("super+");
-    }
-    if shift {
-        s.push_str("shift+");
-    }
-    if ctrl {
-        s.push_str("control+");
-    }
-    if alt {
-        s.push_str("alt+");
-    }
-    s.push_str(code);
-    s
-}
-
 fn main() -> eframe::Result<()> {
     // Unicite : si une instance tourne deja, on la reveille et on sort sans rien
     // initialiser (ni COM, ni fenetre, ni tray).
@@ -1303,41 +1197,7 @@ fn main() -> eframe::Result<()> {
 
 #[cfg(test)]
 mod hotkey_ui_tests {
-    use super::{build_combo_str, egui_key_to_code, rotation_status, RotationStatus};
-
-    #[test]
-    fn mappe_lettres_et_espace() {
-        assert_eq!(egui_key_to_code(egui::Key::V), Some("KeyV"));
-        assert_eq!(egui_key_to_code(egui::Key::Space), Some("Space"));
-    }
-
-    #[test]
-    fn mappe_chiffres() {
-        assert_eq!(egui_key_to_code(egui::Key::Num0), Some("Digit0"));
-        assert_eq!(egui_key_to_code(egui::Key::Num9), Some("Digit9"));
-    }
-
-    #[test]
-    fn mappe_fleches() {
-        assert_eq!(egui_key_to_code(egui::Key::ArrowUp), Some("ArrowUp"));
-        assert_eq!(egui_key_to_code(egui::Key::ArrowDown), Some("ArrowDown"));
-    }
-
-    #[test]
-    fn build_combo_super_shift() {
-        assert_eq!(
-            build_combo_str(false, false, true, true, "KeyV"),
-            "super+shift+KeyV"
-        );
-    }
-
-    #[test]
-    fn build_combo_ctrl_alt() {
-        assert_eq!(
-            build_combo_str(true, true, false, false, "KeyN"),
-            "control+alt+KeyN"
-        );
-    }
+    use super::{rotation_status, RotationStatus};
 
     #[test]
     fn statut_aucune_image_quand_total_nul() {
@@ -1361,8 +1221,7 @@ mod hotkey_ui_tests {
 
     #[test]
     fn elide_long_garde_la_fin() {
-        // 10 caracteres max -> ellipse + 9 derniers.
-        assert_eq!(super::elide_start("0123456789ABCDEF", 10), "…789ABCDEF");
+        assert_eq!(super::elide_start("0123456789ABCDEF", 10), "\u{2026}789ABCDEF");
     }
 }
 
