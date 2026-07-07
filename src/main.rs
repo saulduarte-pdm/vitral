@@ -585,6 +585,11 @@ impl eframe::App for App {
                 tray::TrayAction::Show => {
                     self.show_from_tray(ctx);
                 }
+                tray::TrayAction::Blackout => {
+                    let _ = wallpaper::show_solid_black(&self.dw);
+                    self.quitting = true;
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                }
                 tray::TrayAction::Quit => {
                     self.quitting = true;
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);

@@ -25,6 +25,7 @@ pub enum TrayAction {
     Next,
     Pause,
     ReviewCurrent,
+    Blackout,
     Show,
     Quit,
 }
@@ -51,6 +52,7 @@ pub struct Tray {
     next_id: MenuId,
     pause_id: MenuId,
     review_id: MenuId,
+    blackout_id: MenuId,
     show_id: MenuId,
     quit_id: MenuId,
     shared: Arc<SharedState>,
@@ -64,6 +66,7 @@ impl Tray {
         let next = MenuItem::new("Image suivante", true, None);
         let pause = MenuItem::new("Pause / Reprise", true, None);
         let review = MenuItem::new("Revoir en cours", true, None);
+        let blackout = MenuItem::new("Ecran noir / Quitter", true, None);
         let show = MenuItem::new("Afficher la fenetre", true, None);
         let quit = MenuItem::new("Quitter", true, None);
 
@@ -72,6 +75,7 @@ impl Tray {
         let next_id = next.id().clone();
         let pause_id = pause.id().clone();
         let review_id = review.id().clone();
+        let blackout_id = blackout.id().clone();
         let show_id = show.id().clone();
         let quit_id = quit.id().clone();
 
@@ -80,6 +84,7 @@ impl Tray {
             &next,
             &pause,
             &review,
+            &blackout,
             &PredefinedMenuItem::separator(),
             &show,
             &quit,
@@ -99,6 +104,7 @@ impl Tray {
             next_id,
             pause_id,
             review_id,
+            blackout_id,
             show_id,
             quit_id,
             shared: Arc::new(SharedState {
@@ -132,6 +138,7 @@ impl Tray {
         let next_id = self.next_id.clone();
         let pause_id = self.pause_id.clone();
         let review_id = self.review_id.clone();
+        let blackout_id = self.blackout_id.clone();
         let show_id = self.show_id.clone();
         let quit_id = self.quit_id.clone();
 
@@ -144,6 +151,8 @@ impl Tray {
                 Some(TrayAction::Pause)
             } else if ev.id == review_id {
                 Some(TrayAction::ReviewCurrent)
+            } else if ev.id == blackout_id {
+                Some(TrayAction::Blackout)
             } else if ev.id == show_id {
                 Some(TrayAction::Show)
             } else if ev.id == quit_id {
