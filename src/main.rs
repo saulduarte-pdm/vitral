@@ -27,7 +27,7 @@ use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTME
 use windows::Win32::UI::Shell::IDesktopWallpaper;
 
 use crate::ds::*;
-use crate::folders::{FolderInfo, ordre_dossiers};
+use crate::folders::{ordre_dossiers, FolderInfo};
 
 /// Quel lot le panneau de revue affiche.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -126,7 +126,11 @@ struct App {
 /// Position hors ecran (valeur utilisee par Windows pour les fenetres masquees).
 const OFFSCREEN_POS: egui::Pos2 = egui::pos2(-32000.0, -32000.0);
 
-fn tray_anchor_pos_from_rect(work_right: i32, work_bottom: i32, win_size: egui::Vec2) -> egui::Pos2 {
+fn tray_anchor_pos_from_rect(
+    work_right: i32,
+    work_bottom: i32,
+    win_size: egui::Vec2,
+) -> egui::Pos2 {
     egui::pos2(
         work_right as f32 - win_size.x - TRAY_MARGIN,
         work_bottom as f32 - win_size.y - TRAY_MARGIN,
@@ -268,7 +272,12 @@ impl App {
             let mut changed = false;
             for folder in folders {
                 let lower = folder.to_string_lossy().to_lowercase();
-                if !self.config.folders.iter().any(|f| f.to_string_lossy().to_lowercase() == lower) {
+                if !self
+                    .config
+                    .folders
+                    .iter()
+                    .any(|f| f.to_string_lossy().to_lowercase() == lower)
+                {
                     self.config.folders.push(folder);
                     changed = true;
                 }
@@ -837,7 +846,11 @@ impl eframe::App for App {
             }
 
             ui.separator();
-            if setting_checkbox(ui, &mut self.launch_at_startup, "Lancer au démarrage de Windows") {
+            if setting_checkbox(
+                ui,
+                &mut self.launch_at_startup,
+                "Lancer au démarrage de Windows",
+            ) {
                 match startup::set_enabled(self.launch_at_startup) {
                     Ok(()) => {
                         self.status = if self.launch_at_startup {
@@ -986,7 +999,10 @@ impl eframe::App for App {
                     self.persist();
                 }
                 ui.label("Filtrer :");
-                ui.add(egui::TextEdit::singleline(&mut self.filter_input).desired_width(FILTER_INPUT_W));
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.filter_input)
+                        .desired_width(FILTER_INPUT_W),
+                );
                 if ui.button("Effacer").clicked() {
                     self.filter_input.clear();
                 }
@@ -1033,7 +1049,11 @@ impl eframe::App for App {
                             if scanned && total == 0 {
                                 status_label(ui, "aucune image", StatusKind::Empty);
                             } else if total > 0 && seen >= total {
-                                status_label(ui, &format!("epuise {seen}/{total}"), StatusKind::Warning);
+                                status_label(
+                                    ui,
+                                    &format!("epuise {seen}/{total}"),
+                                    StatusKind::Warning,
+                                );
                             } else {
                                 ui.label(format!("{seen}/{total}"));
                             }
@@ -1051,8 +1071,7 @@ impl eframe::App for App {
             // Auto-sizing base sur le nombre TOTAL de dossiers (pas la liste filtree)
             // pour eviter qu'un InnerSize soit envoye a chaque frappe dans le filtre
             // (ce qui ferait perdre le focus au champ de saisie).
-            let row_h = ctx.style().spacing.interact_size.y
-                + ctx.style().spacing.item_spacing.y;
+            let row_h = ctx.style().spacing.interact_size.y + ctx.style().spacing.item_spacing.y;
             let full_list_h = (self.config.folders.len() as f32 * row_h).min(list_max_h);
             self.central_used_h = above_list_h + full_list_h;
             if let Some(i) = to_remove {
@@ -1195,7 +1214,6 @@ fn main() -> eframe::Result<()> {
     result
 }
 
-
 #[cfg(test)]
 mod hotkey_ui_tests {
     use super::{rotation_status, RotationStatus};
@@ -1222,7 +1240,10 @@ mod hotkey_ui_tests {
 
     #[test]
     fn elide_long_garde_la_fin() {
-        assert_eq!(super::elide_start("0123456789ABCDEF", 10), "\u{2026}789ABCDEF");
+        assert_eq!(
+            super::elide_start("0123456789ABCDEF", 10),
+            "\u{2026}789ABCDEF"
+        );
     }
 }
 

@@ -7,6 +7,22 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [0.6.0] - 2026-07-07
+
+### Interne
+
+- Extraction d'un module `ds/` (design system) : constantes de taille et
+  d'espacement (`tokens`), helpers de widgets réutilisables (`widgets`) et
+  helpers de mise en page (`layouts`). `main.rs` utilise ces helpers à la place
+  des motifs egui répétés.
+- Nettoyage post-DS : `FolderInfo` et `ordre_dossiers` déplacés dans
+  `src/folders.rs` ; `egui_key_to_code`, `build_combo_str` et `display_combo`
+  déplacés dans `src/hotkeys.rs` ; conversion de thème implémentée comme
+  `From<ThemeMode>` dans `main.rs` (supprime la dépendance `egui` de
+  `config.rs`). `main.rs` passe de 1500 à ~1180 lignes.
+- Correction d'un bras mort dans `display_combo` : `"ctrl"` remplacé par
+  `"control"` pour correspondre à ce que `build_combo_str` émet réellement.
+
 ## [0.5.0] - 2026-07-03
 
 ### Ajouté
@@ -174,7 +190,8 @@ Première version.
 - Tests unitaires : playlist, scan/filtre d'extensions, round-trip et clamp de
   la configuration.
 
-[Non publié]: https://github.com/Sauldu/iwallpaper/compare/v0.5.0...HEAD
+[Non publié]: https://github.com/Sauldu/iwallpaper/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/Sauldu/iwallpaper/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Sauldu/iwallpaper/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Sauldu/iwallpaper/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Sauldu/iwallpaper/compare/v0.2.0...v0.3.0

@@ -41,7 +41,7 @@ pub fn ordre_dossiers(infos: &[FolderInfo], tri: FolderSort, filtre: &str) -> Ve
 
 #[cfg(test)]
 mod tests {
-    use super::{FolderInfo, ordre_dossiers};
+    use super::{ordre_dossiers, FolderInfo};
     use crate::config::FolderSort;
 
     fn fi(chemin: &str, vues: usize, total: usize) -> FolderInfo {

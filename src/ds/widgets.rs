@@ -12,9 +12,9 @@ pub enum StatusKind {
 /// Colored label whose color is determined by semantic status kind.
 pub fn status_label(ui: &mut Ui, text: &str, kind: StatusKind) -> Response {
     let color = match kind {
-        StatusKind::Error   => COLOR_ERROR,
+        StatusKind::Error => COLOR_ERROR,
         StatusKind::Warning => COLOR_WARNING,
-        StatusKind::Empty   => COLOR_EMPTY,
+        StatusKind::Empty => COLOR_EMPTY,
     };
     ui.colored_label(color, text)
 }

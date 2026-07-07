@@ -1,14 +1,14 @@
 use egui::Color32;
 
 // Semantic color palette
-pub const COLOR_ERROR: Color32   = Color32::from_rgb(255, 0, 0);
+pub const COLOR_ERROR: Color32 = Color32::from_rgb(255, 0, 0);
 pub const COLOR_WARNING: Color32 = Color32::from_rgb(180, 140, 0);
-pub const COLOR_EMPTY: Color32   = Color32::from_rgb(200, 80, 0);
+pub const COLOR_EMPTY: Color32 = Color32::from_rgb(200, 80, 0);
 
 // Window sizing
 pub const WINDOW_MIN_W: f32 = 520.0;
 pub const WINDOW_MIN_H: f32 = 260.0;
-pub const TRAY_MARGIN: f32  = 8.0;
+pub const TRAY_MARGIN: f32 = 8.0;
 
 // Vertical spacing
 pub const SPACING_XS: f32 = 4.0;
@@ -16,11 +16,11 @@ pub const SPACING_SM: f32 = 6.0;
 
 // Scroll area heights
 pub const SCROLL_REVIEW_H: f32 = 160.0;
-pub const SCROLL_BAN_H: f32    = 130.0;
+pub const SCROLL_BAN_H: f32 = 130.0;
 
 // Path truncation widths (char count)
 pub const ELIDE_REVIEW: usize = 52;
-pub const ELIDE_BAN: usize    = 42;
+pub const ELIDE_BAN: usize = 42;
 pub const ELIDE_FOLDER: usize = 40;
 
 // Widget dimensions
