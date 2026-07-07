@@ -128,6 +128,15 @@ impl Config {
     }
 }
 
+/// Convertit la preference de theme persistee en preference egui.
+pub fn theme_preference(mode: ThemeMode) -> egui::ThemePreference {
+    match mode {
+        ThemeMode::Light => egui::ThemePreference::Light,
+        ThemeMode::Dark => egui::ThemePreference::Dark,
+        ThemeMode::Auto => egui::ThemePreference::System,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

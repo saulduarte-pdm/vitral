@@ -186,7 +186,7 @@ pub fn display_combo(combo: &str) -> String {
         .map(|p| match p {
             "super" => "Win".to_string(),
             "shift" => "Maj".to_string(),
-            "ctrl" => "Ctrl".to_string(),
+            "control" => "Ctrl".to_string(),
             "alt" => "Alt".to_string(),
             "Space" => "Espace".to_string(),
             "Enter" => "Entree".to_string(),
