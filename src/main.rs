@@ -162,6 +162,16 @@ fn tray_anchor_pos(ctx: &egui::Context) -> egui::Pos2 {
     )
 }
 
+impl From<ThemeMode> for egui::ThemePreference {
+    fn from(mode: ThemeMode) -> Self {
+        match mode {
+            ThemeMode::Light => egui::ThemePreference::Light,
+            ThemeMode::Dark => egui::ThemePreference::Dark,
+            ThemeMode::Auto => egui::ThemePreference::System,
+        }
+    }
+}
+
 impl App {
     /// Initialise l'app : instance wallpaper (COM déjà init), config chargée.
     /// `start_hidden` : la fenetre demarre hors ecran (lancement `--tray`).
@@ -520,7 +530,7 @@ impl App {
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         // Applique la préférence de thème (clair / sombre / suivi système).
-        ctx.set_theme(config::theme_preference(self.config.theme));
+        ctx.set_theme(egui::ThemePreference::from(self.config.theme));
 
         // Installe les handlers une seule fois (OnceCell interne).
         if !self.hotkey_handler_set {
