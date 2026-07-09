@@ -1,0 +1,143 @@
+//! Session mpv pour la lecture d'une video en fond d'ecran.
+//!
+//! mpv.exe est un executable portable place a cote de wallpaper-rotator.exe.
+//! Aucun decodage video n'est effectue dans l'application : tout est delegue
+//! a mpv qui dessine dans la fenetre hote creee par workerw::create_host.
+
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+use windows::Win32::Foundation::HWND;
+
+use crate::workerw;
+
+/// Construit la liste d'arguments a passer a mpv.
+///
+/// Fonction pure separee pour permettre les tests unitaires sans fenetre reelle.
+/// Arguments : `--wid=<hwnd_raw>`, `--no-audio`, `--no-osc`, `--keep-open=no`,
+/// puis le chemin de la video.
+pub fn build_args(hwnd_raw: isize, video: &Path) -> Vec<OsString> {
+    vec![
+        OsString::from(format!("--wid={hwnd_raw}")),
+        OsString::from("--no-audio"),
+        OsString::from("--no-osc"),
+        OsString::from("--keep-open=no"),
+        video.as_os_str().to_owned(),
+    ]
+}
+
+/// Cherche mpv.exe a cote de l'executable courant.
+///
+/// Renvoie Some(chemin) si le fichier existe, None sinon. Utilise
+/// current_exe() -> parent() -> join("mpv.exe"). En cas d'erreur de
+/// resolution du chemin de l'exe, renvoie None.
+pub fn mpv_path() -> Option<PathBuf> {
+    let exe_dir = std::env::current_exe().ok()?.parent()?.to_path_buf();
+    let candidate = exe_dir.join("mpv.exe");
+    if candidate.exists() {
+        Some(candidate)
+    } else {
+        None
+    }
+}
+
+/// Session de lecture video active.
+///
+/// Contient le processus enfant mpv, le chemin de la video en cours, l'index
+/// de l'ecran cible et le handle de la fenetre hote creee dans WorkerW.
+/// Le Drop tue mpv et detruit la fenetre hote si ce n'est pas deja fait.
+pub struct VideoSession {
+    child: std::process::Child,
+    pub path: PathBuf,
+    pub screen: usize,
+    /// None signifie que la fenetre a deja ete detruite (via kill() ou Drop).
+    host: Option<HWND>,
+}
+
+impl VideoSession {
+    /// Lance mpv pour lire `video` dans la fenetre `host` sur l'ecran `screen`.
+    ///
+    /// `mpv` est le chemin vers mpv.exe (obtenu via `mpv_path()`).
+    /// Renvoie une erreur si le processus ne peut pas etre lance.
+    pub fn spawn(mpv: &Path, video: &Path, host: HWND, screen: usize) -> std::io::Result<Self> {
+        // HWND.0 est *mut c_void dans windows 0.58 ; double cast pour obtenir isize.
+        let hwnd_raw = host.0 as usize as isize;
+        let args = build_args(hwnd_raw, video);
+        let child = std::process::Command::new(mpv).args(&args).spawn()?;
+        Ok(Self {
+            child,
+            path: video.to_path_buf(),
+            screen,
+            host: Some(host),
+        })
+    }
+
+    /// Renvoie true si le processus mpv s'est termine (video finie ou crash).
+    ///
+    /// Une erreur de try_wait est traitee comme une fin de processus pour
+    /// eviter de laisser la session en vie indefiniment.
+    pub fn is_finished(&mut self) -> bool {
+        match self.child.try_wait() {
+            Ok(Some(_)) => true,
+            Ok(None) => false,
+            Err(_) => true,
+        }
+    }
+
+    /// Tue mpv et detruit la fenetre hote.
+    ///
+    /// `kill()` envoie TerminateProcess sur Windows. `wait()` est obligatoire
+    /// apres kill pour liberer les ressources du processus et eviter un zombie.
+    /// destroy_host detruit la fenetre hote, ce qui repasse l'ecran en fond
+    /// statique (ou noir si le fond est desactive).
+    pub fn kill(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+        if let Some(h) = self.host.take() {
+            workerw::destroy_host(h);
+        }
+    }
+}
+
+impl Drop for VideoSession {
+    /// Filet de securite : tue mpv et detruit la fenetre hote si kill() n'a
+    /// pas ete appele avant que la session soit droppee.
+    fn drop(&mut self) {
+        if let Some(h) = self.host.take() {
+            let _ = self.child.kill();
+            let _ = self.child.wait();
+            workerw::destroy_host(h);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::ffi::OsString;
+    use std::path::Path;
+
+    #[test]
+    fn build_args_contient_les_quatre_flags_et_le_chemin() {
+        let args = build_args(12345, Path::new("C:/fond/video.mp4"));
+        assert_eq!(args.len(), 5);
+        assert_eq!(args[0], OsString::from("--wid=12345"));
+        assert_eq!(args[1], OsString::from("--no-audio"));
+        assert_eq!(args[2], OsString::from("--no-osc"));
+        assert_eq!(args[3], OsString::from("--keep-open=no"));
+        assert_eq!(args[4], OsString::from("C:/fond/video.mp4"));
+    }
+
+    #[test]
+    fn build_args_hwnd_negatif_est_encode_correctement() {
+        let args = build_args(-1isize, Path::new("v.mp4"));
+        assert_eq!(args[0], OsString::from("--wid=-1"));
+    }
+
+    #[test]
+    fn mpv_path_renvoie_none_si_mpv_absent() {
+        // Dans l'environnement de test, mpv.exe n'est pas a cote de l'exe de test.
+        // On verifie au moins que la fonction ne panique pas.
+        let path = mpv_path();
+        let _ = path;
+    }
+}

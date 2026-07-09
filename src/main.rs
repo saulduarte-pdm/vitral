@@ -17,6 +17,12 @@ mod startup;
 mod state;
 mod tray;
 mod wallpaper;
+// dead_code temporaire : le module n'est branche dans apply_next qu'a la tache 5.
+#[allow(dead_code)]
+mod video;
+// dead_code temporaire : create_host n'est appele qu'a partir de la tache 5.
+#[allow(dead_code)]
+mod workerw;
 
 use config::{Config, FolderSort, Hotkeys, ThemeMode, MIN_INTERVAL_SECS};
 use scanner::{scan_folders, Playlist};
