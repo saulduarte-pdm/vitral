@@ -27,7 +27,7 @@ use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTME
 use windows::Win32::UI::Shell::IDesktopWallpaper;
 
 use crate::ds::*;
-use crate::folders::{ordre_dossiers, FolderInfo};
+use crate::folders::{ordre_bans, ordre_dossiers, FolderInfo};
 
 /// Quel lot le panneau de revue affiche.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -828,16 +828,25 @@ impl eframe::App for App {
                 format!("Bannissements ({n_ban})")
             };
             let mut to_unban: Option<usize> = None;
+            let mut to_recycle: Option<usize> = None;
             collapsing_section(ui, &ban_header, Some("bannissements"), |ui| {
                 if self.config.banned.is_empty() {
                     ui.label("Aucune image bannie.");
                 } else {
+                    let ordre = ordre_bans(&self.config.banned);
                     bounded_scroll(ui, "ban_scroll", SCROLL_BAN_H, |ui| {
-                        for (i, path) in self.config.banned.iter().enumerate() {
+                        for &idx_reel in &ordre {
+                            let path = &self.config.banned[idx_reel];
                             ui.horizontal(|ui| {
                                 path_label(ui, &path.display().to_string(), ELIDE_BAN);
+                                if ui.small_button("Ouvrir").clicked() {
+                                    shellops::open_in_viewer(path);
+                                }
                                 if ui.small_button("Debannir").clicked() {
-                                    to_unban = Some(i);
+                                    to_unban = Some(idx_reel);
+                                }
+                                if ui.small_button("Supprimer").clicked() {
+                                    to_recycle = Some(idx_reel);
                                 }
                             });
                         }
@@ -848,6 +857,17 @@ impl eframe::App for App {
                 self.config.banned.remove(i);
                 self.persist();
                 self.refresh();
+            }
+            if let Some(i) = to_recycle {
+                let path = self.config.banned[i].clone();
+                match shellops::recycle(&path) {
+                    Ok(()) => {
+                        self.config.banned.remove(i);
+                        self.persist();
+                        self.refresh();
+                    }
+                    Err(e) => self.status = format!("Erreur Corbeille: {e}"),
+                }
             }
 
             ui.separator();
