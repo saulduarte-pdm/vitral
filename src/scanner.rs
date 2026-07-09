@@ -7,7 +7,10 @@ use rand::seq::SliceRandom;
 use std::path::{Path, PathBuf};
 
 /// Extensions d'images reconnues (comparaison insensible à la casse).
-const EXTENSIONS: &[&str] = &["jpg", "jpeg", "png", "bmp", "gif", "tiff", "webp"];
+pub const IMAGE_EXTENSIONS: &[&str] = &["jpg", "jpeg", "png", "bmp", "gif", "tiff", "webp"];
+
+/// Extensions video reconnues (comparaison insensible a la casse).
+pub const VIDEO_EXTENSIONS: &[&str] = &["mp4", "webm", "mkv", "avi", "mov"];
 
 /// Scanne les dossiers fournis et renvoie la liste des chemins d'images valides.
 ///
@@ -34,7 +37,7 @@ pub fn scan_folders(folders: &[PathBuf], recursive: bool) -> Vec<PathBuf> {
                 if recursive {
                     stack.push(path);
                 }
-            } else if is_image(&path) {
+            } else if is_media(&path) {
                 paths.push(path);
             }
         }
@@ -46,8 +49,21 @@ pub fn scan_folders(folders: &[PathBuf], recursive: bool) -> Vec<PathBuf> {
 fn is_image(path: &Path) -> bool {
     path.extension()
         .and_then(|e| e.to_str())
-        .map(|e| EXTENSIONS.contains(&e.to_ascii_lowercase().as_str()))
+        .map(|e| IMAGE_EXTENSIONS.contains(&e.to_ascii_lowercase().as_str()))
         .unwrap_or(false)
+}
+
+/// Teste si l'extension du fichier correspond a une video supportee.
+pub fn is_video(path: &Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .map(|e| VIDEO_EXTENSIONS.contains(&e.to_ascii_lowercase().as_str()))
+        .unwrap_or(false)
+}
+
+/// Teste si le fichier est un media reconnu (image ou video).
+fn is_media(path: &Path) -> bool {
+    is_image(path) || is_video(path)
 }
 
 /// File d'attente garantissant qu'aucune image ne repasse avant que toutes
@@ -284,5 +300,33 @@ mod tests {
         assert_eq!(last.len(), 1);
         // Ensuite epuise.
         assert_eq!(pl.next_batch(1), None);
+    }
+
+    #[test]
+    fn is_video_reconnait_les_extensions_video() {
+        assert!(is_video(Path::new("clip.mp4")));
+        assert!(is_video(Path::new("clip.MP4")));
+        assert!(is_video(Path::new("clip.webm")));
+        assert!(is_video(Path::new("clip.mkv")));
+        assert!(is_video(Path::new("clip.avi")));
+        assert!(is_video(Path::new("clip.mov")));
+        assert!(is_video(Path::new("clip.MoV")));
+    }
+
+    #[test]
+    fn is_video_rejette_les_images() {
+        assert!(!is_video(Path::new("a.jpg")));
+        assert!(!is_video(Path::new("b.png")));
+        assert!(!is_video(Path::new("c.gif")));
+        assert!(!is_video(Path::new("sans_extension")));
+    }
+
+    #[test]
+    fn scan_ramasse_les_videos() {
+        let dir = make_dir(&["a.jpg", "b.mp4", "c.webm", "notes.txt", "archive.zip"]);
+        let found = scan_folders(std::slice::from_ref(&dir), false);
+        // jpg + mp4 + webm = 3 ; txt et zip exclus
+        assert_eq!(found.len(), 3);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
