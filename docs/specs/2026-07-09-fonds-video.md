@@ -151,9 +151,9 @@ le perimetre de ce chantier.
   zombie si le handle n'est pas ferme proprement, fin detectee avec un leger retard selon la
   frequence de poll.
 - **Distribution de mpv.exe.** L'executable mpv.exe (~30 Mo) doit etre disponible a cote de
-  l'exe de l'application. La modalite exacte (fourni dans le zip de release, telecharge a la
-  demande, chemin configure par l'utilisateur) n'est **pas encore decidee** — c'est le seul
-  point restant a trancher au moment de la redaction du plan d'implementation.
+  l'exe de l'application. Decision (2026-07-09) : mpv.exe est **fourni dans le zip de
+  release** GitHub (release.yml a adapter ; le zip passe d'environ 2 Mo a environ 32 Mo).
+  Pas de telechargement a la demande ni de chemin a configurer par l'utilisateur.
 
 ---
 
