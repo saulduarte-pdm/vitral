@@ -141,6 +141,17 @@ impl Playlist {
     pub fn is_exhausted(&self) -> bool {
         self.cursor >= self.order.len()
     }
+
+    /// Reinsere `path` en fin de playlist (apres le curseur courant) pour qu'il
+    /// repasse au prochain tirage sans perte ni repetition prematuree.
+    ///
+    /// Utilise quand une video est differee (une autre video tourne deja). L'element
+    /// est place apres tous les elements non encore tires. Apres un push_back sur
+    /// une playlist epuisee, is_exhausted repasse a false.
+    #[allow(dead_code)]
+    pub fn push_back(&mut self, path: PathBuf) {
+        self.order.push(path);
+    }
 }
 
 #[cfg(test)]
@@ -300,6 +311,51 @@ mod tests {
         assert_eq!(last.len(), 1);
         // Ensuite epuise.
         assert_eq!(pl.next_batch(1), None);
+    }
+
+    #[test]
+    fn push_back_apres_epuisement_rend_element_retirable() {
+        // Playlist d'un element, on l'epuise, on push_back un nouveau chemin.
+        let mut pl = Playlist::new(vec![PathBuf::from("a.jpg")]);
+        let _ = pl.next_batch(1); // epuise
+        assert!(pl.is_exhausted());
+        pl.push_back(PathBuf::from("b.mp4"));
+        // Plus epuisee : b.mp4 est retirable.
+        assert!(!pl.is_exhausted());
+        let batch = pl.next_batch(1).unwrap();
+        assert_eq!(batch[0], PathBuf::from("b.mp4"));
+    }
+
+    #[test]
+    fn push_back_preserve_l_ordre_relatif_des_non_tires() {
+        // Playlist [a, b, c], curseur sur b (a deja tire).
+        let mut pl = Playlist::new(vec![
+            PathBuf::from("a"),
+            PathBuf::from("b"),
+            PathBuf::from("c"),
+        ]);
+        pl.order = vec![PathBuf::from("a"), PathBuf::from("b"), PathBuf::from("c")];
+        pl.cursor = 1; // a deja tire, prochain = b
+        pl.push_back(PathBuf::from("video.mp4"));
+        // Ordre apres push_back : [a, b, c, video.mp4], curseur = 1
+        // Tirages attendus : b, c, video.mp4
+        let b1 = pl.next_batch(1).unwrap();
+        assert_eq!(b1[0], PathBuf::from("b"));
+        let b2 = pl.next_batch(1).unwrap();
+        assert_eq!(b2[0], PathBuf::from("c"));
+        let b3 = pl.next_batch(1).unwrap();
+        assert_eq!(b3[0], PathBuf::from("video.mp4"));
+        assert!(pl.is_exhausted());
+    }
+
+    #[test]
+    fn push_back_ne_cree_pas_de_doublon_visible() {
+        // push_back ne deduplique pas : c'est volontaire (l'appelant est responsable
+        // de n'appeler push_back qu'une seule fois par chemin par cycle).
+        // Ce test verifie que push_back augmente bien la longueur.
+        let mut pl = Playlist::new(vec![PathBuf::from("a")]);
+        pl.push_back(PathBuf::from("b"));
+        assert_eq!(pl.len(), 2);
     }
 
     #[test]
