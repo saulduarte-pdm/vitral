@@ -27,6 +27,8 @@ pub const ELIDE_FOLDER: usize = 40;
 pub const FILTER_INPUT_W: f32 = 130.0;
 
 #[cfg(test)]
+// Les tests d'invariants assertent volontairement sur des constantes.
+#[allow(clippy::assertions_on_constants)]
 mod tests {
     use super::*;
 
