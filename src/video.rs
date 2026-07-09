@@ -47,6 +47,8 @@ pub fn mpv_path() -> Option<PathBuf> {
 /// Le Drop tue mpv et detruit la fenetre hote si ce n'est pas deja fait.
 pub struct VideoSession {
     child: std::process::Child,
+    // Utilise a partir de la tache 6 (panneau de revue affichant le chemin video).
+    #[allow(dead_code)]
     pub path: PathBuf,
     pub screen: usize,
     /// None signifie que la fenetre a deja ete detruite (via kill() ou Drop).

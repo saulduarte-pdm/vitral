@@ -148,7 +148,6 @@ impl Playlist {
     /// Utilise quand une video est differee (une autre video tourne deja). L'element
     /// est place apres tous les elements non encore tires. Apres un push_back sur
     /// une playlist epuisee, is_exhausted repasse a false.
-    #[allow(dead_code)]
     pub fn push_back(&mut self, path: PathBuf) {
         self.order.push(path);
     }
