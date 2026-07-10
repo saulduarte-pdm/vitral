@@ -63,7 +63,7 @@ impl Tray {
     pub fn new() -> Option<Self> {
         let menu = Menu::new();
         let startstop = MenuItem::new("Demarrer / Arreter", true, None);
-        let next = MenuItem::new("Image suivante", true, None);
+        let next = MenuItem::new("Fond suivant", true, None);
         let pause = MenuItem::new("Pause / Reprise", true, None);
         let review = MenuItem::new("Revoir en cours", true, None);
         let blackout = MenuItem::new("Ecran noir / Quitter", true, None);

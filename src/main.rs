@@ -786,7 +786,7 @@ impl App {
                 self.review = Some(ReviewKind::Previous);
             }
             Next => {
-                // Image suivante zappe aussi la video en cours : tuer mpv rend
+                // Fond suivant zappe aussi la video en cours : tuer mpv rend
                 // l'ecran video disponible pour le lot qui suit.
                 self.kill_active_video();
                 self.apply_next();
@@ -851,7 +851,7 @@ impl eframe::App for App {
         for action in tray_actions {
             match action {
                 tray::TrayAction::Next => {
-                    // Image suivante zappe aussi la video en cours.
+                    // Fond suivant zappe aussi la video en cours.
                     self.kill_active_video();
                     self.apply_next();
                 }
@@ -1079,7 +1079,7 @@ impl eframe::App for App {
                 let action_defs: [(hotkeys::HotkeyAction, &str); 4] = [
                     (hotkeys::HotkeyAction::ReviewCurrent, "Revoir en cours"),
                     (hotkeys::HotkeyAction::ReviewPrevious, "Revoir precedentes"),
-                    (hotkeys::HotkeyAction::Next, "Image suivante"),
+                    (hotkeys::HotkeyAction::Next, "Fond suivant"),
                     (hotkeys::HotkeyAction::Pause, "Pause / Reprise"),
                 ];
                 let combos = [

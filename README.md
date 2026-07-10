@@ -228,7 +228,7 @@ Raccourcis par défaut :
 | ------------------- | -------------------- |
 | Revoir en cours     | Win+Maj+V            |
 | Revoir précédentes  | Win+Maj+B            |
-| Image suivante      | Win+Maj+N            |
+| Fond suivant        | Win+Maj+N            |
 | Pause / Reprise     | Win+Maj+Espace       |
 
 Pour modifier un raccourci : cocher les modificateurs souhaités (Ctrl, Alt, Maj,
@@ -249,7 +249,7 @@ lancement.
   l'application : la fenêtre est simplement masquée et la rotation continue en
   arrière-plan.
 - Un **clic droit** sur l'icône ouvre le menu tray :
-  - **Image suivante** : change immédiatement les fonds.
+  - **Fond suivant** : change immédiatement les fonds (zappe aussi la vidéo en cours).
   - **Pause / Reprise** : suspend ou reprend la rotation automatique.
   - **Revoir en cours** : ouvre le panneau de revue du lot actif.
   - **Afficher la fenêtre** : ramène la fenêtre principale au premier plan.
@@ -313,7 +313,7 @@ Ces points ne sont pas couverts par les tests automatiques (COM / GUI / multi-
 - [ ] **Raccourci Win+Maj+V (Revoir en cours)** : fenêtre active puis fenêtre
       masquée, le panneau de revue s'ouvre dans les deux cas.
 - [ ] **Raccourci Win+Maj+B (Revoir précédentes)** : même test.
-- [ ] **Raccourci Win+Maj+N (Image suivante)** : les fonds changent immédiatement.
+- [ ] **Raccourci Win+Maj+N (Fond suivant)** : les fonds changent immédiatement.
 - [ ] **Raccourci Win+Maj+Espace (Pause / Reprise)** : la rotation se suspend
       puis reprend.
 - [ ] **Changer un raccourci** : modifier les modificateurs et la touche
@@ -326,7 +326,7 @@ Ces points ne sont pas couverts par les tests automatiques (COM / GUI / multi-
 - [ ] **X / minimize masquent la fenêtre** : fermer ou réduire la fenêtre,
       vérifier que l'icône tray est présente et que la rotation continue (les
       fonds changent à l'heure prévue).
-- [ ] **Menu tray — Image suivante** : vérifier le changement immédiat des fonds.
+- [ ] **Menu tray — Fond suivant** : vérifier le changement immédiat des fonds.
 - [ ] **Menu tray — Pause / Reprise** : vérifier la suspension et la reprise.
 - [ ] **Menu tray — Revoir en cours** : vérifier l'ouverture du panneau de revue.
 - [ ] **Menu tray — Afficher la fenêtre** : vérifier que la fenêtre principale
