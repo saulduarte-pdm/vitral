@@ -260,6 +260,19 @@ lancement.
 - L'option « Lancer au démarrage de Windows » inscrit l'exécutable avec
   `--tray` : à chaque démarrage de session, l'application se lance masquée.
 
+## Fonds d'ecran video
+
+Les videos resident dans les memes dossiers surveilles que les images.
+Extensions reconnues : mp4, webm, mkv, avi, mov.
+
+Une seule video est lue a la fois (tous ecrans confondus). La lecture est
+sans son. A la fin de la video, l'ecran repasse automatiquement a une image
+au tick suivant.
+
+Le lecteur mpv.exe est fourni dans le zip de release (a cote de
+wallpaper-rotator.exe). Le zip passe d'environ 2 Mo a environ 35 Mo.
+Aucun telechargement supplementaire n'est necessaire.
+
 ## Checklist de test manuel
 
 Ces points ne sont pas couverts par les tests automatiques (COM / GUI / multi-

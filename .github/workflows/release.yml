@@ -21,16 +21,49 @@ jobs:
       - name: Build (release)
         run: cargo build --release
 
-      - name: Calculer le checksum SHA256
+      - name: Calculer le checksum SHA256 de l'exe
         run: |
           $hash = (Get-FileHash target/release/wallpaper-rotator.exe -Algorithm SHA256).Hash
           "$hash *wallpaper-rotator.exe" | Out-File -Encoding ascii target/release/wallpaper-rotator.exe.sha256
         shell: pwsh
 
-      - name: Publier le binaire sur la release
+      - name: Telecharger mpv portable (version epinglee)
+        shell: pwsh
+        run: |
+          $url  = "https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/20260610/mpv-x86_64-v3-20260610-git-304426c.7z"
+          $dest = "mpv.7z"
+          $expectedSha256 = "13DA23B4706B2114F8614866F3CDC073522E23C082291F86657E6C60066309AE"
+          Invoke-WebRequest -Uri $url -OutFile $dest
+          $actualSha256 = (Get-FileHash $dest -Algorithm SHA256).Hash
+          if ($actualSha256 -ne $expectedSha256) {
+            Write-Error "SHA256 mismatch pour mpv.7z : attendu $expectedSha256, obtenu $actualSha256"
+            exit 1
+          }
+
+      - name: Extraire mpv.exe depuis l'archive 7z
+        shell: pwsh
+        run: |
+          # 7z.exe est disponible dans les runners GitHub Actions (windows-latest).
+          7z e mpv.7z mpv.exe -o"target/release/" -y
+          if (-not (Test-Path "target/release/mpv.exe")) {
+            Write-Error "mpv.exe introuvable apres extraction"
+            exit 1
+          }
+
+      - name: Creer le zip de release (exe + mpv.exe + sha256)
+        shell: pwsh
+        run: |
+          Compress-Archive -Path @(
+            "target/release/wallpaper-rotator.exe",
+            "target/release/mpv.exe",
+            "target/release/wallpaper-rotator.exe.sha256"
+          ) -DestinationPath "target/release/wallpaper-rotator.zip"
+
+      - name: Publier sur la release GitHub
         uses: softprops/action-gh-release@v3
         with:
           files: |
+            target/release/wallpaper-rotator.zip
             target/release/wallpaper-rotator.exe
             target/release/wallpaper-rotator.exe.sha256
           generate_release_notes: true
