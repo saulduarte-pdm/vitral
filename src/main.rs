@@ -125,9 +125,8 @@ struct App {
     /// Garde mono-instance : conserve les handles vivants et reveille la fenetre
     /// quand une seconde instance est lancee.
     instance: instance::Primary,
-    /// Session video active (None si aucune video ne tourne).
-    /// Une seule session peut etre active a la fois (une video par rotation).
-    video: Option<video::VideoSession>,
+    /// Sessions video actives (au plus une par ecran ; vide si aucune video ne tourne).
+    videos: Vec<video::VideoSession>,
 }
 
 /// Position hors ecran (valeur utilisee par Windows pour les fenetres masquees).
@@ -332,7 +331,7 @@ impl App {
             central_used_h: 0.0,
             bottom_used_h: 0.0,
             instance,
-            video: None,
+            videos: Vec::new(),
         }
     }
 
@@ -464,11 +463,22 @@ impl App {
         };
     }
 
-    /// Tue la session video active (mpv + fenetre hote) si elle existe.
-    /// Sans effet si aucune video ne tourne.
-    fn kill_active_video(&mut self) {
-        if let Some(mut v) = self.video.take() {
+    /// Tue toutes les sessions video actives (mpv + fenetre hote).
+    /// Utilisee pour : pause, quit, Fond suivant global, ecran noir global.
+    fn kill_all_videos(&mut self) {
+        for mut v in self.videos.drain(..) {
             v.kill();
+        }
+    }
+
+    /// Tue la session video sur l'ecran `screen` si elle existe.
+    /// Utilisee pour : ban et recyclage d'une video sur un ecran precis.
+    /// Note : swap_remove est utilise pour l'efficacite ; l'ordre du Vec n'est
+    /// pas significatif.
+    fn kill_video_on_screen(&mut self, screen: usize) {
+        if let Some(pos) = self.videos.iter().position(|v| v.screen == screen) {
+            let mut session = self.videos.swap_remove(pos);
+            session.kill();
         }
     }
 
@@ -520,29 +530,28 @@ impl App {
             self.previous_batch.resize(n, PathBuf::new());
         }
 
-        // Detecter la fin d'une video active.
-        let fin_video = self.video.as_mut().and_then(|v| {
-            v.finished_success()
-                .map(|ok| (ok, v.elapsed(), v.path.clone()))
+        // Detecter les sessions terminees et les traiter.
+        let mut terminees: Vec<(bool, std::time::Duration, PathBuf)> = Vec::new();
+        self.videos.retain_mut(|v| {
+            if let Some(succes) = v.finished_success() {
+                terminees.push((succes, v.elapsed(), v.path.clone()));
+                false // retirer du Vec
+            } else {
+                true // conserver
+            }
         });
-
-        if let Some((succes, duree, chemin)) = fin_video {
+        for (succes, duree, chemin) in terminees {
             if video::failed_fast(succes, duree) {
-                // mpv est sorti en erreur quasi immediatement : fichier
-                // illisible, le retirer de la rotation pour ne plus lui
-                // gaspiller un tick d'ecran a chaque cycle.
                 self.unreadable.insert(chemin);
                 self.persist_state();
             }
-            // La video est finie : tuer mpv et detruire la fenetre hote.
-            // L'ecran repasse au fond statique jusqu'a ce que set_wallpaper le
-            // remplace ci-dessous.
-            self.kill_active_video();
+            // La session est deja retiree du Vec par retain_mut ; le Drop la tue.
         }
 
-        // L'ecran portant une video encore active est exclu du lot de ce tick.
-        let video_ecran: Option<usize> = self.video.as_ref().map(|v| v.screen);
-        let screens: Vec<usize> = (0..n).filter(|&i| Some(i) != video_ecran).collect();
+        // Les ecrans portant une video encore active sont exclus du lot de ce tick.
+        let ecrans_video: std::collections::HashSet<usize> =
+            self.videos.iter().map(|v| v.screen).collect();
+        let screens: Vec<usize> = (0..n).filter(|i| !ecrans_video.contains(i)).collect();
 
         if self.playlist.is_none() {
             return;
@@ -552,7 +561,13 @@ impl App {
         // l'appel a plan_batch : elles ne peuvent donc pas etre retirees dans le
         // meme tick.
         let mut differes: Vec<PathBuf> = Vec::new();
-        let slots_video: usize = if self.video.is_some() { 0 } else { 1 };
+        let slots_video = if self.config.multi_videos {
+            screens.len()
+        } else if self.videos.is_empty() {
+            1
+        } else {
+            0
+        };
 
         let lot = {
             // Emprunt mutable de la playlist limite a ce bloc.
@@ -586,11 +601,11 @@ impl App {
                 .as_ref()
                 .map(|p| p.is_exhausted())
                 .unwrap_or(true);
-            if epuisee && self.video.is_none() {
+            if epuisee && self.videos.is_empty() {
                 let _ = wallpaper::show_solid_black(&self.dw);
                 self.running = false;
                 self.status = "Stock épuisé : écran noir. Recharger ou recommencer.".into();
-            } else if self.video.is_some() {
+            } else if !self.videos.is_empty() {
                 self.blacken_screens(&screens);
                 self.status = "Stock d'images épuisé : écran(s) au noir pendant la vidéo.".into();
             }
@@ -613,7 +628,7 @@ impl App {
                         Ok(host) => {
                             match video::VideoSession::spawn(&mpv_exe, chemin, host, ecran) {
                                 Ok(session) => {
-                                    self.video = Some(session);
+                                    self.videos.push(session);
                                     self.seen.insert(chemin.clone());
                                     if ecran < self.current_batch.len() {
                                         let old = std::mem::replace(
@@ -678,10 +693,10 @@ impl App {
             .collect();
         self.blacken_screens(&sans_media);
 
-        // Re-affirmer immediatement le z-order de la fenetre video : chaque
+        // Re-affirmer immediatement le z-order des fenetres video : chaque
         // set_wallpaper ci-dessus peut faire recreer le WorkerW du fond
-        // au-dessus d'elle (le reveil a 250 ms de update couvre le reste).
-        if let Some(v) = &self.video {
+        // au-dessus d'elles (le reveil a 250 ms de update couvre le reste).
+        for v in &self.videos {
             v.raise();
         }
 
@@ -696,7 +711,7 @@ impl App {
             .as_ref()
             .map(|p| p.is_exhausted())
             .unwrap_or(true)
-            && self.video.is_none()
+            && self.videos.is_empty()
         {
             "Dernières images affichées.".into()
         } else {
@@ -757,8 +772,9 @@ impl App {
     /// Bannit `path` (exclu durablement, fichier intact).
     fn ban(&mut self, path: PathBuf, screen: usize, kind: ReviewKind) {
         // Si la video en cours de lecture est celle qu'on bannit, la tuer d'abord.
-        if self.video.as_ref().map(|v| v.path == path).unwrap_or(false) {
-            self.kill_active_video();
+        if let Some(pos) = self.videos.iter().position(|v| v.path == path) {
+            let ecran = self.videos[pos].screen;
+            self.kill_video_on_screen(ecran);
         }
         if !self.config.banned.contains(&path) {
             self.config.banned.push(path.clone());
@@ -798,13 +814,13 @@ impl App {
             Next => {
                 // Fond suivant zappe aussi la video en cours : tuer mpv rend
                 // l'ecran video disponible pour le lot qui suit.
-                self.kill_active_video();
+                self.kill_all_videos();
                 self.apply_next();
             }
             Pause => {
                 self.running = !self.running;
                 if !self.running {
-                    self.kill_active_video();
+                    self.kill_all_videos();
                 }
             }
         }
@@ -813,8 +829,9 @@ impl App {
     /// Envoie `path` a la Corbeille et retire l'image de la rotation.
     fn recycle(&mut self, path: PathBuf, screen: usize, kind: ReviewKind) {
         // Si la video en cours de lecture est celle qu'on envoie a la Corbeille, la tuer.
-        if self.video.as_ref().map(|v| v.path == path).unwrap_or(false) {
-            self.kill_active_video();
+        if let Some(pos) = self.videos.iter().position(|v| v.path == path) {
+            let ecran = self.videos[pos].screen;
+            self.kill_video_on_screen(ecran);
         }
         match shellops::recycle(&path) {
             Ok(()) => {
@@ -862,7 +879,7 @@ impl eframe::App for App {
             match action {
                 tray::TrayAction::Next => {
                     // Fond suivant zappe aussi la video en cours.
-                    self.kill_active_video();
+                    self.kill_all_videos();
                     self.apply_next();
                 }
                 tray::TrayAction::StartStop => {
@@ -876,13 +893,13 @@ impl eframe::App for App {
                             Instant::now() + Duration::from_secs(self.config.interval_secs);
                     } else {
                         // On passe a l'arret : tuer la video active.
-                        self.kill_active_video();
+                        self.kill_all_videos();
                     }
                 }
                 tray::TrayAction::Pause => {
                     self.running = !self.running;
                     if !self.running {
-                        self.kill_active_video();
+                        self.kill_all_videos();
                     }
                 }
                 tray::TrayAction::ReviewCurrent => {
@@ -893,13 +910,13 @@ impl eframe::App for App {
                     self.show_from_tray(ctx);
                 }
                 tray::TrayAction::Blackout => {
-                    self.kill_active_video();
+                    self.kill_all_videos();
                     let _ = wallpaper::show_solid_black(&self.dw);
                     self.quitting = true;
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 }
                 tray::TrayAction::Quit => {
-                    self.kill_active_video();
+                    self.kill_all_videos();
                     self.quitting = true;
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 }
@@ -982,8 +999,10 @@ impl eframe::App for App {
         // Windows 11 24H2+). Ce reveil a 250 ms couvre les cas ou le hook n'a
         // pas pu s'installer ou raterait un evenement ; raise() est desormais
         // no-op si l'hote est deja bien place, le cout est marginal.
-        if let Some(v) = &self.video {
-            v.raise();
+        if !self.videos.is_empty() {
+            for v in &self.videos {
+                v.raise();
+            }
             ctx.request_repaint_after(Duration::from_millis(250));
         }
 
@@ -1023,7 +1042,7 @@ impl eframe::App for App {
                     self.next_tick =
                         Instant::now() + Duration::from_secs(self.config.interval_secs);
                 } else {
-                    self.kill_active_video();
+                    self.kill_all_videos();
                 }
             }
 
