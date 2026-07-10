@@ -495,11 +495,11 @@ impl App {
         let remaining = unseen.len();
         self.playlist = Some(Playlist::new(unseen));
 
-        // Reactive toujours l'affichage des fonds : si l'app a crashe apres un
-        // ecran noir d'epuisement, le prochain lancement restaure le bureau sans
-        // intervention manuelle. Enable(true) est idempotent quand le fond est
-        // deja actif.
-        let _ = wallpaper::restore_wallpaper(&self.dw);
+        // NE PAS reactiver l'affichage des fonds ici : un ecran noir volontaire
+        // (epuisement, Enable(false)) doit rester noir pendant un Rafraichir ou
+        // un ajout de dossiers, sinon Windows re-affiche instantanement les
+        // dernieres images memorisees. La reactivation se fait au moment ou un
+        // lot est reellement applique (voir apply_batch_on).
 
         self.status = match rotation_status(total, remaining) {
             RotationStatus::NoImages => "Aucune image. Clique sur Rafraîchir.".into(),
@@ -753,6 +753,13 @@ impl App {
             .filter(|e| !lot.iter().any(|(ecran, _)| ecran == e))
             .collect();
         self.blacken_screens(&sans_media);
+
+        // Reactive l'affichage des fonds APRES avoir pose le lot : en sortie
+        // d'un ecran noir (Enable(false), epuisement), Windows revele alors
+        // directement les nouvelles images, sans flash des anciennes. Un simple
+        // Rafraichir ne passe jamais ici (il n'applique rien) : le noir
+        // volontaire reste noir. Enable(true) est idempotent.
+        let _ = wallpaper::restore_wallpaper(&self.dw);
 
         // Re-affirmer immediatement le z-order des fenetres video : chaque
         // set_wallpaper ci-dessus peut faire recreer le WorkerW du fond
