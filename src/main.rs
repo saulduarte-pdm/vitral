@@ -236,6 +236,27 @@ fn plan_batch(
     lot
 }
 
+/// Construit le libelle d'affichage pour une entree du panneau de revue.
+///
+/// Format : "Ecran N (dims) -- [video] nom" si c'est une video,
+///          "Ecran N (dims) -- nom" sinon.
+fn review_label(screen: usize, dims: &str, path: &std::path::Path) -> String {
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let prefix = if scanner::is_video(path) {
+        "[video] "
+    } else {
+        ""
+    };
+    if dims.is_empty() {
+        format!("Ecran {} -- {prefix}{name}", screen + 1)
+    } else {
+        format!("Ecran {} ({dims}) -- {prefix}{name}", screen + 1)
+    }
+}
+
 impl App {
     /// Initialise l'app : instance wallpaper (COM déjà init), config chargée.
     /// `start_hidden` : la fenetre demarre hors ecran (lancement `--tray`).
@@ -952,12 +973,8 @@ impl eframe::App for App {
                         let dims = wallpaper::monitor_rect(&self.dw, i as u32)
                             .map(|r| format!("{}x{}", r.right - r.left, r.bottom - r.top))
                             .unwrap_or_default();
-                        let name = path
-                            .file_name()
-                            .map(|n| n.to_string_lossy().into_owned())
-                            .unwrap_or_default();
                         ui.horizontal(|ui| {
-                            let line = format!("Ecran {} ({dims}) — {name}", i + 1);
+                            let line = review_label(i, &dims, path);
                             ui.label(elide_start(&line, ELIDE_REVIEW))
                                 .on_hover_text(path.display().to_string());
                             if ui.small_button("Ouvrir").clicked() {
@@ -1660,5 +1677,29 @@ mod tray_tests {
         // y = 1080 - 300 - 8 = 772
         let pos = tray_anchor_pos_from_rect(1920, 1080, egui::vec2(520.0, 300.0));
         assert_eq!(pos, egui::pos2(1392.0, 772.0));
+    }
+}
+
+#[cfg(test)]
+mod review_label_tests {
+    use super::review_label;
+    use std::path::Path;
+
+    #[test]
+    fn label_image_sans_prefixe() {
+        let label = review_label(0, "1920x1080", Path::new("fond.jpg"));
+        assert_eq!(label, "Ecran 1 (1920x1080) -- fond.jpg");
+    }
+
+    #[test]
+    fn label_video_avec_prefixe() {
+        let label = review_label(1, "2560x1440", Path::new("clip.mp4"));
+        assert_eq!(label, "Ecran 2 (2560x1440) -- [video] clip.mp4");
+    }
+
+    #[test]
+    fn label_dims_vides() {
+        let label = review_label(0, "", Path::new("fond.png"));
+        assert_eq!(label, "Ecran 1 -- fond.png");
     }
 }
