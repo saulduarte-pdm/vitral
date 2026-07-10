@@ -641,14 +641,12 @@ impl App {
                                     }
                                 }
                                 Err(e) => {
-                                    self.unreadable.insert(chemin.clone());
                                     last_err = Some(format!("Lancement mpv echoue : {e}"));
                                     workerw::destroy_host(host);
                                 }
                             }
                         }
                         Err(e) => {
-                            self.unreadable.insert(chemin.clone());
                             last_err = Some(format!("WorkerW create_host echoue : {e}"));
                         }
                     },
