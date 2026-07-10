@@ -908,6 +908,17 @@ impl eframe::App for App {
             ctx.request_repaint_after(remaining);
         }
 
+        // Pendant une video : re-affirmer le z-order de la fenetre hote a
+        // cadence rapprochee. Windows 11 24H2+ recree le WorkerW du fond a
+        // chaque set_wallpaper (asynchrone, jusqu'a quelques secondes) et
+        // l'insere au-dessus de l'hote, recouvrant la video. egui garde le
+        // plus proche des deadlines demandes : ce reveil a 250 ms ne s'ajoute
+        // qu'en presence d'une video (mpv tourne deja, le cout est marginal).
+        if let Some(v) = &self.video {
+            v.raise();
+            ctx.request_repaint_after(Duration::from_millis(250));
+        }
+
         // Barre de titre : outer - inner. Fallback 32 px si viewports pas encore remplis.
         let title_bar_h = ctx.input(|i| {
             i.viewport()

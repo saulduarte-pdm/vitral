@@ -7,10 +7,15 @@
 //! # Fallback Windows 11 24H2+
 //! Sur les builds Windows 11 24H2 et posterieurs, SHELLDLL_DefView est
 //! directement enfant de Progman et le WorkerW du fond d'ecran est un enfant
-//! de Progman (plus une fenetre top-level). La recherche top-level echoue
-//! alors et on parente la fenetre hote dans ce WorkerW enfant ; Progman nu
-//! reste l'ultime recours (constate sur build 26200 : une fenetre posee
-//! directement dans Progman finit sous le WorkerW du fond, donc invisible).
+//! de Progman (plus une fenetre top-level), TRANSITOIRE : explorer le detruit
+//! et le recree a chaque changement de fond (constate sur build 26200), en
+//! l'inserant juste sous SHELLDLL_DefView. Parenter l'hote dans ce WorkerW le
+//! condamne (detruit avec lui au premier set_wallpaper, mpv quitte). L'hote
+//! est donc parente dans Progman (perenne) et place explicitement sous
+//! SHELLDLL_DefView via raise_host ; ce placement doit etre re-affirme
+//! periodiquement pendant la lecture car chaque recreation du WorkerW le
+//! remet au-dessus de l'hote (recreation asynchrone, jusqu'a quelques
+//! secondes apres le set_wallpaper).
 
 use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::LRESULT;
@@ -18,8 +23,9 @@ use windows::Win32::Foundation::{BOOL, HWND, LPARAM, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{GetStockObject, BLACK_BRUSH, HBRUSH};
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, EnumWindows, FindWindowExW, FindWindowW,
-    GetSystemMetrics, RegisterClassW, SendMessageTimeoutW, SMTO_NORMAL, SM_XVIRTUALSCREEN,
-    SM_YVIRTUALSCREEN, WNDCLASSW, WS_CHILD, WS_VISIBLE,
+    GetParent, GetSystemMetrics, RegisterClassW, SendMessageTimeoutW, SetWindowPos, SMTO_NORMAL,
+    SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, WNDCLASSW,
+    WS_CHILD, WS_VISIBLE,
 };
 
 /// Proc de fenetre par defaut avec ABI "system" requise par WNDPROC.
@@ -97,16 +103,12 @@ pub fn create_host(monitor_rect: RECT) -> windows::core::Result<HWND> {
             LPARAM(&mut ctx as *mut FindWorkerW as isize),
         );
 
-        // Etape 3 : fallbacks si aucun WorkerW top-level n'est trouve.
-        // Windows 11 24H2+ : SHELLDLL_DefView est enfant direct de Progman et le
-        // WorkerW du fond d'ecran est un ENFANT de Progman (plus une top-level).
-        // Il faut parenter la fenetre hote DANS ce WorkerW enfant : une fenetre
-        // posee directement dans Progman se retrouve sous le WorkerW qui dessine
-        // le fond statique, donc invisible. Progman nu reste l'ultime recours.
-        let parent = ctx
-            .result
-            .or_else(|| FindWindowExW(progman, HWND::default(), w!("WorkerW"), PCWSTR::null()).ok())
-            .unwrap_or(progman);
+        // Etape 3 : fallback si aucun WorkerW top-level n'est trouve.
+        // Windows 11 24H2+ : le WorkerW du fond est un enfant TRANSITOIRE de
+        // Progman (detruit/recree a chaque set_wallpaper) ; on parente donc
+        // l'hote dans Progman lui-meme (perenne) et raise_host le placera
+        // au-dessus du WorkerW du fond (voir doc de module).
+        let parent = ctx.result.unwrap_or(progman);
 
         // Etape 4 : enregistrer la classe fenetre avec fond noir.
         // RegisterClassW peut echouer avec ERROR_CLASS_ALREADY_EXISTS (0x582) si
@@ -157,7 +159,54 @@ pub fn create_host(monitor_rect: RECT) -> windows::core::Result<HWND> {
             None,
         )?;
 
+        // Sur le chemin de fallback (parent = Progman), placer l'hote au-dessus
+        // du WorkerW du fond des la creation. Sans effet sur l'autre chemin
+        // (raise_host verifie que le parent est bien Progman).
+        raise_host(hwnd);
+
         Ok(hwnd)
+    }
+}
+
+/// Re-affirme la position de l'hote juste sous SHELLDLL_DefView (icones) dans
+/// le z-order des enfants de Progman : au-dessus du WorkerW du fond statique,
+/// sous les icones.
+///
+/// Necessaire sur Windows 11 24H2+ ou explorer recree le WorkerW du fond a
+/// chaque set_wallpaper et l'insere au-dessus de l'hote (recouvrant la video).
+/// L'appel est idempotent et bon marche ; il doit etre repete periodiquement
+/// pendant la lecture (la recreation du WorkerW est asynchrone). Sans effet si
+/// l'hote n'est pas un enfant direct de Progman (chemin WorkerW top-level des
+/// builds anterieurs a 24H2 : SetWindowPos exige des fenetres soeurs).
+pub fn raise_host(hwnd: HWND) {
+    if hwnd.is_invalid() || hwnd == HWND::default() {
+        return;
+    }
+    unsafe {
+        let Ok(progman) = FindWindowW(w!("Progman"), PCWSTR::null()) else {
+            return;
+        };
+        // windows 0.58 : GetParent renvoie Result<HWND> (Err si pas de parent).
+        if GetParent(hwnd).ok() != Some(progman) {
+            return;
+        }
+        let Ok(defview) = FindWindowExW(
+            progman,
+            HWND::default(),
+            w!("SHELLDLL_DefView"),
+            PCWSTR::null(),
+        ) else {
+            return;
+        };
+        let _ = SetWindowPos(
+            hwnd,
+            defview,
+            0,
+            0,
+            0,
+            0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+        );
     }
 }
 

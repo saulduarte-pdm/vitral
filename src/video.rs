@@ -80,6 +80,18 @@ impl VideoSession {
         })
     }
 
+    /// Re-affirme la position de la fenetre hote au-dessus du fond statique.
+    ///
+    /// Windows 11 24H2+ : chaque set_wallpaper fait recreer par explorer le
+    /// WorkerW du fond, insere au-dessus de l'hote, ce qui recouvre la video.
+    /// A appeler periodiquement pendant la lecture (idempotent, deux appels
+    /// Win32). Sans effet si la fenetre hote a deja ete detruite.
+    pub fn raise(&self) {
+        if let Some(h) = self.host {
+            workerw::raise_host(h);
+        }
+    }
+
     /// Renvoie true si le processus mpv s'est termine (video finie ou crash).
     ///
     /// Une erreur de try_wait est traitee comme une fin de processus pour
