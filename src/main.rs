@@ -963,12 +963,12 @@ impl eframe::App for App {
             ctx.request_repaint_after(remaining);
         }
 
-        // Pendant une video : re-affirmer le z-order de la fenetre hote a
-        // cadence rapprochee. Windows 11 24H2+ recree le WorkerW du fond a
-        // chaque set_wallpaper (asynchrone, jusqu'a quelques secondes) et
-        // l'insere au-dessus de l'hote, recouvrant la video. egui garde le
-        // plus proche des deadlines demandes : ce reveil a 250 ms ne s'ajoute
-        // qu'en presence d'une video (mpv tourne deja, le cout est marginal).
+        // Pendant une video : filet de securite du z-order de la fenetre hote.
+        // Le mecanisme principal est le hook WinEvent installe par VideoSession
+        // (re-raise en quelques ms des que explorer recree le WorkerW du fond,
+        // Windows 11 24H2+). Ce reveil a 250 ms couvre les cas ou le hook n'a
+        // pas pu s'installer ou raterait un evenement ; raise() est desormais
+        // no-op si l'hote est deja bien place, le cout est marginal.
         if let Some(v) = &self.video {
             v.raise();
             ctx.request_repaint_after(Duration::from_millis(250));

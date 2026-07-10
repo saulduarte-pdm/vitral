@@ -60,6 +60,10 @@ pub struct VideoSession {
     pub screen: usize,
     /// None signifie que la fenetre a deja ete detruite (via kill() ou Drop).
     host: Option<HWND>,
+    /// Hook WinEvent re-raisant l'hote a chaque recreation du WorkerW par
+    /// explorer (Windows 11 24H2+). None si l'installation a echoue : le
+    /// polling (raise post-lot + reveil update) reste le seul filet.
+    hook: Option<workerw::RaiseHook>,
 }
 
 impl VideoSession {
@@ -72,11 +76,16 @@ impl VideoSession {
         let hwnd_raw = host.0 as usize as isize;
         let args = build_args(hwnd_raw, video);
         let child = std::process::Command::new(mpv).args(&args).spawn()?;
+        // Installe le hook apres le spawn reussi : si mpv ne demarre pas, il
+        // n'y a rien a proteger. spawn() est appele depuis le thread principal
+        // (qui pompe les messages), condition requise par install_raise_hook.
+        let hook = workerw::install_raise_hook(host);
         Ok(Self {
             child,
             path: video.to_path_buf(),
             screen,
             host: Some(host),
+            hook,
         })
     }
 
@@ -113,6 +122,9 @@ impl VideoSession {
     pub fn kill(&mut self) {
         let _ = self.child.kill();
         let _ = self.child.wait();
+        // Desinstaller le hook AVANT de detruire l'hote : la callback ne doit
+        // pas re-raiser un HWND detruit.
+        self.hook = None;
         if let Some(h) = self.host.take() {
             workerw::destroy_host(h);
         }
@@ -126,6 +138,7 @@ impl Drop for VideoSession {
         if let Some(h) = self.host.take() {
             let _ = self.child.kill();
             let _ = self.child.wait();
+            self.hook = None;
             workerw::destroy_host(h);
         }
     }

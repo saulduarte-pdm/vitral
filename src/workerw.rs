@@ -17,14 +17,19 @@
 //! remet au-dessus de l'hote (recreation asynchrone, jusqu'a quelques
 //! secondes apres le set_wallpaper).
 
+use std::sync::atomic::{AtomicIsize, Ordering};
+
 use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::LRESULT;
 use windows::Win32::Foundation::{BOOL, HWND, LPARAM, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{GetStockObject, BLACK_BRUSH, HBRUSH};
+use windows::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, EnumWindows, FindWindowExW, FindWindowW,
-    GetParent, GetSystemMetrics, RegisterClassW, SendMessageTimeoutW, SetWindowPos, SMTO_NORMAL,
-    SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, WNDCLASSW,
+    GetClassNameW, GetParent, GetSystemMetrics, GetWindow, GetWindowThreadProcessId,
+    RegisterClassW, SendMessageTimeoutW, SetWindowPos, EVENT_OBJECT_CREATE, EVENT_OBJECT_REORDER,
+    EVENT_OBJECT_SHOW, GW_HWNDNEXT, OBJID_WINDOW, SMTO_NORMAL, SM_XVIRTUALSCREEN,
+    SM_YVIRTUALSCREEN, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, WINEVENT_OUTOFCONTEXT, WNDCLASSW,
     WS_CHILD, WS_VISIBLE,
 };
 
@@ -198,6 +203,14 @@ pub fn raise_host(hwnd: HWND) {
         ) else {
             return;
         };
+        // Garde no-op : si l'hote est deja juste sous SHELLDLL_DefView, ne pas
+        // toucher au z-order. Indispensable avec le hook WinEvent : notre
+        // propre SetWindowPos declenche EVENT_OBJECT_REORDER sur Progman, qui
+        // rappelle raise_host ; sans cette garde la boucle serait infinie
+        // (avec elle, le rappel constate l'ordre correct et s'arrete).
+        if GetWindow(defview, GW_HWNDNEXT).ok() == Some(hwnd) {
+            return;
+        }
         let _ = SetWindowPos(
             hwnd,
             defview,
@@ -210,11 +223,145 @@ pub fn raise_host(hwnd: HWND) {
     }
 }
 
+/// Filtre pur des evenements WinEvent qui justifient un re-raise de l'hote.
+///
+/// Retient CREATE (nouveau WorkerW du fond), SHOW (rendu visible) et REORDER
+/// (z-order des enfants de Progman modifie), uniquement pour l'objet fenetre
+/// lui-meme (OBJID_WINDOW, CHILDID_SELF). Fonction pure pour les tests.
+fn evenement_declenche_raise(event: u32, id_object: i32, id_child: i32) -> bool {
+    if id_object != OBJID_WINDOW.0 || id_child != 0 {
+        return false;
+    }
+    event == EVENT_OBJECT_CREATE || event == EVENT_OBJECT_SHOW || event == EVENT_OBJECT_REORDER
+}
+
+/// HWND (en isize) de l'hote a re-raiser depuis la callback WinEvent.
+/// 0 = aucun hook actif. Une seule video a la fois (invariant du projet),
+/// donc un seul emplacement suffit.
+static RAISE_TARGET: AtomicIsize = AtomicIsize::new(0);
+
+/// Renvoie le nom de classe de `hwnd` (chaine vide en cas d'echec).
+unsafe fn classe_fenetre(hwnd: HWND) -> String {
+    let mut buf = [0u16; 32];
+    let len = GetClassNameW(hwnd, &mut buf);
+    if len <= 0 {
+        return String::new();
+    }
+    String::from_utf16_lossy(&buf[..len as usize])
+}
+
+/// Callback WinEvent : re-raise l'hote des qu'explorer cree/montre/reordonne
+/// un WorkerW (ou reordonne les enfants de Progman).
+///
+/// Executee sur le thread qui a installe le hook (thread principal), pendant
+/// le pompage de messages ; l'evenement reveille GetMessage immediatement,
+/// d'ou une latence de quelques millisecondes la ou le polling a 250 ms
+/// laissait le cross-fade du nouveau fond visible ~1 s par-dessus la video.
+unsafe extern "system" fn raise_event_proc(
+    _hook: HWINEVENTHOOK,
+    event: u32,
+    hwnd: HWND,
+    id_object: i32,
+    id_child: i32,
+    _id_thread: u32,
+    _time: u32,
+) {
+    if !evenement_declenche_raise(event, id_object, id_child) {
+        return;
+    }
+    let host = RAISE_TARGET.load(Ordering::Relaxed);
+    if host == 0 {
+        return;
+    }
+    // Ne reagir qu'aux fenetres du bureau : le WorkerW recree par explorer
+    // (CREATE/SHOW) ou Progman lui-meme (REORDER de ses enfants).
+    let classe = classe_fenetre(hwnd);
+    if classe != "WorkerW" && classe != "Progman" {
+        return;
+    }
+    raise_host(HWND(host as *mut core::ffi::c_void));
+}
+
+/// Hook WinEvent actif pendant une lecture video. Le Drop le desinstalle.
+pub struct RaiseHook(HWINEVENTHOOK);
+
+impl Drop for RaiseHook {
+    fn drop(&mut self) {
+        RAISE_TARGET.store(0, Ordering::Relaxed);
+        unsafe {
+            let _ = UnhookWinEvent(self.0);
+        }
+    }
+}
+
+/// Installe un hook WinEvent hors-contexte, scope au process d'explorer, qui
+/// re-raise `host` des que le WorkerW du fond est recree/montre/reordonne.
+///
+/// A appeler depuis un thread qui pompe des messages (thread principal egui) :
+/// les evenements WINEVENT_OUTOFCONTEXT sont delivres via la boucle de
+/// messages du thread installateur. Renvoie None si Progman est introuvable
+/// ou si l'installation echoue (le polling existant reste alors le seul
+/// mecanisme, comportement anterieur).
+pub fn install_raise_hook(host: HWND) -> Option<RaiseHook> {
+    unsafe {
+        let progman = FindWindowW(w!("Progman"), PCWSTR::null()).ok()?;
+        let mut pid = 0u32;
+        let _ = GetWindowThreadProcessId(progman, Some(&mut pid));
+        if pid == 0 {
+            return None;
+        }
+        RAISE_TARGET.store(host.0 as isize, Ordering::Relaxed);
+        // Plage CREATE(0x8000)..REORDER(0x8004) : DESTROY/HIDE recus mais
+        // filtres par evenement_declenche_raise.
+        let hook = SetWinEventHook(
+            EVENT_OBJECT_CREATE,
+            EVENT_OBJECT_REORDER,
+            None,
+            Some(raise_event_proc),
+            pid,
+            0,
+            WINEVENT_OUTOFCONTEXT,
+        );
+        if hook.is_invalid() {
+            RAISE_TARGET.store(0, Ordering::Relaxed);
+            return None;
+        }
+        Some(RaiseHook(hook))
+    }
+}
+
 /// Detruit la fenetre hote. Sans effet si hwnd est invalide ou deja detruit.
 pub fn destroy_host(hwnd: HWND) {
     if !hwnd.is_invalid() && hwnd != HWND::default() {
         unsafe {
             let _ = DestroyWindow(hwnd);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, OBJID_CLIENT,
+    };
+
+    #[test]
+    fn evenement_declenche_raise_filtre_les_evenements() {
+        // CREATE/SHOW/REORDER d'une fenetre elle-meme (OBJID_WINDOW=0,
+        // CHILDID_SELF=0) doivent declencher un re-raise.
+        assert!(evenement_declenche_raise(EVENT_OBJECT_CREATE, 0, 0));
+        assert!(evenement_declenche_raise(EVENT_OBJECT_SHOW, 0, 0));
+        assert!(evenement_declenche_raise(EVENT_OBJECT_REORDER, 0, 0));
+        // DESTROY et HIDE ne changent pas le recouvrement : pas de raise.
+        assert!(!evenement_declenche_raise(EVENT_OBJECT_DESTROY, 0, 0));
+        assert!(!evenement_declenche_raise(EVENT_OBJECT_HIDE, 0, 0));
+        // Objet non-fenetre (zone cliente) ou enfant d'accessibilite : ignore.
+        assert!(!evenement_declenche_raise(
+            EVENT_OBJECT_CREATE,
+            OBJID_CLIENT.0,
+            0
+        ));
+        assert!(!evenement_declenche_raise(EVENT_OBJECT_CREATE, 0, 1));
     }
 }
