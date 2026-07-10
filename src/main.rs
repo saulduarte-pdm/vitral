@@ -624,16 +624,39 @@ impl App {
         };
     }
 
-    /// Tire une nouvelle image non vue pour l'écran `i` et l'applique. Marque
-    /// l'image vue et persiste l'historique. Sans image disponible, ne fait rien.
+    /// Tire une nouvelle image (pas une video) pour l'ecran `i` et l'applique.
+    /// Les videos tirees sont differees via push_back (borne : au plus 64 tentatives).
+    /// Marque l'image vue et persiste l'historique. Sans image disponible, ne fait rien.
     fn replace_on_screen(&mut self, i: usize) {
         let Some(pl) = self.playlist.as_mut() else {
             return;
         };
-        let Some(mut batch) = pl.next_batch(1) else {
+        let mut differes: Vec<PathBuf> = Vec::new();
+        let mut chemin_retenu: Option<PathBuf> = None;
+
+        // Boucle bornee : si on tombe sur des videos, on les differe et on continue.
+        for _ in 0..64 {
+            let Some(mut batch) = pl.next_batch(1) else {
+                break;
+            };
+            let p = batch.remove(0);
+            if scanner::is_video(&p) {
+                differes.push(p);
+                continue;
+            }
+            chemin_retenu = Some(p);
+            break;
+        }
+
+        // Remettre les videos differees en fin de playlist.
+        for p in differes {
+            pl.push_back(p);
+        }
+
+        let Some(path) = chemin_retenu else {
             return;
         };
-        let path = batch.remove(0);
+
         match wallpaper::set_wallpaper(&self.dw, i as u32, &path) {
             Ok(()) => {
                 if i < self.current_batch.len() {
@@ -642,12 +665,10 @@ impl App {
                 self.seen.insert(path);
             }
             Err(wallpaper::SetError::Image(_)) => {
-                // Le shell refuse le fichier : on l'exclut comme dans apply_next.
                 self.unreadable.insert(path);
             }
             Err(wallpaper::SetError::Monitor(_)) => {
-                // Topologie transitoire : l'image n'est ni vue ni exclue,
-                // elle repassera au prochain cycle.
+                // Topologie transitoire : l'image n'est ni vue ni exclue.
             }
         }
         self.persist_state();
@@ -655,6 +676,10 @@ impl App {
 
     /// Bannit `path` (exclu durablement, fichier intact).
     fn ban(&mut self, path: PathBuf, screen: usize, kind: ReviewKind) {
+        // Si la video en cours de lecture est celle qu'on bannit, la tuer d'abord.
+        if self.video.as_ref().map(|v| v.path == path).unwrap_or(false) {
+            self.kill_active_video();
+        }
         if !self.config.banned.contains(&path) {
             self.config.banned.push(path.clone());
             self.persist();
@@ -691,12 +716,21 @@ impl App {
                 self.review = Some(ReviewKind::Previous);
             }
             Next => self.apply_next(),
-            Pause => self.running = !self.running,
+            Pause => {
+                self.running = !self.running;
+                if !self.running {
+                    self.kill_active_video();
+                }
+            }
         }
     }
 
-    /// Envoie `path` à la Corbeille et retire l'image de la rotation.
+    /// Envoie `path` a la Corbeille et retire l'image de la rotation.
     fn recycle(&mut self, path: PathBuf, screen: usize, kind: ReviewKind) {
+        // Si la video en cours de lecture est celle qu'on envoie a la Corbeille, la tuer.
+        if self.video.as_ref().map(|v| v.path == path).unwrap_or(false) {
+            self.kill_active_video();
+        }
         match shellops::recycle(&path) {
             Ok(()) => {
                 if let Some(pl) = self.playlist.as_mut() {
@@ -751,9 +785,17 @@ impl eframe::App for App {
                         self.apply_next();
                         self.next_tick =
                             Instant::now() + Duration::from_secs(self.config.interval_secs);
+                    } else {
+                        // On passe a l'arret : tuer la video active.
+                        self.kill_active_video();
                     }
                 }
-                tray::TrayAction::Pause => self.running = !self.running,
+                tray::TrayAction::Pause => {
+                    self.running = !self.running;
+                    if !self.running {
+                        self.kill_active_video();
+                    }
+                }
                 tray::TrayAction::ReviewCurrent => {
                     self.review = Some(ReviewKind::Current);
                     self.show_from_tray(ctx);
@@ -762,11 +804,13 @@ impl eframe::App for App {
                     self.show_from_tray(ctx);
                 }
                 tray::TrayAction::Blackout => {
+                    self.kill_active_video();
                     let _ = wallpaper::show_solid_black(&self.dw);
                     self.quitting = true;
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 }
                 tray::TrayAction::Quit => {
+                    self.kill_active_video();
                     self.quitting = true;
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 }
@@ -878,6 +922,8 @@ impl eframe::App for App {
                     self.apply_next();
                     self.next_tick =
                         Instant::now() + Duration::from_secs(self.config.interval_secs);
+                } else {
+                    self.kill_active_video();
                 }
             }
 
