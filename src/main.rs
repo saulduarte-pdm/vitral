@@ -466,6 +466,31 @@ impl App {
         }
     }
 
+    /// Passe au noir chaque ecran de `ecrans` qui affiche encore un media.
+    ///
+    /// Utilise quand le stock est epuise pour ces ecrans (typiquement pendant
+    /// une longue video) : l'ecran ne doit pas rester fige sur sa derniere
+    /// image. Le chemin vide dans current_batch marque un ecran deja noir
+    /// (meme convention qu'au demarrage), ce qui rend l'appel idempotent et
+    /// evite de re-poser le noir a chaque tick.
+    fn blacken_screens(&mut self, ecrans: &[usize]) {
+        let Some(noir) = black_image_path() else {
+            return;
+        };
+        for &ecran in ecrans {
+            if ecran >= self.current_batch.len() || self.current_batch[ecran].as_os_str().is_empty()
+            {
+                continue;
+            }
+            if wallpaper::set_wallpaper(&self.dw, ecran as u32, &noir).is_ok() {
+                let old = std::mem::replace(&mut self.current_batch[ecran], PathBuf::new());
+                if ecran < self.previous_batch.len() {
+                    self.previous_batch[ecran] = old;
+                }
+            }
+        }
+    }
+
     /// Applique un batch de media (images et au plus une video) immediatement.
     ///
     /// P4 partiel : l'ecran portant une video encore active est exclu du lot.
@@ -538,8 +563,10 @@ impl App {
         }
 
         // Lot vide :
-        // - playlist epuisee et aucune video en cours -> ecran noir + arret.
-        // - sinon (video active ou elements differes) -> ne rien faire ce tick.
+        // - playlist epuisee et aucune video en cours -> ecran noir global + arret.
+        // - video active -> les ecrans sans media passent au noir (pas de gel
+        //   sur la derniere image) et la rotation continue d'attendre la fin
+        //   de la video.
         if lot.is_empty() {
             let epuisee = self
                 .playlist
@@ -550,6 +577,9 @@ impl App {
                 let _ = wallpaper::show_solid_black(&self.dw);
                 self.running = false;
                 self.status = "Stock épuisé : écran noir. Recharger ou recommencer.".into();
+            } else if self.video.is_some() {
+                self.blacken_screens(&screens);
+                self.status = "Stock d'images épuisé : écran(s) au noir pendant la vidéo.".into();
             }
             return;
         }
@@ -624,6 +654,22 @@ impl App {
                     }
                 }
             }
+        }
+
+        // Ecrans demandes mais sans media ce tick (lot partiel a l'epuisement) :
+        // ils passent au noir plutot que de rester figes sur leur image.
+        let sans_media: Vec<usize> = screens
+            .iter()
+            .copied()
+            .filter(|e| !lot.iter().any(|(ecran, _)| ecran == e))
+            .collect();
+        self.blacken_screens(&sans_media);
+
+        // Re-affirmer immediatement le z-order de la fenetre video : chaque
+        // set_wallpaper ci-dessus peut faire recreer le WorkerW du fond
+        // au-dessus d'elle (le reveil a 250 ms de update couvre le reste).
+        if let Some(v) = &self.video {
+            v.raise();
         }
 
         if self.seen.len() != seen_before || self.unreadable.len() != unreadable_before {
@@ -736,7 +782,12 @@ impl App {
             ReviewPrevious => {
                 self.review = Some(ReviewKind::Previous);
             }
-            Next => self.apply_next(),
+            Next => {
+                // Image suivante zappe aussi la video en cours : tuer mpv rend
+                // l'ecran video disponible pour le lot qui suit.
+                self.kill_active_video();
+                self.apply_next();
+            }
             Pause => {
                 self.running = !self.running;
                 if !self.running {
@@ -796,7 +847,11 @@ impl eframe::App for App {
             self.tray.as_ref().map(|t| t.poll()).unwrap_or_default();
         for action in tray_actions {
             match action {
-                tray::TrayAction::Next => self.apply_next(),
+                tray::TrayAction::Next => {
+                    // Image suivante zappe aussi la video en cours.
+                    self.kill_active_video();
+                    self.apply_next();
+                }
                 tray::TrayAction::StartStop => {
                     self.running = !self.running;
                     if self.running {
@@ -1435,6 +1490,30 @@ fn config_path() -> PathBuf {
 /// Chemin du fichier d'etat (%APPDATA%\WallpaperRotator\state.json).
 fn state_path() -> PathBuf {
     appdata_path("state.json")
+}
+
+/// PNG noir 1x1 embarque, utilise pour noircir UN ecran via set_wallpaper.
+/// IDesktopWallpaper n'offre pas de noir par ecran (Enable(false) est global) ;
+/// on pose donc une image noire minimale sur l'ecran concerne.
+const BLACK_PNG: &[u8] = &[
+    0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+    0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
+    0x89, 0x00, 0x00, 0x00, 0x01, 0x73, 0x52, 0x47, 0x42, 0x00, 0xAE, 0xCE, 0x1C, 0xE9, 0x00, 0x00,
+    0x00, 0x04, 0x67, 0x41, 0x4D, 0x41, 0x00, 0x00, 0xB1, 0x8F, 0x0B, 0xFC, 0x61, 0x05, 0x00, 0x00,
+    0x00, 0x09, 0x70, 0x48, 0x59, 0x73, 0x00, 0x00, 0x0E, 0xC3, 0x00, 0x00, 0x0E, 0xC3, 0x01, 0xC7,
+    0x6F, 0xA8, 0x64, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x44, 0x41, 0x54, 0x18, 0x57, 0x63, 0x60, 0x60,
+    0x60, 0xF8, 0x0F, 0x00, 0x01, 0x04, 0x01, 0x00, 0x70, 0x20, 0x65, 0x0B, 0x00, 0x00, 0x00, 0x00,
+    0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+];
+
+/// Chemin de l'image noire, ecrite a la demande dans le dossier d'etat.
+/// Renvoie None si l'ecriture echoue (l'ecran garde alors son image).
+fn black_image_path() -> Option<PathBuf> {
+    let path = appdata_path("noir.png");
+    if !path.exists() {
+        std::fs::write(&path, BLACK_PNG).ok()?;
+    }
+    Some(path)
 }
 
 fn main() -> eframe::Result<()> {
