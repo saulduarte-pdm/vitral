@@ -240,6 +240,23 @@ fn plan_batch(
     lot
 }
 
+/// Calcule les ecrans a servir dans un lot.
+///
+/// Tous les ecrans (0..n) hors ecrans occupes par une video active,
+/// eventuellement restreints a une liste d'ecrans demandes (`restrict`),
+/// utilisee pour le remplacement immediat des seuls ecrans liberes en fin
+/// de video, sans faire tourner les autres ecrans en avance.
+fn ecrans_du_lot(
+    n: usize,
+    ecrans_video: &std::collections::HashSet<usize>,
+    restrict: Option<&[usize]>,
+) -> Vec<usize> {
+    (0..n)
+        .filter(|i| !ecrans_video.contains(i))
+        .filter(|i| restrict.is_none_or(|r| r.contains(i)))
+        .collect()
+}
+
 /// Construit le libelle d'affichage pour une entree du panneau de revue.
 ///
 /// Format : "Ecran N (dims) -- [video] nom" si c'est une video,
@@ -507,13 +524,25 @@ impl App {
         }
     }
 
-    /// Applique un batch de media (images et au plus une video) immediatement.
+    /// Applique un batch de media (images et videos) immediatement, sur tous
+    /// les ecrans libres.
+    fn apply_next(&mut self) {
+        self.apply_batch_on(None);
+    }
+
+    /// Redonne une duree pleine au timer de rotation (nouveau media = nouvel
+    /// intervalle complet, y compris apres un "Fond suivant" manuel).
+    fn rearm_timer(&mut self) {
+        self.next_tick = Instant::now() + Duration::from_secs(self.config.interval_secs);
+    }
+
+    /// Applique un batch de media sur les ecrans libres, eventuellement
+    /// restreints a `restrict` (remplacement immediat en fin de video).
     ///
     /// P4 partiel : l'ecran portant une video encore active est exclu du lot.
-    /// A la fin de la video (finished_success), l'ecran repasse a une image
-    /// dans ce meme tick ; une sortie de mpv en erreur rapide marque la video
-    /// unreadable. Une seule video peut etre active a la fois.
-    fn apply_next(&mut self) {
+    /// A la fin de la video (finished_success), l'ecran repasse a un media ;
+    /// une sortie de mpv en erreur rapide marque la video unreadable.
+    fn apply_batch_on(&mut self, restrict: Option<&[usize]>) {
         // La topologie d'affichage a pu changer depuis le lancement (ecran
         // rallume/rebranche) : on relit le nombre de moniteurs a chaque rotation
         // plutot que de se fier au compte fige au demarrage.
@@ -530,28 +559,34 @@ impl App {
             self.previous_batch.resize(n, PathBuf::new());
         }
 
-        // Detecter les sessions terminees et les traiter.
-        let mut terminees: Vec<(bool, std::time::Duration, PathBuf)> = Vec::new();
-        self.videos.retain_mut(|v| {
-            if let Some(succes) = v.finished_success() {
-                terminees.push((succes, v.elapsed(), v.path.clone()));
-                false // retirer du Vec
+        // Extraire les sessions terminees SANS les detruire : leur fenetre
+        // hote doit rester visible jusqu'a ce que le nouveau fond soit pose
+        // derriere elle, sinon l'ancienne image de l'ecran serait revelee
+        // (avec le fondu Windows) le temps du remplacement. Les hotes sont
+        // detruits par le drop de `terminees` en sortie de fonction, une
+        // fois le lot applique.
+        let mut terminees: Vec<video::VideoSession> = Vec::new();
+        let mut i = 0;
+        while i < self.videos.len() {
+            if self.videos[i].finished_success().is_some() {
+                terminees.push(self.videos.swap_remove(i));
             } else {
-                true // conserver
+                i += 1;
             }
-        });
-        for (succes, duree, chemin) in terminees {
-            if video::failed_fast(succes, duree) {
-                self.unreadable.insert(chemin);
+        }
+        for v in &mut terminees {
+            // try_wait met le statut en cache : ce second appel est fiable.
+            let succes = v.finished_success().unwrap_or(false);
+            if video::failed_fast(succes, v.elapsed()) {
+                self.unreadable.insert(v.path.clone());
                 self.persist_state();
             }
-            // La session est deja retiree du Vec par retain_mut ; le Drop la tue.
         }
 
         // Les ecrans portant une video encore active sont exclus du lot de ce tick.
         let ecrans_video: std::collections::HashSet<usize> =
             self.videos.iter().map(|v| v.screen).collect();
-        let screens: Vec<usize> = (0..n).filter(|i| !ecrans_video.contains(i)).collect();
+        let screens = ecrans_du_lot(n, &ecrans_video, restrict);
 
         if self.playlist.is_none() {
             return;
@@ -814,6 +849,7 @@ impl App {
                 // l'ecran video disponible pour le lot qui suit.
                 self.kill_all_videos();
                 self.apply_next();
+                self.rearm_timer();
             }
             Pause => {
                 self.running = !self.running;
@@ -879,6 +915,7 @@ impl eframe::App for App {
                     // Fond suivant zappe aussi la video en cours.
                     self.kill_all_videos();
                     self.apply_next();
+                    self.rearm_timer();
                 }
                 tray::TrayAction::StartStop => {
                     self.running = !self.running;
@@ -887,8 +924,7 @@ impl eframe::App for App {
                             self.refresh();
                         }
                         self.apply_next();
-                        self.next_tick =
-                            Instant::now() + Duration::from_secs(self.config.interval_secs);
+                        self.rearm_timer();
                     } else {
                         // On passe a l'arret : tuer la video active.
                         self.kill_all_videos();
@@ -978,7 +1014,7 @@ impl eframe::App for App {
         // Timer : on n'agit que si l'instant prévu est dépassé.
         if self.running && Instant::now() >= self.next_tick {
             self.apply_next();
-            self.next_tick = Instant::now() + Duration::from_secs(self.config.interval_secs);
+            self.rearm_timer();
         }
 
         // Sommeil réel : egui est event-driven. En rotation, on programme un
@@ -991,12 +1027,28 @@ impl eframe::App for App {
             ctx.request_repaint_after(remaining);
         }
 
+        // Fin de video detectee entre deux ticks : remplacer immediatement
+        // les seuls ecrans liberes, sans attendre le prochain tick ni faire
+        // tourner les autres ecrans en avance (leur cadence est inchangee).
+        if !self.videos.is_empty() && self.running {
+            let mut liberes: Vec<usize> = Vec::new();
+            for v in self.videos.iter_mut() {
+                if v.finished_success().is_some() {
+                    liberes.push(v.screen);
+                }
+            }
+            if !liberes.is_empty() {
+                self.apply_batch_on(Some(&liberes));
+            }
+        }
+
         // Pendant une video : filet de securite du z-order de la fenetre hote.
         // Le mecanisme principal est le hook WinEvent installe par VideoSession
         // (re-raise en quelques ms des que explorer recree le WorkerW du fond,
         // Windows 11 24H2+). Ce reveil a 250 ms couvre les cas ou le hook n'a
         // pas pu s'installer ou raterait un evenement ; raise() est desormais
-        // no-op si l'hote est deja bien place, le cout est marginal.
+        // no-op si l'hote est deja bien place, le cout est marginal. Il sert
+        // aussi de scrutation des fins de video pour le bloc ci-dessus.
         if !self.videos.is_empty() {
             for v in &self.videos {
                 v.raise();
@@ -1037,8 +1089,7 @@ impl eframe::App for App {
                         self.refresh();
                     }
                     self.apply_next();
-                    self.next_tick =
-                        Instant::now() + Duration::from_secs(self.config.interval_secs);
+                    self.rearm_timer();
                 } else {
                     self.kill_all_videos();
                 }
@@ -1638,6 +1689,42 @@ fn main() -> eframe::Result<()> {
         CoUninitialize();
     }
     result
+}
+
+#[cfg(test)]
+mod ecrans_du_lot_tests {
+    use super::ecrans_du_lot;
+    use std::collections::HashSet;
+
+    #[test]
+    fn sans_restriction_exclut_seulement_les_ecrans_video() {
+        let ecrans_video: HashSet<usize> = [1].into_iter().collect();
+        assert_eq!(ecrans_du_lot(3, &ecrans_video, None), vec![0, 2]);
+    }
+
+    #[test]
+    fn restriction_limite_aux_ecrans_demandes() {
+        // Remplacement immediat en fin de video : seul l'ecran libere (2) est
+        // servi, les autres ecrans libres attendent leur tick.
+        let ecrans_video: HashSet<usize> = HashSet::new();
+        assert_eq!(ecrans_du_lot(3, &ecrans_video, Some(&[2])), vec![2]);
+    }
+
+    #[test]
+    fn restriction_et_ecrans_video_se_combinent() {
+        // Un ecran demande mais encore occupe par une video n'est pas servi.
+        let ecrans_video: HashSet<usize> = [1].into_iter().collect();
+        assert_eq!(ecrans_du_lot(3, &ecrans_video, Some(&[1, 2])), vec![2]);
+    }
+
+    #[test]
+    fn restriction_hors_bornes_est_ignoree() {
+        let ecrans_video: HashSet<usize> = HashSet::new();
+        assert_eq!(
+            ecrans_du_lot(2, &ecrans_video, Some(&[5])),
+            Vec::<usize>::new()
+        );
+    }
 }
 
 #[cfg(test)]
