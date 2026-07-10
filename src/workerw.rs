@@ -89,17 +89,25 @@ unsafe extern "system" fn enum_windows_proc(hwnd: HWND, lparam: LPARAM) -> BOOL 
 pub fn create_host(monitor_rect: RECT) -> windows::core::Result<HWND> {
     unsafe {
         // Etape 1 : trouver Progman et forcer la creation du WorkerW.
+        // Le poke 0x052C n'est envoye que si AUCUN hote video n'est deja
+        // actif : quand une video tourne, la structure WorkerW existe
+        // forcement, et re-poker Progman forcerait explorer a recreer le
+        // WorkerW du fond AU-DESSUS des hotes en cours -> flash de l'image
+        // statique sur la video active au lancement d'une 2e video (le hook
+        // ne peut pas re-raiser tant que le thread principal applique le lot).
         let progman = FindWindowW(w!("Progman"), PCWSTR::null())?;
-        let mut msg_result = 0usize;
-        SendMessageTimeoutW(
-            progman,
-            0x052C,
-            WPARAM(0),
-            LPARAM(0),
-            SMTO_NORMAL,
-            1000,
-            Some(&mut msg_result),
-        );
+        if !hote_deja_actif() {
+            let mut msg_result = 0usize;
+            SendMessageTimeoutW(
+                progman,
+                0x052C,
+                WPARAM(0),
+                LPARAM(0),
+                SMTO_NORMAL,
+                1000,
+                Some(&mut msg_result),
+            );
+        }
 
         // Etape 2 : trouver le WorkerW cible via EnumWindows.
         let mut ctx = FindWorkerW { result: None };
@@ -203,12 +211,28 @@ pub fn raise_host(hwnd: HWND) {
         ) else {
             return;
         };
-        // Garde no-op : si l'hote est deja juste sous SHELLDLL_DefView, ne pas
-        // toucher au z-order. Indispensable avec le hook WinEvent : notre
-        // propre SetWindowPos declenche EVENT_OBJECT_REORDER sur Progman, qui
-        // rappelle raise_host ; sans cette garde la boucle serait infinie
-        // (avec elle, le rappel constate l'ordre correct et s'arrete).
-        if GetWindow(defview, GW_HWNDNEXT).ok() == Some(hwnd) {
+        // Garde no-op : ne toucher au z-order que si le WorkerW du fond
+        // recouvre l'hote. Indispensable avec le hook WinEvent : notre propre
+        // SetWindowPos declenche EVENT_OBJECT_REORDER sur Progman, qui
+        // rappelle raise_host ; sans garde la boucle serait infinie. La garde
+        // doit tolerer PLUSIEURS hotes (un par ecran) : exiger "juste sous
+        // DefView" ferait permuter les hotes en boucle, on verifie seulement
+        // que l'hote est rencontre AVANT un WorkerW en descendant le z-order.
+        let mut freres: Vec<Frere> = Vec::new();
+        let mut cur = GetWindow(defview, GW_HWNDNEXT).ok();
+        // Borne : la chaine des enfants de Progman est courte en pratique.
+        for _ in 0..64 {
+            let Some(w) = cur else { break };
+            freres.push(if w == hwnd {
+                Frere::Hote
+            } else if classe_fenetre(w) == "WorkerW" {
+                Frere::WorkerW
+            } else {
+                Frere::Autre
+            });
+            cur = GetWindow(w, GW_HWNDNEXT).ok();
+        }
+        if !doit_raiser(freres.into_iter()) {
             return;
         }
         let _ = SetWindowPos(
@@ -221,6 +245,35 @@ pub fn raise_host(hwnd: HWND) {
             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
         );
     }
+}
+
+/// Nature d'un frere rencontre en descendant le z-order depuis SHELLDLL_DefView.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Frere {
+    /// L'hote dont on verifie la position.
+    Hote,
+    /// Un WorkerW (fond statique) susceptible de recouvrir l'hote.
+    WorkerW,
+    /// Toute autre fenetre (dont les hotes des autres ecrans).
+    Autre,
+}
+
+/// Decide si l'hote doit etre re-raise au-dessus du fond statique.
+///
+/// `freres` enumere les fenetres SOUS SHELLDLL_DefView, de haut en bas.
+/// Vrai si un WorkerW est rencontre avant l'hote (le fond le recouvre) ou si
+/// l'hote n'est pas rencontre (position inconnue : replacer par prudence).
+/// Faux si l'hote apparait avant tout WorkerW : il couvre deja le fond, ne
+/// pas toucher (stabilite du hook, voir raise_host). Fonction pure testee.
+fn doit_raiser(freres: impl Iterator<Item = Frere>) -> bool {
+    for f in freres {
+        match f {
+            Frere::Hote => return false,
+            Frere::WorkerW => return true,
+            Frere::Autre => {}
+        }
+    }
+    true
 }
 
 /// Filtre pur des evenements WinEvent qui justifient un re-raise de l'hote.
@@ -238,6 +291,12 @@ fn evenement_declenche_raise(event: u32, id_object: i32, id_child: i32) -> bool 
 /// Liste des HWND (en isize) des fenetres hotes a re-raiser depuis la callback.
 /// Protegee par Mutex ; try_lock dans la callback (jamais lock bloquant).
 static RAISE_TARGETS: std::sync::Mutex<Vec<isize>> = std::sync::Mutex::new(Vec::new());
+
+/// Vrai si au moins une fenetre hote video est active (hook installe pour
+/// elle). Sert a eviter de re-poker Progman (0x052C) pendant une lecture.
+fn hote_deja_actif() -> bool {
+    RAISE_TARGETS.lock().map(|t| !t.is_empty()).unwrap_or(false)
+}
 
 /// Handle du hook WinEvent global (0 = aucun hook installe).
 static HOOK_HANDLE: AtomicIsize = AtomicIsize::new(0);
@@ -437,6 +496,43 @@ mod tests {
         let doit_desinstaller = liste_retirer(&mut v, 99);
         assert!(!doit_desinstaller);
         assert_eq!(v, vec![42]);
+    }
+
+    #[test]
+    fn doit_raiser_hote_au_dessus_du_fond_est_no_op() {
+        // DefView -> hote -> WorkerW : l'hote couvre deja le fond, ne pas toucher.
+        assert!(!doit_raiser([Frere::Hote, Frere::WorkerW].into_iter()));
+    }
+
+    #[test]
+    fn doit_raiser_fond_au_dessus_de_l_hote_declenche_le_raise() {
+        // DefView -> WorkerW -> hote : le fond recouvre l'hote, re-raiser.
+        assert!(doit_raiser([Frere::WorkerW, Frere::Hote].into_iter()));
+    }
+
+    #[test]
+    fn doit_raiser_autre_hote_entre_defview_et_hote_est_no_op() {
+        // Deux videos : DefView -> hote B (autre) -> hote A -> WorkerW.
+        // L'hote A est au-dessus du fond meme s'il n'est pas juste sous
+        // DefView : ne pas re-raiser, sinon A et B se permutent en boucle
+        // (chaque SetWindowPos declenche un REORDER qui rappelle le hook).
+        assert!(!doit_raiser(
+            [Frere::Autre, Frere::Hote, Frere::WorkerW].into_iter()
+        ));
+    }
+
+    #[test]
+    fn doit_raiser_hote_absent_declenche_le_raise() {
+        // Hote non rencontre dans la chaine : le replacer par prudence.
+        assert!(doit_raiser([Frere::Autre, Frere::WorkerW].into_iter()));
+        assert!(doit_raiser(std::iter::empty()));
+    }
+
+    #[test]
+    fn doit_raiser_hote_sans_workerw_est_no_op() {
+        // WorkerW du fond transitoirement absent (detruit par explorer) :
+        // rien ne peut recouvrir l'hote, ne pas toucher.
+        assert!(!doit_raiser([Frere::Autre, Frere::Hote].into_iter()));
     }
 
     #[test]
