@@ -979,12 +979,21 @@ impl eframe::App for App {
                     self.show_from_tray(ctx);
                 }
                 tray::TrayAction::Blackout => {
+                    // Arreter la rotation AVANT la mise au noir : sinon un
+                    // tick du au meme moment re-applique un lot dans cette
+                    // meme frame (le bloc timer tourne apres ce dispatch) et
+                    // restore_wallpaper annule l'ecran noir juste avant de
+                    // quitter.
+                    self.running = false;
                     self.kill_all_videos();
                     let _ = wallpaper::show_solid_black(&self.dw);
                     self.quitting = true;
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 }
                 tray::TrayAction::Quit => {
+                    // Meme protection que Blackout : plus aucun tick ne doit
+                    // s'appliquer une fois la fermeture demandee.
+                    self.running = false;
                     self.kill_all_videos();
                     self.quitting = true;
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
@@ -1046,8 +1055,11 @@ impl eframe::App for App {
             }
         }
 
-        // Timer : on n'agit que si l'instant prévu est dépassé.
-        if self.running && Instant::now() >= self.next_tick {
+        // Timer : on n'agit que si l'instant prévu est dépassé. Jamais quand
+        // la fermeture est engagée (ceinture : running est deja remis a false
+        // par Blackout/Quit, mais aucun lot ne doit partir apres un ecran noir
+        // de sortie).
+        if self.running && !self.quitting && Instant::now() >= self.next_tick {
             self.apply_next();
             self.rearm_timer();
         }
