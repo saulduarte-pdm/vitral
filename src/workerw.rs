@@ -5,9 +5,12 @@
 //! build majeur ou un patch de Windows. Point de surveillance prioritaire.
 //!
 //! # Fallback Windows 11 24H2+
-//! Sur certains builds Windows 11 (24H2 et posterieurs), SHELLDLL_DefView est
-//! directement enfant de Progman et il n'y a pas de WorkerW separe. Dans ce cas,
-//! la recherche du WorkerW echoue et on utilise Progman lui-meme comme parent.
+//! Sur les builds Windows 11 24H2 et posterieurs, SHELLDLL_DefView est
+//! directement enfant de Progman et le WorkerW du fond d'ecran est un enfant
+//! de Progman (plus une fenetre top-level). La recherche top-level echoue
+//! alors et on parente la fenetre hote dans ce WorkerW enfant ; Progman nu
+//! reste l'ultime recours (constate sur build 26200 : une fenetre posee
+//! directement dans Progman finit sous le WorkerW du fond, donc invisible).
 
 use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::LRESULT;
@@ -94,9 +97,16 @@ pub fn create_host(monitor_rect: RECT) -> windows::core::Result<HWND> {
             LPARAM(&mut ctx as *mut FindWorkerW as isize),
         );
 
-        // Etape 3 : fallback sur Progman si le WorkerW n'est pas trouve.
-        // Cas typique : Windows 11 24H2+ ou configurations non standard.
-        let parent = ctx.result.unwrap_or(progman);
+        // Etape 3 : fallbacks si aucun WorkerW top-level n'est trouve.
+        // Windows 11 24H2+ : SHELLDLL_DefView est enfant direct de Progman et le
+        // WorkerW du fond d'ecran est un ENFANT de Progman (plus une top-level).
+        // Il faut parenter la fenetre hote DANS ce WorkerW enfant : une fenetre
+        // posee directement dans Progman se retrouve sous le WorkerW qui dessine
+        // le fond statique, donc invisible. Progman nu reste l'ultime recours.
+        let parent = ctx
+            .result
+            .or_else(|| FindWindowExW(progman, HWND::default(), w!("WorkerW"), PCWSTR::null()).ok())
+            .unwrap_or(progman);
 
         // Etape 4 : enregistrer la classe fenetre avec fond noir.
         // RegisterClassW peut echouer avec ERROR_CLASS_ALREADY_EXISTS (0x582) si

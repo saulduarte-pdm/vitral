@@ -13,10 +13,17 @@ use crate::workerw;
 /// Construit la liste d'arguments a passer a mpv.
 ///
 /// Fonction pure separee pour permettre les tests unitaires sans fenetre reelle.
-/// Arguments : `--wid=<hwnd_raw>`, `--no-audio`, `--no-osc`, `--keep-open=no`,
-/// puis le chemin de la video.
+/// Arguments : `--player-operation-mode=cplayer`, `--wid=<hwnd_raw>`, `--no-audio`,
+/// `--no-osc`, `--keep-open=no`, puis le chemin de la video.
+///
+/// Le mode cplayer est indispensable : mpv.exe demarre par defaut en pseudo-gui
+/// (idle=yes force), et un fichier illisible le laisserait alors tourner idle
+/// indefiniment sans jamais quitter -- is_finished ne deviendrait jamais vrai et
+/// l'ecran resterait reserve pour toujours. En cplayer, mpv quitte en fin de
+/// lecture comme en cas d'erreur.
 pub fn build_args(hwnd_raw: isize, video: &Path) -> Vec<OsString> {
     vec![
+        OsString::from("--player-operation-mode=cplayer"),
         OsString::from(format!("--wid={hwnd_raw}")),
         OsString::from("--no-audio"),
         OsString::from("--no-osc"),
@@ -119,20 +126,21 @@ mod tests {
     use std::path::Path;
 
     #[test]
-    fn build_args_contient_les_quatre_flags_et_le_chemin() {
+    fn build_args_contient_les_cinq_flags_et_le_chemin() {
         let args = build_args(12345, Path::new("C:/fond/video.mp4"));
-        assert_eq!(args.len(), 5);
-        assert_eq!(args[0], OsString::from("--wid=12345"));
-        assert_eq!(args[1], OsString::from("--no-audio"));
-        assert_eq!(args[2], OsString::from("--no-osc"));
-        assert_eq!(args[3], OsString::from("--keep-open=no"));
-        assert_eq!(args[4], OsString::from("C:/fond/video.mp4"));
+        assert_eq!(args.len(), 6);
+        assert_eq!(args[0], OsString::from("--player-operation-mode=cplayer"));
+        assert_eq!(args[1], OsString::from("--wid=12345"));
+        assert_eq!(args[2], OsString::from("--no-audio"));
+        assert_eq!(args[3], OsString::from("--no-osc"));
+        assert_eq!(args[4], OsString::from("--keep-open=no"));
+        assert_eq!(args[5], OsString::from("C:/fond/video.mp4"));
     }
 
     #[test]
     fn build_args_hwnd_negatif_est_encode_correctement() {
         let args = build_args(-1isize, Path::new("v.mp4"));
-        assert_eq!(args[0], OsString::from("--wid=-1"));
+        assert_eq!(args[1], OsString::from("--wid=-1"));
     }
 
     #[test]
