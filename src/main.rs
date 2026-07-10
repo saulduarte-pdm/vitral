@@ -107,6 +107,8 @@ struct App {
     capture_win: bool,
     /// Filtre textuel de la liste des dossiers (non persiste).
     filter_input: String,
+    /// Confirmation en attente pour "Tout retirer" (les dossiers).
+    confirm_remove_all: bool,
     /// Icone de zone de notification (None si creation echoue).
     tray: Option<tray::Tray>,
     /// Vrai quand l'utilisateur a demande a quitter (autorise la fermeture).
@@ -318,6 +320,7 @@ impl App {
             capture_shift: true,
             capture_win: true,
             filter_input: String::new(),
+            confirm_remove_all: false,
             tray: tray::Tray::new(),
             quitting: false,
             hidden: start_hidden,
@@ -1231,6 +1234,36 @@ impl eframe::App for App {
                 }
                 if ui.button("Rafraîchir les dossiers").clicked() {
                     self.refresh();
+                }
+                // Retirer tous les dossiers d'un coup, avec confirmation en
+                // deux clics (le retrait unitaire reste le petit bouton ✕).
+                if self.confirm_remove_all {
+                    if ui
+                        .button(
+                            egui::RichText::new("Confirmer le retrait de tout")
+                                .color(egui::Color32::LIGHT_RED),
+                        )
+                        .clicked()
+                    {
+                        let n = self.config.folders.len();
+                        self.config.folders.clear();
+                        self.folder_images.clear();
+                        self.persist();
+                        self.refresh();
+                        self.status = format!("{n} dossier(s) retire(s).");
+                        self.confirm_remove_all = false;
+                    }
+                    if ui.button("Annuler").clicked() {
+                        self.confirm_remove_all = false;
+                    }
+                } else if ui
+                    .add_enabled(
+                        !self.config.folders.is_empty(),
+                        egui::Button::new("Tout retirer"),
+                    )
+                    .clicked()
+                {
+                    self.confirm_remove_all = true;
                 }
             });
 
