@@ -7,6 +7,56 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [0.7.0] - 2026-07-10
+
+### Ajouté
+
+- Fonds d'écran vidéo : les vidéos (mp4, webm, mkv, avi, mov) présentes dans
+  les dossiers surveillés entrent dans la rotation comme des fonds animés.
+  Elles sont lues sans son par mpv (fourni dans le zip de release, à placer à
+  côté de l'exécutable), affichées derrière les icônes du bureau, au format
+  optimal sans étirement (fond noir autour). Une vidéo est toujours lue en
+  entier, même au-delà de l'intervalle de rotation ; l'écran repasse ensuite
+  immédiatement à un nouveau fond. Windows 11 24H2+ pris en charge.
+- Case à cocher « Plusieurs vidéos simultanées (au plus une par écran) » :
+  décochée (défaut), au plus une vidéo joue à la fois, tous écrans confondus.
+- La revue (« Revoir en cours » / « Revoir précédentes ») liste aussi les
+  vidéos (préfixe `[video]`) ; Ouvrir, Bannir et Supprimer opèrent sur la
+  vidéo en cours (le lecteur est arrêté proprement).
+- Élément de menu tray « Écran noir / Quitter » : arrête la rotation, passe
+  tous les écrans au noir et quitte l'application.
+- Panneau de gestion des bannissements : liste triée des images bannies avec
+  boutons Ouvrir et Supprimer.
+- Bouton « Tout retirer » : vide la liste des dossiers d'un coup
+  (confirmation en deux clics).
+- « Image suivante » renommé « Fond suivant » (raccourci et menu tray) ; il
+  zappe aussi la vidéo en cours.
+- Fenêtre principale : pleine hauteur permanente de la zone de travail,
+  ancrée en bas à droite au lancement (même position qu'à l'ouverture depuis
+  le tray). Le redimensionnement manuel n'est plus combattu.
+- Le zip de release contient `mpv.exe` (version épinglée, checksum vérifié
+  en CI).
+
+### Corrigé
+
+- Fin de vidéo : plus de réapparition de l'ancienne image ; l'écran libéré
+  reçoit immédiatement un nouveau fond, sans faire tourner les autres écrans
+  en avance.
+- « Fond suivant » redonne un intervalle complet au nouveau fond (le timer
+  est réarmé) au lieu du reliquat du tick en cours.
+- Plus de flash du fond statique par-dessus une vidéo au tick de rotation
+  (hook WinEvent qui replace la fenêtre vidéo dès que le bureau est recréé)
+  ni au lancement d'une deuxième vidéo.
+- L'écran noir (épuisement du stock ou « Écran noir / Quitter ») est
+  désormais un état persistant (image noire posée sur chaque écran) : les
+  anciennes images ne réapparaissent plus au lancement suivant ni lors d'un
+  « Rafraîchir les dossiers ».
+- Une vidéo que mpv rejette immédiatement (fichier corrompu, codec absent)
+  est marquée illisible et retirée de la rotation ; une interruption externe
+  en cours de lecture n'est pas comptée comme illisible.
+- Le lecteur vidéo est arrêté sur pause, arrêt, écran noir, quitter,
+  bannissement et suppression.
+
 ## [0.6.0] - 2026-07-07
 
 ### Interne
@@ -190,7 +240,8 @@ Première version.
 - Tests unitaires : playlist, scan/filtre d'extensions, round-trip et clamp de
   la configuration.
 
-[Non publié]: https://github.com/Sauldu/iwallpaper/compare/v0.6.0...HEAD
+[Non publié]: https://github.com/Sauldu/iwallpaper/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/Sauldu/iwallpaper/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/Sauldu/iwallpaper/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Sauldu/iwallpaper/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Sauldu/iwallpaper/compare/v0.3.0...v0.4.0
