@@ -84,6 +84,9 @@ pub struct Config {
     /// Ordre de tri de la liste des dossiers dans l'interface.
     #[serde(default)]
     pub folder_sort: FolderSort,
+    /// Autorise jusqu'a une video par ecran (defaut : false = une video au total).
+    #[serde(default)]
+    pub multi_videos: bool,
 }
 
 /// Valeur par defaut du champ `recursive` (vrai) pour les configs anciennes
@@ -102,6 +105,7 @@ impl Default for Config {
             recursive: true,
             theme: ThemeMode::Auto,
             folder_sort: FolderSort::Ajout,
+            multi_videos: false,
         }
     }
 }
@@ -151,6 +155,7 @@ mod tests {
             recursive: false,
             theme: ThemeMode::Light,
             folder_sort: FolderSort::Ajout,
+            multi_videos: false,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -271,10 +276,39 @@ mod tests {
             recursive: true,
             theme: ThemeMode::Auto,
             folder_sort: FolderSort::Nom,
+            multi_videos: false,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
         assert_eq!(loaded.folder_sort, FolderSort::Nom);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn config_sans_multi_videos_migre_vers_false() {
+        let path = temp_path("multi_videos_migr");
+        std::fs::write(&path, r#"{"folders":[],"interval_secs":300}"#).unwrap();
+        let loaded = Config::load(&path);
+        assert!(!loaded.multi_videos);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn round_trip_preserve_multi_videos_true() {
+        let path = temp_path("multi_videos_rt");
+        let config = Config {
+            folders: vec![],
+            interval_secs: 300,
+            banned: vec![],
+            hotkeys: Hotkeys::default(),
+            recursive: true,
+            theme: ThemeMode::Auto,
+            folder_sort: FolderSort::Ajout,
+            multi_videos: true,
+        };
+        config.save(&path).unwrap();
+        let loaded = Config::load(&path);
+        assert!(loaded.multi_videos);
         let _ = std::fs::remove_file(&path);
     }
 }
