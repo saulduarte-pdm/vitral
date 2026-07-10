@@ -119,15 +119,17 @@ struct App {
     /// continuent de fonctionner en arriere-plan.
     hidden: bool,
     wants_tray_anchor: bool,
+    /// Ancrage haut droite demande au lancement normal (fenetre visible) ;
+    /// applique une fois la taille auto stabilisee, comme l'ancrage tray.
+    wants_top_right_anchor: bool,
     last_auto_size: Option<egui::Vec2>,
     central_used_h: f32,
     bottom_used_h: f32,
     /// Garde mono-instance : conserve les handles vivants et reveille la fenetre
     /// quand une seconde instance est lancee.
     instance: instance::Primary,
-    /// Session video active (None si aucune video ne tourne).
-    /// Une seule session peut etre active a la fois (une video par rotation).
-    video: Option<video::VideoSession>,
+    /// Sessions video actives (au plus une par ecran ; vide si aucune video ne tourne).
+    videos: Vec<video::VideoSession>,
 }
 
 /// Position hors ecran (valeur utilisee par Windows pour les fenetres masquees).
@@ -141,6 +143,26 @@ fn tray_anchor_pos_from_rect(
     egui::pos2(
         work_right as f32 - win_size.x - TRAY_MARGIN,
         work_bottom as f32 - win_size.y - TRAY_MARGIN,
+    )
+}
+
+/// Position d'ancrage par defaut de la fenetre : coin haut droit de la zone
+/// de travail (bord droit de la fenetre colle au bord droit de l'ecran, bord
+/// haut au bord haut, sans recouvrir une eventuelle barre des taches en haut).
+fn top_right_anchor_pos_from_rect(work_right: i32, work_top: i32, win_w: f32) -> egui::Pos2 {
+    egui::pos2(work_right as f32 - win_w, work_top as f32)
+}
+
+fn top_right_anchor_pos(ctx: &egui::Context) -> egui::Pos2 {
+    let work = work_area_rect();
+    let ppp = ctx.pixels_per_point();
+    let win_w = ctx
+        .input(|i| i.viewport().outer_rect.map(|r| r.width()))
+        .unwrap_or(WINDOW_MIN_W);
+    top_right_anchor_pos_from_rect(
+        (work.right as f32 / ppp).round() as i32,
+        (work.top as f32 / ppp).round() as i32,
+        win_w,
     )
 }
 
@@ -186,10 +208,13 @@ impl From<ThemeMode> for egui::ThemePreference {
 /// Planifie le prochain lot de media a afficher (un par ecran dans `screens`).
 ///
 /// Pour chaque ecran, tire un chemin via `draw()` :
-/// - Si le chemin est une video et qu'une video est deja acceptee dans ce lot
-///   OU que `video_active` est vrai, le chemin est differe via `defer()` et
-///   on tente le tirage suivant pour cet ecran.
-/// - Sinon, le chemin est accepte et ajoute au lot.
+/// - Si le chemin est une video et que `slots_restants == 0`, le chemin est
+///   differe via `defer()` et on tente le tirage suivant pour cet ecran.
+/// - Sinon, le chemin est accepte et ajoute au lot. Si c'est une video,
+///   `slots_restants` est decremente.
+///
+/// `slots_video` indique le nombre de videos simultanees autorisees dans ce lot.
+/// 0 = aucune video acceptee ; N = au plus N videos acceptees.
 ///
 /// Garde-fou contre la boucle infinie : pour chaque ecran, le nombre de
 /// tentatives est borne. Si tous les elements disponibles pour un ecran sont
@@ -204,10 +229,10 @@ fn plan_batch(
     defer: &mut dyn FnMut(PathBuf),
     is_video: &dyn Fn(&Path) -> bool,
     screens: &[usize],
-    video_active: bool,
+    slots_video: usize,
 ) -> Vec<(usize, PathBuf)> {
     let mut lot: Vec<(usize, PathBuf)> = Vec::new();
-    let mut video_in_lot = false;
+    let mut slots_restants = slots_video;
 
     for &ecran in screens {
         // Borne : garde-fou conservateur, la boucle s'arrete en pratique bien
@@ -223,19 +248,36 @@ fn plan_batch(
                 // Source epuisee pour cet ecran.
                 break;
             };
-            if is_video(&chemin) && (video_active || video_in_lot) {
+            if is_video(&chemin) && slots_restants == 0 {
                 // Video refusee : differee pour un cycle ulterieur.
                 defer(chemin);
                 continue;
             }
             if is_video(&chemin) {
-                video_in_lot = true;
+                slots_restants -= 1;
             }
             lot.push((ecran, chemin));
             break;
         }
     }
     lot
+}
+
+/// Calcule les ecrans a servir dans un lot.
+///
+/// Tous les ecrans (0..n) hors ecrans occupes par une video active,
+/// eventuellement restreints a une liste d'ecrans demandes (`restrict`),
+/// utilisee pour le remplacement immediat des seuls ecrans liberes en fin
+/// de video, sans faire tourner les autres ecrans en avance.
+fn ecrans_du_lot(
+    n: usize,
+    ecrans_video: &std::collections::HashSet<usize>,
+    restrict: Option<&[usize]>,
+) -> Vec<usize> {
+    (0..n)
+        .filter(|i| !ecrans_video.contains(i))
+        .filter(|i| restrict.is_none_or(|r| r.contains(i)))
+        .collect()
 }
 
 /// Construit le libelle d'affichage pour une entree du panneau de revue.
@@ -325,11 +367,13 @@ impl App {
             quitting: false,
             hidden: start_hidden,
             wants_tray_anchor: false,
+            // Lancement normal (fenetre visible) : ancrer en haut a droite.
+            wants_top_right_anchor: !start_hidden,
             last_auto_size: None,
             central_used_h: 0.0,
             bottom_used_h: 0.0,
             instance,
-            video: None,
+            videos: Vec::new(),
         }
     }
 
@@ -349,6 +393,9 @@ impl App {
         // (wants_tray_anchor = true). Si on positionnait ici, la taille courante
         // (hors-ecran) pourrait ne pas correspondre a la taille finale.
         self.wants_tray_anchor = true;
+        // L'ancrage tray remplace un eventuel ancrage haut droite encore en
+        // attente (sinon la fenetre sauterait en haut a droite juste apres).
+        self.wants_top_right_anchor = false;
     }
 
     /// Ouvre le dialogue natif de sélection de dossiers (multi) et ajoute les résultats.
@@ -448,11 +495,11 @@ impl App {
         let remaining = unseen.len();
         self.playlist = Some(Playlist::new(unseen));
 
-        // Reactive toujours l'affichage des fonds : si l'app a crashe apres un
-        // ecran noir d'epuisement, le prochain lancement restaure le bureau sans
-        // intervention manuelle. Enable(true) est idempotent quand le fond est
-        // deja actif.
-        let _ = wallpaper::restore_wallpaper(&self.dw);
+        // NE PAS reactiver l'affichage des fonds ici : un ecran noir volontaire
+        // (epuisement, Enable(false)) doit rester noir pendant un Rafraichir ou
+        // un ajout de dossiers, sinon Windows re-affiche instantanement les
+        // dernieres images memorisees. La reactivation se fait au moment ou un
+        // lot est reellement applique (voir apply_batch_on).
 
         self.status = match rotation_status(total, remaining) {
             RotationStatus::NoImages => "Aucune image. Clique sur Rafraîchir.".into(),
@@ -461,11 +508,22 @@ impl App {
         };
     }
 
-    /// Tue la session video active (mpv + fenetre hote) si elle existe.
-    /// Sans effet si aucune video ne tourne.
-    fn kill_active_video(&mut self) {
-        if let Some(mut v) = self.video.take() {
+    /// Tue toutes les sessions video actives (mpv + fenetre hote).
+    /// Utilisee pour : pause, quit, Fond suivant global, ecran noir global.
+    fn kill_all_videos(&mut self) {
+        for mut v in self.videos.drain(..) {
             v.kill();
+        }
+    }
+
+    /// Tue la session video sur l'ecran `screen` si elle existe.
+    /// Utilisee pour : ban et recyclage d'une video sur un ecran precis.
+    /// Note : swap_remove est utilise pour l'efficacite ; l'ordre du Vec n'est
+    /// pas significatif.
+    fn kill_video_on_screen(&mut self, screen: usize) {
+        if let Some(pos) = self.videos.iter().position(|v| v.screen == screen) {
+            let mut session = self.videos.swap_remove(pos);
+            session.kill();
         }
     }
 
@@ -494,13 +552,25 @@ impl App {
         }
     }
 
-    /// Applique un batch de media (images et au plus une video) immediatement.
+    /// Applique un batch de media (images et videos) immediatement, sur tous
+    /// les ecrans libres.
+    fn apply_next(&mut self) {
+        self.apply_batch_on(None);
+    }
+
+    /// Redonne une duree pleine au timer de rotation (nouveau media = nouvel
+    /// intervalle complet, y compris apres un "Fond suivant" manuel).
+    fn rearm_timer(&mut self) {
+        self.next_tick = Instant::now() + Duration::from_secs(self.config.interval_secs);
+    }
+
+    /// Applique un batch de media sur les ecrans libres, eventuellement
+    /// restreints a `restrict` (remplacement immediat en fin de video).
     ///
     /// P4 partiel : l'ecran portant une video encore active est exclu du lot.
-    /// A la fin de la video (finished_success), l'ecran repasse a une image
-    /// dans ce meme tick ; une sortie de mpv en erreur rapide marque la video
-    /// unreadable. Une seule video peut etre active a la fois.
-    fn apply_next(&mut self) {
+    /// A la fin de la video (finished_success), l'ecran repasse a un media ;
+    /// une sortie de mpv en erreur rapide marque la video unreadable.
+    fn apply_batch_on(&mut self, restrict: Option<&[usize]>) {
         // La topologie d'affichage a pu changer depuis le lancement (ecran
         // rallume/rebranche) : on relit le nombre de moniteurs a chaque rotation
         // plutot que de se fier au compte fige au demarrage.
@@ -517,29 +587,34 @@ impl App {
             self.previous_batch.resize(n, PathBuf::new());
         }
 
-        // Detecter la fin d'une video active.
-        let fin_video = self.video.as_mut().and_then(|v| {
-            v.finished_success()
-                .map(|ok| (ok, v.elapsed(), v.path.clone()))
-        });
-
-        if let Some((succes, duree, chemin)) = fin_video {
-            if video::failed_fast(succes, duree) {
-                // mpv est sorti en erreur quasi immediatement : fichier
-                // illisible, le retirer de la rotation pour ne plus lui
-                // gaspiller un tick d'ecran a chaque cycle.
-                self.unreadable.insert(chemin);
+        // Extraire les sessions terminees SANS les detruire : leur fenetre
+        // hote doit rester visible jusqu'a ce que le nouveau fond soit pose
+        // derriere elle, sinon l'ancienne image de l'ecran serait revelee
+        // (avec le fondu Windows) le temps du remplacement. Les hotes sont
+        // detruits par le drop de `terminees` en sortie de fonction, une
+        // fois le lot applique.
+        let mut terminees: Vec<video::VideoSession> = Vec::new();
+        let mut i = 0;
+        while i < self.videos.len() {
+            if self.videos[i].finished_success().is_some() {
+                terminees.push(self.videos.swap_remove(i));
+            } else {
+                i += 1;
+            }
+        }
+        for v in &mut terminees {
+            // try_wait met le statut en cache : ce second appel est fiable.
+            let succes = v.finished_success().unwrap_or(false);
+            if video::failed_fast(succes, v.elapsed()) {
+                self.unreadable.insert(v.path.clone());
                 self.persist_state();
             }
-            // La video est finie : tuer mpv et detruire la fenetre hote.
-            // L'ecran repasse au fond statique jusqu'a ce que set_wallpaper le
-            // remplace ci-dessous.
-            self.kill_active_video();
         }
 
-        // L'ecran portant une video encore active est exclu du lot de ce tick.
-        let video_ecran: Option<usize> = self.video.as_ref().map(|v| v.screen);
-        let screens: Vec<usize> = (0..n).filter(|&i| Some(i) != video_ecran).collect();
+        // Les ecrans portant une video encore active sont exclus du lot de ce tick.
+        let ecrans_video: std::collections::HashSet<usize> =
+            self.videos.iter().map(|v| v.screen).collect();
+        let screens = ecrans_du_lot(n, &ecrans_video, restrict);
 
         if self.playlist.is_none() {
             return;
@@ -549,7 +624,13 @@ impl App {
         // l'appel a plan_batch : elles ne peuvent donc pas etre retirees dans le
         // meme tick.
         let mut differes: Vec<PathBuf> = Vec::new();
-        let video_active = self.video.is_some();
+        let slots_video = if self.config.multi_videos {
+            screens.len()
+        } else if self.videos.is_empty() {
+            1
+        } else {
+            0
+        };
 
         let lot = {
             // Emprunt mutable de la playlist limite a ce bloc.
@@ -562,7 +643,7 @@ impl App {
                 &mut defer,
                 &scanner::is_video,
                 &screens,
-                video_active,
+                slots_video,
             )
         };
 
@@ -583,11 +664,11 @@ impl App {
                 .as_ref()
                 .map(|p| p.is_exhausted())
                 .unwrap_or(true);
-            if epuisee && self.video.is_none() {
+            if epuisee && self.videos.is_empty() {
                 let _ = wallpaper::show_solid_black(&self.dw);
                 self.running = false;
                 self.status = "Stock épuisé : écran noir. Recharger ou recommencer.".into();
-            } else if self.video.is_some() {
+            } else if !self.videos.is_empty() {
                 self.blacken_screens(&screens);
                 self.status = "Stock d'images épuisé : écran(s) au noir pendant la vidéo.".into();
             }
@@ -610,7 +691,7 @@ impl App {
                         Ok(host) => {
                             match video::VideoSession::spawn(&mpv_exe, chemin, host, ecran) {
                                 Ok(session) => {
-                                    self.video = Some(session);
+                                    self.videos.push(session);
                                     self.seen.insert(chemin.clone());
                                     if ecran < self.current_batch.len() {
                                         let old = std::mem::replace(
@@ -623,14 +704,12 @@ impl App {
                                     }
                                 }
                                 Err(e) => {
-                                    self.unreadable.insert(chemin.clone());
                                     last_err = Some(format!("Lancement mpv echoue : {e}"));
                                     workerw::destroy_host(host);
                                 }
                             }
                         }
                         Err(e) => {
-                            self.unreadable.insert(chemin.clone());
                             last_err = Some(format!("WorkerW create_host echoue : {e}"));
                         }
                     },
@@ -675,10 +754,17 @@ impl App {
             .collect();
         self.blacken_screens(&sans_media);
 
-        // Re-affirmer immediatement le z-order de la fenetre video : chaque
+        // Reactive l'affichage des fonds APRES avoir pose le lot : en sortie
+        // d'un ecran noir (Enable(false), epuisement), Windows revele alors
+        // directement les nouvelles images, sans flash des anciennes. Un simple
+        // Rafraichir ne passe jamais ici (il n'applique rien) : le noir
+        // volontaire reste noir. Enable(true) est idempotent.
+        let _ = wallpaper::restore_wallpaper(&self.dw);
+
+        // Re-affirmer immediatement le z-order des fenetres video : chaque
         // set_wallpaper ci-dessus peut faire recreer le WorkerW du fond
-        // au-dessus d'elle (le reveil a 250 ms de update couvre le reste).
-        if let Some(v) = &self.video {
+        // au-dessus d'elles (le reveil a 250 ms de update couvre le reste).
+        for v in &self.videos {
             v.raise();
         }
 
@@ -693,7 +779,7 @@ impl App {
             .as_ref()
             .map(|p| p.is_exhausted())
             .unwrap_or(true)
-            && self.video.is_none()
+            && self.videos.is_empty()
         {
             "Dernières images affichées.".into()
         } else {
@@ -754,8 +840,9 @@ impl App {
     /// Bannit `path` (exclu durablement, fichier intact).
     fn ban(&mut self, path: PathBuf, screen: usize, kind: ReviewKind) {
         // Si la video en cours de lecture est celle qu'on bannit, la tuer d'abord.
-        if self.video.as_ref().map(|v| v.path == path).unwrap_or(false) {
-            self.kill_active_video();
+        if let Some(pos) = self.videos.iter().position(|v| v.path == path) {
+            let ecran = self.videos[pos].screen;
+            self.kill_video_on_screen(ecran);
         }
         if !self.config.banned.contains(&path) {
             self.config.banned.push(path.clone());
@@ -795,13 +882,14 @@ impl App {
             Next => {
                 // Fond suivant zappe aussi la video en cours : tuer mpv rend
                 // l'ecran video disponible pour le lot qui suit.
-                self.kill_active_video();
+                self.kill_all_videos();
                 self.apply_next();
+                self.rearm_timer();
             }
             Pause => {
                 self.running = !self.running;
                 if !self.running {
-                    self.kill_active_video();
+                    self.kill_all_videos();
                 }
             }
         }
@@ -810,8 +898,9 @@ impl App {
     /// Envoie `path` a la Corbeille et retire l'image de la rotation.
     fn recycle(&mut self, path: PathBuf, screen: usize, kind: ReviewKind) {
         // Si la video en cours de lecture est celle qu'on envoie a la Corbeille, la tuer.
-        if self.video.as_ref().map(|v| v.path == path).unwrap_or(false) {
-            self.kill_active_video();
+        if let Some(pos) = self.videos.iter().position(|v| v.path == path) {
+            let ecran = self.videos[pos].screen;
+            self.kill_video_on_screen(ecran);
         }
         match shellops::recycle(&path) {
             Ok(()) => {
@@ -859,8 +948,9 @@ impl eframe::App for App {
             match action {
                 tray::TrayAction::Next => {
                     // Fond suivant zappe aussi la video en cours.
-                    self.kill_active_video();
+                    self.kill_all_videos();
                     self.apply_next();
+                    self.rearm_timer();
                 }
                 tray::TrayAction::StartStop => {
                     self.running = !self.running;
@@ -869,17 +959,16 @@ impl eframe::App for App {
                             self.refresh();
                         }
                         self.apply_next();
-                        self.next_tick =
-                            Instant::now() + Duration::from_secs(self.config.interval_secs);
+                        self.rearm_timer();
                     } else {
                         // On passe a l'arret : tuer la video active.
-                        self.kill_active_video();
+                        self.kill_all_videos();
                     }
                 }
                 tray::TrayAction::Pause => {
                     self.running = !self.running;
                     if !self.running {
-                        self.kill_active_video();
+                        self.kill_all_videos();
                     }
                 }
                 tray::TrayAction::ReviewCurrent => {
@@ -890,13 +979,13 @@ impl eframe::App for App {
                     self.show_from_tray(ctx);
                 }
                 tray::TrayAction::Blackout => {
-                    self.kill_active_video();
+                    self.kill_all_videos();
                     let _ = wallpaper::show_solid_black(&self.dw);
                     self.quitting = true;
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 }
                 tray::TrayAction::Quit => {
-                    self.kill_active_video();
+                    self.kill_all_videos();
                     self.quitting = true;
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 }
@@ -960,7 +1049,7 @@ impl eframe::App for App {
         // Timer : on n'agit que si l'instant prévu est dépassé.
         if self.running && Instant::now() >= self.next_tick {
             self.apply_next();
-            self.next_tick = Instant::now() + Duration::from_secs(self.config.interval_secs);
+            self.rearm_timer();
         }
 
         // Sommeil réel : egui est event-driven. En rotation, on programme un
@@ -973,14 +1062,32 @@ impl eframe::App for App {
             ctx.request_repaint_after(remaining);
         }
 
+        // Fin de video detectee entre deux ticks : remplacer immediatement
+        // les seuls ecrans liberes, sans attendre le prochain tick ni faire
+        // tourner les autres ecrans en avance (leur cadence est inchangee).
+        if !self.videos.is_empty() && self.running {
+            let mut liberes: Vec<usize> = Vec::new();
+            for v in self.videos.iter_mut() {
+                if v.finished_success().is_some() {
+                    liberes.push(v.screen);
+                }
+            }
+            if !liberes.is_empty() {
+                self.apply_batch_on(Some(&liberes));
+            }
+        }
+
         // Pendant une video : filet de securite du z-order de la fenetre hote.
         // Le mecanisme principal est le hook WinEvent installe par VideoSession
         // (re-raise en quelques ms des que explorer recree le WorkerW du fond,
         // Windows 11 24H2+). Ce reveil a 250 ms couvre les cas ou le hook n'a
         // pas pu s'installer ou raterait un evenement ; raise() est desormais
-        // no-op si l'hote est deja bien place, le cout est marginal.
-        if let Some(v) = &self.video {
-            v.raise();
+        // no-op si l'hote est deja bien place, le cout est marginal. Il sert
+        // aussi de scrutation des fins de video pour le bloc ci-dessus.
+        if !self.videos.is_empty() {
+            for v in &self.videos {
+                v.raise();
+            }
             ctx.request_repaint_after(Duration::from_millis(250));
         }
 
@@ -1017,10 +1124,9 @@ impl eframe::App for App {
                         self.refresh();
                     }
                     self.apply_next();
-                    self.next_tick =
-                        Instant::now() + Duration::from_secs(self.config.interval_secs);
+                    self.rearm_timer();
                 } else {
-                    self.kill_active_video();
+                    self.kill_all_videos();
                 }
             }
 
@@ -1292,6 +1398,18 @@ impl eframe::App for App {
                 self.refresh();
             }
 
+            let mut multi_videos = self.config.multi_videos;
+            if setting_checkbox(
+                ui,
+                &mut multi_videos,
+                "Plusieurs videos simultanees (au plus une par ecran)",
+            ) {
+                // Pas de refresh : le quota s'applique au prochain apply_next ;
+                // les videos deja en cours finissent normalement.
+                self.config.multi_videos = multi_videos;
+                self.persist();
+            }
+
             // Calcul des infos par dossier pour la synthese et le tri.
             let infos: Vec<FolderInfo> = self
                 .config
@@ -1487,6 +1605,13 @@ impl eframe::App for App {
                 let pos = tray_anchor_pos(ctx);
                 ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos));
                 self.wants_tray_anchor = false;
+            } else if self.wants_top_right_anchor {
+                // Placement par defaut au lancement : coin haut droit de la
+                // zone de travail, applique sur taille stabilisee (meme
+                // protocole que l'ancrage tray, voir race position/autosize).
+                let pos = top_right_anchor_pos(ctx);
+                ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos));
+                self.wants_top_right_anchor = false;
             }
         }
     }
@@ -1609,6 +1734,42 @@ fn main() -> eframe::Result<()> {
 }
 
 #[cfg(test)]
+mod ecrans_du_lot_tests {
+    use super::ecrans_du_lot;
+    use std::collections::HashSet;
+
+    #[test]
+    fn sans_restriction_exclut_seulement_les_ecrans_video() {
+        let ecrans_video: HashSet<usize> = [1].into_iter().collect();
+        assert_eq!(ecrans_du_lot(3, &ecrans_video, None), vec![0, 2]);
+    }
+
+    #[test]
+    fn restriction_limite_aux_ecrans_demandes() {
+        // Remplacement immediat en fin de video : seul l'ecran libere (2) est
+        // servi, les autres ecrans libres attendent leur tick.
+        let ecrans_video: HashSet<usize> = HashSet::new();
+        assert_eq!(ecrans_du_lot(3, &ecrans_video, Some(&[2])), vec![2]);
+    }
+
+    #[test]
+    fn restriction_et_ecrans_video_se_combinent() {
+        // Un ecran demande mais encore occupe par une video n'est pas servi.
+        let ecrans_video: HashSet<usize> = [1].into_iter().collect();
+        assert_eq!(ecrans_du_lot(3, &ecrans_video, Some(&[1, 2])), vec![2]);
+    }
+
+    #[test]
+    fn restriction_hors_bornes_est_ignoree() {
+        let ecrans_video: HashSet<usize> = HashSet::new();
+        assert_eq!(
+            ecrans_du_lot(2, &ecrans_video, Some(&[5])),
+            Vec::<usize>::new()
+        );
+    }
+}
+
+#[cfg(test)]
 mod plan_batch_tests {
     use super::plan_batch;
     use std::path::{Path, PathBuf};
@@ -1638,14 +1799,14 @@ mod plan_batch_tests {
         let mut defer = |p: PathBuf| differes.push(p);
         let is_video = |p: &Path| p.extension().and_then(|e| e.to_str()) == Some("mp4");
 
-        let lot = plan_batch(&mut draw, &mut defer, &is_video, &[0, 1, 2], false);
+        let lot = plan_batch(&mut draw, &mut defer, &is_video, &[0, 1, 2], 1);
         assert_eq!(lot.len(), 3);
         assert!(differes.is_empty());
     }
 
     #[test]
     fn une_seule_video_acceptee_par_lot() {
-        // [video, image, video] -> seule la premiere video est acceptee, la seconde est differee.
+        // slots_video=1, [video, image, video] -> seule la premiere video est acceptee, la seconde est differee.
         let chemins = vec![vid("v1"), img("a"), vid("v2")];
         let mut idx = 0usize;
         let chemins_clone = chemins.clone();
@@ -1662,7 +1823,7 @@ mod plan_batch_tests {
         let mut defer = |p: PathBuf| differes.push(p);
         let is_video = |p: &Path| p.extension().and_then(|e| e.to_str()) == Some("mp4");
 
-        let lot = plan_batch(&mut draw, &mut defer, &is_video, &[0, 1, 2], false);
+        let lot = plan_batch(&mut draw, &mut defer, &is_video, &[0, 1, 2], 1);
         // v1 sur ecran 0, a sur ecran 1, v2 differee -> tirage suivant sur ecran 2 = None
         assert_eq!(lot.len(), 2); // lot partiel : ecran 2 sans image disponible
         assert_eq!(lot[0].1, vid("v1"));
@@ -1672,8 +1833,8 @@ mod plan_batch_tests {
     }
 
     #[test]
-    fn video_differee_si_video_active() {
-        // video_active = true -> toutes les videos sont differees, images passent.
+    fn video_differee_si_slots_a_zero() {
+        // slots_video=0 : toutes les videos sont differees, images passent.
         let chemins = vec![vid("v1"), img("a")];
         let mut idx = 0usize;
         let chemins_clone = chemins.clone();
@@ -1690,7 +1851,7 @@ mod plan_batch_tests {
         let mut defer = |p: PathBuf| differes.push(p);
         let is_video = |p: &Path| p.extension().and_then(|e| e.to_str()) == Some("mp4");
 
-        let lot = plan_batch(&mut draw, &mut defer, &is_video, &[0, 1], true);
+        let lot = plan_batch(&mut draw, &mut defer, &is_video, &[0, 1], 0);
         // v1 differee, a acceptee pour l'ecran 0 ; le tirage pour l'ecran 1
         // renvoie None -> lot partiel de taille 1.
         assert_eq!(lot.len(), 1);
@@ -1701,8 +1862,8 @@ mod plan_batch_tests {
     }
 
     #[test]
-    fn pas_de_boucle_infinie_si_que_des_videos_et_video_active() {
-        // Si tous les chemins restants sont des videos et video_active=true,
+    fn pas_de_boucle_infinie_si_que_des_videos_et_slots_a_zero() {
+        // Si tous les chemins restants sont des videos et slots_video=0,
         // plan_batch doit renvoyer un lot vide sans boucler indefiniment.
         let chemins = vec![vid("v1"), vid("v2"), vid("v3")];
         let mut idx = 0usize;
@@ -1720,12 +1881,154 @@ mod plan_batch_tests {
         let mut defer = |p: PathBuf| differes.push(p);
         let is_video = |p: &Path| p.extension().and_then(|e| e.to_str()) == Some("mp4");
 
-        let lot = plan_batch(&mut draw, &mut defer, &is_video, &[0], true);
+        let lot = plan_batch(&mut draw, &mut defer, &is_video, &[0], 0);
         assert!(lot.is_empty());
         // Les trois videos ont ete tirees puis differees (push_back sera appele
         // par l'appelant APRES plan_batch, donc elles ne sont pas retirables dans
         // ce meme appel) ; la boucle s'arrete proprement sur draw() -> None.
         assert_eq!(differes.len(), 3);
+    }
+
+    #[test]
+    fn plan_batch_slots_0_differe_les_videos() {
+        // slots_video=0 : toute video est differee, les images passent.
+        let chemins = vec![vid("v1"), img("a")];
+        let mut idx = 0usize;
+        let c = chemins.clone();
+        let mut draw = || {
+            if idx < c.len() {
+                let p = c[idx].clone();
+                idx += 1;
+                Some(p)
+            } else {
+                None
+            }
+        };
+        let mut differes: Vec<PathBuf> = Vec::new();
+        let mut defer = |p: PathBuf| differes.push(p);
+        let is_v = |p: &Path| p.extension().and_then(|e| e.to_str()) == Some("mp4");
+
+        let lot = plan_batch(&mut draw, &mut defer, &is_v, &[0, 1], 0);
+        // v1 differee, a acceptee sur ecran 0, ecran 1 sans media -> lot partiel
+        assert_eq!(lot.len(), 1);
+        assert_eq!(lot[0].1, img("a"));
+        assert_eq!(differes.len(), 1);
+        assert_eq!(differes[0], vid("v1"));
+    }
+
+    #[test]
+    fn plan_batch_slots_1_accepte_une_video() {
+        // slots_video=1, source=[video, image], 2 ecrans.
+        let chemins = vec![vid("v1"), img("a")];
+        let mut idx = 0usize;
+        let c = chemins.clone();
+        let mut draw = || {
+            if idx < c.len() {
+                let p = c[idx].clone();
+                idx += 1;
+                Some(p)
+            } else {
+                None
+            }
+        };
+        let mut differes: Vec<PathBuf> = Vec::new();
+        let mut defer = |p: PathBuf| differes.push(p);
+        let is_v = |p: &Path| p.extension().and_then(|e| e.to_str()) == Some("mp4");
+
+        let lot = plan_batch(&mut draw, &mut defer, &is_v, &[0, 1], 1);
+        assert_eq!(lot.len(), 2);
+        assert_eq!(lot[0].1, vid("v1"));
+        assert_eq!(lot[1].1, img("a"));
+        assert!(differes.is_empty());
+    }
+
+    #[test]
+    fn plan_batch_slots_n_accepte_n_videos() {
+        // slots_video=3, source=[v, v, v, img], 3 ecrans -> 3 videos acceptees.
+        let chemins = vec![vid("v1"), vid("v2"), vid("v3"), img("a")];
+        let mut idx = 0usize;
+        let c = chemins.clone();
+        let mut draw = || {
+            if idx < c.len() {
+                let p = c[idx].clone();
+                idx += 1;
+                Some(p)
+            } else {
+                None
+            }
+        };
+        let mut differes: Vec<PathBuf> = Vec::new();
+        let mut defer = |p: PathBuf| differes.push(p);
+        let is_v = |p: &Path| p.extension().and_then(|e| e.to_str()) == Some("mp4");
+
+        let lot = plan_batch(&mut draw, &mut defer, &is_v, &[0, 1, 2], 3);
+        assert_eq!(lot.len(), 3);
+        assert!(lot
+            .iter()
+            .all(|(_, p)| p.extension().and_then(|e| e.to_str()) == Some("mp4")));
+        assert!(differes.is_empty());
+    }
+
+    #[test]
+    fn plan_batch_slots_epuises_differe_surplus() {
+        // slots_video=1, source=[v, v], 2 ecrans -> premiere video acceptee,
+        // deuxieme differee, lot partiel de taille 1.
+        let chemins = vec![vid("v1"), vid("v2")];
+        let mut idx = 0usize;
+        let c = chemins.clone();
+        let mut draw = || {
+            if idx < c.len() {
+                let p = c[idx].clone();
+                idx += 1;
+                Some(p)
+            } else {
+                None
+            }
+        };
+        let mut differes: Vec<PathBuf> = Vec::new();
+        let mut defer = |p: PathBuf| differes.push(p);
+        let is_v = |p: &Path| p.extension().and_then(|e| e.to_str()) == Some("mp4");
+
+        let lot = plan_batch(&mut draw, &mut defer, &is_v, &[0, 1], 1);
+        assert_eq!(lot.len(), 1);
+        assert_eq!(lot[0].1, vid("v1"));
+        assert_eq!(differes.len(), 1);
+        assert_eq!(differes[0], vid("v2"));
+    }
+
+    #[test]
+    fn plan_batch_lot_partiel_a_l_epuisement() {
+        // 1 seul chemin, 2 ecrans -> lot de taille 1 (epuisement de draw).
+        let chemins = vec![img("a")];
+        let mut idx = 0usize;
+        let c = chemins.clone();
+        let mut draw = || {
+            if idx < c.len() {
+                let p = c[idx].clone();
+                idx += 1;
+                Some(p)
+            } else {
+                None
+            }
+        };
+        let mut differes: Vec<PathBuf> = Vec::new();
+        let mut defer = |p: PathBuf| differes.push(p);
+        let is_v = |p: &Path| p.extension().and_then(|e| e.to_str()) == Some("mp4");
+
+        let lot = plan_batch(&mut draw, &mut defer, &is_v, &[0, 1], 1);
+        assert_eq!(lot.len(), 1);
+    }
+
+    #[test]
+    fn plan_batch_draw_vide_renvoie_lot_vide() {
+        let mut draw = || None::<PathBuf>;
+        let mut differes: Vec<PathBuf> = Vec::new();
+        let mut defer = |p: PathBuf| differes.push(p);
+        let is_v = |p: &Path| p.extension().and_then(|e| e.to_str()) == Some("mp4");
+
+        let lot = plan_batch(&mut draw, &mut defer, &is_v, &[0, 1], 1);
+        assert!(lot.is_empty());
+        assert!(differes.is_empty());
     }
 
     #[test]
@@ -1747,7 +2050,7 @@ mod plan_batch_tests {
         let mut defer = |p: PathBuf| differes.push(p);
         let is_video = |p: &Path| p.extension().and_then(|e| e.to_str()) == Some("mp4");
 
-        let lot = plan_batch(&mut draw, &mut defer, &is_video, &[0, 1, 2], false);
+        let lot = plan_batch(&mut draw, &mut defer, &is_video, &[0, 1, 2], 1);
         assert_eq!(lot.len(), 1);
     }
 }
@@ -1807,6 +2110,27 @@ mod tray_tests {
         // y = 1080 - 300 - 8 = 772
         let pos = tray_anchor_pos_from_rect(1920, 1080, egui::vec2(520.0, 300.0));
         assert_eq!(pos, egui::pos2(1392.0, 772.0));
+    }
+}
+
+#[cfg(test)]
+mod top_right_anchor_tests {
+    use super::top_right_anchor_pos_from_rect;
+
+    #[test]
+    fn colle_au_bord_droit_et_au_bord_haut() {
+        // Zone de travail : right = 1920, top = 0. Fenetre large de 520.
+        // x attendu = 1920 - 520 = 1400 ; y attendu = 0.
+        let pos = top_right_anchor_pos_from_rect(1920, 0, 520.0);
+        assert_eq!(pos, egui::pos2(1400.0, 0.0));
+    }
+
+    #[test]
+    fn barre_des_taches_en_haut_decale_le_bord_haut() {
+        // Barre des taches en haut : la zone de travail commence a top = 40 ;
+        // la fenetre ne doit pas la recouvrir.
+        let pos = top_right_anchor_pos_from_rect(1920, 40, 520.0);
+        assert_eq!(pos, egui::pos2(1400.0, 40.0));
     }
 }
 
