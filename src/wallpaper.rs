@@ -5,7 +5,7 @@
 
 use std::path::Path;
 use windows::core::{HSTRING, PCWSTR};
-use windows::Win32::Foundation::{BOOL, COLORREF, RECT};
+use windows::Win32::Foundation::{BOOL, RECT};
 use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_ALL};
 use windows::Win32::UI::Shell::{
     DesktopWallpaper, IDesktopWallpaper, DESKTOP_WALLPAPER_POSITION, DWPOS_FIT,
@@ -72,24 +72,15 @@ pub fn set_wallpaper(
     Ok(())
 }
 
-/// Bascule tout le bureau en noir uni : désactive l'affichage du fond
-/// d'écran (`Enable(false)`) après avoir fixé la couleur d'arrière-plan à noir.
+/// Réactive l'affichage des fonds d'écran (`Enable(true)`).
 ///
-/// Sert de signal visuel quand le stock d'images est épuisé : l'utilisateur
-/// voit un écran noir et sait qu'il doit recharger / recommencer le cycle.
-/// L'opération porte sur tous les moniteurs (l'API ne permet pas le noir par
-/// écran) et reste réversible : `restore_wallpaper` rétablit l'affichage et
-/// Windows réaffiche les fonds par moniteur précédemment assignés.
-pub fn show_solid_black(dw: &IDesktopWallpaper) -> windows::core::Result<()> {
-    unsafe {
-        dw.SetBackgroundColor(COLORREF(0))?;
-        dw.Enable(BOOL::from(false))?;
-    }
-    Ok(())
-}
-
-/// Réactive l'affichage des fonds d'écran (`Enable(true)`) après un passage en
-/// noir uni. Sans effet si l'affichage est déjà actif.
+/// L'écran noir de l'app est désormais une image noire posée par écran
+/// (App::blacken_all_screens) : Enable(false) était un état volatil que
+/// Windows annulait (nouvelle instance IDesktopWallpaper au lancement
+/// suivant) en réaffichant les dernières images mémorisées. Cet appel reste
+/// en ceinture de sécurité au moment d'appliquer un lot, pour réparer un
+/// bureau laissé désactivé par une ancienne version ou un crash.
+/// Sans effet si l'affichage est déjà actif.
 pub fn restore_wallpaper(dw: &IDesktopWallpaper) -> windows::core::Result<()> {
     unsafe {
         dw.Enable(BOOL::from(true))?;

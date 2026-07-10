@@ -467,11 +467,10 @@ impl App {
         let remaining = unseen.len();
         self.playlist = Some(Playlist::new(unseen));
 
-        // NE PAS reactiver l'affichage des fonds ici : un ecran noir volontaire
-        // (epuisement, Enable(false)) doit rester noir pendant un Rafraichir ou
-        // un ajout de dossiers, sinon Windows re-affiche instantanement les
-        // dernieres images memorisees. La reactivation se fait au moment ou un
-        // lot est reellement applique (voir apply_batch_on).
+        // Ne rien poser sur les ecrans ici : un ecran noir volontaire
+        // (epuisement, Blackout) doit rester noir pendant un Rafraichir ou un
+        // ajout de dossiers. Les fonds ne changent qu'au moment ou un lot est
+        // reellement applique (voir apply_batch_on).
 
         self.status = match rotation_status(total, remaining) {
             RotationStatus::NoImages => "Aucune image. Clique sur Rafraîchir.".into(),
@@ -520,6 +519,32 @@ impl App {
                 if ecran < self.previous_batch.len() {
                     self.previous_batch[ecran] = old;
                 }
+            }
+        }
+    }
+
+    /// Passe TOUS les ecrans au noir en posant l'image noire sur chacun.
+    ///
+    /// Contrairement a Enable(false) -- un etat volatil que Windows annule
+    /// (nouvelle instance IDesktopWallpaper au lancement suivant, transitions)
+    /// en re-affichant les dernieres images memorisees -- une image noire
+    /// posee comme fond est un etat persistant : l'ecran reste noir apres
+    /// redemarrage de l'app comme de la session.
+    fn blacken_all_screens(&mut self) {
+        let Some(noir) = black_image_path() else {
+            return;
+        };
+        let n = self.monitor_count as usize;
+        if self.current_batch.len() < n {
+            self.current_batch.resize(n, PathBuf::new());
+        }
+        if self.previous_batch.len() < n {
+            self.previous_batch.resize(n, PathBuf::new());
+        }
+        for ecran in 0..n {
+            if wallpaper::set_wallpaper(&self.dw, ecran as u32, &noir).is_ok() {
+                let old = std::mem::replace(&mut self.current_batch[ecran], PathBuf::new());
+                self.previous_batch[ecran] = old;
             }
         }
     }
@@ -637,7 +662,7 @@ impl App {
                 .map(|p| p.is_exhausted())
                 .unwrap_or(true);
             if epuisee && self.videos.is_empty() {
-                let _ = wallpaper::show_solid_black(&self.dw);
+                self.blacken_all_screens();
                 self.running = false;
                 self.status = "Stock épuisé : écran noir. Recharger ou recommencer.".into();
             } else if !self.videos.is_empty() {
@@ -726,11 +751,10 @@ impl App {
             .collect();
         self.blacken_screens(&sans_media);
 
-        // Reactive l'affichage des fonds APRES avoir pose le lot : en sortie
-        // d'un ecran noir (Enable(false), epuisement), Windows revele alors
-        // directement les nouvelles images, sans flash des anciennes. Un simple
-        // Rafraichir ne passe jamais ici (il n'applique rien) : le noir
-        // volontaire reste noir. Enable(true) est idempotent.
+        // Ceinture de securite APRES avoir pose le lot : si le bureau a ete
+        // laisse desactive (Enable(false) d'une ancienne version ou crash),
+        // le reactiver revele directement les nouvelles images. Idempotent,
+        // et jamais atteint par un simple Rafraichir (qui n'applique rien).
         let _ = wallpaper::restore_wallpaper(&self.dw);
 
         // Re-affirmer immediatement le z-order des fenetres video : chaque
@@ -954,11 +978,13 @@ impl eframe::App for App {
                     // Arreter la rotation AVANT la mise au noir : sinon un
                     // tick du au meme moment re-applique un lot dans cette
                     // meme frame (le bloc timer tourne apres ce dispatch) et
-                    // restore_wallpaper annule l'ecran noir juste avant de
-                    // quitter.
+                    // annule l'ecran noir juste avant de quitter.
                     self.running = false;
+                    // Noircir AVANT de tuer les videos : le noir se pose
+                    // derriere les fenetres hotes encore visibles, leur
+                    // destruction revele alors du noir (pas l'ancienne image).
+                    self.blacken_all_screens();
                     self.kill_all_videos();
-                    let _ = wallpaper::show_solid_black(&self.dw);
                     self.quitting = true;
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 }
