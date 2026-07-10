@@ -1312,6 +1312,18 @@ impl eframe::App for App {
                 self.refresh();
             }
 
+            let mut multi_videos = self.config.multi_videos;
+            if setting_checkbox(
+                ui,
+                &mut multi_videos,
+                "Plusieurs videos simultanees (au plus une par ecran)",
+            ) {
+                // Pas de refresh : le quota s'applique au prochain apply_next ;
+                // les videos deja en cours finissent normalement.
+                self.config.multi_videos = multi_videos;
+                self.persist();
+            }
+
             // Calcul des infos par dossier pour la synthese et le tri.
             let infos: Vec<FolderInfo> = self
                 .config
