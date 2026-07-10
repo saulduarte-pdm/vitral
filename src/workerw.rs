@@ -235,10 +235,29 @@ fn evenement_declenche_raise(event: u32, id_object: i32, id_child: i32) -> bool 
     event == EVENT_OBJECT_CREATE || event == EVENT_OBJECT_SHOW || event == EVENT_OBJECT_REORDER
 }
 
-/// HWND (en isize) de l'hote a re-raiser depuis la callback WinEvent.
-/// 0 = aucun hook actif. Une seule video a la fois (invariant du projet),
-/// donc un seul emplacement suffit.
-static RAISE_TARGET: AtomicIsize = AtomicIsize::new(0);
+/// Liste des HWND (en isize) des fenetres hotes a re-raiser depuis la callback.
+/// Protegee par Mutex ; try_lock dans la callback (jamais lock bloquant).
+static RAISE_TARGETS: std::sync::Mutex<Vec<isize>> = std::sync::Mutex::new(Vec::new());
+
+/// Handle du hook WinEvent global (0 = aucun hook installe).
+static HOOK_HANDLE: AtomicIsize = AtomicIsize::new(0);
+
+/// Ajoute `hwnd_raw` a la liste si absent. Renvoie true si le hook doit etre
+/// installe (liste etait vide avant l'insertion).
+fn liste_ajouter(targets: &mut Vec<isize>, hwnd_raw: isize) -> bool {
+    let etait_vide = targets.is_empty();
+    if !targets.contains(&hwnd_raw) {
+        targets.push(hwnd_raw);
+    }
+    etait_vide
+}
+
+/// Retire `hwnd_raw` de la liste. Renvoie true si le hook doit etre desinstalle
+/// (liste est vide apres le retrait).
+fn liste_retirer(targets: &mut Vec<isize>, hwnd_raw: isize) -> bool {
+    targets.retain(|&h| h != hwnd_raw);
+    targets.is_empty()
+}
 
 /// Renvoie le nom de classe de `hwnd` (chaine vide en cas d'echec).
 unsafe fn classe_fenetre(hwnd: HWND) -> String {
@@ -269,27 +288,43 @@ unsafe extern "system" fn raise_event_proc(
     if !evenement_declenche_raise(event, id_object, id_child) {
         return;
     }
-    let host = RAISE_TARGET.load(Ordering::Relaxed);
-    if host == 0 {
-        return;
-    }
-    // Ne reagir qu'aux fenetres du bureau : le WorkerW recree par explorer
-    // (CREATE/SHOW) ou Progman lui-meme (REORDER de ses enfants).
     let classe = classe_fenetre(hwnd);
     if classe != "WorkerW" && classe != "Progman" {
         return;
     }
-    raise_host(HWND(host as *mut core::ffi::c_void));
+    // try_lock acceptable : seul le thread principal ecrit dans la liste,
+    // et il ne peut pas etre en train d'ecrire pendant que la callback
+    // s'execute (la callback est livree via GetMessage du meme thread).
+    if let Ok(targets) = RAISE_TARGETS.try_lock() {
+        for &hwnd_raw in targets.iter() {
+            raise_host(HWND(hwnd_raw as *mut core::ffi::c_void));
+        }
+    }
 }
 
-/// Hook WinEvent actif pendant une lecture video. Le Drop le desinstalle.
-pub struct RaiseHook(HWINEVENTHOOK);
+/// Hook WinEvent actif tant qu'au moins une session video est en cours.
+/// Contient le HWND de la session proprietaire (pour le retirer de la liste
+/// au Drop) et le handle du hook (partage, desinstalle seulement quand la
+/// liste est vide).
+pub struct RaiseHook {
+    hwnd_raw: isize,
+}
 
 impl Drop for RaiseHook {
     fn drop(&mut self) {
-        RAISE_TARGET.store(0, Ordering::Relaxed);
-        unsafe {
-            let _ = UnhookWinEvent(self.0);
+        // lock bloquant acceptable : Drop est appele sur le thread principal
+        // hors callback WinEvent (via kill() ou destruction du Vec de sessions) ;
+        // jamais depuis raise_event_proc qui utilise try_lock.
+        if let Ok(mut targets) = RAISE_TARGETS.lock() {
+            if liste_retirer(&mut targets, self.hwnd_raw) {
+                // Liste vide : desinstaller le hook global.
+                let handle = HOOK_HANDLE.swap(0, Ordering::Relaxed);
+                if handle != 0 {
+                    unsafe {
+                        let _ = UnhookWinEvent(HWINEVENTHOOK(handle as *mut core::ffi::c_void));
+                    }
+                }
+            }
         }
     }
 }
@@ -310,23 +345,34 @@ pub fn install_raise_hook(host: HWND) -> Option<RaiseHook> {
         if pid == 0 {
             return None;
         }
-        RAISE_TARGET.store(host.0 as isize, Ordering::Relaxed);
-        // Plage CREATE(0x8000)..REORDER(0x8004) : DESTROY/HIDE recus mais
-        // filtres par evenement_declenche_raise.
-        let hook = SetWinEventHook(
-            EVENT_OBJECT_CREATE,
-            EVENT_OBJECT_REORDER,
-            None,
-            Some(raise_event_proc),
-            pid,
-            0,
-            WINEVENT_OUTOFCONTEXT,
-        );
-        if hook.is_invalid() {
-            RAISE_TARGET.store(0, Ordering::Relaxed);
-            return None;
+        let hwnd_raw = host.0 as usize as isize;
+        let doit_installer = {
+            let mut targets = RAISE_TARGETS.lock().ok()?;
+            liste_ajouter(&mut targets, hwnd_raw)
+        };
+        if doit_installer {
+            // Premiere session : installer le hook global.
+            // Plage CREATE(0x8000)..REORDER(0x8004) : DESTROY/HIDE recus mais
+            // filtres par evenement_declenche_raise.
+            let hook = SetWinEventHook(
+                EVENT_OBJECT_CREATE,
+                EVENT_OBJECT_REORDER,
+                None,
+                Some(raise_event_proc),
+                pid,
+                0,
+                WINEVENT_OUTOFCONTEXT,
+            );
+            if hook.is_invalid() {
+                // Echec : retirer le HWND qu'on vient d'ajouter.
+                if let Ok(mut targets) = RAISE_TARGETS.lock() {
+                    liste_retirer(&mut targets, hwnd_raw);
+                }
+                return None;
+            }
+            HOOK_HANDLE.store(hook.0 as usize as isize, Ordering::Relaxed);
         }
-        Some(RaiseHook(hook))
+        Some(RaiseHook { hwnd_raw })
     }
 }
 
@@ -345,6 +391,53 @@ mod tests {
     use windows::Win32::UI::WindowsAndMessaging::{
         EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, OBJID_CLIENT,
     };
+
+    #[test]
+    fn liste_ajouter_premiere_insertion_indique_hook_a_installer() {
+        let mut v: Vec<isize> = Vec::new();
+        let doit_installer = liste_ajouter(&mut v, 42);
+        assert!(doit_installer);
+        assert_eq!(v, vec![42]);
+    }
+
+    #[test]
+    fn liste_ajouter_deuxieme_insertion_ne_reinstalle_pas_le_hook() {
+        let mut v: Vec<isize> = vec![42];
+        let doit_installer = liste_ajouter(&mut v, 99);
+        assert!(!doit_installer);
+        assert_eq!(v.len(), 2);
+    }
+
+    #[test]
+    fn liste_ajouter_doublon_ignore() {
+        let mut v: Vec<isize> = vec![42];
+        liste_ajouter(&mut v, 42);
+        assert_eq!(v.len(), 1);
+    }
+
+    #[test]
+    fn liste_retirer_dernier_element_indique_hook_a_desinstaller() {
+        let mut v: Vec<isize> = vec![42];
+        let doit_desinstaller = liste_retirer(&mut v, 42);
+        assert!(doit_desinstaller);
+        assert!(v.is_empty());
+    }
+
+    #[test]
+    fn liste_retirer_non_dernier_ne_desinstalle_pas_le_hook() {
+        let mut v: Vec<isize> = vec![42, 99];
+        let doit_desinstaller = liste_retirer(&mut v, 42);
+        assert!(!doit_desinstaller);
+        assert_eq!(v, vec![99]);
+    }
+
+    #[test]
+    fn liste_retirer_element_absent_laisse_liste_inchangee() {
+        let mut v: Vec<isize> = vec![42];
+        let doit_desinstaller = liste_retirer(&mut v, 99);
+        assert!(!doit_desinstaller);
+        assert_eq!(v, vec![42]);
+    }
 
     #[test]
     fn evenement_declenche_raise_filtre_les_evenements() {
