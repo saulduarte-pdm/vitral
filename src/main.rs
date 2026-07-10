@@ -119,11 +119,7 @@ struct App {
     /// continuent de fonctionner en arriere-plan.
     hidden: bool,
     wants_tray_anchor: bool,
-    /// Ancrage haut droite demande au lancement normal (fenetre visible) ;
-    /// applique une fois la taille auto stabilisee, comme l'ancrage tray.
-    wants_top_right_anchor: bool,
     last_auto_size: Option<egui::Vec2>,
-    central_used_h: f32,
     bottom_used_h: f32,
     /// Garde mono-instance : conserve les handles vivants et reveille la fenetre
     /// quand une seconde instance est lancee.
@@ -143,26 +139,6 @@ fn tray_anchor_pos_from_rect(
     egui::pos2(
         work_right as f32 - win_size.x - TRAY_MARGIN,
         work_bottom as f32 - win_size.y - TRAY_MARGIN,
-    )
-}
-
-/// Position d'ancrage par defaut de la fenetre : coin haut droit de la zone
-/// de travail (bord droit de la fenetre colle au bord droit de l'ecran, bord
-/// haut au bord haut, sans recouvrir une eventuelle barre des taches en haut).
-fn top_right_anchor_pos_from_rect(work_right: i32, work_top: i32, win_w: f32) -> egui::Pos2 {
-    egui::pos2(work_right as f32 - win_w, work_top as f32)
-}
-
-fn top_right_anchor_pos(ctx: &egui::Context) -> egui::Pos2 {
-    let work = work_area_rect();
-    let ppp = ctx.pixels_per_point();
-    let win_w = ctx
-        .input(|i| i.viewport().outer_rect.map(|r| r.width()))
-        .unwrap_or(WINDOW_MIN_W);
-    top_right_anchor_pos_from_rect(
-        (work.right as f32 / ppp).round() as i32,
-        (work.top as f32 / ppp).round() as i32,
-        win_w,
     )
 }
 
@@ -366,11 +342,10 @@ impl App {
             tray: tray::Tray::new(),
             quitting: false,
             hidden: start_hidden,
-            wants_tray_anchor: false,
-            // Lancement normal (fenetre visible) : ancrer en haut a droite.
-            wants_top_right_anchor: !start_hidden,
+            // Lancement normal (fenetre visible) : ancrer en bas a droite,
+            // comme une ouverture depuis le tray (choix utilisateur 2026-07-10).
+            wants_tray_anchor: !start_hidden,
             last_auto_size: None,
-            central_used_h: 0.0,
             bottom_used_h: 0.0,
             instance,
             videos: Vec::new(),
@@ -393,9 +368,6 @@ impl App {
         // (wants_tray_anchor = true). Si on positionnait ici, la taille courante
         // (hors-ecran) pourrait ne pas correspondre a la taille finale.
         self.wants_tray_anchor = true;
-        // L'ancrage tray remplace un eventuel ancrage haut droite encore en
-        // attente (sinon la fenetre sauterait en haut a droite juste apres).
-        self.wants_top_right_anchor = false;
     }
 
     /// Ouvre le dialogue natif de sélection de dossiers (multi) et ajoute les résultats.
@@ -1568,12 +1540,6 @@ impl eframe::App for App {
                         });
                     }
                 });
-            // Auto-sizing base sur le nombre TOTAL de dossiers (pas la liste filtree)
-            // pour eviter qu'un InnerSize soit envoye a chaque frappe dans le filtre
-            // (ce qui ferait perdre le focus au champ de saisie).
-            let row_h = ctx.style().spacing.interact_size.y + ctx.style().spacing.item_spacing.y;
-            let full_list_h = (self.config.folders.len() as f32 * row_h).min(list_max_h);
-            self.central_used_h = above_list_h + full_list_h;
             if let Some(i) = to_remove {
                 self.config.folders.remove(i);
                 // Garder le cache aligne sur la liste des dossiers.
@@ -1603,10 +1569,11 @@ impl eframe::App for App {
             // fenetre (inner + title_bar) tient dans la zone et que l'ancrage tray
             // ne produit pas de position negative.
             let max_h = (work_h - title_bar_h - TRAY_MARGIN * 2.0).max(WINDOW_MIN_H);
-            let desired = egui::vec2(
-                WINDOW_MIN_W,
-                (self.central_used_h + self.bottom_used_h).clamp(WINDOW_MIN_H, max_h),
-            );
+            // Fenetre TOUJOURS a pleine hauteur de la zone de travail (choix
+            // utilisateur 2026-07-10), quel que soit le nombre de dossiers ;
+            // `desired` etant constant d'une frame a l'autre, un
+            // redimensionnement manuel n'est pas combattu.
+            let desired = egui::vec2(WINDOW_MIN_W, max_h);
             let size_stable = Some(desired) == self.last_auto_size;
             if !size_stable {
                 ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(desired));
@@ -1617,13 +1584,6 @@ impl eframe::App for App {
                 let pos = tray_anchor_pos(ctx);
                 ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos));
                 self.wants_tray_anchor = false;
-            } else if self.wants_top_right_anchor {
-                // Placement par defaut au lancement : coin haut droit de la
-                // zone de travail, applique sur taille stabilisee (meme
-                // protocole que l'ancrage tray, voir race position/autosize).
-                let pos = top_right_anchor_pos(ctx);
-                ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos));
-                self.wants_top_right_anchor = false;
             }
         }
     }
@@ -2122,27 +2082,6 @@ mod tray_tests {
         // y = 1080 - 300 - 8 = 772
         let pos = tray_anchor_pos_from_rect(1920, 1080, egui::vec2(520.0, 300.0));
         assert_eq!(pos, egui::pos2(1392.0, 772.0));
-    }
-}
-
-#[cfg(test)]
-mod top_right_anchor_tests {
-    use super::top_right_anchor_pos_from_rect;
-
-    #[test]
-    fn colle_au_bord_droit_et_au_bord_haut() {
-        // Zone de travail : right = 1920, top = 0. Fenetre large de 520.
-        // x attendu = 1920 - 520 = 1400 ; y attendu = 0.
-        let pos = top_right_anchor_pos_from_rect(1920, 0, 520.0);
-        assert_eq!(pos, egui::pos2(1400.0, 0.0));
-    }
-
-    #[test]
-    fn barre_des_taches_en_haut_decale_le_bord_haut() {
-        // Barre des taches en haut : la zone de travail commence a top = 40 ;
-        // la fenetre ne doit pas la recouvrir.
-        let pos = top_right_anchor_pos_from_rect(1920, 40, 520.0);
-        assert_eq!(pos, egui::pos2(1400.0, 40.0));
     }
 }
 
