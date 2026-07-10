@@ -6,6 +6,7 @@
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 use windows::Win32::Foundation::HWND;
 
 use crate::workerw;
@@ -18,7 +19,7 @@ use crate::workerw;
 ///
 /// Le mode cplayer est indispensable : mpv.exe demarre par defaut en pseudo-gui
 /// (idle=yes force), et un fichier illisible le laisserait alors tourner idle
-/// indefiniment sans jamais quitter -- is_finished ne deviendrait jamais vrai et
+/// indefiniment sans jamais quitter -- finished_success resterait None et
 /// l'ecran resterait reserve pour toujours. En cplayer, mpv quitte en fin de
 /// lecture comme en cas d'erreur.
 pub fn build_args(hwnd_raw: isize, video: &Path) -> Vec<OsString> {
@@ -30,6 +31,25 @@ pub fn build_args(hwnd_raw: isize, video: &Path) -> Vec<OsString> {
         OsString::from("--keep-open=no"),
         video.as_os_str().to_owned(),
     ]
+}
+
+/// Seuil en dessous duquel une sortie en erreur de mpv est imputee au fichier.
+///
+/// Un fichier illisible (0 octet, format inconnu, codec absent) fait sortir
+/// mpv en erreur en moins d'une seconde ; 10 s laissent une large marge aux
+/// demarrages lents (disque reseau) sans risquer de bannir une video valide
+/// interrompue en cours de lecture.
+const FAILED_FAST_SECS: u64 = 10;
+
+/// Decide si une fin de lecture correspond a un fichier illisible.
+///
+/// Vrai uniquement si mpv est sorti en erreur (`success` faux) peu apres son
+/// lancement : le fichier est alors marque unreadable pour ne plus gaspiller
+/// un tick d'ecran a chaque cycle. Une sortie en erreur tardive (video valide
+/// interrompue par la destruction de l'hote, codec qui lache en cours) est
+/// traitee comme une fin normale.
+pub fn failed_fast(success: bool, elapsed: Duration) -> bool {
+    !success && elapsed < Duration::from_secs(FAILED_FAST_SECS)
 }
 
 /// Cherche mpv.exe a cote de l'executable courant.
@@ -54,8 +74,6 @@ pub fn mpv_path() -> Option<PathBuf> {
 /// Le Drop tue mpv et detruit la fenetre hote si ce n'est pas deja fait.
 pub struct VideoSession {
     child: std::process::Child,
-    // Utilise a partir de la tache 6 (panneau de revue affichant le chemin video).
-    #[allow(dead_code)]
     pub path: PathBuf,
     pub screen: usize,
     /// None signifie que la fenetre a deja ete detruite (via kill() ou Drop).
@@ -64,6 +82,8 @@ pub struct VideoSession {
     /// explorer (Windows 11 24H2+). None si l'installation a echoue : le
     /// polling (raise post-lot + reveil update) reste le seul filet.
     hook: Option<workerw::RaiseHook>,
+    /// Instant du spawn de mpv, pour dater sa sortie (voir failed_fast).
+    started: Instant,
 }
 
 impl VideoSession {
@@ -86,6 +106,7 @@ impl VideoSession {
             screen,
             host: Some(host),
             hook,
+            started: Instant::now(),
         })
     }
 
@@ -101,16 +122,23 @@ impl VideoSession {
         }
     }
 
-    /// Renvoie true si le processus mpv s'est termine (video finie ou crash).
+    /// Renvoie Some(succes) si le processus mpv s'est termine, None sinon.
     ///
-    /// Une erreur de try_wait est traitee comme une fin de processus pour
-    /// eviter de laisser la session en vie indefiniment.
-    pub fn is_finished(&mut self) -> bool {
+    /// `succes` est le status.success() du process : false signale une sortie
+    /// en erreur (fichier illisible, crash). Une erreur de try_wait est
+    /// traitee comme une fin en erreur pour eviter de laisser la session en
+    /// vie indefiniment.
+    pub fn finished_success(&mut self) -> Option<bool> {
         match self.child.try_wait() {
-            Ok(Some(_)) => true,
-            Ok(None) => false,
-            Err(_) => true,
+            Ok(Some(status)) => Some(status.success()),
+            Ok(None) => None,
+            Err(_) => Some(false),
         }
+    }
+
+    /// Duree ecoulee depuis le lancement de mpv.
+    pub fn elapsed(&self) -> Duration {
+        self.started.elapsed()
     }
 
     /// Tue mpv et detruit la fenetre hote.
@@ -149,6 +177,7 @@ mod tests {
     use super::*;
     use std::ffi::OsString;
     use std::path::Path;
+    use std::time::Duration;
 
     #[test]
     fn build_args_contient_les_cinq_flags_et_le_chemin() {
@@ -166,6 +195,25 @@ mod tests {
     fn build_args_hwnd_negatif_est_encode_correctement() {
         let args = build_args(-1isize, Path::new("v.mp4"));
         assert_eq!(args[1], OsString::from("--wid=-1"));
+    }
+
+    #[test]
+    fn failed_fast_vrai_si_erreur_rapide() {
+        // mpv sorti en erreur en 2 s : fichier illisible, a retirer de la rotation.
+        assert!(failed_fast(false, Duration::from_secs(2)));
+    }
+
+    #[test]
+    fn failed_fast_faux_si_erreur_tardive() {
+        // Sortie en erreur apres 60 s de lecture : video valide interrompue
+        // (hote detruit, codec qui lache en cours), ne pas la bannir.
+        assert!(!failed_fast(false, Duration::from_secs(60)));
+    }
+
+    #[test]
+    fn failed_fast_faux_si_sortie_normale_rapide() {
+        // Une video courte valide se termine vite avec succes.
+        assert!(!failed_fast(true, Duration::from_secs(2)));
     }
 
     #[test]

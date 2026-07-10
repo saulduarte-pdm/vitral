@@ -497,8 +497,9 @@ impl App {
     /// Applique un batch de media (images et au plus une video) immediatement.
     ///
     /// P4 partiel : l'ecran portant une video encore active est exclu du lot.
-    /// A la fin de la video (is_finished), l'ecran repasse a une image dans ce
-    /// meme tick. Une seule video peut etre active a la fois.
+    /// A la fin de la video (finished_success), l'ecran repasse a une image
+    /// dans ce meme tick ; une sortie de mpv en erreur rapide marque la video
+    /// unreadable. Une seule video peut etre active a la fois.
     fn apply_next(&mut self) {
         // La topologie d'affichage a pu changer depuis le lancement (ecran
         // rallume/rebranche) : on relit le nombre de moniteurs a chaque rotation
@@ -517,13 +518,19 @@ impl App {
         }
 
         // Detecter la fin d'une video active.
-        let video_just_ended = self
-            .video
-            .as_mut()
-            .map(|v| v.is_finished())
-            .unwrap_or(false);
+        let fin_video = self.video.as_mut().and_then(|v| {
+            v.finished_success()
+                .map(|ok| (ok, v.elapsed(), v.path.clone()))
+        });
 
-        if video_just_ended {
+        if let Some((succes, duree, chemin)) = fin_video {
+            if video::failed_fast(succes, duree) {
+                // mpv est sorti en erreur quasi immediatement : fichier
+                // illisible, le retirer de la rotation pour ne plus lui
+                // gaspiller un tick d'ecran a chaque cycle.
+                self.unreadable.insert(chemin);
+                self.persist_state();
+            }
             // La video est finie : tuer mpv et detruire la fenetre hote.
             // L'ecran repasse au fond statique jusqu'a ce que set_wallpaper le
             // remplace ci-dessous.
