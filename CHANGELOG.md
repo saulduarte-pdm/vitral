@@ -7,6 +7,8 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [0.9.0] - 2026-07-11
+
 ### Ajouté
 
 - Boutons +1 min / +10 min sur les lignes video de la revue en cours (seek
@@ -271,7 +273,8 @@ Première version.
 - Tests unitaires : playlist, scan/filtre d'extensions, round-trip et clamp de
   la configuration.
 
-[Non publié]: https://github.com/Sauldu/iwallpaper/compare/v0.8.0...HEAD
+[Non publié]: https://github.com/Sauldu/iwallpaper/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/Sauldu/iwallpaper/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/Sauldu/iwallpaper/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/Sauldu/iwallpaper/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/Sauldu/iwallpaper/compare/v0.6.0...v0.7.0
