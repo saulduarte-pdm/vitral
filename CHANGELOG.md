@@ -7,6 +7,19 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+
+- Élément de menu tray « Fond précédent » : re-applique le lot précédent
+  (images et vidéos) sur les écrans. Un second appui revient au lot courant
+  (les rôles de courant et précédent s'inversent à chaque application).
+
+### Corrigé
+
+- Une vidéo lancée par « Fond suivant » alors que la rotation est arrêtée
+  laissait, à sa fin, un écran noir permanent (session terminée jamais
+  nettoyée). L'écran libéré reçoit désormais immédiatement un nouveau fond,
+  rotation active ou non.
+
 ## [0.7.1] - 2026-07-11
 
 ### Corrigé

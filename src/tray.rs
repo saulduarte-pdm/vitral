@@ -23,6 +23,7 @@ use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 pub enum TrayAction {
     StartStop,
     Next,
+    Previous,
     Pause,
     ReviewCurrent,
     Blackout,
@@ -50,6 +51,7 @@ pub struct Tray {
     /// Identifiants des elements de menu (copies a la creation, avant transfert).
     startstop_id: MenuId,
     next_id: MenuId,
+    previous_id: MenuId,
     pause_id: MenuId,
     review_id: MenuId,
     blackout_id: MenuId,
@@ -64,6 +66,7 @@ impl Tray {
         let menu = Menu::new();
         let startstop = MenuItem::new("Demarrer / Arreter", true, None);
         let next = MenuItem::new("Fond suivant", true, None);
+        let previous = MenuItem::new("Fond precedent", true, None);
         let pause = MenuItem::new("Pause / Reprise", true, None);
         let review = MenuItem::new("Revoir en cours", true, None);
         let blackout = MenuItem::new("Ecran noir / Quitter", true, None);
@@ -73,6 +76,7 @@ impl Tray {
         // Copies des identifiants avant que les items soient consommes par append_items.
         let startstop_id = startstop.id().clone();
         let next_id = next.id().clone();
+        let previous_id = previous.id().clone();
         let pause_id = pause.id().clone();
         let review_id = review.id().clone();
         let blackout_id = blackout.id().clone();
@@ -82,6 +86,7 @@ impl Tray {
         menu.append_items(&[
             &startstop,
             &next,
+            &previous,
             &pause,
             &review,
             &blackout,
@@ -102,6 +107,7 @@ impl Tray {
             _icon: tray,
             startstop_id,
             next_id,
+            previous_id,
             pause_id,
             review_id,
             blackout_id,
@@ -136,6 +142,7 @@ impl Tray {
         let shared = Arc::clone(&self.shared);
         let startstop_id = self.startstop_id.clone();
         let next_id = self.next_id.clone();
+        let previous_id = self.previous_id.clone();
         let pause_id = self.pause_id.clone();
         let review_id = self.review_id.clone();
         let blackout_id = self.blackout_id.clone();
@@ -147,6 +154,8 @@ impl Tray {
                 Some(TrayAction::StartStop)
             } else if ev.id == next_id {
                 Some(TrayAction::Next)
+            } else if ev.id == previous_id {
+                Some(TrayAction::Previous)
             } else if ev.id == pause_id {
                 Some(TrayAction::Pause)
             } else if ev.id == review_id {

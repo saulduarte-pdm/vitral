@@ -549,6 +549,79 @@ impl App {
         }
     }
 
+    /// Applique un media (image ou video) sur l'ecran `ecran`.
+    ///
+    /// Gere les deux branches (video via mpv+WorkerW, image via IDesktopWallpaper)
+    /// avec la meme tenue de seen/current_batch/previous_batch/unreadable
+    /// qu'avant l'extraction. Renvoie Some(message) en cas d'echec, None si succes.
+    fn apply_media_on(&mut self, ecran: usize, chemin: &std::path::Path) -> Option<String> {
+        if scanner::is_video(chemin) {
+            // Poser le noir comme fond STATIQUE de l'ecran avant de creer
+            // l'hote : explorer recree le WorkerW du fond de facon
+            // asynchrone (chaque set_wallpaper, creation d'hote) et le
+            // reinsere au-dessus des hotes ; le hook re-raise en quelques
+            // ms mais une ou deux frames passent. Avec un fond statique
+            // noir, ces revelations transitoires sont invisibles au lieu
+            // de flasher l'ancienne image restee sous la video.
+            if let Some(noir) = black_image_path() {
+                let _ = wallpaper::set_wallpaper(&self.dw, ecran as u32, &noir);
+            }
+            // Lancer la video via mpv + WorkerW.
+            let mpv = video::mpv_path();
+            let rect = wallpaper::monitor_rect(&self.dw, ecran as u32);
+            match (mpv, rect) {
+                (Some(mpv_exe), Ok(rect)) => match workerw::create_host(rect) {
+                    Ok(host) => match video::VideoSession::spawn(&mpv_exe, chemin, host, ecran) {
+                        Ok(session) => {
+                            self.videos.push(session);
+                            self.seen.insert(chemin.to_path_buf());
+                            if ecran < self.current_batch.len() {
+                                let old = std::mem::replace(
+                                    &mut self.current_batch[ecran],
+                                    chemin.to_path_buf(),
+                                );
+                                if ecran < self.previous_batch.len() {
+                                    self.previous_batch[ecran] = old;
+                                }
+                            }
+                            None
+                        }
+                        Err(e) => {
+                            workerw::destroy_host(host);
+                            Some(format!("Lancement mpv echoue : {e}"))
+                        }
+                    },
+                    Err(e) => Some(format!("WorkerW create_host echoue : {e}")),
+                },
+                (None, _) => {
+                    self.unreadable.insert(chemin.to_path_buf());
+                    Some("mpv.exe introuvable a cote de l'executable".into())
+                }
+                (_, Err(e)) => Some(format!("monitor_rect echoue : {e}")),
+            }
+        } else {
+            // Appliquer une image via IDesktopWallpaper (comportement existant inchange).
+            match wallpaper::set_wallpaper(&self.dw, ecran as u32, chemin) {
+                Ok(()) => {
+                    self.seen.insert(chemin.to_path_buf());
+                    if ecran < self.current_batch.len() {
+                        let old =
+                            std::mem::replace(&mut self.current_batch[ecran], chemin.to_path_buf());
+                        if ecran < self.previous_batch.len() {
+                            self.previous_batch[ecran] = old;
+                        }
+                    }
+                    None
+                }
+                Err(wallpaper::SetError::Image(e)) => {
+                    self.unreadable.insert(chemin.to_path_buf());
+                    Some(e.to_string())
+                }
+                Err(wallpaper::SetError::Monitor(e)) => Some(e.to_string()),
+            }
+        }
+    }
+
     /// Applique un batch de media (images et videos) immediatement, sur tous
     /// les ecrans libres.
     fn apply_next(&mut self) {
@@ -678,77 +751,8 @@ impl App {
         let unreadable_before = self.unreadable.len();
 
         for (ecran, chemin) in &lot {
-            let ecran = *ecran;
-            if scanner::is_video(chemin) {
-                // Poser le noir comme fond STATIQUE de l'ecran avant de creer
-                // l'hote : explorer recree le WorkerW du fond de facon
-                // asynchrone (chaque set_wallpaper, creation d'hote) et le
-                // reinsere au-dessus des hotes ; le hook re-raise en quelques
-                // ms mais une ou deux frames passent. Avec un fond statique
-                // noir, ces revelations transitoires sont invisibles au lieu
-                // de flasher l'ancienne image restee sous la video.
-                if let Some(noir) = black_image_path() {
-                    let _ = wallpaper::set_wallpaper(&self.dw, ecran as u32, &noir);
-                }
-                // Lancer la video via mpv + WorkerW.
-                let mpv = video::mpv_path();
-                let rect = wallpaper::monitor_rect(&self.dw, ecran as u32);
-                match (mpv, rect) {
-                    (Some(mpv_exe), Ok(rect)) => match workerw::create_host(rect) {
-                        Ok(host) => {
-                            match video::VideoSession::spawn(&mpv_exe, chemin, host, ecran) {
-                                Ok(session) => {
-                                    self.videos.push(session);
-                                    self.seen.insert(chemin.clone());
-                                    if ecran < self.current_batch.len() {
-                                        let old = std::mem::replace(
-                                            &mut self.current_batch[ecran],
-                                            chemin.clone(),
-                                        );
-                                        if ecran < self.previous_batch.len() {
-                                            self.previous_batch[ecran] = old;
-                                        }
-                                    }
-                                }
-                                Err(e) => {
-                                    last_err = Some(format!("Lancement mpv echoue : {e}"));
-                                    workerw::destroy_host(host);
-                                }
-                            }
-                        }
-                        Err(e) => {
-                            last_err = Some(format!("WorkerW create_host echoue : {e}"));
-                        }
-                    },
-                    (None, _) => {
-                        self.unreadable.insert(chemin.clone());
-                        last_err = Some("mpv.exe introuvable a cote de l'executable".into());
-                    }
-                    (_, Err(e)) => {
-                        last_err = Some(format!("monitor_rect echoue : {e}"));
-                    }
-                }
-            } else {
-                // Appliquer une image via IDesktopWallpaper (comportement existant inchange).
-                match wallpaper::set_wallpaper(&self.dw, ecran as u32, chemin) {
-                    Ok(()) => {
-                        self.seen.insert(chemin.clone());
-                        if ecran < self.current_batch.len() {
-                            let old =
-                                std::mem::replace(&mut self.current_batch[ecran], chemin.clone());
-                            if ecran < self.previous_batch.len() {
-                                self.previous_batch[ecran] = old;
-                            }
-                        }
-                    }
-                    Err(wallpaper::SetError::Image(e)) => {
-                        self.unreadable.insert(chemin.clone());
-                        last_err = Some(e.to_string());
-                    }
-                    Err(wallpaper::SetError::Monitor(e)) => {
-                        last_err = Some(e.to_string());
-                    }
-                }
+            if let Some(err) = self.apply_media_on(*ecran, chemin) {
+                last_err = Some(err);
             }
         }
 
@@ -901,6 +905,40 @@ impl App {
         }
     }
 
+    /// Re-applique le lot precedent (images et videos) sur les ecrans.
+    ///
+    /// La tenue current/previous par ecran dans apply_media_on rend l'action
+    /// reversible : un second appui a "Fond precedent" re-applique ce qui etait
+    /// affiche avant le premier appui, revenant ainsi au lot d'origine.
+    fn apply_previous(&mut self) {
+        let lot = lot_precedent(&self.previous_batch);
+        if lot.is_empty() {
+            self.status = "Aucun fond précédent.".into();
+            return;
+        }
+        self.kill_all_videos();
+        let seen_before = self.seen.len();
+        let unreadable_before = self.unreadable.len();
+        let mut last_err: Option<String> = None;
+        for (ecran, chemin) in lot {
+            if let Some(err) = self.apply_media_on(ecran, &chemin) {
+                last_err = Some(err);
+            }
+        }
+        // Re-affirmer le z-order des fenetres video.
+        for v in &self.videos {
+            v.raise();
+        }
+        if self.seen.len() != seen_before || self.unreadable.len() != unreadable_before {
+            self.persist_state();
+        }
+        self.status = if let Some(e) = last_err {
+            format!("Erreur sur un ecran (autres appliques): {e}")
+        } else {
+            "Fond(s) précédent(s) réappliqué(s)".into()
+        };
+    }
+
     /// Envoie `path` a la Corbeille et retire l'image de la rotation.
     fn recycle(&mut self, path: PathBuf, screen: usize, kind: ReviewKind) {
         // Si la video en cours de lecture est celle qu'on envoie a la Corbeille, la tuer.
@@ -921,6 +959,19 @@ impl App {
             Err(e) => self.status = format!("Erreur Corbeille: {e}"),
         }
     }
+}
+
+/// Renvoie les paires (index_ecran, chemin) des entrees NON vides de `previous`.
+///
+/// Convention : un chemin vide (as_os_str().is_empty()) marque un ecran au noir ;
+/// ces ecrans sont exclus du lot renvoye car il n'y a rien a re-appliquer.
+fn lot_precedent(previous: &[std::path::PathBuf]) -> Vec<(usize, std::path::PathBuf)> {
+    previous
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| !p.as_os_str().is_empty())
+        .map(|(i, p)| (i, p.clone()))
+        .collect()
 }
 
 impl eframe::App for App {
@@ -956,6 +1007,11 @@ impl eframe::App for App {
                     // Fond suivant zappe aussi la video en cours.
                     self.kill_all_videos();
                     self.apply_next();
+                    self.rearm_timer();
+                }
+                tray::TrayAction::Previous => {
+                    // Fond precedent re-applique le lot precedent (images et videos).
+                    self.apply_previous();
                     self.rearm_timer();
                 }
                 tray::TrayAction::StartStop => {
@@ -1085,7 +1141,11 @@ impl eframe::App for App {
         // Fin de video detectee entre deux ticks : remplacer immediatement
         // les seuls ecrans liberes, sans attendre le prochain tick ni faire
         // tourner les autres ecrans en avance (leur cadence est inchangee).
-        if !self.videos.is_empty() && self.running {
+        // MEME rotation arretee : un "Fond suivant" manuel peut lancer des
+        // videos avec running=false ; sans ce nettoyage, la session terminee
+        // resterait dans self.videos et son hote (pinceau noir, mpv sorti)
+        // couvrirait l'ecran en noir indefiniment.
+        if !self.videos.is_empty() {
             let mut liberes: Vec<usize> = Vec::new();
             for v in self.videos.iter_mut() {
                 if v.finished_success().is_some() {
@@ -2142,5 +2202,38 @@ mod review_label_tests {
     fn label_dims_vides() {
         let label = review_label(0, "", Path::new("fond.png"));
         assert_eq!(label, "Ecran 1 -- fond.png");
+    }
+}
+
+#[cfg(test)]
+mod lot_precedent_tests {
+    use super::lot_precedent;
+    use std::path::PathBuf;
+
+    fn p(s: &str) -> PathBuf {
+        PathBuf::from(s)
+    }
+
+    #[test]
+    fn entrees_vides_filtrees() {
+        // [vide, "a.jpg", vide, "b.mp4"] -> [(1, a.jpg), (3, b.mp4)]
+        let previous = vec![PathBuf::new(), p("a.jpg"), PathBuf::new(), p("b.mp4")];
+        let lot = lot_precedent(&previous);
+        assert_eq!(lot.len(), 2);
+        assert_eq!(lot[0], (1, p("a.jpg")));
+        assert_eq!(lot[1], (3, p("b.mp4")));
+    }
+
+    #[test]
+    fn tout_vide_renvoie_vec_vide() {
+        let previous = vec![PathBuf::new(), PathBuf::new(), PathBuf::new()];
+        let lot = lot_precedent(&previous);
+        assert!(lot.is_empty());
+    }
+
+    #[test]
+    fn slice_vide_renvoie_vec_vide() {
+        let lot = lot_precedent(&[]);
+        assert!(lot.is_empty());
     }
 }
