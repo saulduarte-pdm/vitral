@@ -7,6 +7,16 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [0.7.1] - 2026-07-11
+
+### Corrigé
+
+- Plus de flash d'une ancienne image au lancement d'une vidéo (notamment
+  d'une deuxième vidéo), et plus d'images précédentes qui réapparaissent
+  derrière les vidéos : un fond noir est posé comme fond statique de l'écran
+  avant chaque lancement de vidéo, rendant invisibles les révélations
+  transitoires du fond lors des recréations du WorkerW par explorer.
+
 ## [0.7.0] - 2026-07-10
 
 ### Ajouté
@@ -240,7 +250,8 @@ Première version.
 - Tests unitaires : playlist, scan/filtre d'extensions, round-trip et clamp de
   la configuration.
 
-[Non publié]: https://github.com/Sauldu/iwallpaper/compare/v0.7.0...HEAD
+[Non publié]: https://github.com/Sauldu/iwallpaper/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/Sauldu/iwallpaper/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/Sauldu/iwallpaper/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/Sauldu/iwallpaper/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Sauldu/iwallpaper/compare/v0.4.0...v0.5.0
