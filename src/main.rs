@@ -26,7 +26,7 @@ mod workerw;
 use config::{Config, ThemeMode};
 use scanner::{scan_folders, Playlist};
 use std::collections::HashSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
 use windows::Win32::UI::Shell::IDesktopWallpaper;
@@ -86,9 +86,12 @@ struct App {
     /// Dimensions des ecrans au moment de l'ouverture de la revue (calcule une seule
     /// fois via COM a l'ouverture, reutilise a chaque frame pendant que la revue est ouverte).
     review_dims: Vec<String>,
-    /// Durees des medias du lot de revue (calcule une seule fois a l'ouverture,
-    /// chaine vide pour les images ou si la propriete est indisponible).
-    review_durations: Vec<String>,
+    /// Cache des durees des videos affichees dans la revue, par chemin.
+    /// Rempli a la demande (un seul appel COM par fichier, jamais par frame) :
+    /// le lot courant peut changer pendant que la revue est ouverte (rotation,
+    /// Fond suivant), un instantane indexe par position serait perime.
+    /// Chaine vide si la propriete est indisponible. Vide a la fermeture.
+    review_durations: std::collections::HashMap<PathBuf, String>,
     /// Gestionnaire de raccourcis globaux (None si init échoue).
     hotkeys: Option<hotkeys::HotkeyManager>,
     /// Actions dont l'enregistrement a échoué (conflit ou combo invalide).
@@ -234,7 +237,7 @@ impl App {
             previous_batch: Vec::new(),
             review: None,
             review_dims: Vec::new(),
-            review_durations: Vec::new(),
+            review_durations: std::collections::HashMap::new(),
             hotkeys: hk,
             hotkey_conflicts,
             hotkey_handler_set: false,
@@ -810,25 +813,24 @@ impl App {
             .collect()
     }
 
-    /// Calcule les durees des medias d'un lot pour la revue.
+    /// Duree formatee d'un media pour la revue, via le cache par chemin.
     ///
-    /// Pour chaque chemin video, lit la propriete Shell System.Media.Duration
-    /// une seule fois a l'ouverture ; renvoie une chaine vide pour les images
-    /// ou si la propriete est indisponible. Appele exclusivement a l'ouverture
-    /// de la revue ; le resultat est cache dans review_durations.
-    fn compute_review_durations(batch: &[PathBuf]) -> Vec<String> {
-        batch
-            .iter()
-            .map(|p| {
-                if scanner::is_video(p) {
-                    shellops::media_duration_secs(p)
-                        .map(rotation::format_duration)
-                        .unwrap_or_default()
-                } else {
-                    String::new()
-                }
+    /// Lit la propriete Shell System.Media.Duration au premier passage d'un
+    /// chemin (un seul appel COM par fichier, jamais par frame), puis sert le
+    /// cache. Chaine vide pour les images ou si la propriete est indisponible
+    /// (l'echec est aussi cache : pas de nouvel essai a chaque frame).
+    pub(crate) fn review_duration(&mut self, path: &Path) -> String {
+        if !scanner::is_video(path) {
+            return String::new();
+        }
+        self.review_durations
+            .entry(path.to_path_buf())
+            .or_insert_with(|| {
+                shellops::media_duration_secs(path)
+                    .map(rotation::format_duration)
+                    .unwrap_or_default()
             })
-            .collect()
+            .clone()
     }
 
     /// Bannit `path` (exclu durablement, fichier intact).
@@ -869,13 +871,11 @@ impl App {
         match action {
             ReviewCurrent => {
                 self.review_dims = self.compute_review_dims(self.current_batch.len());
-                self.review_durations = Self::compute_review_durations(&self.current_batch);
                 self.review = Some(ReviewKind::Current);
                 ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
             }
             ReviewPrevious => {
                 self.review_dims = self.compute_review_dims(self.previous_batch.len());
-                self.review_durations = Self::compute_review_durations(&self.previous_batch);
                 self.review = Some(ReviewKind::Previous);
             }
             Next => {
@@ -1015,7 +1015,6 @@ impl eframe::App for App {
                 }
                 tray::TrayAction::ReviewCurrent => {
                     self.review_dims = self.compute_review_dims(self.current_batch.len());
-                    self.review_durations = Self::compute_review_durations(&self.current_batch);
                     self.review = Some(ReviewKind::Current);
                     self.show_from_tray(ctx);
                 }

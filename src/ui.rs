@@ -44,12 +44,10 @@ impl App {
             ui.horizontal(|ui| {
                 if ui.button("Revoir en cours").clicked() {
                     self.review_dims = self.compute_review_dims(self.current_batch.len());
-                    self.review_durations = App::compute_review_durations(&self.current_batch);
                     self.review = Some(ReviewKind::Current);
                 }
                 if ui.button("Revoir précédentes").clicked() {
                     self.review_dims = self.compute_review_dims(self.previous_batch.len());
-                    self.review_durations = App::compute_review_durations(&self.previous_batch);
                     self.review = Some(ReviewKind::Previous);
                 }
             });
@@ -76,8 +74,9 @@ impl App {
                         // Dimensions calculees une seule fois a l'ouverture (review_dims) :
                         // pas d'appel COM a chaque frame.
                         let dims = self.review_dims.get(i).cloned().unwrap_or_default();
-                        // Duree du media, calculee une seule fois a l'ouverture.
-                        let dur = self.review_durations.get(i).cloned().unwrap_or_default();
+                        // Duree du media, servie par le cache par chemin (le lot
+                        // peut changer pendant que la revue est ouverte).
+                        let dur = self.review_duration(path);
                         // Ligne video en lecture : deux boutons de seek en plus.
                         let seekable = kind == ReviewKind::Current && video_paths.contains(path);
                         ui.horizontal(|ui| {
