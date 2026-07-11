@@ -31,6 +31,12 @@ use windows::Win32::UI::Shell::IDesktopWallpaper;
 use crate::ds::*;
 use crate::folders::{ordre_bans, ordre_dossiers, FolderInfo};
 
+/// Nombre maximal de tentatives de tirage par ecran dans plan_batch et replace_on_screen.
+///
+/// Garde-fou contre les boucles quasi-infinies quand la playlist ne contient que
+/// des videos deferrees ou des chemins inacceptables.
+const MAX_TENTATIVES_TIRAGE: usize = 1024;
+
 /// Quel lot le panneau de revue affiche.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum ReviewKind {
@@ -222,7 +228,7 @@ fn plan_batch(
         let mut tentatives = 0usize;
         loop {
             tentatives += 1;
-            if tentatives > 1024 {
+            if tentatives > MAX_TENTATIVES_TIRAGE {
                 // Garde-fou : trop de tentatives, on abandonne cet ecran.
                 break;
             }
@@ -838,8 +844,9 @@ impl App {
     }
 
     /// Tire une nouvelle image (pas une video) pour l'ecran `i` et l'applique.
-    /// Les videos tirees sont differees via push_back (borne : au plus 64 tentatives).
-    /// Marque l'image vue et persiste l'historique. Sans image disponible, ne fait rien.
+    /// Les videos tirees sont differees via push_back (borne : au plus MAX_TENTATIVES_TIRAGE
+    /// tentatives). Marque l'image vue et persiste l'historique. Sans image disponible,
+    /// ne fait rien.
     fn replace_on_screen(&mut self, i: usize) {
         let Some(pl) = self.playlist.as_mut() else {
             return;
@@ -848,7 +855,7 @@ impl App {
         let mut chemin_retenu: Option<PathBuf> = None;
 
         // Boucle bornee : si on tombe sur des videos, on les differe et on continue.
-        for _ in 0..64 {
+        for _ in 0..MAX_TENTATIVES_TIRAGE {
             let Some(mut batch) = pl.next_batch(1) else {
                 break;
             };
@@ -872,8 +879,13 @@ impl App {
 
         match wallpaper::set_wallpaper(&self.dw, i as u32, &path) {
             Ok(()) => {
+                // Basculer l'ancienne valeur dans previous_batch avant d'ecrire la nouvelle,
+                // comme le font apply_media_on et blacken_screens.
                 if i < self.current_batch.len() {
-                    self.current_batch[i] = path.clone();
+                    let old = std::mem::replace(&mut self.current_batch[i], path.clone());
+                    if i < self.previous_batch.len() {
+                        self.previous_batch[i] = old;
+                    }
                 }
                 self.seen.insert(path);
                 self.folder_infos_dirty = true;
@@ -990,11 +1002,15 @@ impl App {
         }
         match shellops::recycle(&path) {
             Ok(()) => {
+                self.seen.remove(&path);
+                self.folder_infos_dirty = true;
                 if let Some(pl) = self.playlist.as_mut() {
                     pl.remove(&path);
                 }
                 if kind == ReviewKind::Current {
                     self.replace_on_screen(screen);
+                } else {
+                    self.persist_state();
                 }
                 self.status = "Image envoyée à la Corbeille".into();
             }

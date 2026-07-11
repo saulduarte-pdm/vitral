@@ -103,18 +103,17 @@ impl Playlist {
 
     /// Retire toutes les occurrences de `path` de la playlist en préservant la
     /// cohérence du curseur (les éléments déjà passés restent passés).
+    ///
+    /// Implementation O(n) : on compte d'abord combien d'occurrences de `path`
+    /// se trouvent STRICTEMENT avant le curseur, puis on decremente le curseur
+    /// d'autant, avant de filtrer le vecteur avec `retain`.
     pub fn remove(&mut self, path: &Path) {
-        let mut i = 0;
-        while i < self.order.len() {
-            if self.order[i] == path {
-                self.order.remove(i);
-                if self.cursor > i {
-                    self.cursor -= 1;
-                }
-            } else {
-                i += 1;
-            }
-        }
+        let occurrences_avant = self.order[..self.cursor.min(self.order.len())]
+            .iter()
+            .filter(|p| p.as_path() == path)
+            .count();
+        self.cursor = self.cursor.saturating_sub(occurrences_avant);
+        self.order.retain(|p| p.as_path() != path);
     }
 
     /// Renvoie les prochaines images (une par écran) sans jamais remélanger.
@@ -208,6 +207,31 @@ mod tests {
         let mut pl = Playlist::new(vec![PathBuf::from("a"), PathBuf::from("b")]);
         pl.remove(Path::new("zzz"));
         assert_eq!(pl.len(), 2);
+    }
+
+    #[test]
+    fn remove_occurrences_avant_et_apres_curseur_ajuste_correctement() {
+        // Playlist : ["a", "x", "b", "x", "c", "x"]
+        // Curseur = 3 (elements 0,1,2 vus ; prochain = index 3 = "x").
+        // "x" apparait aux index 1 (avant curseur), 3 (= curseur), 5 (apres curseur).
+        // Apres remove("x") : order = ["a", "b", "c"], occurrences avant curseur = 1
+        // (index 1 < 3) -> curseur doit passer a 3 - 1 = 2, pointant sur "c".
+        let mut pl = Playlist::new(vec![]);
+        pl.order = ["a", "x", "b", "x", "c", "x"]
+            .iter()
+            .map(PathBuf::from)
+            .collect();
+        pl.cursor = 3;
+
+        pl.remove(Path::new("x"));
+
+        assert_eq!(
+            pl.order,
+            vec![PathBuf::from("a"), PathBuf::from("b"), PathBuf::from("c")]
+        );
+        // Le curseur doit pointer sur "c" (index 2).
+        assert_eq!(pl.cursor, 2);
+        assert_eq!(pl.next_batch(1).unwrap(), vec![PathBuf::from("c")]);
     }
 
     #[test]
