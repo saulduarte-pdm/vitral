@@ -680,6 +680,16 @@ impl App {
         for (ecran, chemin) in &lot {
             let ecran = *ecran;
             if scanner::is_video(chemin) {
+                // Poser le noir comme fond STATIQUE de l'ecran avant de creer
+                // l'hote : explorer recree le WorkerW du fond de facon
+                // asynchrone (chaque set_wallpaper, creation d'hote) et le
+                // reinsere au-dessus des hotes ; le hook re-raise en quelques
+                // ms mais une ou deux frames passent. Avec un fond statique
+                // noir, ces revelations transitoires sont invisibles au lieu
+                // de flasher l'ancienne image restee sous la video.
+                if let Some(noir) = black_image_path() {
+                    let _ = wallpaper::set_wallpaper(&self.dw, ecran as u32, &noir);
+                }
                 // Lancer la video via mpv + WorkerW.
                 let mpv = video::mpv_path();
                 let rect = wallpaper::monitor_rect(&self.dw, ecran as u32);
