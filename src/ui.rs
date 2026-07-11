@@ -74,9 +74,19 @@ impl App {
                         // Dimensions calculees une seule fois a l'ouverture (review_dims) :
                         // pas d'appel COM a chaque frame.
                         let dims = self.review_dims.get(i).cloned().unwrap_or_default();
+                        // Ligne video en lecture : deux boutons de seek en plus,
+                        // le libelle est elide plus court pour que tout tienne
+                        // dans la fenetre a largeur fixe (sinon les boutons en
+                        // bout de ligne sont rognes hors du panneau).
+                        let seekable = kind == ReviewKind::Current && video_paths.contains(path);
+                        let max_chars = if seekable {
+                            ELIDE_REVIEW_VIDEO
+                        } else {
+                            ELIDE_REVIEW
+                        };
                         ui.horizontal(|ui| {
                             let line = review_label(i, &dims, path);
-                            ui.label(elide_start(&line, ELIDE_REVIEW))
+                            ui.label(elide_start(&line, max_chars))
                                 .on_hover_text(path.display().to_string());
                             if ui.small_button("Ouvrir").clicked() {
                                 shellops::open_in_viewer(path);
@@ -89,7 +99,7 @@ impl App {
                             }
                             // Boutons de seek relatif : uniquement pour les videos
                             // du lot en cours effectivement en lecture.
-                            if kind == ReviewKind::Current && video_paths.contains(path) {
+                            if seekable {
                                 if ui.small_button("+1 min").clicked() {
                                     seek_pending = Some((path.clone(), 60));
                                 }
