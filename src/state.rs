@@ -115,7 +115,10 @@ mod tests {
         original.save(&path).unwrap();
         let json = std::fs::read_to_string(&path).unwrap();
         // Le JSON compact ne contient aucun saut de ligne.
-        assert!(!json.contains('\n'), "save() doit ecrire du JSON compact (sans saut de ligne)");
+        assert!(
+            !json.contains('\n'),
+            "save() doit ecrire du JSON compact (sans saut de ligne)"
+        );
         // La deserialisation doit reproduire l'original.
         let reloaded = State::load(&path);
         assert_eq!(original, reloaded, "round-trip doit preserver les donnees");

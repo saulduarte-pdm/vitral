@@ -313,7 +313,11 @@ pub fn session_terminee() {
     // fetch_update tente atomiquement cur -> cur-1 tant que cur > 0.
     // Si cur == 0, l'update n'est pas applique (Err retourne 0), pas de panic.
     let _ = SESSIONS_ACTIVES.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |cur| {
-        if cur > 0 { Some(cur - 1) } else { None }
+        if cur > 0 {
+            Some(cur - 1)
+        } else {
+            None
+        }
     });
 }
 

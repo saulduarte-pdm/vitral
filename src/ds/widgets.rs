@@ -69,7 +69,7 @@ mod tests {
     /// le slice &s[1..] couperait au milieu d'un codepoint et paniquerait.
     #[test]
     fn elide_entree_multibyte_pas_de_panic() {
-        // "\u{2026}cafe" : 4 chars, 6 octets (U+2026 = 3 octets, puis 4 ASCII).
+        // "\u{2026}cafe" : 5 chars, 7 octets (U+2026 = 3 octets, puis 4 ASCII).
         let s = "\u{2026}cafe";
         // max=3 : garde 2 chars de la fin => "...fe", sans panic.
         let result = elide_start(s, 3);
