@@ -18,14 +18,6 @@ pub const SPACING_SM: f32 = 6.0;
 pub const SCROLL_REVIEW_H: f32 = 160.0;
 pub const SCROLL_BAN_H: f32 = 130.0;
 
-// Path truncation widths (char count)
-pub const ELIDE_REVIEW: usize = 52;
-// Lignes video de la revue en cours : deux boutons de seek en plus sur la
-// ligne, le libelle doit ceder la place (fenetre a largeur fixe WINDOW_MIN_W).
-pub const ELIDE_REVIEW_VIDEO: usize = 36;
-pub const ELIDE_BAN: usize = 42;
-pub const ELIDE_FOLDER: usize = 40;
-
 // Widget dimensions
 pub const FILTER_INPUT_W: f32 = 130.0;
 
@@ -72,13 +64,5 @@ mod tests {
     fn scroll_heights_positive() {
         assert!(SCROLL_REVIEW_H > 0.0);
         assert!(SCROLL_BAN_H > 0.0);
-    }
-
-    #[test]
-    fn elide_widths_ordered() {
-        assert!(ELIDE_FOLDER < ELIDE_BAN);
-        assert!(ELIDE_BAN < ELIDE_REVIEW);
-        // Les lignes video portent deux boutons de plus : libelle plus court.
-        assert!(ELIDE_REVIEW_VIDEO < ELIDE_REVIEW);
     }
 }

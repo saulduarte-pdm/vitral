@@ -1246,19 +1246,6 @@ mod hotkey_ui_tests {
     fn statut_restantes_sinon() {
         assert_eq!(rotation_status(10, 3), RotationStatus::Remaining(3));
     }
-
-    #[test]
-    fn elide_court_inchange() {
-        assert_eq!(super::elide_start("abc", 10), "abc");
-    }
-
-    #[test]
-    fn elide_long_garde_la_fin() {
-        assert_eq!(
-            super::elide_start("0123456789ABCDEF", 10),
-            "\u{2026}789ABCDEF"
-        );
-    }
 }
 
 #[cfg(test)]

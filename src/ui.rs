@@ -74,39 +74,40 @@ impl App {
                         // Dimensions calculees une seule fois a l'ouverture (review_dims) :
                         // pas d'appel COM a chaque frame.
                         let dims = self.review_dims.get(i).cloned().unwrap_or_default();
-                        // Ligne video en lecture : deux boutons de seek en plus,
-                        // le libelle est elide plus court pour que tout tienne
-                        // dans la fenetre a largeur fixe (sinon les boutons en
-                        // bout de ligne sont rognes hors du panneau).
+                        // Ligne video en lecture : deux boutons de seek en plus.
                         let seekable = kind == ReviewKind::Current && video_paths.contains(path);
-                        let max_chars = if seekable {
-                            ELIDE_REVIEW_VIDEO
-                        } else {
-                            ELIDE_REVIEW
-                        };
                         ui.horizontal(|ui| {
                             let line = review_label(i, &dims, path);
-                            ui.label(elide_start(&line, max_chars))
-                                .on_hover_text(path.display().to_string());
-                            if ui.small_button("Ouvrir").clicked() {
-                                shellops::open_in_viewer(path);
-                            }
-                            if ui.small_button("Bannir").clicked() {
-                                self.ban(path.clone(), i, kind);
-                            }
-                            if ui.small_button("Corbeille").clicked() {
-                                self.recycle(path.clone(), i, kind);
-                            }
-                            // Boutons de seek relatif : uniquement pour les videos
-                            // du lot en cours effectivement en lecture.
-                            if seekable {
-                                if ui.small_button("+1 min").clicked() {
-                                    seek_pending = Some((path.clone(), 60));
-                                }
-                                if ui.small_button("+10 min").clicked() {
-                                    seek_pending = Some((path.clone(), 600));
-                                }
-                            }
+                            // Layout droite-a-gauche : les boutons sont ajoutes en
+                            // premier (de droite vers la gauche), le libelle prend
+                            // la largeur restante et s'elide en pixels.
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    // Boutons de seek relatif : uniquement pour les
+                                    // videos du lot en cours effectivement en lecture.
+                                    // Ordre RTL inverse l'ordre visuel voulu.
+                                    if seekable {
+                                        if ui.small_button("+10 min").clicked() {
+                                            seek_pending = Some((path.clone(), 600));
+                                        }
+                                        if ui.small_button("+1 min").clicked() {
+                                            seek_pending = Some((path.clone(), 60));
+                                        }
+                                    }
+                                    if ui.small_button("Corbeille").clicked() {
+                                        self.recycle(path.clone(), i, kind);
+                                    }
+                                    if ui.small_button("Bannir").clicked() {
+                                        self.ban(path.clone(), i, kind);
+                                    }
+                                    if ui.small_button("Ouvrir").clicked() {
+                                        shellops::open_in_viewer(path);
+                                    }
+                                    // Libelle elide en pixels, chemin complet au survol.
+                                    label_elide_px(ui, &line, &path.display().to_string());
+                                },
+                            );
                         });
                     }
                 });
@@ -204,17 +205,25 @@ impl App {
                     bounded_scroll(ui, "ban_scroll", SCROLL_BAN_H, |ui| {
                         for &idx_reel in &ordre {
                             let path = &self.config.banned[idx_reel];
+                            let full = path.display().to_string();
                             ui.horizontal(|ui| {
-                                path_label(ui, &path.display().to_string(), ELIDE_BAN);
-                                if ui.small_button("Ouvrir").clicked() {
-                                    shellops::open_in_viewer(path);
-                                }
-                                if ui.small_button("Debannir").clicked() {
-                                    to_unban = Some(idx_reel);
-                                }
-                                if ui.small_button("Supprimer").clicked() {
-                                    to_recycle = Some(idx_reel);
-                                }
+                                // Layout droite-a-gauche : boutons ancres a droite,
+                                // libelle prend la largeur restante.
+                                ui.with_layout(
+                                    egui::Layout::right_to_left(egui::Align::Center),
+                                    |ui| {
+                                        if ui.small_button("Supprimer").clicked() {
+                                            to_recycle = Some(idx_reel);
+                                        }
+                                        if ui.small_button("Debannir").clicked() {
+                                            to_unban = Some(idx_reel);
+                                        }
+                                        if ui.small_button("Ouvrir").clicked() {
+                                            shellops::open_in_viewer(path);
+                                        }
+                                        label_elide_px(ui, &full, &full);
+                                    },
+                                );
                             });
                         }
                     });
@@ -480,34 +489,45 @@ impl App {
                         let scanned = self.folder_images.get(idx).is_some();
                         let (seen, total) = compteurs.get(idx).copied().unwrap_or((0, 0));
                         ui.horizontal(|ui| {
+                            // Le bouton "✕" reste ancre a gauche, hors du sous-layout RTL.
                             if ui.small_button("✕").clicked() {
                                 to_remove = Some(idx);
                             }
                             let full = f.display().to_string();
-                            // Troncature manuelle (debut elide) : `Label::truncate()`
-                            // provoque une boucle de repaint permanente. Chemin
-                            // complet au survol.
-                            path_label(ui, &full, ELIDE_FOLDER);
-                            // Compteur vues/total ; orange si epuise, rouge si vide.
-                            if scanned && total == 0 {
-                                status_label(ui, "aucune image", StatusKind::Empty);
-                            } else if total > 0 && seen >= total {
-                                status_label(
-                                    ui,
-                                    &format!("epuise {seen}/{total}"),
-                                    StatusKind::Warning,
-                                );
-                            } else {
-                                ui.label(format!("{seen}/{total}"));
-                            }
-                            // Recommencer ce dossier : toujours visible, inactif
-                            // tant qu'aucune image de ce dossier n'est vue.
-                            if ui
-                                .add_enabled(seen > 0, egui::Button::new("Recommencer").small())
-                                .clicked()
-                            {
-                                reset_folder = Some(idx);
-                            }
+                            // Layout droite-a-gauche : Recommencer, compteur,
+                            // puis libelle elide en pixels (prend la largeur restante).
+                            // Troncature manuelle : `Label::truncate()` provoque une
+                            // boucle de repaint permanente (piege documente).
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    // Recommencer ce dossier : toujours visible, inactif
+                                    // tant qu'aucune image de ce dossier n'est vue.
+                                    if ui
+                                        .add_enabled(
+                                            seen > 0,
+                                            egui::Button::new("Recommencer").small(),
+                                        )
+                                        .clicked()
+                                    {
+                                        reset_folder = Some(idx);
+                                    }
+                                    // Compteur vues/total ; orange si epuise, rouge si vide.
+                                    if scanned && total == 0 {
+                                        status_label(ui, "aucune image", StatusKind::Empty);
+                                    } else if total > 0 && seen >= total {
+                                        status_label(
+                                            ui,
+                                            &format!("epuise {seen}/{total}"),
+                                            StatusKind::Warning,
+                                        );
+                                    } else {
+                                        ui.label(format!("{seen}/{total}"));
+                                    }
+                                    // Libelle elide en pixels, prend la largeur restante.
+                                    label_elide_px(ui, &full, &full);
+                                },
+                            );
                         });
                     }
                 });

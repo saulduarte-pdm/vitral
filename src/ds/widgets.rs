@@ -2,6 +2,90 @@ use egui::{Response, Ui};
 
 use crate::ds::tokens::{COLOR_EMPTY, COLOR_ERROR, COLOR_WARNING};
 
+/// Elide `s` par la gauche en se basant sur un budget en pixels.
+///
+/// Semantique :
+///   - si `measure(s) <= max_w`, retourne s inchange.
+///   - sinon retourne "\u{2026}" (ELLIPSIS) suivi du plus long SUFFIXE de `s`
+///     tel que la chaine complete (ellipsis comprise) mesure <= max_w.
+///   - si meme l'ellipsis seule depasse max_w, retourne l'ellipsis seule.
+///
+/// Implementation par recherche binaire sur les indices de char (O(log n) appels
+/// a `measure`). Les frontieres sont toujours des limites de chars UTF-8 : pas
+/// de panic sur les chaines multi-octets.
+pub fn elide_start_px(s: &str, max_w: f32, measure: &dyn Fn(&str) -> f32) -> String {
+    if measure(s) <= max_w {
+        return s.to_string();
+    }
+    // Collecte les indices d'octets correspondant a chaque debut de char.
+    // Ces indices servent a decouper s sans jamais couper au milieu d'un codepoint.
+    let char_starts: Vec<usize> = s.char_indices().map(|(b, _)| b).collect();
+    let n = char_starts.len();
+    // L'ellipsis seule constitue le cas degenere : on ne peut pas faire moins.
+    let ellipsis = "\u{2026}";
+    if measure(ellipsis) > max_w {
+        return ellipsis.to_string();
+    }
+    // Recherche binaire : on cherche le plus grand nombre de chars a conserver
+    // (depuis la fin de s) tel que `ellipsis + suffixe` tienne dans max_w.
+    // `lo` = nb de chars gardes connu trop court (ou nul), `hi` = trop long.
+    let mut lo = 0usize; // 0 chars gardes => juste l'ellipsis, on sait que ca tient
+    let mut hi = n; // n chars gardes => la chaine entiere, on sait que ca depasse
+    while lo + 1 < hi {
+        let mid = (lo + hi) / 2;
+        // Indice d'octet du premier char du suffixe quand on garde `mid` chars.
+        let byte_start = char_starts[n - mid];
+        let candidate = format!("{}{}", ellipsis, &s[byte_start..]);
+        if measure(&candidate) <= max_w {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    if lo == 0 {
+        ellipsis.to_string()
+    } else {
+        let byte_start = char_starts[n - lo];
+        format!("{}{}", ellipsis, &s[byte_start..])
+    }
+}
+
+/// Label affichant un texte elide en pixels, avec `tooltip` au survol
+/// (typiquement le chemin complet du fichier).
+/// N'utilise PAS `Label::truncate()` : ce flag provoque une boucle de repaint
+/// permanente (piege documente, cf. section dossiers de ui.rs).
+/// Utilise a la place `elide_start_px` avec la mesure reelle de la police Body.
+pub fn label_elide_px(ui: &mut egui::Ui, full: &str, tooltip: &str) -> egui::Response {
+    let font_id = egui::TextStyle::Body.resolve(ui.style());
+    let available = ui.available_width();
+    let text = {
+        let font_id_clone = font_id.clone();
+        let text_owned = full.to_owned();
+        let w = ui.fonts(|f| {
+            f.layout_no_wrap(text_owned, font_id_clone, egui::Color32::PLACEHOLDER)
+                .size()
+                .x
+        });
+        if w <= available {
+            full.to_string()
+        } else {
+            let font_id_clone2 = font_id.clone();
+            elide_start_px(full, available, &|s: &str| {
+                ui.fonts(|f| {
+                    f.layout_no_wrap(
+                        s.to_owned(),
+                        font_id_clone2.clone(),
+                        egui::Color32::PLACEHOLDER,
+                    )
+                    .size()
+                    .x
+                })
+            })
+        }
+    };
+    ui.label(text).on_hover_text(tooltip)
+}
+
 /// Semantic status kind for colored labels.
 pub enum StatusKind {
     Error,
@@ -19,34 +103,6 @@ pub fn status_label(ui: &mut Ui, text: &str, kind: StatusKind) -> Response {
     ui.colored_label(color, text)
 }
 
-/// Truncates `s` from the start, keeping at most `max` chars.
-/// Prepends "..." (U+2026 ELLIPSIS) if truncated.
-pub fn elide_start(s: &str, max: usize) -> String {
-    let n = s.chars().count();
-    if n <= max {
-        return s.to_string();
-    }
-    if max == 0 {
-        return String::new();
-    }
-    // Nombre de chars a conserver (place le point de suspension en tete).
-    let keep = max.saturating_sub(1);
-    // Offset en OCTETS du premier char a garder (skip = n - keep chars depuis le debut).
-    let skip = n - keep;
-    let byte_idx = s
-        .char_indices()
-        .nth(skip)
-        .map(|(b, _)| b)
-        .unwrap_or(s.len());
-    format!("\u{2026}{}", &s[byte_idx..])
-}
-
-/// Label showing a truncated path with the full path as hover tooltip.
-/// Use when display text == hover text (ban rows, folder rows).
-pub fn path_label(ui: &mut Ui, path: &str, max_chars: usize) -> Response {
-    ui.label(elide_start(path, max_chars)).on_hover_text(path)
-}
-
 /// Button whose label flips between `label_on` (when `active`) and `label_off`.
 /// Returns `true` when clicked. Caller is responsible for toggling state.
 pub fn toggle_button(ui: &mut Ui, active: bool, label_on: &str, label_off: &str) -> bool {
@@ -61,18 +117,63 @@ pub fn setting_checkbox(ui: &mut Ui, value: &mut bool, label: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::elide_start;
+    use super::elide_start_px;
 
-    /// Verifie que l'offset est bien en OCTETS : un caractere multi-octets
-    /// (ici l'ellipsis U+2026, 3 octets) en entree ne doit pas provoquer de panic
-    /// lors du slicing. Si l'offset etait compte en chars (1) au lieu d'octets (3)
-    /// le slice &s[1..] couperait au milieu d'un codepoint et paniquerait.
+    // Closure de mesure factice : largeur = nombre de chars * 10.0
+    fn mesure(s: &str) -> f32 {
+        s.chars().count() as f32 * 10.0
+    }
+
     #[test]
-    fn elide_entree_multibyte_pas_de_panic() {
-        // "\u{2026}cafe" : 5 chars, 7 octets (U+2026 = 3 octets, puis 4 ASCII).
-        let s = "\u{2026}cafe";
-        // max=3 : garde 2 chars de la fin => "...fe", sans panic.
-        let result = elide_start(s, 3);
-        assert_eq!(result, "\u{2026}fe");
+    fn elide_px_inchange_si_assez_court() {
+        // "abc" = 3 chars = 30.0, budget 50.0 -> retourne intact
+        assert_eq!(elide_start_px("abc", 50.0, &mesure), "abc");
+    }
+
+    #[test]
+    fn elide_px_inchange_exactement_la_limite() {
+        // "abcde" = 5 chars = 50.0, budget 50.0 -> retourne intact
+        assert_eq!(elide_start_px("abcde", 50.0, &mesure), "abcde");
+    }
+
+    #[test]
+    fn elide_px_tronque_garde_la_fin() {
+        // "0123456789ABCDEF" = 16 chars = 160.0, budget 60.0
+        // ellipsis = 1 char = 10.0, reste 50.0 -> 5 chars de la fin = "BCDEF"
+        // resultat = "\u{2026}BCDEF" = 6 chars = 60.0
+        let result = elide_start_px("0123456789ABCDEF", 60.0, &mesure);
+        assert_eq!(result, "\u{2026}BCDEF");
+    }
+
+    #[test]
+    fn elide_px_multibyte_sans_panic() {
+        // Chaine avec accents et ideogrammes : "cafe\u{00e9}中文" (7 chars).
+        // Chaque char compte pour 10.0. Budget 40.0 : ellipsis (10) + 3 chars = 40.
+        // On garde les 3 derniers chars de la fin.
+        let s = "cafe\u{00e9}\u{4e2d}\u{6587}"; // "cafézhong wen"
+        let result = elide_start_px(s, 40.0, &mesure);
+        // 7 chars totaux, budget 40 -> ellipsis + 3 derniers
+        // Les 3 derniers chars : '\u{00e9}', '\u{4e2d}', '\u{6587}'
+        // Mais d'abord verifions que ca ne panique pas, puis le contenu.
+        assert!(result.starts_with('\u{2026}'));
+        // La chaine resultat doit mesurer <= 40.0
+        assert!(mesure(&result) <= 40.0);
+        // Et elle doit etre plus longue que juste l'ellipsis (on a place des chars)
+        assert!(result.chars().count() > 1);
+    }
+
+    #[test]
+    fn elide_px_budget_minuscule_retourne_ellipsis_seule() {
+        // Budget trop petit meme pour ellipsis + 1 char : retourne juste l'ellipsis.
+        // ellipsis = 1 char = 10.0, budget 5.0 -> retourne "\u{2026}"
+        let result = elide_start_px("abcdef", 5.0, &mesure);
+        assert_eq!(result, "\u{2026}");
+    }
+
+    #[test]
+    fn elide_px_budget_exactement_ellipsis() {
+        // Budget = 10.0 = exactement l'ellipsis. Retourne l'ellipsis seule.
+        let result = elide_start_px("abcdef", 10.0, &mesure);
+        assert_eq!(result, "\u{2026}");
     }
 }
