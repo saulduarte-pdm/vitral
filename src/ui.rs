@@ -107,9 +107,11 @@ impl App {
                                     if ui.small_button("Ouvrir").clicked() {
                                         shellops::open_in_viewer(path);
                                     }
-                                    // Duree du media (videos uniquement, chaine vide sinon).
+                                    // Duree du media (videos uniquement, chaine vide
+                                    // sinon), en couleur d'accent du theme pour la
+                                    // lisibilite.
                                     if !dur.is_empty() {
-                                        ui.weak(&dur);
+                                        ui.colored_label(ui.visuals().hyperlink_color, &dur);
                                     }
                                     // Libelle elide en pixels, chemin complet au survol.
                                     label_elide_px(ui, &line, &path.display().to_string());
