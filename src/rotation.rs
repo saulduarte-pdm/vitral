@@ -1,0 +1,518 @@
+use std::path::{Path, PathBuf};
+
+/// Nombre maximal de tentatives de tirage par ecran dans plan_batch et replace_on_screen.
+///
+/// Garde-fou contre les boucles quasi-infinies quand la playlist ne contient que
+/// des videos deferrees ou des chemins inacceptables.
+pub(crate) const MAX_TENTATIVES_TIRAGE: usize = 1024;
+
+/// Resultat de l'evaluation de l'etat de rotation, pour le libelle de statut.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum RotationStatus {
+    /// Aucune image scannee (dossiers vides ou non rafraichis).
+    NoImages,
+    /// Des images existent mais toutes ont deja ete vues.
+    AllSeen,
+    /// Nombre d'images encore non vues a proposer.
+    Remaining(usize),
+}
+
+/// Determine l'etat de rotation a partir du total d'images scannees (hors
+/// bannies) et du nombre d'images non encore vues. Fonction pure (testable).
+pub(crate) fn rotation_status(total: usize, unseen: usize) -> RotationStatus {
+    if total == 0 {
+        RotationStatus::NoImages
+    } else if unseen == 0 {
+        RotationStatus::AllSeen
+    } else {
+        RotationStatus::Remaining(unseen)
+    }
+}
+
+/// Construit le libelle d'affichage pour une entree du panneau de revue.
+///
+/// Format : "Ecran N (dims) -- [video] nom" si c'est une video,
+///          "Ecran N (dims) -- nom" sinon.
+pub(crate) fn review_label(screen: usize, dims: &str, path: &Path) -> String {
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let prefix = if crate::scanner::is_video(path) {
+        "[video] "
+    } else {
+        ""
+    };
+    if dims.is_empty() {
+        format!("Ecran {} -- {prefix}{name}", screen + 1)
+    } else {
+        format!("Ecran {} ({dims}) -- {prefix}{name}", screen + 1)
+    }
+}
+
+/// Calcule les ecrans a servir dans un lot.
+///
+/// Tous les ecrans (0..n) hors ecrans occupes par une video active,
+/// eventuellement restreints a une liste d'ecrans demandes (`restrict`),
+/// utilisee pour le remplacement immediat des seuls ecrans liberes en fin
+/// de video, sans faire tourner les autres ecrans en avance.
+pub(crate) fn ecrans_du_lot(
+    n: usize,
+    ecrans_video: &std::collections::HashSet<usize>,
+    restrict: Option<&[usize]>,
+) -> Vec<usize> {
+    (0..n)
+        .filter(|i| !ecrans_video.contains(i))
+        .filter(|i| restrict.is_none_or(|r| r.contains(i)))
+        .collect()
+}
+
+/// Planifie un lot d'images/videos pour un ensemble d'ecrans.
+///
+/// Pour chaque ecran, tire un chemin via `draw()` :
+/// - Si le chemin est une video et que `slots_restants == 0`, le chemin est
+///   differe via `defer()` et on tente le tirage suivant pour cet ecran.
+/// - Sinon, le chemin est accepte et ajoute au lot. Si c'est une video,
+///   `slots_restants` est decremente.
+///
+/// `slots_video` indique le nombre de videos simultanees autorisees dans ce lot.
+/// 0 = aucune video acceptee ; N = au plus N videos acceptees.
+///
+/// Garde-fou contre la boucle infinie : pour chaque ecran, le nombre de
+/// tentatives est borne. Si tous les elements disponibles pour un ecran sont
+/// des videos differees, on passe a l'ecran suivant avec un lot partiel. Ce
+/// comportement est documente et attendu : le lot peut etre plus petit que
+/// `screens.len()`.
+///
+/// Renvoie un Vec de (index_ecran, chemin). L'index correspond a l'element de
+/// `screens`, pas a la position dans le lot.
+pub(crate) fn plan_batch(
+    draw: &mut dyn FnMut() -> Option<PathBuf>,
+    defer: &mut dyn FnMut(PathBuf),
+    is_video: &dyn Fn(&Path) -> bool,
+    screens: &[usize],
+    slots_video: usize,
+) -> Vec<(usize, PathBuf)> {
+    let mut lot: Vec<(usize, PathBuf)> = Vec::new();
+    let mut slots_restants = slots_video;
+
+    for &ecran in screens {
+        // Borne : garde-fou conservateur, la boucle s'arrete en pratique bien
+        // avant (epuisement de draw()).
+        let mut tentatives = 0usize;
+        loop {
+            tentatives += 1;
+            if tentatives > MAX_TENTATIVES_TIRAGE {
+                // Garde-fou : trop de tentatives, on abandonne cet ecran.
+                break;
+            }
+            let Some(chemin) = draw() else {
+                // Source epuisee pour cet ecran.
+                break;
+            };
+            if is_video(&chemin) && slots_restants == 0 {
+                // Video refusee : differee pour un cycle ulterieur.
+                defer(chemin);
+                continue;
+            }
+            if is_video(&chemin) {
+                slots_restants -= 1;
+            }
+            lot.push((ecran, chemin));
+            break;
+        }
+    }
+    lot
+}
+
+/// Renvoie les paires (index_ecran, chemin) des entrees NON vides de `previous`.
+///
+/// Convention : un chemin vide (as_os_str().is_empty()) marque un ecran au noir ;
+/// ces ecrans sont exclus du lot renvoye car il n'y a rien a re-appliquer.
+pub(crate) fn lot_precedent(previous: &[PathBuf]) -> Vec<(usize, PathBuf)> {
+    previous
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| !p.as_os_str().is_empty())
+        .map(|(i, p)| (i, p.clone()))
+        .collect()
+}
+
+#[cfg(test)]
+mod ecrans_du_lot_tests {
+    use super::ecrans_du_lot;
+    use std::collections::HashSet;
+
+    #[test]
+    fn sans_restriction_exclut_seulement_les_ecrans_video() {
+        let ecrans_video: HashSet<usize> = [1].into_iter().collect();
+        assert_eq!(ecrans_du_lot(3, &ecrans_video, None), vec![0, 2]);
+    }
+
+    #[test]
+    fn restriction_limite_aux_ecrans_demandes() {
+        // Remplacement immediat en fin de video : seul l'ecran libere (2) est
+        // servi, les autres ecrans libres attendent leur tick.
+        let ecrans_video: HashSet<usize> = HashSet::new();
+        assert_eq!(ecrans_du_lot(3, &ecrans_video, Some(&[2])), vec![2]);
+    }
+
+    #[test]
+    fn restriction_et_ecrans_video_se_combinent() {
+        // Un ecran demande mais encore occupe par une video n'est pas servi.
+        let ecrans_video: HashSet<usize> = [1].into_iter().collect();
+        assert_eq!(ecrans_du_lot(3, &ecrans_video, Some(&[1, 2])), vec![2]);
+    }
+
+    #[test]
+    fn restriction_hors_bornes_est_ignoree() {
+        let ecrans_video: HashSet<usize> = HashSet::new();
+        assert_eq!(
+            ecrans_du_lot(2, &ecrans_video, Some(&[5])),
+            Vec::<usize>::new()
+        );
+    }
+}
+
+#[cfg(test)]
+mod plan_batch_tests {
+    use super::plan_batch;
+    use std::path::{Path, PathBuf};
+
+    fn img(name: &str) -> PathBuf {
+        PathBuf::from(format!("{name}.jpg"))
+    }
+    fn vid(name: &str) -> PathBuf {
+        PathBuf::from(format!("{name}.mp4"))
+    }
+
+    #[test]
+    fn lot_d_images_pures_passe_normalement() {
+        let chemins = vec![img("a"), img("b"), img("c")];
+        let mut idx = 0usize;
+        let chemins_clone = chemins.clone();
+        let mut draw = || {
+            if idx < chemins_clone.len() {
+                let p = chemins_clone[idx].clone();
+                idx += 1;
+                Some(p)
+            } else {
+                None
+            }
+        };
+        let mut differes: Vec<PathBuf> = Vec::new();
+        let mut defer = |p: PathBuf| differes.push(p);
+        let is_video = |p: &Path| p.extension().and_then(|e| e.to_str()) == Some("mp4");
+
+        let lot = plan_batch(&mut draw, &mut defer, &is_video, &[0, 1, 2], 1);
+        assert_eq!(lot.len(), 3);
+        assert!(differes.is_empty());
+    }
+
+    #[test]
+    fn une_seule_video_acceptee_par_lot() {
+        // slots_video=1, [video, image, video] -> seule la premiere video est acceptee, la seconde est differee.
+        let chemins = vec![vid("v1"), img("a"), vid("v2")];
+        let mut idx = 0usize;
+        let chemins_clone = chemins.clone();
+        let mut draw = || {
+            if idx < chemins_clone.len() {
+                let p = chemins_clone[idx].clone();
+                idx += 1;
+                Some(p)
+            } else {
+                None
+            }
+        };
+        let mut differes: Vec<PathBuf> = Vec::new();
+        let mut defer = |p: PathBuf| differes.push(p);
+        let is_video = |p: &Path| p.extension().and_then(|e| e.to_str()) == Some("mp4");
+
+        let lot = plan_batch(&mut draw, &mut defer, &is_video, &[0, 1, 2], 1);
+        // v1 sur ecran 0, a sur ecran 1, v2 differee -> tirage suivant sur ecran 2 = None
+        assert_eq!(lot.len(), 2); // lot partiel : ecran 2 sans image disponible
+        assert_eq!(lot[0].1, vid("v1"));
+        assert_eq!(lot[1].1, img("a"));
+        assert_eq!(differes.len(), 1);
+        assert_eq!(differes[0], vid("v2"));
+    }
+
+    #[test]
+    fn video_differee_si_slots_a_zero() {
+        // slots_video=0 : toutes les videos sont differees, images passent.
+        let chemins = vec![vid("v1"), img("a")];
+        let mut idx = 0usize;
+        let chemins_clone = chemins.clone();
+        let mut draw = || {
+            if idx < chemins_clone.len() {
+                let p = chemins_clone[idx].clone();
+                idx += 1;
+                Some(p)
+            } else {
+                None
+            }
+        };
+        let mut differes: Vec<PathBuf> = Vec::new();
+        let mut defer = |p: PathBuf| differes.push(p);
+        let is_video = |p: &Path| p.extension().and_then(|e| e.to_str()) == Some("mp4");
+
+        let lot = plan_batch(&mut draw, &mut defer, &is_video, &[0, 1], 0);
+        // v1 differee, a acceptee pour l'ecran 0 ; le tirage pour l'ecran 1
+        // renvoie None -> lot partiel de taille 1.
+        assert_eq!(lot.len(), 1);
+        assert_eq!(lot[0].0, 0);
+        assert_eq!(lot[0].1, img("a"));
+        assert_eq!(differes.len(), 1);
+        assert_eq!(differes[0], vid("v1"));
+    }
+
+    #[test]
+    fn pas_de_boucle_infinie_si_que_des_videos_et_slots_a_zero() {
+        // Si tous les chemins restants sont des videos et slots_video=0,
+        // plan_batch doit renvoyer un lot vide sans boucler indefiniment.
+        let chemins = vec![vid("v1"), vid("v2"), vid("v3")];
+        let mut idx = 0usize;
+        let chemins_clone = chemins.clone();
+        let mut draw = || {
+            if idx < chemins_clone.len() {
+                let p = chemins_clone[idx].clone();
+                idx += 1;
+                Some(p)
+            } else {
+                None
+            }
+        };
+        let mut differes: Vec<PathBuf> = Vec::new();
+        let mut defer = |p: PathBuf| differes.push(p);
+        let is_video = |p: &Path| p.extension().and_then(|e| e.to_str()) == Some("mp4");
+
+        let lot = plan_batch(&mut draw, &mut defer, &is_video, &[0], 0);
+        assert!(lot.is_empty());
+        // Les trois videos ont ete tirees puis differees (push_back sera appele
+        // par l'appelant APRES plan_batch, donc elles ne sont pas retirables dans
+        // ce meme appel) ; la boucle s'arrete proprement sur draw() -> None.
+        assert_eq!(differes.len(), 3);
+    }
+
+    #[test]
+    fn plan_batch_slots_0_differe_les_videos() {
+        // slots_video=0 : toute video est differee, les images passent.
+        let chemins = vec![vid("v1"), img("a")];
+        let mut idx = 0usize;
+        let c = chemins.clone();
+        let mut draw = || {
+            if idx < c.len() {
+                let p = c[idx].clone();
+                idx += 1;
+                Some(p)
+            } else {
+                None
+            }
+        };
+        let mut differes: Vec<PathBuf> = Vec::new();
+        let mut defer = |p: PathBuf| differes.push(p);
+        let is_v = |p: &Path| p.extension().and_then(|e| e.to_str()) == Some("mp4");
+
+        let lot = plan_batch(&mut draw, &mut defer, &is_v, &[0, 1], 0);
+        // v1 differee, a acceptee sur ecran 0, ecran 1 sans media -> lot partiel
+        assert_eq!(lot.len(), 1);
+        assert_eq!(lot[0].1, img("a"));
+        assert_eq!(differes.len(), 1);
+        assert_eq!(differes[0], vid("v1"));
+    }
+
+    #[test]
+    fn plan_batch_slots_1_accepte_une_video() {
+        // slots_video=1, source=[video, image], 2 ecrans.
+        let chemins = vec![vid("v1"), img("a")];
+        let mut idx = 0usize;
+        let c = chemins.clone();
+        let mut draw = || {
+            if idx < c.len() {
+                let p = c[idx].clone();
+                idx += 1;
+                Some(p)
+            } else {
+                None
+            }
+        };
+        let mut differes: Vec<PathBuf> = Vec::new();
+        let mut defer = |p: PathBuf| differes.push(p);
+        let is_v = |p: &Path| p.extension().and_then(|e| e.to_str()) == Some("mp4");
+
+        let lot = plan_batch(&mut draw, &mut defer, &is_v, &[0, 1], 1);
+        assert_eq!(lot.len(), 2);
+        assert_eq!(lot[0].1, vid("v1"));
+        assert_eq!(lot[1].1, img("a"));
+        assert!(differes.is_empty());
+    }
+
+    #[test]
+    fn plan_batch_slots_n_accepte_n_videos() {
+        // slots_video=3, source=[v, v, v, img], 3 ecrans -> 3 videos acceptees.
+        let chemins = vec![vid("v1"), vid("v2"), vid("v3"), img("a")];
+        let mut idx = 0usize;
+        let c = chemins.clone();
+        let mut draw = || {
+            if idx < c.len() {
+                let p = c[idx].clone();
+                idx += 1;
+                Some(p)
+            } else {
+                None
+            }
+        };
+        let mut differes: Vec<PathBuf> = Vec::new();
+        let mut defer = |p: PathBuf| differes.push(p);
+        let is_v = |p: &Path| p.extension().and_then(|e| e.to_str()) == Some("mp4");
+
+        let lot = plan_batch(&mut draw, &mut defer, &is_v, &[0, 1, 2], 3);
+        assert_eq!(lot.len(), 3);
+        assert!(lot
+            .iter()
+            .all(|(_, p)| p.extension().and_then(|e| e.to_str()) == Some("mp4")));
+        assert!(differes.is_empty());
+    }
+
+    #[test]
+    fn plan_batch_slots_epuises_differe_surplus() {
+        // slots_video=1, source=[v, v], 2 ecrans -> premiere video acceptee,
+        // deuxieme differee, lot partiel de taille 1.
+        let chemins = vec![vid("v1"), vid("v2")];
+        let mut idx = 0usize;
+        let c = chemins.clone();
+        let mut draw = || {
+            if idx < c.len() {
+                let p = c[idx].clone();
+                idx += 1;
+                Some(p)
+            } else {
+                None
+            }
+        };
+        let mut differes: Vec<PathBuf> = Vec::new();
+        let mut defer = |p: PathBuf| differes.push(p);
+        let is_v = |p: &Path| p.extension().and_then(|e| e.to_str()) == Some("mp4");
+
+        let lot = plan_batch(&mut draw, &mut defer, &is_v, &[0, 1], 1);
+        assert_eq!(lot.len(), 1);
+        assert_eq!(lot[0].1, vid("v1"));
+        assert_eq!(differes.len(), 1);
+        assert_eq!(differes[0], vid("v2"));
+    }
+
+    #[test]
+    fn plan_batch_lot_partiel_a_l_epuisement() {
+        // 1 seul chemin, 2 ecrans -> lot de taille 1 (epuisement de draw).
+        let chemins = vec![img("a")];
+        let mut idx = 0usize;
+        let c = chemins.clone();
+        let mut draw = || {
+            if idx < c.len() {
+                let p = c[idx].clone();
+                idx += 1;
+                Some(p)
+            } else {
+                None
+            }
+        };
+        let mut differes: Vec<PathBuf> = Vec::new();
+        let mut defer = |p: PathBuf| differes.push(p);
+        let is_v = |p: &Path| p.extension().and_then(|e| e.to_str()) == Some("mp4");
+
+        let lot = plan_batch(&mut draw, &mut defer, &is_v, &[0, 1], 1);
+        assert_eq!(lot.len(), 1);
+    }
+
+    #[test]
+    fn plan_batch_draw_vide_renvoie_lot_vide() {
+        let mut draw = || None::<PathBuf>;
+        let mut differes: Vec<PathBuf> = Vec::new();
+        let mut defer = |p: PathBuf| differes.push(p);
+        let is_v = |p: &Path| p.extension().and_then(|e| e.to_str()) == Some("mp4");
+
+        let lot = plan_batch(&mut draw, &mut defer, &is_v, &[0, 1], 1);
+        assert!(lot.is_empty());
+        assert!(differes.is_empty());
+    }
+
+    #[test]
+    fn lot_partiel_a_l_epuisement() {
+        // 1 seul chemin disponible, 3 ecrans demandes -> lot de taille 1.
+        let chemins = vec![img("a")];
+        let mut idx = 0usize;
+        let chemins_clone = chemins.clone();
+        let mut draw = || {
+            if idx < chemins_clone.len() {
+                let p = chemins_clone[idx].clone();
+                idx += 1;
+                Some(p)
+            } else {
+                None
+            }
+        };
+        let mut differes: Vec<PathBuf> = Vec::new();
+        let mut defer = |p: PathBuf| differes.push(p);
+        let is_video = |p: &Path| p.extension().and_then(|e| e.to_str()) == Some("mp4");
+
+        let lot = plan_batch(&mut draw, &mut defer, &is_video, &[0, 1, 2], 1);
+        assert_eq!(lot.len(), 1);
+    }
+}
+
+#[cfg(test)]
+mod review_label_tests {
+    use super::review_label;
+    use std::path::Path;
+
+    #[test]
+    fn label_image_sans_prefixe() {
+        let label = review_label(0, "1920x1080", Path::new("fond.jpg"));
+        assert_eq!(label, "Ecran 1 (1920x1080) -- fond.jpg");
+    }
+
+    #[test]
+    fn label_video_avec_prefixe() {
+        let label = review_label(1, "2560x1440", Path::new("clip.mp4"));
+        assert_eq!(label, "Ecran 2 (2560x1440) -- [video] clip.mp4");
+    }
+
+    #[test]
+    fn label_dims_vides() {
+        let label = review_label(0, "", Path::new("fond.png"));
+        assert_eq!(label, "Ecran 1 -- fond.png");
+    }
+}
+
+#[cfg(test)]
+mod lot_precedent_tests {
+    use super::lot_precedent;
+    use std::path::PathBuf;
+
+    fn p(s: &str) -> PathBuf {
+        PathBuf::from(s)
+    }
+
+    #[test]
+    fn entrees_vides_filtrees() {
+        // [vide, "a.jpg", vide, "b.mp4"] -> [(1, a.jpg), (3, b.mp4)]
+        let previous = vec![PathBuf::new(), p("a.jpg"), PathBuf::new(), p("b.mp4")];
+        let lot = lot_precedent(&previous);
+        assert_eq!(lot.len(), 2);
+        assert_eq!(lot[0], (1, p("a.jpg")));
+        assert_eq!(lot[1], (3, p("b.mp4")));
+    }
+
+    #[test]
+    fn tout_vide_renvoie_vec_vide() {
+        let previous = vec![PathBuf::new(), PathBuf::new(), PathBuf::new()];
+        let lot = lot_precedent(&previous);
+        assert!(lot.is_empty());
+    }
+
+    #[test]
+    fn slice_vide_renvoie_vec_vide() {
+        let lot = lot_precedent(&[]);
+        assert!(lot.is_empty());
+    }
+}
