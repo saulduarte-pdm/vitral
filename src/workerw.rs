@@ -17,7 +17,7 @@
 //! remet au-dessus de l'hote (recreation asynchrone, jusqu'a quelques
 //! secondes apres le set_wallpaper).
 
-use std::sync::atomic::{AtomicIsize, Ordering};
+use std::sync::atomic::{AtomicIsize, AtomicUsize, Ordering};
 
 use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::LRESULT;
@@ -292,10 +292,38 @@ fn evenement_declenche_raise(event: u32, id_object: i32, id_child: i32) -> bool 
 /// Protegee par Mutex ; try_lock dans la callback (jamais lock bloquant).
 static RAISE_TARGETS: std::sync::Mutex<Vec<isize>> = std::sync::Mutex::new(Vec::new());
 
-/// Vrai si au moins une fenetre hote video est active (hook installe pour
-/// elle). Sert a eviter de re-poker Progman (0x052C) pendant une lecture.
+/// Nombre de sessions video actives. Independant du hook WinEvent : incremente
+/// des la creation reussie d'une session, decremente a sa destruction, meme si
+/// l'installation du hook a echoue.
+static SESSIONS_ACTIVES: AtomicUsize = AtomicUsize::new(0);
+
+/// Signale qu'une nouvelle session video vient de demarrer.
+///
+/// A appeler une seule fois par session, juste apres la creation reussie
+/// (host cree et mpv spawne). Paire avec `session_terminee`.
+pub fn session_demarree() {
+    SESSIONS_ACTIVES.fetch_add(1, Ordering::Relaxed);
+}
+
+/// Signale qu'une session video vient de se terminer.
+///
+/// Decremente le compteur avec saturation a zero : un appel excedentaire
+/// (session deja comptee comme terminee) est sans effet et ne panique pas.
+pub fn session_terminee() {
+    // fetch_update tente atomiquement cur -> cur-1 tant que cur > 0.
+    // Si cur == 0, l'update n'est pas applique (Err retourne 0), pas de panic.
+    let _ = SESSIONS_ACTIVES.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |cur| {
+        if cur > 0 { Some(cur - 1) } else { None }
+    });
+}
+
+/// Vrai si au moins une session video est active.
+///
+/// Sert a eviter de re-poker Progman (0x052C) pendant une lecture. Ne depend
+/// pas du succes du hook WinEvent : le compteur est mis a jour par
+/// `session_demarree` et `session_terminee` dans VideoSession.
 fn hote_deja_actif() -> bool {
-    RAISE_TARGETS.lock().map(|t| !t.is_empty()).unwrap_or(false)
+    SESSIONS_ACTIVES.load(Ordering::Relaxed) > 0
 }
 
 /// Handle du hook WinEvent global (0 = aucun hook installe).
@@ -533,6 +561,36 @@ mod tests {
         // WorkerW du fond transitoirement absent (detruit par explorer) :
         // rien ne peut recouvrir l'hote, ne pas toucher.
         assert!(!doit_raiser([Frere::Autre, Frere::Hote].into_iter()));
+    }
+
+    #[test]
+    fn compteur_sessions_actives() {
+        // Les statics sont partages entre tests paralleles : on repart de 0 en
+        // forcant le compteur a zero avant la sequence (isolation manuelle).
+        SESSIONS_ACTIVES.store(0, Ordering::Relaxed);
+
+        // Au depart : aucune session active.
+        assert!(!hote_deja_actif());
+
+        // Apres une premiere session : actif.
+        session_demarree();
+        assert!(hote_deja_actif());
+
+        // Apres une deuxieme session : toujours actif.
+        session_demarree();
+        assert!(hote_deja_actif());
+
+        // Retrait d'une session sur deux : toujours actif.
+        session_terminee();
+        assert!(hote_deja_actif());
+
+        // Retrait de la derniere session : plus aucune session.
+        session_terminee();
+        assert!(!hote_deja_actif());
+
+        // Appel excedentaire : ne panique pas, reste a zero.
+        session_terminee();
+        assert!(!hote_deja_actif());
     }
 
     #[test]

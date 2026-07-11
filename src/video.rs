@@ -100,6 +100,9 @@ impl VideoSession {
         // n'y a rien a proteger. spawn() est appele depuis le thread principal
         // (qui pompe les messages), condition requise par install_raise_hook.
         let hook = workerw::install_raise_hook(host);
+        // Incrementer le compteur de sessions uniquement quand tout a reussi
+        // (hote cree ET mpv spawne). Paire avec session_terminee dans kill().
+        workerw::session_demarree();
         Ok(Self {
             child,
             path: video.to_path_buf(),
@@ -155,6 +158,9 @@ impl VideoSession {
         self.hook = None;
         if let Some(h) = self.host.take() {
             workerw::destroy_host(h);
+            // host.take() garantit exactement un decrement par session, meme si
+            // kill() est appele plusieurs fois ou suivi du Drop (idempotent).
+            workerw::session_terminee();
         }
     }
 }
@@ -162,13 +168,14 @@ impl VideoSession {
 impl Drop for VideoSession {
     /// Filet de securite : tue mpv et detruit la fenetre hote si kill() n'a
     /// pas ete appele avant que la session soit droppee.
+    ///
+    /// Delegue a kill() qui est idempotent : child.kill() sur un processus
+    /// deja mort est une erreur ignoree, child.wait() apres un premier wait
+    /// renvoie le statut mis en cache, hook = None est sans effet la 2e fois,
+    /// et host.take() vaut None donc destroy_host et session_terminee ne sont
+    /// pas rejoues.
     fn drop(&mut self) {
-        if let Some(h) = self.host.take() {
-            let _ = self.child.kill();
-            let _ = self.child.wait();
-            self.hook = None;
-            workerw::destroy_host(h);
-        }
+        self.kill();
     }
 }
 
