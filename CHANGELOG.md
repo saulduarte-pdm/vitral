@@ -7,6 +7,12 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+
+- Boutons +1 min / +10 min sur les lignes video de la revue en cours (seek
+  relatif via IPC mpv) : les videos actives recoivent une commande JSON de seek
+  via un named pipe Windows dedie, sans polling de position ni de duree.
+
 ## [0.8.0] - 2026-07-11
 
 ### Ajouté

@@ -5,30 +5,59 @@
 //! a mpv qui dessine dans la fenetre hote creee par workerw::create_host.
 
 use std::ffi::OsString;
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::HWND;
 
 use crate::workerw;
 
+/// Compteur monotone de sessions : incremente a chaque spawn pour generer
+/// des noms de pipe uniques meme si plusieurs sessions se succedent.
+static SESSION_SEQ: AtomicU64 = AtomicU64::new(0);
+
+/// Renvoie le nom du named pipe Windows pour la session mpv identifiee par
+/// `pid` (PID du processus wallpaper-rotator) et `seq` (compteur monotone).
+///
+/// Format : `\\.\pipe\iwallpaper-mpv-{pid}-{seq}`.
+pub fn pipe_name(pid: u32, seq: u64) -> String {
+    format!(r"\\.\pipe\iwallpaper-mpv-{pid}-{seq}")
+}
+
+/// Renvoie la commande JSON IPC mpv de seek relatif, terminee par un saut de
+/// ligne, prete a etre ecrite dans le named pipe.
+///
+/// `secs` : nombre de secondes (positif = avancer, negatif = reculer).
+/// Seeker au-dela de la fin termine simplement la video (mpv quitte, la
+/// rotation enchaine) -- comportement assume, aucun traitement special.
+pub fn seek_command_json(secs: i64) -> String {
+    format!("{{\"command\":[\"seek\",{secs},\"relative\"]}}\n")
+}
+
 /// Construit la liste d'arguments a passer a mpv.
 ///
 /// Fonction pure separee pour permettre les tests unitaires sans fenetre reelle.
 /// Arguments : `--player-operation-mode=cplayer`, `--wid=<hwnd_raw>`, `--no-audio`,
-/// `--no-osc`, `--keep-open=no`, puis le chemin de la video.
+/// `--no-osc`, `--keep-open=no`, `--input-ipc-server=<ipc_pipe>`, puis le chemin
+/// de la video.
+///
+/// `ipc_pipe` est le nom du named pipe Windows (voir `pipe_name`) que mpv cree
+/// au demarrage pour recevoir des commandes JSON (seek, etc.).
 ///
 /// Le mode cplayer est indispensable : mpv.exe demarre par defaut en pseudo-gui
 /// (idle=yes force), et un fichier illisible le laisserait alors tourner idle
 /// indefiniment sans jamais quitter -- finished_success resterait None et
 /// l'ecran resterait reserve pour toujours. En cplayer, mpv quitte en fin de
 /// lecture comme en cas d'erreur.
-pub fn build_args(hwnd_raw: isize, video: &Path) -> Vec<OsString> {
+pub fn build_args(hwnd_raw: isize, ipc_pipe: &str, video: &Path) -> Vec<OsString> {
     vec![
         OsString::from("--player-operation-mode=cplayer"),
         OsString::from(format!("--wid={hwnd_raw}")),
         OsString::from("--no-audio"),
         OsString::from("--no-osc"),
         OsString::from("--keep-open=no"),
+        OsString::from(format!("--input-ipc-server={ipc_pipe}")),
         video.as_os_str().to_owned(),
     ]
 }
@@ -84,6 +113,8 @@ pub struct VideoSession {
     hook: Option<workerw::RaiseHook>,
     /// Instant du spawn de mpv, pour dater sa sortie (voir failed_fast).
     started: Instant,
+    /// Nom du named pipe Windows cree par mpv pour l'IPC JSON.
+    ipc_pipe: String,
 }
 
 impl VideoSession {
@@ -91,10 +122,17 @@ impl VideoSession {
     ///
     /// `mpv` est le chemin vers mpv.exe (obtenu via `mpv_path()`).
     /// Renvoie une erreur si le processus ne peut pas etre lance.
+    ///
+    /// Un named pipe unique est genere a chaque spawn (via `pipe_name`) et
+    /// passe a mpv via `--input-ipc-server`. mpv cree le pipe au demarrage ;
+    /// `seek_relative` peut alors y ecrire des commandes JSON sans polling.
     pub fn spawn(mpv: &Path, video: &Path, host: HWND, screen: usize) -> std::io::Result<Self> {
         // HWND.0 est *mut c_void dans windows 0.58 ; double cast pour obtenir isize.
         let hwnd_raw = host.0 as usize as isize;
-        let args = build_args(hwnd_raw, video);
+        // Generer un nom de pipe unique pour cette session.
+        let seq = SESSION_SEQ.fetch_add(1, Ordering::Relaxed);
+        let ipc = pipe_name(std::process::id(), seq);
+        let args = build_args(hwnd_raw, &ipc, video);
         let child = std::process::Command::new(mpv).args(&args).spawn()?;
         // Installe le hook apres le spawn reussi : si mpv ne demarre pas, il
         // n'y a rien a proteger. spawn() est appele depuis le thread principal
@@ -110,6 +148,7 @@ impl VideoSession {
             host: Some(host),
             hook,
             started: Instant::now(),
+            ipc_pipe: ipc,
         })
     }
 
@@ -163,6 +202,21 @@ impl VideoSession {
             workerw::session_terminee();
         }
     }
+
+    /// Envoie une commande de seek relatif a mpv via le named pipe IPC.
+    ///
+    /// Best effort : toute erreur (pipe pas encore cree par mpv, mpv deja
+    /// sorti, permissions) est silencieusement ignoree. Aucune lecture de
+    /// reponse, aucun thread, aucun polling.
+    ///
+    /// Seeker au-dela de la fin de la video termine simplement la video (mpv
+    /// quitte proprement, la rotation enchaine sur le fond suivant) --
+    /// comportement assume, aucun traitement special n'est necessaire.
+    pub fn seek_relative(&self, secs: i64) {
+        if let Ok(mut f) = std::fs::OpenOptions::new().write(true).open(&self.ipc_pipe) {
+            let _ = f.write_all(seek_command_json(secs).as_bytes());
+        }
+    }
 }
 
 impl Drop for VideoSession {
@@ -187,21 +241,72 @@ mod tests {
     use std::time::Duration;
 
     #[test]
-    fn build_args_contient_les_cinq_flags_et_le_chemin() {
-        let args = build_args(12345, Path::new("C:/fond/video.mp4"));
-        assert_eq!(args.len(), 6);
+    fn build_args_contient_les_six_flags_et_le_chemin() {
+        let pipe = r"\\.\pipe\iwallpaper-mpv-1234-0";
+        let args = build_args(12345, pipe, Path::new("C:/fond/video.mp4"));
+        assert_eq!(args.len(), 7);
         assert_eq!(args[0], OsString::from("--player-operation-mode=cplayer"));
         assert_eq!(args[1], OsString::from("--wid=12345"));
         assert_eq!(args[2], OsString::from("--no-audio"));
         assert_eq!(args[3], OsString::from("--no-osc"));
         assert_eq!(args[4], OsString::from("--keep-open=no"));
-        assert_eq!(args[5], OsString::from("C:/fond/video.mp4"));
+        assert_eq!(
+            args[5],
+            OsString::from(format!("--input-ipc-server={pipe}"))
+        );
+        assert_eq!(args[6], OsString::from("C:/fond/video.mp4"));
+    }
+
+    #[test]
+    fn build_args_ipc_server_presente_avant_chemin_video() {
+        // Verifie que --input-ipc-server precede bien le chemin de la video.
+        let pipe = r"\\.\pipe\iwallpaper-mpv-999-7";
+        let args = build_args(0, pipe, Path::new("video.mp4"));
+        let ipc_idx = args
+            .iter()
+            .position(|a| a.to_string_lossy().starts_with("--input-ipc-server="))
+            .expect("--input-ipc-server absent");
+        let video_idx = args.len() - 1;
+        assert!(ipc_idx < video_idx, "ipc doit preceder le chemin video");
     }
 
     #[test]
     fn build_args_hwnd_negatif_est_encode_correctement() {
-        let args = build_args(-1isize, Path::new("v.mp4"));
+        let args = build_args(-1isize, r"\\.\pipe\test", Path::new("v.mp4"));
         assert_eq!(args[1], OsString::from("--wid=-1"));
+    }
+
+    #[test]
+    fn pipe_name_format_exact() {
+        let nom = pipe_name(1234, 5);
+        assert_eq!(nom, r"\\.\pipe\iwallpaper-mpv-1234-5");
+    }
+
+    #[test]
+    fn pipe_name_prefixe_correct() {
+        let nom = pipe_name(0, 0);
+        assert!(
+            nom.starts_with(r"\\.\pipe\"),
+            "Le pipe doit commencer par \\\\.\\pipe\\"
+        );
+    }
+
+    #[test]
+    fn seek_command_json_soixante_secondes() {
+        let cmd = seek_command_json(60);
+        assert_eq!(cmd, "{\"command\":[\"seek\",60,\"relative\"]}\n");
+    }
+
+    #[test]
+    fn seek_command_json_valeur_negative() {
+        let cmd = seek_command_json(-600);
+        assert_eq!(cmd, "{\"command\":[\"seek\",-600,\"relative\"]}\n");
+    }
+
+    #[test]
+    fn seek_command_json_se_termine_par_saut_de_ligne() {
+        let cmd = seek_command_json(1);
+        assert!(cmd.ends_with('\n'), "La commande doit se terminer par \\n");
     }
 
     #[test]

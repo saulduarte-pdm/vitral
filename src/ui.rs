@@ -57,11 +57,18 @@ impl App {
                     ReviewKind::Current => self.current_batch.clone(),
                     ReviewKind::Previous => self.previous_batch.clone(),
                 };
+                // Ensemble des chemins video en cours de lecture, collecte avant
+                // la boucle pour eviter un conflit d'emprunt avec &mut self dans
+                // le closure egui. Le seek est applique apres la boucle.
+                let video_paths: Vec<std::path::PathBuf> =
+                    self.videos.iter().map(|v| v.path.clone()).collect();
                 ui.separator();
                 ui.label(match kind {
                     ReviewKind::Current => "Images en cours :",
                     ReviewKind::Previous => "Images précédentes :",
                 });
+                // Seek demande pendant la boucle : (chemin, secondes).
+                let mut seek_pending: Option<(std::path::PathBuf, i64)> = None;
                 bounded_scroll(ui, "revue_scroll", SCROLL_REVIEW_H, |ui| {
                     for (i, path) in batch.iter().enumerate() {
                         // Dimensions calculees une seule fois a l'ouverture (review_dims) :
@@ -80,9 +87,25 @@ impl App {
                             if ui.small_button("Corbeille").clicked() {
                                 self.recycle(path.clone(), i, kind);
                             }
+                            // Boutons de seek relatif : uniquement pour les videos
+                            // du lot en cours effectivement en lecture.
+                            if kind == ReviewKind::Current && video_paths.contains(path) {
+                                if ui.small_button("+1 min").clicked() {
+                                    seek_pending = Some((path.clone(), 60));
+                                }
+                                if ui.small_button("+10 min").clicked() {
+                                    seek_pending = Some((path.clone(), 600));
+                                }
+                            }
                         });
                     }
                 });
+                // Appliquer le seek en dehors de la boucle et du closure egui.
+                if let Some((seek_path, secs)) = seek_pending {
+                    if let Some(session) = self.videos.iter().find(|v| v.path == seek_path) {
+                        session.seek_relative(secs);
+                    }
+                }
                 if ui.button("Fermer la revue").clicked() {
                     self.review = None;
                     self.review_dims.clear();
