@@ -76,7 +76,7 @@ pub struct Playlist {
 impl Playlist {
     /// Construit une playlist mélangée (Fisher-Yates) à partir des chemins fournis.
     pub fn new(mut paths: Vec<PathBuf>) -> Self {
-        paths.shuffle(&mut rand::thread_rng());
+        paths.shuffle(&mut rand::rng());
         Self {
             order: paths,
             cursor: 0,
