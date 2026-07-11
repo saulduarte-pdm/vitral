@@ -103,6 +103,9 @@ struct App {
     previous_batch: Vec<PathBuf>,
     /// Lot affiché par le panneau de revue, le cas échéant.
     review: Option<ReviewKind>,
+    /// Dimensions des ecrans au moment de l'ouverture de la revue (calcule une seule
+    /// fois via COM a l'ouverture, reutilise a chaque frame pendant que la revue est ouverte).
+    review_dims: Vec<String>,
     /// Gestionnaire de raccourcis globaux (None si init échoue).
     hotkeys: Option<hotkeys::HotkeyManager>,
     /// Actions dont l'enregistrement a échoué (conflit ou combo invalide).
@@ -343,6 +346,7 @@ impl App {
             current_batch: Vec::new(),
             previous_batch: Vec::new(),
             review: None,
+            review_dims: Vec::new(),
             hotkeys: hk,
             hotkey_conflicts,
             hotkey_handler_set: false,
@@ -384,18 +388,23 @@ impl App {
         self.wants_tray_anchor = true;
     }
 
-    /// Ouvre le dialogue natif de sélection de dossiers (multi) et ajoute les résultats.
+    /// Ouvre le dialogue natif de selection de dossiers (multi) et ajoute les resultats.
     fn pick_folders(&mut self) {
         if let Some(folders) = rfd::FileDialog::new().pick_folders() {
+            // HashSet des chemins deja presents (minuscules) : test O(1) au lieu
+            // d'un scan lineaire par dossier ajoute.
+            let mut existing: HashSet<String> = self
+                .config
+                .folders
+                .iter()
+                .map(|f| f.to_string_lossy().to_lowercase())
+                .collect();
             let mut changed = false;
             for folder in folders {
                 let lower = folder.to_string_lossy().to_lowercase();
-                if !self
-                    .config
-                    .folders
-                    .iter()
-                    .any(|f| f.to_string_lossy().to_lowercase() == lower)
-                {
+                // existing.insert renvoie false si la cle etait deja presente :
+                // deduplique aussi les doublons dans la selection courante.
+                if existing.insert(lower) {
                     self.config.folders.push(folder);
                     changed = true;
                 }
@@ -900,6 +909,19 @@ impl App {
         self.persist_state();
     }
 
+    /// Calcule les dimensions de chaque ecran (appel COM), retourne un Vec<String>
+    /// de la forme "WxH" pour les n premiers ecrans. Appele une seule fois a
+    /// l'ouverture de la revue ; le resultat est cache dans review_dims.
+    fn compute_review_dims(&self, n: usize) -> Vec<String> {
+        (0..n)
+            .map(|i| {
+                wallpaper::monitor_rect(&self.dw, i as u32)
+                    .map(|r| format!("{}x{}", r.right - r.left, r.bottom - r.top))
+                    .unwrap_or_default()
+            })
+            .collect()
+    }
+
     /// Bannit `path` (exclu durablement, fichier intact).
     fn ban(&mut self, path: PathBuf, screen: usize, kind: ReviewKind) {
         // Si la video en cours de lecture est celle qu'on bannit, la tuer d'abord.
@@ -937,10 +959,12 @@ impl App {
         use hotkeys::HotkeyAction::*;
         match action {
             ReviewCurrent => {
+                self.review_dims = self.compute_review_dims(self.current_batch.len());
                 self.review = Some(ReviewKind::Current);
                 ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
             }
             ReviewPrevious => {
+                self.review_dims = self.compute_review_dims(self.previous_batch.len());
                 self.review = Some(ReviewKind::Previous);
             }
             Next => {
@@ -1092,6 +1116,7 @@ impl eframe::App for App {
                     }
                 }
                 tray::TrayAction::ReviewCurrent => {
+                    self.review_dims = self.compute_review_dims(self.current_batch.len());
                     self.review = Some(ReviewKind::Current);
                     self.show_from_tray(ctx);
                 }
@@ -1244,6 +1269,10 @@ impl eframe::App for App {
             self.rebuild_folder_infos();
         }
 
+        // Appel systeme unique par frame : RECT est Copy, reutilise aux deux
+        // endroits qui en ont besoin (list_max_h et auto-sizing fenetre).
+        let work_area = work_area_rect();
+
         // REGLE EGUI : TopBottomPanel doit etre declare AVANT le CentralPanel.
         egui::TopBottomPanel::bottom("panneau_bas").show(ctx, |ui| {
             ui.separator();
@@ -1277,9 +1306,11 @@ impl eframe::App for App {
             ui.add_space(SPACING_XS);
             ui.horizontal(|ui| {
                 if ui.button("Revoir en cours").clicked() {
+                    self.review_dims = self.compute_review_dims(self.current_batch.len());
                     self.review = Some(ReviewKind::Current);
                 }
                 if ui.button("Revoir précédentes").clicked() {
+                    self.review_dims = self.compute_review_dims(self.previous_batch.len());
                     self.review = Some(ReviewKind::Previous);
                 }
             });
@@ -1296,9 +1327,9 @@ impl eframe::App for App {
                 });
                 bounded_scroll(ui, "revue_scroll", SCROLL_REVIEW_H, |ui| {
                     for (i, path) in batch.iter().enumerate() {
-                        let dims = wallpaper::monitor_rect(&self.dw, i as u32)
-                            .map(|r| format!("{}x{}", r.right - r.left, r.bottom - r.top))
-                            .unwrap_or_default();
+                        // Dimensions calculees une seule fois a l'ouverture (review_dims) :
+                        // pas d'appel COM a chaque frame.
+                        let dims = self.review_dims.get(i).cloned().unwrap_or_default();
                         ui.horizontal(|ui| {
                             let line = review_label(i, &dims, path);
                             ui.label(elide_start(&line, ELIDE_REVIEW))
@@ -1317,6 +1348,7 @@ impl eframe::App for App {
                 });
                 if ui.button("Fermer la revue").clicked() {
                     self.review = None;
+                    self.review_dims.clear();
                 }
             }
 
@@ -1565,7 +1597,11 @@ impl eframe::App for App {
                 .iter()
                 .map(|fi| (fi.vues, fi.total))
                 .collect();
-            let ordre = ordre_dossiers(&self.folder_infos, self.config.folder_sort, &self.filter_input);
+            let ordre = ordre_dossiers(
+                &self.folder_infos,
+                self.config.folder_sort,
+                &self.filter_input,
+            );
 
             let n_dossiers = compteurs.len();
             let n_epuises = compteurs
@@ -1637,7 +1673,7 @@ impl eframe::App for App {
             // above_list_h = hauteur de tout le contenu place avant la liste.
             let above_list_h = ui.cursor().top() - ui.min_rect().min.y;
             let list_max_h = {
-                let w = work_area_rect();
+                let w = work_area;
                 let ppp = ctx.pixels_per_point();
                 let work_h = (w.bottom - w.top) as f32 / ppp;
                 // Soustrait barre de titre + panneau bas + contenu au-dessus + marges.
@@ -1713,7 +1749,7 @@ impl eframe::App for App {
 
         let is_maximized = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
         if !self.hidden && !is_maximized {
-            let work = work_area_rect();
+            let work = work_area;
             let ppp = ctx.pixels_per_point();
             let work_h = (work.bottom - work.top) as f32 / ppp;
             // max_h = zone de travail - barre de titre - marges : garantit que la

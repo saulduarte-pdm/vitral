@@ -20,18 +20,25 @@ pub fn status_label(ui: &mut Ui, text: &str, kind: StatusKind) -> Response {
 }
 
 /// Truncates `s` from the start, keeping at most `max` chars.
-/// Prepends "…" if truncated.
+/// Prepends "..." (U+2026 ELLIPSIS) if truncated.
 pub fn elide_start(s: &str, max: usize) -> String {
-    let chars: Vec<char> = s.chars().collect();
-    if chars.len() <= max {
+    let n = s.chars().count();
+    if n <= max {
         return s.to_string();
     }
     if max == 0 {
         return String::new();
     }
+    // Nombre de chars a conserver (place le point de suspension en tete).
     let keep = max.saturating_sub(1);
-    let tail: String = chars[chars.len() - keep..].iter().collect();
-    format!("\u{2026}{tail}")
+    // Offset en OCTETS du premier char a garder (skip = n - keep chars depuis le debut).
+    let skip = n - keep;
+    let byte_idx = s
+        .char_indices()
+        .nth(skip)
+        .map(|(b, _)| b)
+        .unwrap_or(s.len());
+    format!("\u{2026}{}", &s[byte_idx..])
 }
 
 /// Label showing a truncated path with the full path as hover tooltip.
@@ -50,4 +57,22 @@ pub fn toggle_button(ui: &mut Ui, active: bool, label_on: &str, label_off: &str)
 /// Checkbox that signals whether the value changed (caller handles side effects).
 pub fn setting_checkbox(ui: &mut Ui, value: &mut bool, label: &str) -> bool {
     ui.checkbox(value, label).changed()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::elide_start;
+
+    /// Verifie que l'offset est bien en OCTETS : un caractere multi-octets
+    /// (ici l'ellipsis U+2026, 3 octets) en entree ne doit pas provoquer de panic
+    /// lors du slicing. Si l'offset etait compte en chars (1) au lieu d'octets (3)
+    /// le slice &s[1..] couperait au milieu d'un codepoint et paniquerait.
+    #[test]
+    fn elide_entree_multibyte_pas_de_panic() {
+        // "\u{2026}cafe" : 4 chars, 6 octets (U+2026 = 3 octets, puis 4 ASCII).
+        let s = "\u{2026}cafe";
+        // max=3 : garde 2 chars de la fin => "...fe", sans panic.
+        let result = elide_start(s, 3);
+        assert_eq!(result, "\u{2026}fe");
+    }
 }
