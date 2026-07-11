@@ -80,6 +80,12 @@ struct App {
     /// Images non bannies scannees par dossier (parallele a config.folders),
     /// rempli au refresh ; sert au compteur vues/total sans relecture disque.
     folder_images: Vec<Vec<PathBuf>>,
+    /// Cache des infos par dossier (vues/total) calcule une seule fois par frame
+    /// quand folder_infos_dirty est vrai. Evite le double recomptage par frame.
+    folder_infos: Vec<FolderInfo>,
+    /// Vrai quand le cache folder_infos doit etre recalcule (mutation de seen
+    /// ou de folder_images depuis le dernier calcul).
+    folder_infos_dirty: bool,
     running: bool,
     next_tick: Instant,
     status: String,
@@ -321,6 +327,8 @@ impl App {
             seen,
             unreadable,
             folder_images: Vec::new(),
+            folder_infos: Vec::new(),
+            folder_infos_dirty: true,
             running: false,
             next_tick: Instant::now(),
             status: format!("{monitor_count} écran(s) détecté(s)"),
@@ -388,6 +396,9 @@ impl App {
             }
             if changed {
                 self.persist();
+                // Nouveau dossier visible immediatement dans la liste (0/0
+                // tant que Rafraichir n'a pas scanne) : invalider le cache.
+                self.folder_infos_dirty = true;
             }
         }
     }
@@ -411,6 +422,30 @@ impl App {
         if let Err(e) = self.config.save(&self.config_path) {
             self.status = format!("Erreur sauvegarde config: {e}");
         }
+    }
+
+    /// Reconstruit le cache folder_infos depuis folder_images et seen.
+    /// Appelee au debut d'update() quand folder_infos_dirty est vrai.
+    fn rebuild_folder_infos(&mut self) {
+        self.folder_infos = self
+            .config
+            .folders
+            .iter()
+            .enumerate()
+            .map(|(i, f)| {
+                let images = self.folder_images.get(i);
+                let total = images.map(|v| v.len()).unwrap_or(0);
+                let vues = images
+                    .map(|v| v.iter().filter(|p| self.seen.contains(*p)).count())
+                    .unwrap_or(0);
+                FolderInfo {
+                    chemin: f.display().to_string(),
+                    vues,
+                    total,
+                }
+            })
+            .collect();
+        self.folder_infos_dirty = false;
     }
 
     /// (Re)scanne les dossiers et reconstruit la playlist avec les seules images
@@ -471,6 +506,9 @@ impl App {
         // (epuisement, Blackout) doit rester noir pendant un Rafraichir ou un
         // ajout de dossiers. Les fonds ne changent qu'au moment ou un lot est
         // reellement applique (voir apply_batch_on).
+
+        // folder_images et seen ont pu changer : invalider le cache.
+        self.folder_infos_dirty = true;
 
         self.status = match rotation_status(total, remaining) {
             RotationStatus::NoImages => "Aucune image. Clique sur Rafraîchir.".into(),
@@ -575,6 +613,7 @@ impl App {
                         Ok(session) => {
                             self.videos.push(session);
                             self.seen.insert(chemin.to_path_buf());
+                            self.folder_infos_dirty = true;
                             if ecran < self.current_batch.len() {
                                 let old = std::mem::replace(
                                     &mut self.current_batch[ecran],
@@ -604,6 +643,7 @@ impl App {
             match wallpaper::set_wallpaper(&self.dw, ecran as u32, chemin) {
                 Ok(()) => {
                     self.seen.insert(chemin.to_path_buf());
+                    self.folder_infos_dirty = true;
                     if ecran < self.current_batch.len() {
                         let old =
                             std::mem::replace(&mut self.current_batch[ecran], chemin.to_path_buf());
@@ -836,6 +876,7 @@ impl App {
                     self.current_batch[i] = path.clone();
                 }
                 self.seen.insert(path);
+                self.folder_infos_dirty = true;
             }
             Err(wallpaper::SetError::Image(_)) => {
                 self.unreadable.insert(path);
@@ -859,6 +900,7 @@ impl App {
             self.persist();
         }
         self.seen.remove(&path);
+        self.folder_infos_dirty = true;
         if let Some(pl) = self.playlist.as_mut() {
             pl.remove(&path);
         }
@@ -1180,6 +1222,12 @@ impl eframe::App for App {
                 .unwrap_or(32.0)
         });
 
+        // Mise a jour du cache des compteurs vues/total si necessaire.
+        // Fait avant les panneaux pour eviter un emprunt mutable pendant les closures UI.
+        if self.folder_infos_dirty {
+            self.rebuild_folder_infos();
+        }
+
         // REGLE EGUI : TopBottomPanel doit etre declare AVANT le CentralPanel.
         egui::TopBottomPanel::bottom("panneau_bas").show(ctx, |ui| {
             ui.separator();
@@ -1462,6 +1510,7 @@ impl eframe::App for App {
 
             if ui.button("Tout réinitialiser le cycle").clicked() {
                 self.seen.clear();
+                self.folder_infos_dirty = true;
                 // On retente aussi les fichiers marques illisibles : la
                 // reinitialisation complete repart d'une ardoise vierge.
                 self.unreadable.clear();
@@ -1490,34 +1539,25 @@ impl eframe::App for App {
                 self.persist();
             }
 
-            // Calcul des infos par dossier pour la synthese et le tri.
-            let infos: Vec<FolderInfo> = self
-                .config
-                .folders
+            // Synthese et tri : on utilise le cache folder_infos (recalcule si
+            // necessaire en debut de frame, avant les panneaux). On extrait les
+            // compteurs dans un Vec<(vues, total)> pour eviter un emprunt immutable
+            // prolonge de self pendant les closures UI qui peuvent emprunter self
+            // mutuellement.
+            let compteurs: Vec<(usize, usize)> = self
+                .folder_infos
                 .iter()
-                .enumerate()
-                .map(|(i, f)| {
-                    let images = self.folder_images.get(i);
-                    let total = images.map(|v| v.len()).unwrap_or(0);
-                    let vues = images
-                        .map(|v| v.iter().filter(|p| self.seen.contains(*p)).count())
-                        .unwrap_or(0);
-                    FolderInfo {
-                        chemin: f.display().to_string(),
-                        vues,
-                        total,
-                    }
-                })
+                .map(|fi| (fi.vues, fi.total))
                 .collect();
+            let ordre = ordre_dossiers(&self.folder_infos, self.config.folder_sort, &self.filter_input);
 
-            let n_dossiers = infos.len();
-            let n_epuises = infos
+            let n_dossiers = compteurs.len();
+            let n_epuises = compteurs
                 .iter()
-                .filter(|info| info.total > 0 && info.vues >= info.total)
+                .filter(|(vues, total)| *total > 0 && vues >= total)
                 .count();
-            let total_vues: usize = infos.iter().map(|info| info.vues).sum();
-            let total_images: usize = infos.iter().map(|info| info.total).sum();
-            let ordre = ordre_dossiers(&infos, self.config.folder_sort, &self.filter_input);
+            let total_vues: usize = compteurs.iter().map(|(vues, _)| vues).sum();
+            let total_images: usize = compteurs.iter().map(|(_, total)| total).sum();
             let n_affiches = ordre.len();
 
             // Ligne de synthese.
@@ -1596,14 +1636,12 @@ impl eframe::App for App {
                 .show(ui, |ui| {
                     for &idx in &ordre {
                         let f = &self.config.folders[idx];
-                        // Compteur vues/total derive du cache et de l'ensemble seen
-                        // (aucune relecture disque). Cache vide avant le 1er refresh.
-                        let images = self.folder_images.get(idx);
-                        let scanned = images.is_some();
-                        let total = images.map(|v| v.len()).unwrap_or(0);
-                        let seen = images
-                            .map(|v| v.iter().filter(|p| self.seen.contains(*p)).count())
-                            .unwrap_or(0);
+                        // Compteur vues/total : reutilise le cache (compteurs extrait
+                        // en debut de frame, jamais de recompte par image ici).
+                        // scanned : vrai si folder_images contient une entree pour
+                        // ce dossier (cache rempli apres le 1er refresh).
+                        let scanned = self.folder_images.get(idx).is_some();
+                        let (seen, total) = compteurs.get(idx).copied().unwrap_or((0, 0));
                         ui.horizontal(|ui| {
                             if ui.small_button("✕").clicked() {
                                 to_remove = Some(idx);
@@ -1650,6 +1688,7 @@ impl eframe::App for App {
                     for p in images.clone() {
                         self.seen.remove(&p);
                     }
+                    self.folder_infos_dirty = true;
                 }
                 self.persist_state();
                 self.refresh();

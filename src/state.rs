@@ -34,7 +34,7 @@ impl State {
     /// Ecrit l'etat sur disque. Appelee apres chaque fond applique et apres
     /// une reinitialisation.
     pub fn save(&self, path: &Path) -> std::io::Result<()> {
-        let json = serde_json::to_string_pretty(self).map_err(std::io::Error::other)?;
+        let json = serde_json::to_string(self).map_err(std::io::Error::other)?;
         let tmp = path.with_extension("tmp");
         std::fs::write(&tmp, &json)?;
         std::fs::rename(&tmp, path)
@@ -102,6 +102,23 @@ mod tests {
         std::fs::write(&path, "{}").unwrap();
         let loaded = State::load(&path);
         assert!(loaded.seen.is_empty());
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn save_ecrit_json_compact() {
+        let path = temp_path("compact");
+        let original = State {
+            seen: vec![PathBuf::from("C:/a/x.jpg"), PathBuf::from("D:/b/y.png")],
+            unreadable: vec![PathBuf::from("C:/a/casse.webp")],
+        };
+        original.save(&path).unwrap();
+        let json = std::fs::read_to_string(&path).unwrap();
+        // Le JSON compact ne contient aucun saut de ligne.
+        assert!(!json.contains('\n'), "save() doit ecrire du JSON compact (sans saut de ligne)");
+        // La deserialisation doit reproduire l'original.
+        let reloaded = State::load(&path);
+        assert_eq!(original, reloaded, "round-trip doit preserver les donnees");
         let _ = std::fs::remove_file(&path);
     }
 }
