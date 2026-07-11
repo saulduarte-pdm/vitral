@@ -6,9 +6,10 @@ use std::os::windows::ffi::OsStrExt;
 use std::path::Path;
 use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::HWND;
+use windows::Win32::Storage::EnhancedStorage::PKEY_Media_Duration;
 use windows::Win32::UI::Shell::{
-    SHFileOperationW, ShellExecuteW, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_SILENT, FO_DELETE,
-    SHFILEOPSTRUCTW,
+    IShellItem2, SHCreateItemFromParsingName, SHFileOperationW, ShellExecuteW, FOF_ALLOWUNDO,
+    FOF_NOCONFIRMATION, FOF_SILENT, FO_DELETE, SHFILEOPSTRUCTW,
 };
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
@@ -50,5 +51,23 @@ pub fn open_in_viewer(path: &Path) {
             PCWSTR::null(),
             SW_SHOWNORMAL,
         );
+    }
+}
+
+/// Lit la duree d'un fichier media via la propriete Shell System.Media.Duration.
+///
+/// Retourne la duree en secondes entieres, ou None si la propriete est
+/// indisponible (fichier absent, format non reconnu, erreur COM).
+/// COM doit etre initialise sur le thread appelant.
+pub fn media_duration_secs(path: &Path) -> Option<u64> {
+    let wide: Vec<u16> = path
+        .as_os_str()
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect();
+    unsafe {
+        let item: IShellItem2 = SHCreateItemFromParsingName(PCWSTR(wide.as_ptr()), None).ok()?;
+        let duration_100ns: u64 = item.GetUInt64(&PKEY_Media_Duration).ok()?;
+        Some(duration_100ns / 10_000_000)
     }
 }

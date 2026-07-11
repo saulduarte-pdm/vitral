@@ -7,6 +7,19 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+
+- La revue affiche la durée de chaque vidéo (format `12:34` ou `1:23:45`,
+  texte atténué à côté du nom), lue une seule fois à l'ouverture via la
+  propriété Shell du fichier, pour choisir entre +1 min et +10 min.
+
+### Corrigé
+
+- Un chemin ou nom de fichier long poussait les boutons de ligne (revue,
+  bannissements, dossiers) hors de la fenêtre. Les boutons sont désormais
+  ancrés au bord droit et toujours visibles ; le libellé occupe la place
+  restante avec une troncature mesurée en pixels (chemin complet au survol).
+
 ## [0.9.0] - 2026-07-11
 
 ### Ajouté

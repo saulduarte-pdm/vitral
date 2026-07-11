@@ -86,6 +86,9 @@ struct App {
     /// Dimensions des ecrans au moment de l'ouverture de la revue (calcule une seule
     /// fois via COM a l'ouverture, reutilise a chaque frame pendant que la revue est ouverte).
     review_dims: Vec<String>,
+    /// Durees des medias du lot de revue (calcule une seule fois a l'ouverture,
+    /// chaine vide pour les images ou si la propriete est indisponible).
+    review_durations: Vec<String>,
     /// Gestionnaire de raccourcis globaux (None si init échoue).
     hotkeys: Option<hotkeys::HotkeyManager>,
     /// Actions dont l'enregistrement a échoué (conflit ou combo invalide).
@@ -231,6 +234,7 @@ impl App {
             previous_batch: Vec::new(),
             review: None,
             review_dims: Vec::new(),
+            review_durations: Vec::new(),
             hotkeys: hk,
             hotkey_conflicts,
             hotkey_handler_set: false,
@@ -806,6 +810,27 @@ impl App {
             .collect()
     }
 
+    /// Calcule les durees des medias d'un lot pour la revue.
+    ///
+    /// Pour chaque chemin video, lit la propriete Shell System.Media.Duration
+    /// une seule fois a l'ouverture ; renvoie une chaine vide pour les images
+    /// ou si la propriete est indisponible. Appele exclusivement a l'ouverture
+    /// de la revue ; le resultat est cache dans review_durations.
+    fn compute_review_durations(batch: &[PathBuf]) -> Vec<String> {
+        batch
+            .iter()
+            .map(|p| {
+                if scanner::is_video(p) {
+                    shellops::media_duration_secs(p)
+                        .map(rotation::format_duration)
+                        .unwrap_or_default()
+                } else {
+                    String::new()
+                }
+            })
+            .collect()
+    }
+
     /// Bannit `path` (exclu durablement, fichier intact).
     fn ban(&mut self, path: PathBuf, screen: usize, kind: ReviewKind) {
         // Si la video en cours de lecture est celle qu'on bannit, la tuer d'abord.
@@ -844,11 +869,13 @@ impl App {
         match action {
             ReviewCurrent => {
                 self.review_dims = self.compute_review_dims(self.current_batch.len());
+                self.review_durations = Self::compute_review_durations(&self.current_batch);
                 self.review = Some(ReviewKind::Current);
                 ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
             }
             ReviewPrevious => {
                 self.review_dims = self.compute_review_dims(self.previous_batch.len());
+                self.review_durations = Self::compute_review_durations(&self.previous_batch);
                 self.review = Some(ReviewKind::Previous);
             }
             Next => {
@@ -988,6 +1015,7 @@ impl eframe::App for App {
                 }
                 tray::TrayAction::ReviewCurrent => {
                     self.review_dims = self.compute_review_dims(self.current_batch.len());
+                    self.review_durations = Self::compute_review_durations(&self.current_batch);
                     self.review = Some(ReviewKind::Current);
                     self.show_from_tray(ctx);
                 }

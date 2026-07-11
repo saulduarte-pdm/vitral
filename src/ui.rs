@@ -44,10 +44,12 @@ impl App {
             ui.horizontal(|ui| {
                 if ui.button("Revoir en cours").clicked() {
                     self.review_dims = self.compute_review_dims(self.current_batch.len());
+                    self.review_durations = App::compute_review_durations(&self.current_batch);
                     self.review = Some(ReviewKind::Current);
                 }
                 if ui.button("Revoir précédentes").clicked() {
                     self.review_dims = self.compute_review_dims(self.previous_batch.len());
+                    self.review_durations = App::compute_review_durations(&self.previous_batch);
                     self.review = Some(ReviewKind::Previous);
                 }
             });
@@ -74,6 +76,8 @@ impl App {
                         // Dimensions calculees une seule fois a l'ouverture (review_dims) :
                         // pas d'appel COM a chaque frame.
                         let dims = self.review_dims.get(i).cloned().unwrap_or_default();
+                        // Duree du media, calculee une seule fois a l'ouverture.
+                        let dur = self.review_durations.get(i).cloned().unwrap_or_default();
                         // Ligne video en lecture : deux boutons de seek en plus.
                         let seekable = kind == ReviewKind::Current && video_paths.contains(path);
                         ui.horizontal(|ui| {
@@ -104,6 +108,10 @@ impl App {
                                     if ui.small_button("Ouvrir").clicked() {
                                         shellops::open_in_viewer(path);
                                     }
+                                    // Duree du media (videos uniquement, chaine vide sinon).
+                                    if !dur.is_empty() {
+                                        ui.weak(&dur);
+                                    }
                                     // Libelle elide en pixels, chemin complet au survol.
                                     label_elide_px(ui, &line, &path.display().to_string());
                                 },
@@ -120,6 +128,7 @@ impl App {
                 if ui.button("Fermer la revue").clicked() {
                     self.review = None;
                     self.review_dims.clear();
+                    self.review_durations.clear();
                 }
             }
 

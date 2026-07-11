@@ -50,6 +50,21 @@ pub(crate) fn review_label(screen: usize, dims: &str, path: &Path) -> String {
     }
 }
 
+/// Formate une duree en secondes en chaine lisible.
+///
+/// Moins d'une heure : "m:ss" (ex. "0:00", "0:59", "12:34").
+/// Une heure ou plus : "h:mm:ss" (ex. "1:00:00", "1:23:45").
+pub(crate) fn format_duration(secs: u64) -> String {
+    let h = secs / 3600;
+    let m = (secs % 3600) / 60;
+    let s = secs % 60;
+    if h == 0 {
+        format!("{m}:{s:02}")
+    } else {
+        format!("{h}:{m:02}:{s:02}")
+    }
+}
+
 /// Calcule les ecrans a servir dans un lot.
 ///
 /// Tous les ecrans (0..n) hors ecrans occupes par une video active,
@@ -514,5 +529,35 @@ mod lot_precedent_tests {
     fn slice_vide_renvoie_vec_vide() {
         let lot = lot_precedent(&[]);
         assert!(lot.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod format_duration_tests {
+    use super::format_duration;
+
+    #[test]
+    fn zero_seconde() {
+        assert_eq!(format_duration(0), "0:00");
+    }
+
+    #[test]
+    fn cinquante_neuf_secondes() {
+        assert_eq!(format_duration(59), "0:59");
+    }
+
+    #[test]
+    fn douze_minutes_trente_quatre() {
+        assert_eq!(format_duration(754), "12:34");
+    }
+
+    #[test]
+    fn exactement_une_heure() {
+        assert_eq!(format_duration(3600), "1:00:00");
+    }
+
+    #[test]
+    fn une_heure_vingt_trois_quarante_cinq() {
+        assert_eq!(format_duration(5025), "1:23:45");
     }
 }
