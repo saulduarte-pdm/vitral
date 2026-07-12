@@ -248,7 +248,7 @@ impl App {
             capture_win: true,
             filter_input: String::new(),
             confirm_remove_all: false,
-            tray: tray::Tray::new(),
+            tray: tray::Tray::new(monitor_count as usize),
             quitting: false,
             hidden: start_hidden,
             // Lancement normal (fenetre visible) : ancrer en bas a droite,
@@ -515,27 +515,31 @@ impl App {
             let rect = wallpaper::monitor_rect(&self.dw, ecran as u32);
             match (mpv, rect) {
                 (Some(mpv_exe), Ok(rect)) => match workerw::create_host(rect) {
-                    Ok(host) => match video::VideoSession::spawn(&mpv_exe, chemin, host, ecran) {
-                        Ok(session) => {
-                            self.videos.push(session);
-                            self.seen.insert(chemin.to_path_buf());
-                            self.folder_infos_dirty = true;
-                            if ecran < self.current_batch.len() {
-                                let old = std::mem::replace(
-                                    &mut self.current_batch[ecran],
-                                    chemin.to_path_buf(),
-                                );
-                                if ecran < self.previous_batch.len() {
-                                    self.previous_batch[ecran] = old;
+                    Ok(host) => {
+                        // Un appel COM par lancement de video, cout marginal.
+                        let duree = shellops::media_duration_secs(chemin);
+                        match video::VideoSession::spawn(&mpv_exe, chemin, host, ecran, duree) {
+                            Ok(session) => {
+                                self.videos.push(session);
+                                self.seen.insert(chemin.to_path_buf());
+                                self.folder_infos_dirty = true;
+                                if ecran < self.current_batch.len() {
+                                    let old = std::mem::replace(
+                                        &mut self.current_batch[ecran],
+                                        chemin.to_path_buf(),
+                                    );
+                                    if ecran < self.previous_batch.len() {
+                                        self.previous_batch[ecran] = old;
+                                    }
                                 }
+                                None
                             }
-                            None
+                            Err(e) => {
+                                workerw::destroy_host(host);
+                                Some(format!("Lancement mpv echoue : {e}"))
+                            }
                         }
-                        Err(e) => {
-                            workerw::destroy_host(host);
-                            Some(format!("Lancement mpv echoue : {e}"))
-                        }
-                    },
+                    }
                     Err(e) => Some(format!("WorkerW create_host echoue : {e}")),
                 },
                 (None, _) => {
@@ -879,17 +883,37 @@ impl App {
                 self.review = Some(ReviewKind::Previous);
             }
             Next => {
-                // Fond suivant zappe aussi la video en cours : tuer mpv rend
-                // l'ecran video disponible pour le lot qui suit.
-                self.kill_all_videos();
-                self.apply_next();
-                self.rearm_timer();
+                self.action_next();
             }
             Pause => {
                 self.running = !self.running;
                 if !self.running {
                     self.kill_all_videos();
                 }
+            }
+        }
+    }
+
+    /// Fond suivant : zappe aussi la video en cours (tuer mpv rend
+    /// l'ecran video disponible pour le lot qui suit), puis rearme le timer.
+    fn action_next(&mut self) {
+        self.kill_all_videos();
+        self.apply_next();
+        self.rearm_timer();
+    }
+
+    /// Fond precedent : re-applique le lot precedent puis rearme le timer.
+    fn action_previous(&mut self) {
+        self.apply_previous();
+        self.rearm_timer();
+    }
+
+    /// Avance la lecture de la video sur l'ecran `screen` de `secs` secondes
+    /// (best effort, no-op si aucune session ne tourne sur cet ecran).
+    fn seek_video_on(&self, screen: usize, secs: i64) {
+        for v in &self.videos {
+            if v.screen == screen {
+                v.seek_relative(secs);
             }
         }
     }
@@ -984,15 +1008,13 @@ impl eframe::App for App {
         for action in tray_actions {
             match action {
                 tray::TrayAction::Next => {
-                    // Fond suivant zappe aussi la video en cours.
-                    self.kill_all_videos();
-                    self.apply_next();
-                    self.rearm_timer();
+                    self.action_next();
                 }
                 tray::TrayAction::Previous => {
-                    // Fond precedent re-applique le lot precedent (images et videos).
-                    self.apply_previous();
-                    self.rearm_timer();
+                    self.action_previous();
+                }
+                tray::TrayAction::Seek { screen, secs } => {
+                    self.seek_video_on(screen, secs);
                 }
                 tray::TrayAction::StartStop => {
                     self.running = !self.running;
@@ -1129,6 +1151,14 @@ impl eframe::App for App {
         if !self.videos.is_empty() {
             let mut liberes: Vec<usize> = Vec::new();
             for v in self.videos.iter_mut() {
+                // Watchdog : mpv depassant la duree connue du fichier + marge est
+                // repute bloque (fichier aux metadonnees cassees, demuxer qui ne
+                // sort jamais) : on le tue, ce qui rend finished_success Some et
+                // libere l'ecran ci-dessous. elapsed > marge (30 s) > seuil
+                // failed_fast (10 s) : la video n'est PAS marquee unreadable.
+                if v.is_overdue() {
+                    v.kill();
+                }
                 if v.finished_success().is_some() {
                     liberes.push(v.screen);
                 }

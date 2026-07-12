@@ -38,9 +38,20 @@ pub fn seek_command_json(secs: i64) -> String {
 /// Construit la liste d'arguments a passer a mpv.
 ///
 /// Fonction pure separee pour permettre les tests unitaires sans fenetre reelle.
-/// Arguments : `--player-operation-mode=cplayer`, `--wid=<hwnd_raw>`, `--no-audio`,
-/// `--no-osc`, `--keep-open=no`, `--input-ipc-server=<ipc_pipe>`, puis le chemin
-/// de la video.
+/// Arguments : `--no-config`, `--loop-file=no`, `--player-operation-mode=cplayer`,
+/// `--wid=<hwnd_raw>`, `--no-audio`, `--no-osc`, `--keep-open=no`,
+/// `--input-ipc-server=<ipc_pipe>`, puis le chemin de la video.
+///
+/// `--no-config` : isole l'application de toute configuration mpv utilisateur
+/// (fichier mpv.conf, scripts Lua, etc.) qui pourrait activer une boucle ou
+/// modifier le comportement de fin de lecture.
+///
+/// `--loop-file=no` : verrouille la sortie de mpv en fin de lecture du fichier.
+/// Sans cet argument, une config utilisateur ou la valeur par defaut compilee
+/// pourrait boucler indefiniment -- ce serait la cause principale du bug ou
+/// le watchdog ne saurait jamais terminer la session. C'est aussi la condition
+/// que le watchdog suppose : il attend que mpv sorte de lui-meme apres la duree
+/// connue du fichier + marge, et le tue si ce n'est pas le cas.
 ///
 /// `ipc_pipe` est le nom du named pipe Windows (voir `pipe_name`) que mpv cree
 /// au demarrage pour recevoir des commandes JSON (seek, etc.).
@@ -52,6 +63,8 @@ pub fn seek_command_json(secs: i64) -> String {
 /// lecture comme en cas d'erreur.
 pub fn build_args(hwnd_raw: isize, ipc_pipe: &str, video: &Path) -> Vec<OsString> {
     vec![
+        OsString::from("--no-config"),
+        OsString::from("--loop-file=no"),
         OsString::from("--player-operation-mode=cplayer"),
         OsString::from(format!("--wid={hwnd_raw}")),
         OsString::from("--no-audio"),
@@ -79,6 +92,30 @@ const FAILED_FAST_SECS: u64 = 10;
 /// traitee comme une fin normale.
 pub fn failed_fast(success: bool, elapsed: Duration) -> bool {
     !success && elapsed < Duration::from_secs(FAILED_FAST_SECS)
+}
+
+/// Marge du watchdog en secondes au-dela de la duree connue du fichier.
+///
+/// Couvre : demarrage lent de mpv, latence disque reseau, arrondi de la
+/// propriete Shell System.Media.Duration (exprimee en unites de 100 ns,
+/// arrondie a la seconde pres). 30 s est suffisamment grand pour eviter les
+/// faux positifs sur une video normale, suffisamment petit pour ne pas bloquer
+/// l'ecran trop longtemps si mpv est reellement bloque.
+const WATCHDOG_MARGIN_SECS: u64 = 30;
+
+/// Indique si une session video depasse la duree connue du fichier + marge.
+///
+/// Renvoie `true` uniquement si la duree est connue ET que `elapsed` depasse
+/// `duration_secs + WATCHDOG_MARGIN_SECS`. Si la duree est inconnue (None),
+/// renvoie toujours `false` : tuer une video dont on ignore la longueur risque
+/// d'interrompre une lecture valide, la securite prime sur la reactivite.
+///
+/// Fonction pure testable independamment de VideoSession.
+pub fn overdue(elapsed: Duration, duration_secs: Option<u64>) -> bool {
+    match duration_secs {
+        None => false,
+        Some(d) => elapsed > Duration::from_secs(d + WATCHDOG_MARGIN_SECS),
+    }
 }
 
 /// Cherche mpv.exe a cote de l'executable courant.
@@ -115,18 +152,31 @@ pub struct VideoSession {
     started: Instant,
     /// Nom du named pipe Windows cree par mpv pour l'IPC JSON.
     ipc_pipe: String,
+    /// Duree du fichier en secondes (propriete Shell System.Media.Duration),
+    /// ou None si la propriete est indisponible. Utilisee par le watchdog
+    /// (is_overdue) pour detecter les sessions bloquees.
+    duration_secs: Option<u64>,
 }
 
 impl VideoSession {
     /// Lance mpv pour lire `video` dans la fenetre `host` sur l'ecran `screen`.
     ///
     /// `mpv` est le chemin vers mpv.exe (obtenu via `mpv_path()`).
+    /// `duration_secs` est la duree du fichier en secondes entiere (propriete
+    /// Shell System.Media.Duration), ou None si indisponible. Stockee pour le
+    /// watchdog (is_overdue).
     /// Renvoie une erreur si le processus ne peut pas etre lance.
     ///
     /// Un named pipe unique est genere a chaque spawn (via `pipe_name`) et
     /// passe a mpv via `--input-ipc-server`. mpv cree le pipe au demarrage ;
     /// `seek_relative` peut alors y ecrire des commandes JSON sans polling.
-    pub fn spawn(mpv: &Path, video: &Path, host: HWND, screen: usize) -> std::io::Result<Self> {
+    pub fn spawn(
+        mpv: &Path,
+        video: &Path,
+        host: HWND,
+        screen: usize,
+        duration_secs: Option<u64>,
+    ) -> std::io::Result<Self> {
         // HWND.0 est *mut c_void dans windows 0.58 ; double cast pour obtenir isize.
         let hwnd_raw = host.0 as usize as isize;
         // Generer un nom de pipe unique pour cette session.
@@ -149,6 +199,7 @@ impl VideoSession {
             hook,
             started: Instant::now(),
             ipc_pipe: ipc,
+            duration_secs,
         })
     }
 
@@ -181,6 +232,16 @@ impl VideoSession {
     /// Duree ecoulee depuis le lancement de mpv.
     pub fn elapsed(&self) -> Duration {
         self.started.elapsed()
+    }
+
+    /// Watchdog : vrai si mpv depasse la duree connue du fichier + marge.
+    ///
+    /// Quand vrai, l'appelant doit appeler kill() puis enchainer sur le fond
+    /// suivant. Faux si la duree du fichier est inconnue (aucun risque de tuer
+    /// une video valide dont on ignore la longueur). Deleguee a la fonction
+    /// pure `overdue` pour la testabilite.
+    pub fn is_overdue(&self) -> bool {
+        overdue(self.elapsed(), self.duration_secs)
     }
 
     /// Tue mpv et detruit la fenetre hote.
@@ -241,20 +302,46 @@ mod tests {
     use std::time::Duration;
 
     #[test]
-    fn build_args_contient_les_six_flags_et_le_chemin() {
+    fn build_args_contient_les_huit_flags_et_le_chemin() {
         let pipe = r"\\.\pipe\iwallpaper-mpv-1234-0";
         let args = build_args(12345, pipe, Path::new("C:/fond/video.mp4"));
-        assert_eq!(args.len(), 7);
-        assert_eq!(args[0], OsString::from("--player-operation-mode=cplayer"));
-        assert_eq!(args[1], OsString::from("--wid=12345"));
-        assert_eq!(args[2], OsString::from("--no-audio"));
-        assert_eq!(args[3], OsString::from("--no-osc"));
-        assert_eq!(args[4], OsString::from("--keep-open=no"));
+        assert_eq!(args.len(), 9);
+        assert_eq!(args[0], OsString::from("--no-config"));
+        assert_eq!(args[1], OsString::from("--loop-file=no"));
+        assert_eq!(args[2], OsString::from("--player-operation-mode=cplayer"));
+        assert_eq!(args[3], OsString::from("--wid=12345"));
+        assert_eq!(args[4], OsString::from("--no-audio"));
+        assert_eq!(args[5], OsString::from("--no-osc"));
+        assert_eq!(args[6], OsString::from("--keep-open=no"));
         assert_eq!(
-            args[5],
+            args[7],
             OsString::from(format!("--input-ipc-server={pipe}"))
         );
-        assert_eq!(args[6], OsString::from("C:/fond/video.mp4"));
+        assert_eq!(args[8], OsString::from("C:/fond/video.mp4"));
+    }
+
+    #[test]
+    fn build_args_no_config_en_premiere_position() {
+        // --no-config doit etre le premier argument pour isoler mpv de toute
+        // configuration utilisateur avant que les autres options soient parsees.
+        let args = build_args(0, r"\\.\pipe\test", Path::new("v.mp4"));
+        assert_eq!(
+            args[0],
+            OsString::from("--no-config"),
+            "--no-config doit etre en position 0"
+        );
+    }
+
+    #[test]
+    fn build_args_loop_file_no_en_deuxieme_position() {
+        // --loop-file=no doit suivre immediatement --no-config : condition
+        // requise par le watchdog (mpv doit sortir en fin de fichier).
+        let args = build_args(0, r"\\.\pipe\test", Path::new("v.mp4"));
+        assert_eq!(
+            args[1],
+            OsString::from("--loop-file=no"),
+            "--loop-file=no doit etre en position 1"
+        );
     }
 
     #[test]
@@ -273,7 +360,8 @@ mod tests {
     #[test]
     fn build_args_hwnd_negatif_est_encode_correctement() {
         let args = build_args(-1isize, r"\\.\pipe\test", Path::new("v.mp4"));
-        assert_eq!(args[1], OsString::from("--wid=-1"));
+        // --no-config et --loop-file=no decalent les indices de 2.
+        assert_eq!(args[3], OsString::from("--wid=-1"));
     }
 
     #[test]
@@ -334,5 +422,38 @@ mod tests {
         // On verifie au moins que la fonction ne panique pas.
         let path = mpv_path();
         let _ = path;
+    }
+
+    // --- Tests de la fonction pure overdue (watchdog) ---
+
+    #[test]
+    fn overdue_false_si_duree_inconnue() {
+        // Duree None : jamais overdue, peu importe le temps ecoule.
+        assert!(!overdue(Duration::from_secs(9999), None));
+    }
+
+    #[test]
+    fn overdue_false_si_elapsed_sous_duree_plus_marge() {
+        // elapsed = duree - 1 s : largement sous le seuil.
+        let duree = 60u64;
+        let elapsed = Duration::from_secs(duree - 1);
+        assert!(!overdue(elapsed, Some(duree)));
+    }
+
+    #[test]
+    fn overdue_false_si_elapsed_egal_duree_plus_marge() {
+        // elapsed = duree + WATCHDOG_MARGIN_SECS exactement : le seuil est
+        // strict (>), donc ce cas renvoie false.
+        let duree = 60u64;
+        let elapsed = Duration::from_secs(duree + WATCHDOG_MARGIN_SECS);
+        assert!(!overdue(elapsed, Some(duree)));
+    }
+
+    #[test]
+    fn overdue_true_si_elapsed_depasse_duree_plus_marge() {
+        // elapsed = duree + WATCHDOG_MARGIN_SECS + 1 s : seuil depasse.
+        let duree = 60u64;
+        let elapsed = Duration::from_secs(duree + WATCHDOG_MARGIN_SECS + 1);
+        assert!(overdue(elapsed, Some(duree)));
     }
 }

@@ -42,6 +42,16 @@ impl App {
 
             ui.add_space(SPACING_XS);
             ui.horizontal(|ui| {
+                if ui.button("Fond suivant").clicked() {
+                    self.action_next();
+                }
+                if ui.button("Fond précédent").clicked() {
+                    self.action_previous();
+                }
+            });
+
+            ui.add_space(SPACING_XS);
+            ui.horizontal(|ui| {
                 if ui.button("Revoir en cours").clicked() {
                     self.review_dims = self.compute_review_dims(self.current_batch.len());
                     self.review = Some(ReviewKind::Current);
