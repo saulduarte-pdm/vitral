@@ -29,6 +29,10 @@ impl App {
             ui.add_space(SPACING_SM);
             if toggle_button(ui, self.running, "Arrêter", "Démarrer") {
                 self.running = !self.running;
+                crate::diag::log(&format!(
+                    "running={} cause=bouton demarrer/arreter",
+                    self.running
+                ));
                 if self.running {
                     if self.playlist.is_none() {
                         self.refresh();

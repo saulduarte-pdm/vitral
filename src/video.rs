@@ -244,6 +244,12 @@ impl VideoSession {
         overdue(self.elapsed(), self.duration_secs)
     }
 
+    /// Duree connue du fichier en secondes (propriete Shell), ou None si indisponible.
+    /// Exposee pour le journal de diagnostic (watchdog).
+    pub fn duration_secs(&self) -> Option<u64> {
+        self.duration_secs
+    }
+
     /// Tue mpv et detruit la fenetre hote.
     ///
     /// `kill()` envoie TerminateProcess sur Windows. `wait()` est obligatoire

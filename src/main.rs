@@ -7,6 +7,7 @@
 #![windows_subsystem = "windows"] // pas de console au lancement
 
 mod config;
+mod diag;
 mod ds;
 mod folders;
 mod hotkeys;
@@ -186,6 +187,7 @@ impl App {
     /// Initialise l'app : instance wallpaper (COM déjà init), config chargée.
     /// `start_hidden` : la fenetre demarre hors ecran (lancement `--tray`).
     fn new(start_hidden: bool, instance: instance::Primary) -> Self {
+        diag::init();
         let config_path = config_path();
         let config = Config::load(&config_path);
         let state_path = state_path();
@@ -407,6 +409,7 @@ impl App {
         let total = all.len();
         let remaining = unseen.len();
         self.playlist = Some(Playlist::new(unseen));
+        diag::log(&format!("refresh: {total} medias, {remaining} non vus"));
 
         // Ne rien poser sur les ecrans ici : un ecran noir volontaire
         // (epuisement, Blackout) doit rester noir pendant un Rafraichir ou un
@@ -520,6 +523,13 @@ impl App {
                         let duree = shellops::media_duration_secs(chemin);
                         match video::VideoSession::spawn(&mpv_exe, chemin, host, ecran, duree) {
                             Ok(session) => {
+                                let nom = chemin
+                                    .file_name()
+                                    .map(|n| n.to_string_lossy().into_owned())
+                                    .unwrap_or_default();
+                                diag::log(&format!(
+                                    "video lancee ecran {ecran}: {nom} duree={duree:?}s"
+                                ));
                                 self.videos.push(session);
                                 self.seen.insert(chemin.to_path_buf());
                                 self.folder_infos_dirty = true;
@@ -536,17 +546,29 @@ impl App {
                             }
                             Err(e) => {
                                 workerw::destroy_host(host);
-                                Some(format!("Lancement mpv echoue : {e}"))
+                                let msg = format!("Lancement mpv echoue : {e}");
+                                diag::log(&format!("video echec ecran {ecran}: {msg}"));
+                                Some(msg)
                             }
                         }
                     }
-                    Err(e) => Some(format!("WorkerW create_host echoue : {e}")),
+                    Err(e) => {
+                        let msg = format!("WorkerW create_host echoue : {e}");
+                        diag::log(&format!("video echec ecran {ecran}: {msg}"));
+                        Some(msg)
+                    },
                 },
                 (None, _) => {
                     self.unreadable.insert(chemin.to_path_buf());
-                    Some("mpv.exe introuvable a cote de l'executable".into())
+                    let msg = "mpv.exe introuvable a cote de l'executable";
+                    diag::log(&format!("video echec ecran {ecran}: {msg}"));
+                    Some(msg.into())
                 }
-                (_, Err(e)) => Some(format!("monitor_rect echoue : {e}")),
+                (_, Err(e)) => {
+                    let msg = format!("monitor_rect echoue : {e}");
+                    diag::log(&format!("video echec ecran {ecran}: {msg}"));
+                    Some(msg)
+                },
             }
         } else {
             // Appliquer une image via IDesktopWallpaper (comportement existant inchange).
@@ -684,9 +706,14 @@ impl App {
                 .as_ref()
                 .map(|p| p.is_exhausted())
                 .unwrap_or(true);
+            let videos_actives = !self.videos.is_empty();
+            diag::log(&format!(
+                "lot vide: epuisee={epuisee} videos_actives={videos_actives}"
+            ));
             if epuisee && self.videos.is_empty() {
                 self.blacken_all_screens();
                 self.running = false;
+                diag::log("running=false cause=epuisement");
                 self.status = "Stock épuisé : écran noir. Recharger ou recommencer.".into();
             } else if !self.videos.is_empty() {
                 self.blacken_screens(&screens);
@@ -731,6 +758,12 @@ impl App {
         if self.seen.len() != seen_before || self.unreadable.len() != unreadable_before {
             self.persist_state();
         }
+
+        diag::log(&format!(
+            "lot applique: {} ecran(s) [restrict={:?}]",
+            lot.len(),
+            restrict
+        ));
 
         self.status = if let Some(e) = last_err {
             format!("Erreur sur un ecran (autres appliques): {e}")
@@ -887,6 +920,7 @@ impl App {
             }
             Pause => {
                 self.running = !self.running;
+                diag::log(&format!("running={} cause=hotkey pause", self.running));
                 if !self.running {
                     self.kill_all_videos();
                 }
@@ -897,6 +931,7 @@ impl App {
     /// Fond suivant : zappe aussi la video en cours (tuer mpv rend
     /// l'ecran video disponible pour le lot qui suit), puis rearme le timer.
     fn action_next(&mut self) {
+        diag::log("action: fond suivant");
         self.kill_all_videos();
         self.apply_next();
         self.rearm_timer();
@@ -904,6 +939,7 @@ impl App {
 
     /// Fond precedent : re-applique le lot precedent puis rearme le timer.
     fn action_previous(&mut self) {
+        diag::log("action: fond precedent");
         self.apply_previous();
         self.rearm_timer();
     }
@@ -1018,6 +1054,7 @@ impl eframe::App for App {
                 }
                 tray::TrayAction::StartStop => {
                     self.running = !self.running;
+                    diag::log(&format!("running={} cause=tray startstop", self.running));
                     if self.running {
                         if self.playlist.is_none() {
                             self.refresh();
@@ -1031,6 +1068,7 @@ impl eframe::App for App {
                 }
                 tray::TrayAction::Pause => {
                     self.running = !self.running;
+                    diag::log(&format!("running={} cause=tray pause", self.running));
                     if !self.running {
                         self.kill_all_videos();
                     }
@@ -1049,6 +1087,7 @@ impl eframe::App for App {
                     // meme frame (le bloc timer tourne apres ce dispatch) et
                     // annule l'ecran noir juste avant de quitter.
                     self.running = false;
+                    diag::log("running=false cause=blackout");
                     // Noircir AVANT de tuer les videos : le noir se pose
                     // derriere les fenetres hotes encore visibles, leur
                     // destruction revele alors du noir (pas l'ancienne image).
@@ -1061,6 +1100,7 @@ impl eframe::App for App {
                     // Meme protection que Blackout : plus aucun tick ne doit
                     // s'appliquer une fois la fermeture demandee.
                     self.running = false;
+                    diag::log("running=false cause=quit");
                     self.kill_all_videos();
                     self.quitting = true;
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
@@ -1157,9 +1197,21 @@ impl eframe::App for App {
                 // libere l'ecran ci-dessous. elapsed > marge (30 s) > seuil
                 // failed_fast (10 s) : la video n'est PAS marquee unreadable.
                 if v.is_overdue() {
+                    let nom = v
+                        .path
+                        .file_name()
+                        .map(|n| n.to_string_lossy().into_owned())
+                        .unwrap_or_default();
+                    diag::log(&format!(
+                        "watchdog: kill {nom} ecran {} elapsed={}s duree={:?}s",
+                        v.screen,
+                        v.elapsed().as_secs(),
+                        v.duration_secs()
+                    ));
                     v.kill();
                 }
                 if v.finished_success().is_some() {
+                    diag::log(&format!("video terminee ecran {}", v.screen));
                     liberes.push(v.screen);
                 }
             }
