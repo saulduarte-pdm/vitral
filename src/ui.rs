@@ -600,9 +600,11 @@ impl App {
                 }
             }
 
-            // Capture apres le dernier widget : min_rect.height() = hauteur du
-            // contenu du panneau, independante de la taille de la fenetre.
-            self.central_used_h = ui.min_rect().height();
+            // Capture apres le dernier widget : hauteur du contenu reellement
+            // place, mesuree par l'avancee du curseur. PIEGE : min_rect().height()
+            // ne convient pas ici car CentralPanel fait expand_to_include_rect
+            // (max_rect) et son min_rect couvre donc toujours le panneau entier.
+            self.central_used_h = ui.cursor().top() - ui.min_rect().min.y;
         });
     }
 }
