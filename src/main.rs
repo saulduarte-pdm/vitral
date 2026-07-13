@@ -123,6 +123,7 @@ struct App {
     wants_tray_anchor: bool,
     last_auto_size: Option<egui::Vec2>,
     bottom_used_h: f32,
+    central_used_h: f32,
     /// Garde mono-instance : conserve les handles vivants et reveille la fenetre
     /// quand une seconde instance est lancee.
     instance: instance::Primary,
@@ -258,6 +259,7 @@ impl App {
             wants_tray_anchor: !start_hidden,
             last_auto_size: None,
             bottom_used_h: 0.0,
+            central_used_h: 0.0,
             instance,
             videos: Vec::new(),
         }
@@ -556,7 +558,7 @@ impl App {
                         let msg = format!("WorkerW create_host echoue : {e}");
                         diag::log(&format!("video echec ecran {ecran}: {msg}"));
                         Some(msg)
-                    },
+                    }
                 },
                 (None, _) => {
                     self.unreadable.insert(chemin.to_path_buf());
@@ -568,7 +570,7 @@ impl App {
                     let msg = format!("monitor_rect echoue : {e}");
                     diag::log(&format!("video echec ecran {ecran}: {msg}"));
                     Some(msg)
-                },
+                }
             }
         } else {
             // Appliquer une image via IDesktopWallpaper (comportement existant inchange).
@@ -1265,11 +1267,20 @@ impl eframe::App for App {
             // fenetre (inner + title_bar) tient dans la zone et que l'ancrage tray
             // ne produit pas de position negative.
             let max_h = (work_h - title_bar_h - TRAY_MARGIN * 2.0).max(WINDOW_MIN_H);
-            // Fenetre TOUJOURS a pleine hauteur de la zone de travail (choix
-            // utilisateur 2026-07-10), quel que soit le nombre de dossiers ;
-            // `desired` etant constant d'une frame a l'autre, un
-            // redimensionnement manuel n'est pas combattu.
-            let desired = egui::vec2(WINDOW_MIN_W, max_h);
+            let desired = if self.config.compact {
+                // Mode compact : la fenetre se retracte a la hauteur reellement
+                // occupee par les deux panels (central + bas) plus les marges.
+                let compact_h = (self.central_used_h + self.bottom_used_h + COMPACT_PADDING_H)
+                    .min(max_h)
+                    .max(WINDOW_MIN_H);
+                egui::vec2(WINDOW_MIN_W, compact_h)
+            } else {
+                // Mode normal : fenetre toujours a pleine hauteur de la zone de travail
+                // (choix utilisateur 2026-07-10), quel que soit le nombre de dossiers ;
+                // `desired` etant constant d'une frame a l'autre, un
+                // redimensionnement manuel n'est pas combattu.
+                egui::vec2(WINDOW_MIN_W, max_h)
+            };
             let size_stable = Some(desired) == self.last_auto_size;
             if !size_stable {
                 ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(desired));

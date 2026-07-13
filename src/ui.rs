@@ -332,7 +332,26 @@ impl App {
         title_bar_h: f32,
     ) {
         egui::CentralPanel::default().show(ctx, |ui| {
-            ui.heading("Wallpaper Rotator");
+            // Titre : heading a gauche, bouton compact a droite (layout RTL).
+            ui.horizontal(|ui| {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let libelle = if self.config.compact {
+                        "Afficher la liste"
+                    } else {
+                        "Masquer la liste"
+                    };
+                    if ui.small_button(libelle).clicked() {
+                        self.config.compact = !self.config.compact;
+                        self.persist();
+                        self.last_auto_size = None;
+                        self.wants_tray_anchor = true;
+                    }
+                    // heading dans un sous-layout LTR pour qu'il prenne la largeur restante.
+                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                        ui.heading("Wallpaper Rotator");
+                    });
+                });
+            });
             ui.separator();
 
             ui.horizontal(|ui| {
@@ -445,135 +464,145 @@ impl App {
                 }
             });
 
-            // Controles tri + filtre.
-            ui.horizontal(|ui| {
-                let mut sort_changed = false;
-                egui::ComboBox::from_label("Tri")
-                    .selected_text(match self.config.folder_sort {
-                        FolderSort::Ajout => "Ordre d'ajout",
-                        FolderSort::Nom => "Nom",
-                        FolderSort::Avancement => "Avancement",
-                    })
-                    .show_ui(ui, |ui| {
-                        sort_changed |= ui
-                            .selectable_value(
-                                &mut self.config.folder_sort,
-                                FolderSort::Ajout,
-                                "Ordre d'ajout",
-                            )
-                            .clicked();
-                        sort_changed |= ui
-                            .selectable_value(&mut self.config.folder_sort, FolderSort::Nom, "Nom")
-                            .clicked();
-                        sort_changed |= ui
-                            .selectable_value(
-                                &mut self.config.folder_sort,
-                                FolderSort::Avancement,
-                                "Avancement",
-                            )
-                            .clicked();
-                    });
-                if sort_changed {
-                    self.persist();
-                }
-                ui.label("Filtrer :");
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.filter_input)
-                        .desired_width(FILTER_INPUT_W),
-                );
-                if ui.button("Effacer").clicked() {
-                    self.filter_input.clear();
-                }
-            });
-
-            // Liste des dossiers : occupe tout l'espace disponible jusqu'au
-            // bord de la zone de travail, puis scrolle.
-            // above_list_h = hauteur de tout le contenu place avant la liste.
-            let above_list_h = ui.cursor().top() - ui.min_rect().min.y;
-            let list_max_h = {
-                let w = work_area;
-                let ppp = ctx.pixels_per_point();
-                let work_h = (w.bottom - w.top) as f32 / ppp;
-                // Soustrait barre de titre + panneau bas + contenu au-dessus + marges.
-                (work_h - title_bar_h - self.bottom_used_h - above_list_h - TRAY_MARGIN * 2.0)
-                    .max(100.0)
-            };
-            let mut to_remove = None;
-            let mut reset_folder = None;
-            egui::ScrollArea::vertical()
-                .auto_shrink([false, true])
-                .max_height(list_max_h)
-                .show(ui, |ui| {
-                    for &idx in &ordre {
-                        let f = &self.config.folders[idx];
-                        // Compteur vues/total : reutilise le cache (compteurs extrait
-                        // en debut de frame, jamais de recompte par image ici).
-                        // scanned : vrai si folder_images contient une entree pour
-                        // ce dossier (cache rempli apres le 1er refresh).
-                        let scanned = self.folder_images.get(idx).is_some();
-                        let (seen, total) = compteurs.get(idx).copied().unwrap_or((0, 0));
-                        ui.horizontal(|ui| {
-                            // Le bouton "✕" reste ancre a gauche, hors du sous-layout RTL.
-                            if ui.small_button("✕").clicked() {
-                                to_remove = Some(idx);
-                            }
-                            let full = f.display().to_string();
-                            // Layout droite-a-gauche : Recommencer, compteur,
-                            // puis libelle elide en pixels (prend la largeur restante).
-                            // Troncature manuelle : `Label::truncate()` provoque une
-                            // boucle de repaint permanente (piege documente).
-                            ui.with_layout(
-                                egui::Layout::right_to_left(egui::Align::Center),
-                                |ui| {
-                                    // Recommencer ce dossier : toujours visible, inactif
-                                    // tant qu'aucune image de ce dossier n'est vue.
-                                    if ui
-                                        .add_enabled(
-                                            seen > 0,
-                                            egui::Button::new("Recommencer").small(),
-                                        )
-                                        .clicked()
-                                    {
-                                        reset_folder = Some(idx);
-                                    }
-                                    // Compteur vues/total ; orange si epuise, rouge si vide.
-                                    if scanned && total == 0 {
-                                        status_label(ui, "aucune image", StatusKind::Empty);
-                                    } else if total > 0 && seen >= total {
-                                        status_label(
-                                            ui,
-                                            &format!("epuise {seen}/{total}"),
-                                            StatusKind::Warning,
-                                        );
-                                    } else {
-                                        ui.label(format!("{seen}/{total}"));
-                                    }
-                                    // Libelle elide en pixels, prend la largeur restante.
-                                    label_elide_px(ui, &full, &full);
-                                },
-                            );
+            if !self.config.compact {
+                // Controles tri + filtre (masques en mode compact).
+                ui.horizontal(|ui| {
+                    let mut sort_changed = false;
+                    egui::ComboBox::from_label("Tri")
+                        .selected_text(match self.config.folder_sort {
+                            FolderSort::Ajout => "Ordre d'ajout",
+                            FolderSort::Nom => "Nom",
+                            FolderSort::Avancement => "Avancement",
+                        })
+                        .show_ui(ui, |ui| {
+                            sort_changed |= ui
+                                .selectable_value(
+                                    &mut self.config.folder_sort,
+                                    FolderSort::Ajout,
+                                    "Ordre d'ajout",
+                                )
+                                .clicked();
+                            sort_changed |= ui
+                                .selectable_value(
+                                    &mut self.config.folder_sort,
+                                    FolderSort::Nom,
+                                    "Nom",
+                                )
+                                .clicked();
+                            sort_changed |= ui
+                                .selectable_value(
+                                    &mut self.config.folder_sort,
+                                    FolderSort::Avancement,
+                                    "Avancement",
+                                )
+                                .clicked();
                         });
+                    if sort_changed {
+                        self.persist();
+                    }
+                    ui.label("Filtrer :");
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.filter_input)
+                            .desired_width(FILTER_INPUT_W),
+                    );
+                    if ui.button("Effacer").clicked() {
+                        self.filter_input.clear();
                     }
                 });
-            if let Some(i) = to_remove {
-                self.config.folders.remove(i);
-                // Garder le cache aligne sur la liste des dossiers.
-                if i < self.folder_images.len() {
-                    self.folder_images.remove(i);
-                }
-                self.persist();
-                self.refresh();
-            }
-            if let Some(i) = reset_folder {
-                if let Some(images) = self.folder_images.get(i) {
-                    for p in images.clone() {
-                        self.seen.remove(&p);
+
+                // Liste des dossiers : occupe tout l'espace disponible jusqu'au
+                // bord de la zone de travail, puis scrolle.
+                // above_list_h = hauteur de tout le contenu place avant la liste.
+                let above_list_h = ui.cursor().top() - ui.min_rect().min.y;
+                let list_max_h = {
+                    let w = work_area;
+                    let ppp = ctx.pixels_per_point();
+                    let work_h = (w.bottom - w.top) as f32 / ppp;
+                    // Soustrait barre de titre + panneau bas + contenu au-dessus + marges.
+                    (work_h - title_bar_h - self.bottom_used_h - above_list_h - TRAY_MARGIN * 2.0)
+                        .max(100.0)
+                };
+                let mut to_remove = None;
+                let mut reset_folder = None;
+                egui::ScrollArea::vertical()
+                    .auto_shrink([false, true])
+                    .max_height(list_max_h)
+                    .show(ui, |ui| {
+                        for &idx in &ordre {
+                            let f = &self.config.folders[idx];
+                            // Compteur vues/total : reutilise le cache (compteurs extrait
+                            // en debut de frame, jamais de recompte par image ici).
+                            // scanned : vrai si folder_images contient une entree pour
+                            // ce dossier (cache rempli apres le 1er refresh).
+                            let scanned = self.folder_images.get(idx).is_some();
+                            let (seen, total) = compteurs.get(idx).copied().unwrap_or((0, 0));
+                            ui.horizontal(|ui| {
+                                // Le bouton "✕" reste ancre a gauche, hors du sous-layout RTL.
+                                if ui.small_button("✕").clicked() {
+                                    to_remove = Some(idx);
+                                }
+                                let full = f.display().to_string();
+                                // Layout droite-a-gauche : Recommencer, compteur,
+                                // puis libelle elide en pixels (prend la largeur restante).
+                                // Troncature manuelle : `Label::truncate()` provoque une
+                                // boucle de repaint permanente (piege documente).
+                                ui.with_layout(
+                                    egui::Layout::right_to_left(egui::Align::Center),
+                                    |ui| {
+                                        // Recommencer ce dossier : toujours visible, inactif
+                                        // tant qu'aucune image de ce dossier n'est vue.
+                                        if ui
+                                            .add_enabled(
+                                                seen > 0,
+                                                egui::Button::new("Recommencer").small(),
+                                            )
+                                            .clicked()
+                                        {
+                                            reset_folder = Some(idx);
+                                        }
+                                        // Compteur vues/total ; orange si epuise, rouge si vide.
+                                        if scanned && total == 0 {
+                                            status_label(ui, "aucune image", StatusKind::Empty);
+                                        } else if total > 0 && seen >= total {
+                                            status_label(
+                                                ui,
+                                                &format!("epuise {seen}/{total}"),
+                                                StatusKind::Warning,
+                                            );
+                                        } else {
+                                            ui.label(format!("{seen}/{total}"));
+                                        }
+                                        // Libelle elide en pixels, prend la largeur restante.
+                                        label_elide_px(ui, &full, &full);
+                                    },
+                                );
+                            });
+                        }
+                    });
+                if let Some(i) = to_remove {
+                    self.config.folders.remove(i);
+                    // Garder le cache aligne sur la liste des dossiers.
+                    if i < self.folder_images.len() {
+                        self.folder_images.remove(i);
                     }
-                    self.folder_infos_dirty = true;
+                    self.persist();
+                    self.refresh();
                 }
-                self.persist_state();
-                self.refresh();
+                if let Some(i) = reset_folder {
+                    if let Some(images) = self.folder_images.get(i) {
+                        for p in images.clone() {
+                            self.seen.remove(&p);
+                        }
+                        self.folder_infos_dirty = true;
+                    }
+                    self.persist_state();
+                    self.refresh();
+                }
             }
+
+            // Capture apres le dernier widget : min_rect.height() = hauteur du
+            // contenu du panneau, independante de la taille de la fenetre.
+            self.central_used_h = ui.min_rect().height();
         });
     }
 }

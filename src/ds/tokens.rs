@@ -21,6 +21,10 @@ pub const SCROLL_BAN_H: f32 = 130.0;
 // Widget dimensions
 pub const FILTER_INPUT_W: f32 = 130.0;
 
+// Marges de frame des deux panels (CentralPanel + BottomPanel) en mode compact.
+// Valeur empirique couvrant les paddings internes et le separateur entre panels.
+pub const COMPACT_PADDING_H: f32 = 24.0;
+
 #[cfg(test)]
 // Les tests d'invariants assertent volontairement sur des constantes.
 #[allow(clippy::assertions_on_constants)]

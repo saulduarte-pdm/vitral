@@ -87,6 +87,9 @@ pub struct Config {
     /// Autorise jusqu'a une video par ecran (defaut : false = une video au total).
     #[serde(default)]
     pub multi_videos: bool,
+    /// Mode compact : masque la liste des dossiers, fenetre retractee en bas a droite.
+    #[serde(default)]
+    pub compact: bool,
 }
 
 /// Valeur par defaut du champ `recursive` (vrai) pour les configs anciennes
@@ -106,6 +109,7 @@ impl Default for Config {
             theme: ThemeMode::Auto,
             folder_sort: FolderSort::Ajout,
             multi_videos: false,
+            compact: false,
         }
     }
 }
@@ -156,6 +160,7 @@ mod tests {
             theme: ThemeMode::Light,
             folder_sort: FolderSort::Ajout,
             multi_videos: false,
+            compact: false,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -277,6 +282,7 @@ mod tests {
             theme: ThemeMode::Auto,
             folder_sort: FolderSort::Nom,
             multi_videos: false,
+            compact: false,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -305,10 +311,42 @@ mod tests {
             theme: ThemeMode::Auto,
             folder_sort: FolderSort::Ajout,
             multi_videos: true,
+            compact: false,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
         assert!(loaded.multi_videos);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn config_sans_compact_migre_vers_false() {
+        // Un config.json existant sans le champ compact doit charger avec compact = false.
+        let path = temp_path("compact_migr");
+        std::fs::write(&path, r#"{"folders":[],"interval_secs":300}"#).unwrap();
+        let loaded = Config::load(&path);
+        assert!(!loaded.compact);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn round_trip_preserve_compact_true() {
+        // Serialisation puis deserialisation d'une config avec compact = true.
+        let path = temp_path("compact_rt");
+        let config = Config {
+            folders: vec![],
+            interval_secs: 300,
+            banned: vec![],
+            hotkeys: Hotkeys::default(),
+            recursive: true,
+            theme: ThemeMode::Auto,
+            folder_sort: FolderSort::Ajout,
+            multi_videos: false,
+            compact: true,
+        };
+        config.save(&path).unwrap();
+        let loaded = Config::load(&path);
+        assert!(loaded.compact);
         let _ = std::fs::remove_file(&path);
     }
 }
