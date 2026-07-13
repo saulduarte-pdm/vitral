@@ -129,6 +129,9 @@ struct App {
     instance: instance::Primary,
     /// Sessions video actives (au plus une par ecran ; vide si aucune video ne tourne).
     videos: Vec<video::VideoSession>,
+    /// Dernier etat envoye au tray (running, next_tick). Evite les appels
+    /// set_icon/set_tooltip a chaque frame quand rien n'a change.
+    tray_state_envoye: Option<(bool, Instant)>,
 }
 
 /// Position hors ecran (valeur utilisee par Windows pour les fenetres masquees).
@@ -262,6 +265,7 @@ impl App {
             central_used_h: 0.0,
             instance,
             videos: Vec::new(),
+            tray_state_envoye: None,
         }
     }
 
@@ -1175,6 +1179,22 @@ impl eframe::App for App {
             self.rearm_timer();
         }
 
+        // Mise a jour de l'icone et du tooltip tray si l'etat a change.
+        // On compare (running, next_tick) : tout changement de bascule ou de
+        // rearmement du timer est couvert sans toucher aux blocs individuels.
+        if self.tray_state_envoye != Some((self.running, self.next_tick)) {
+            if let Some(t) = self.tray.as_ref() {
+                let prochain = if self.running {
+                    let remaining = self.next_tick.saturating_duration_since(Instant::now());
+                    Some(heure_locale_dans(remaining.as_secs()))
+                } else {
+                    None
+                };
+                t.set_state(self.running, prochain);
+            }
+            self.tray_state_envoye = Some((self.running, self.next_tick));
+        }
+
         // Sommeil réel : egui est event-driven. En rotation, on programme un
         // unique réveil a l'instant exact du prochain tick (et non un réveil par
         // seconde) : la boucle dort entièrement entre deux changements de fond.
@@ -1296,6 +1316,21 @@ impl eframe::App for App {
             }
         }
     }
+}
+
+/// Calcule l'heure locale dans `secs` secondes a partir de maintenant.
+///
+/// Utilise GetLocalTime (Win32) pour obtenir l'heure locale courante, ajoute
+/// `secs` secondes, et renvoie (heures, minutes) modulo 24h.
+fn heure_locale_dans(secs: u64) -> (u32, u32) {
+    use windows::Win32::System::SystemInformation::GetLocalTime;
+    // SAFETY : GetLocalTime n'a aucune precondition et renvoie la valeur directement.
+    let st = unsafe { GetLocalTime() };
+    let secondes_jour = (st.wHour as u64) * 3600
+        + (st.wMinute as u64) * 60
+        + (st.wSecond as u64);
+    let total = (secondes_jour + secs) % 86400;
+    ((total / 3600) as u32, ((total % 3600) / 60) as u32)
 }
 
 fn main() -> eframe::Result<()> {

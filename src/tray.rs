@@ -49,7 +49,7 @@ struct SharedState {
 
 /// Icone tray et son menu.
 pub struct Tray {
-    _icon: TrayIcon,
+    icon: TrayIcon,
     /// Identifiants des elements de menu (copies a la creation, avant transfert).
     startstop_id: MenuId,
     next_id: MenuId,
@@ -124,13 +124,13 @@ impl Tray {
 
         let tray = TrayIconBuilder::new()
             .with_menu(Box::new(menu))
-            .with_tooltip("Wallpaper Rotator")
-            .with_icon(make_icon())
+            .with_tooltip("Wallpaper Rotator - rotation en pause")
+            .with_icon(make_icon(true))
             .build()
             .ok()?;
 
         Some(Self {
-            _icon: tray,
+            icon: tray,
             startstop_id,
             next_id,
             previous_id,
@@ -216,10 +216,36 @@ impl Tray {
         let mut guard = self.shared.inner.lock().unwrap();
         std::mem::take(&mut guard.pending)
     }
+
+    /// Met a jour l'icone et le tooltip selon l'etat de rotation.
+    ///
+    /// `running` : true = rotation active, false = en pause.
+    /// `prochain` : heure locale du prochain changement (heures, minutes),
+    ///   utilisee uniquement quand `running` est true. Si None et running,
+    ///   tooltip generique "rotation active".
+    pub fn set_state(&self, running: bool, prochain: Option<(u32, u32)>) {
+        let _ = self.icon.set_icon(Some(make_icon(!running)));
+        let tooltip = if running {
+            match prochain {
+                Some((h, m)) => format!("Wallpaper Rotator - prochain fond a {:02}:{:02}", h, m),
+                None => "Wallpaper Rotator - rotation active".to_owned(),
+            }
+        } else {
+            "Wallpaper Rotator - rotation en pause".to_owned()
+        };
+        let _ = self.icon.set_tooltip(Some(tooltip));
+    }
 }
 
 /// Icone 32x32 de la zone de notification : RGBA brut embarque (aucun decodage).
-fn make_icon() -> Icon {
-    let rgba = include_bytes!("../assets/icon-32.rgba").to_vec();
+///
+/// `paused` : true = icone orange (pause), false = icone gris (actif).
+/// L'ancien assets/icon-32.rgba reste reference par d'autres modules (fenetre).
+fn make_icon(paused: bool) -> Icon {
+    let rgba = if paused {
+        include_bytes!("../assets/tray-pause-32.rgba").to_vec()
+    } else {
+        include_bytes!("../assets/tray-active-32.rgba").to_vec()
+    };
     Icon::from_rgba(rgba, 32, 32).expect("icone valide")
 }
