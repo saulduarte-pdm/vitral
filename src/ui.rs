@@ -27,7 +27,12 @@ impl App {
             });
 
             ui.add_space(SPACING_SM);
-            if toggle_button(ui, self.running, "Arrêter", "Démarrer") {
+            if toggle_button(
+                ui,
+                self.running,
+                &icon_label(Icon::Square, "Arrêter"),
+                &icon_label(Icon::Play, "Démarrer"),
+            ) {
                 self.running = !self.running;
                 crate::diag::log(&format!(
                     "running={} cause=bouton demarrer/arreter",
@@ -46,21 +51,21 @@ impl App {
 
             ui.add_space(SPACING_XS);
             ui.horizontal(|ui| {
-                if ui.button("Fond suivant").clicked() {
+                if ui.button(icon_label(Icon::SkipForward, "Fond suivant")).clicked() {
                     self.action_next();
                 }
-                if ui.button("Fond précédent").clicked() {
+                if ui.button(icon_label(Icon::SkipBack, "Fond précédent")).clicked() {
                     self.action_previous();
                 }
             });
 
             ui.add_space(SPACING_XS);
             ui.horizontal(|ui| {
-                if ui.button("Revoir en cours").clicked() {
+                if ui.button(icon_label(Icon::Eye, "Revoir en cours")).clicked() {
                     self.review_dims = self.compute_review_dims(self.current_batch.len());
                     self.review = Some(ReviewKind::Current);
                 }
-                if ui.button("Revoir précédentes").clicked() {
+                if ui.button(icon_label(Icon::History, "Revoir précédentes")).clicked() {
                     self.review_dims = self.compute_review_dims(self.previous_batch.len());
                     self.review = Some(ReviewKind::Previous);
                 }
@@ -112,13 +117,23 @@ impl App {
                                             seek_pending = Some((path.clone(), 60));
                                         }
                                     }
-                                    if small_button_danger(ui, "Corbeille").clicked() {
+                                    if small_button_danger(
+                                        ui,
+                                        &icon_label(Icon::Trash2, "Corbeille"),
+                                    )
+                                    .clicked()
+                                    {
                                         self.recycle(path.clone(), i, kind);
                                     }
-                                    if small_button_danger(ui, "Bannir").clicked() {
+                                    if small_button_danger(ui, &icon_label(Icon::Ban, "Bannir"))
+                                        .clicked()
+                                    {
                                         self.ban(path.clone(), i, kind);
                                     }
-                                    if ui.small_button("Ouvrir").clicked() {
+                                    if ui
+                                        .small_button(icon_label(Icon::FolderOpen, "Ouvrir"))
+                                        .clicked()
+                                    {
                                         shellops::open_in_viewer(path);
                                     }
                                     // Duree du media (videos uniquement, chaine vide
@@ -140,7 +155,7 @@ impl App {
                         session.seek_relative(secs);
                     }
                 }
-                if ui.button("Fermer la revue").clicked() {
+                if ui.button(icon_label(Icon::X, "Fermer la revue")).clicked() {
                     self.review = None;
                     self.review_dims.clear();
                     self.review_durations.clear();
@@ -191,14 +206,20 @@ impl App {
                         }
                         if self.capturing == Some(*action) {
                             ui.label("Appuie sur une touche...");
-                        } else if ui.small_button("Definir la touche").clicked() {
+                        } else if ui
+                                .small_button(icon_label(Icon::Keyboard, "Definir la touche"))
+                                .clicked()
+                            {
                             set_action = Some(*action);
                         }
                     });
                 }
 
                 ui.add_space(SPACING_XS);
-                if ui.button("Reinitialiser les raccourcis").clicked() {
+                if ui
+                    .button(icon_label(Icon::RotateCcw, "Reinitialiser les raccourcis"))
+                    .clicked()
+                {
                     reset = true;
                 }
 
@@ -236,13 +257,24 @@ impl App {
                                 ui.with_layout(
                                     egui::Layout::right_to_left(egui::Align::Center),
                                     |ui| {
-                                        if small_button_danger(ui, "Supprimer").clicked() {
+                                        if small_button_danger(
+                                            ui,
+                                            &icon_label(Icon::Trash2, "Supprimer"),
+                                        )
+                                        .clicked()
+                                        {
                                             to_recycle = Some(idx_reel);
                                         }
-                                        if ui.small_button("Debannir").clicked() {
+                                        if ui
+                                            .small_button(icon_label(Icon::Undo2, "Debannir"))
+                                            .clicked()
+                                        {
                                             to_unban = Some(idx_reel);
                                         }
-                                        if ui.small_button("Ouvrir").clicked() {
+                                        if ui
+                                            .small_button(icon_label(Icon::FolderOpen, "Ouvrir"))
+                                            .clicked()
+                                        {
                                             shellops::open_in_viewer(path);
                                         }
                                         label_elide_px(ui, &full, &full);
@@ -355,14 +387,20 @@ impl App {
             section_separator(ui);
 
             ui.horizontal(|ui| {
-                if ui.button("Ajouter un dossier").clicked() {
+                if ui
+                    .button(icon_label(Icon::FolderPlus, "Ajouter un dossier"))
+                    .clicked()
+                {
                     self.pick_folders();
                 }
-                if ui.button("Rafraîchir les dossiers").clicked() {
+                if ui
+                    .button(icon_label(Icon::RefreshCw, "Rafraîchir les dossiers"))
+                    .clicked()
+                {
                     self.refresh();
                 }
                 // Retirer tous les dossiers d'un coup, avec confirmation en
-                // deux clics (le retrait unitaire reste le petit bouton ✕).
+                // deux clics (le retrait unitaire reste le petit bouton croix).
                 if self.confirm_remove_all {
                     if ui
                         .button(
@@ -379,13 +417,13 @@ impl App {
                         self.status = format!("{n} dossier(s) retire(s).");
                         self.confirm_remove_all = false;
                     }
-                    if ui.button("Annuler").clicked() {
+                    if ui.button(icon_label(Icon::X, "Annuler")).clicked() {
                         self.confirm_remove_all = false;
                     }
                 } else if ui
                     .add_enabled(
                         !self.config.folders.is_empty(),
-                        egui::Button::new("Tout retirer"),
+                        egui::Button::new(icon_label(Icon::Trash2, "Tout retirer")),
                     )
                     .clicked()
                 {
@@ -393,7 +431,9 @@ impl App {
                 }
             });
 
-            if button_danger(ui, "Tout réinitialiser le cycle").clicked() {
+            if button_danger(ui, &icon_label(Icon::RotateCcw, "Tout réinitialiser le cycle"))
+                .clicked()
+            {
                 self.seen.clear();
                 self.folder_infos_dirty = true;
                 // On retente aussi les fichiers marques illisibles : la
@@ -505,7 +545,7 @@ impl App {
                         egui::TextEdit::singleline(&mut self.filter_input)
                             .desired_width(FILTER_INPUT_W),
                     );
-                    if ui.button("Effacer").clicked() {
+                    if ui.button(icon_label(Icon::X, "Effacer")).clicked() {
                         self.filter_input.clear();
                     }
                 });
@@ -537,8 +577,11 @@ impl App {
                             let scanned = self.folder_images.get(idx).is_some();
                             let (seen, total) = compteurs.get(idx).copied().unwrap_or((0, 0));
                             ui.horizontal(|ui| {
-                                // Le bouton "✕" reste ancre a gauche, hors du sous-layout RTL.
-                                if ui.small_button("✕").clicked() {
+                                // Le bouton X reste ancre a gauche, hors du sous-layout RTL.
+                                if ui
+                                    .small_button(char::from(Icon::X).to_string())
+                                    .clicked()
+                                {
                                     to_remove = Some(idx);
                                 }
                                 let full = f.display().to_string();
@@ -554,7 +597,11 @@ impl App {
                                         if ui
                                             .add_enabled(
                                                 seen > 0,
-                                                egui::Button::new("Recommencer").small(),
+                                                egui::Button::new(icon_label(
+                                                    Icon::RotateCcw,
+                                                    "Recommencer",
+                                                ))
+                                                .small(),
                                             )
                                             .clicked()
                                         {

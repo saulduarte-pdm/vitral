@@ -1760,6 +1760,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0ceec5bc11778974d1bcb055b18002eba7f4b3518b6a0081b3af5f21666da9ad"
 
 [[package]]
+name = "lucide-icons"
+version = "1.24.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fc788cd197371c8775ecd589009350ea71dbc3a5709b2495c032670dcfed320d"
+
+[[package]]
 name = "memchr"
 version = "2.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3212,6 +3218,7 @@ dependencies = [
  "eframe",
  "egui",
  "global-hotkey",
+ "lucide-icons",
  "rand",
  "rfd",
  "serde",
