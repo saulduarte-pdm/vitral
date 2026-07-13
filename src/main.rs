@@ -1326,9 +1326,7 @@ fn heure_locale_dans(secs: u64) -> (u32, u32) {
     use windows::Win32::System::SystemInformation::GetLocalTime;
     // SAFETY : GetLocalTime n'a aucune precondition et renvoie la valeur directement.
     let st = unsafe { GetLocalTime() };
-    let secondes_jour = (st.wHour as u64) * 3600
-        + (st.wMinute as u64) * 60
-        + (st.wSecond as u64);
+    let secondes_jour = (st.wHour as u64) * 3600 + (st.wMinute as u64) * 60 + (st.wSecond as u64);
     let total = (secondes_jour + secs) % 86400;
     ((total / 3600) as u32, ((total % 3600) / 60) as u32)
 }

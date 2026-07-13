@@ -23,7 +23,6 @@ pub fn apply_style(ctx: &egui::Context) {
     }
 }
 
-
 // Semantic color palette
 pub const COLOR_ERROR: Color32 = Color32::from_rgb(220, 38, 38);
 pub const COLOR_WARNING: Color32 = Color32::from_rgb(234, 88, 12);

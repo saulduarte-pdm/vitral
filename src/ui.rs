@@ -51,21 +51,33 @@ impl App {
 
             ui.add_space(SPACING_XS);
             ui.horizontal(|ui| {
-                if ui.button(icon_label(Icon::SkipForward, "Fond suivant")).clicked() {
+                if ui
+                    .button(icon_label(Icon::SkipForward, "Fond suivant"))
+                    .clicked()
+                {
                     self.action_next();
                 }
-                if ui.button(icon_label(Icon::SkipBack, "Fond précédent")).clicked() {
+                if ui
+                    .button(icon_label(Icon::SkipBack, "Fond précédent"))
+                    .clicked()
+                {
                     self.action_previous();
                 }
             });
 
             ui.add_space(SPACING_XS);
             ui.horizontal(|ui| {
-                if ui.button(icon_label(Icon::Eye, "Revoir en cours")).clicked() {
+                if ui
+                    .button(icon_label(Icon::Eye, "Revoir en cours"))
+                    .clicked()
+                {
                     self.review_dims = self.compute_review_dims(self.current_batch.len());
                     self.review = Some(ReviewKind::Current);
                 }
-                if ui.button(icon_label(Icon::History, "Revoir précédentes")).clicked() {
+                if ui
+                    .button(icon_label(Icon::History, "Revoir précédentes"))
+                    .clicked()
+                {
                     self.review_dims = self.compute_review_dims(self.previous_batch.len());
                     self.review = Some(ReviewKind::Previous);
                 }
@@ -207,9 +219,9 @@ impl App {
                         if self.capturing == Some(*action) {
                             ui.label("Appuie sur une touche...");
                         } else if ui
-                                .small_button(icon_label(Icon::Keyboard, "Definir la touche"))
-                                .clicked()
-                            {
+                            .small_button(icon_label(Icon::Keyboard, "Definir la touche"))
+                            .clicked()
+                        {
                             set_action = Some(*action);
                         }
                     });
@@ -431,8 +443,11 @@ impl App {
                 }
             });
 
-            if button_danger(ui, &icon_label(Icon::RotateCcw, "Tout réinitialiser le cycle"))
-                .clicked()
+            if button_danger(
+                ui,
+                &icon_label(Icon::RotateCcw, "Tout réinitialiser le cycle"),
+            )
+            .clicked()
             {
                 self.seen.clear();
                 self.folder_infos_dirty = true;
@@ -578,10 +593,7 @@ impl App {
                             let (seen, total) = compteurs.get(idx).copied().unwrap_or((0, 0));
                             ui.horizontal(|ui| {
                                 // Le bouton X reste ancre a gauche, hors du sous-layout RTL.
-                                if ui
-                                    .small_button(char::from(Icon::X).to_string())
-                                    .clicked()
-                                {
+                                if ui.small_button(char::from(Icon::X).to_string()).clicked() {
                                     to_remove = Some(idx);
                                 }
                                 let full = f.display().to_string();

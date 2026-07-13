@@ -25,7 +25,10 @@ pub enum TrayAction {
     Next,
     Previous,
     /// Seek relatif sur un ecran precis (screen = index 0-based, secs = secondes).
-    Seek { screen: usize, secs: i64 },
+    Seek {
+        screen: usize,
+        secs: i64,
+    },
     Pause,
     ReviewCurrent,
     Blackout,
@@ -168,7 +171,8 @@ impl Tray {
         menu.append_items(&[&startstop, &next, &previous]).ok()?;
         // Items de seek par ecran (vide si n_ecrans == 0).
         for item in &seek_items {
-            menu.append_items(&[item as &dyn tray_icon::menu::IsMenuItem]).ok()?;
+            menu.append_items(&[item as &dyn tray_icon::menu::IsMenuItem])
+                .ok()?;
         }
         // Items fixes apres les seeks.
         menu.append_items(&[
@@ -243,8 +247,7 @@ impl Tray {
                 Some(TrayAction::Next)
             } else if ev.id == previous_id {
                 Some(TrayAction::Previous)
-            } else if let Some(&(_, screen, secs)) =
-                seek_ids.iter().find(|(id, _, _)| *id == ev.id)
+            } else if let Some(&(_, screen, secs)) = seek_ids.iter().find(|(id, _, _)| *id == ev.id)
             {
                 Some(TrayAction::Seek { screen, secs })
             } else if ev.id == pause_id {
@@ -320,29 +323,29 @@ fn charger_icone_menu(nom: &str, sombre: bool) -> tray_icon::menu::Icon {
     // on utilise un match sur le nom pour selectionner les bons octets.
     let rgba: Vec<u8> = if sombre {
         match nom {
-            "demarrer"  => include_bytes!("../assets/menu/demarrer-light-16.rgba").to_vec(),
-            "suivant"   => include_bytes!("../assets/menu/suivant-light-16.rgba").to_vec(),
+            "demarrer" => include_bytes!("../assets/menu/demarrer-light-16.rgba").to_vec(),
+            "suivant" => include_bytes!("../assets/menu/suivant-light-16.rgba").to_vec(),
             "precedent" => include_bytes!("../assets/menu/precedent-light-16.rgba").to_vec(),
-            "seek"      => include_bytes!("../assets/menu/seek-light-16.rgba").to_vec(),
-            "pause"     => include_bytes!("../assets/menu/pause-light-16.rgba").to_vec(),
-            "revoir"    => include_bytes!("../assets/menu/revoir-light-16.rgba").to_vec(),
-            "ecran-noir"=> include_bytes!("../assets/menu/ecran-noir-light-16.rgba").to_vec(),
-            "fenetre"   => include_bytes!("../assets/menu/fenetre-light-16.rgba").to_vec(),
-            "quitter"   => include_bytes!("../assets/menu/quitter-light-16.rgba").to_vec(),
-            _           => vec![0u8; 1024],
+            "seek" => include_bytes!("../assets/menu/seek-light-16.rgba").to_vec(),
+            "pause" => include_bytes!("../assets/menu/pause-light-16.rgba").to_vec(),
+            "revoir" => include_bytes!("../assets/menu/revoir-light-16.rgba").to_vec(),
+            "ecran-noir" => include_bytes!("../assets/menu/ecran-noir-light-16.rgba").to_vec(),
+            "fenetre" => include_bytes!("../assets/menu/fenetre-light-16.rgba").to_vec(),
+            "quitter" => include_bytes!("../assets/menu/quitter-light-16.rgba").to_vec(),
+            _ => vec![0u8; 1024],
         }
     } else {
         match nom {
-            "demarrer"  => include_bytes!("../assets/menu/demarrer-dark-16.rgba").to_vec(),
-            "suivant"   => include_bytes!("../assets/menu/suivant-dark-16.rgba").to_vec(),
+            "demarrer" => include_bytes!("../assets/menu/demarrer-dark-16.rgba").to_vec(),
+            "suivant" => include_bytes!("../assets/menu/suivant-dark-16.rgba").to_vec(),
             "precedent" => include_bytes!("../assets/menu/precedent-dark-16.rgba").to_vec(),
-            "seek"      => include_bytes!("../assets/menu/seek-dark-16.rgba").to_vec(),
-            "pause"     => include_bytes!("../assets/menu/pause-dark-16.rgba").to_vec(),
-            "revoir"    => include_bytes!("../assets/menu/revoir-dark-16.rgba").to_vec(),
-            "ecran-noir"=> include_bytes!("../assets/menu/ecran-noir-dark-16.rgba").to_vec(),
-            "fenetre"   => include_bytes!("../assets/menu/fenetre-dark-16.rgba").to_vec(),
-            "quitter"   => include_bytes!("../assets/menu/quitter-dark-16.rgba").to_vec(),
-            _           => vec![0u8; 1024],
+            "seek" => include_bytes!("../assets/menu/seek-dark-16.rgba").to_vec(),
+            "pause" => include_bytes!("../assets/menu/pause-dark-16.rgba").to_vec(),
+            "revoir" => include_bytes!("../assets/menu/revoir-dark-16.rgba").to_vec(),
+            "ecran-noir" => include_bytes!("../assets/menu/ecran-noir-dark-16.rgba").to_vec(),
+            "fenetre" => include_bytes!("../assets/menu/fenetre-dark-16.rgba").to_vec(),
+            "quitter" => include_bytes!("../assets/menu/quitter-dark-16.rgba").to_vec(),
+            _ => vec![0u8; 1024],
         }
     };
     tray_icon::menu::Icon::from_rgba(rgba, 16, 16).expect("icone menu valide")
@@ -361,7 +364,7 @@ fn activer_menus_sombres() {
 
     unsafe {
         // Charge uxtheme.dll ; deja charge par le systeme dans la plupart des cas.
-        let Ok(hmod) = LoadLibraryA(PCSTR(b"uxtheme.dll\0".as_ptr())) else {
+        let Ok(hmod) = LoadLibraryA(PCSTR(c"uxtheme.dll".as_ptr() as *const u8)) else {
             return;
         };
         // Recupere SetPreferredAppMode par ordinal 135 (non exporte par nom).
@@ -370,8 +373,7 @@ fn activer_menus_sombres() {
             return;
         };
         // Transmute vers la signature attendue et appel avec mode=1 (AllowDark).
-        let set_mode: unsafe extern "system" fn(i32) -> i32 =
-            std::mem::transmute(proc);
+        let set_mode: unsafe extern "system" fn(i32) -> i32 = std::mem::transmute(proc);
         set_mode(1);
     }
 }
