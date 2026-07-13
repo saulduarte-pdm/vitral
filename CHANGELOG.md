@@ -7,11 +7,39 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [0.10.0] - 2026-07-14
+
 ### Ajouté
 
 - La revue affiche la durée de chaque vidéo (format `12:34` ou `1:23:45`,
   texte atténué à côté du nom), lue une seule fois à l'ouverture via la
   propriété Shell du fichier, pour choisir entre +1 min et +10 min.
+- Garde-fou vidéo : si une vidéo dépasse sa durée annoncée de plus de
+  30 secondes (lecteur bloqué), elle est arrêtée et la rotation enchaîne ;
+  le lecteur est aussi lancé sans configuration externe et sans boucle de
+  lecture.
+- Menu tray : items « Écran N : +1 min / +10 min » par moniteur pour avancer
+  dans la vidéo en cours de chaque écran.
+- Fenêtre : boutons « Fond suivant » et « Fond précédent » dans le panneau
+  du bas (mêmes actions que le tray et les raccourcis).
+- Journal de diagnostic `diagnostic.log` à côté de l'exécutable : une ligne
+  par événement (lots appliqués, vidéos, garde-fou, bascules marche/pause
+  avec cause), avec rotation du fichier à 512 Kio.
+- Mode compact : bouton « Masquer la liste » à droite du titre ; la fenêtre
+  se replie à la hauteur du contenu et reste ancrée en bas à droite.
+
+### Modifié
+
+- Habillage « utilitaire Windows 11 » : accent bleu unique, hiérarchie de
+  boutons (primaire, danger, succès, avertissement), coins arrondis 8 px,
+  espacement vertical élargi.
+- Famille d'icônes unique (Lucide) sur les boutons d'action de la fenêtre.
+- Icône de zone de notification dédiée avec état visuel actif/pause (orange
+  en pause) et info-bulle dynamique (« Rotation en pause » ou heure du
+  prochain changement).
+- Menu tray : icônes 16x16 colorées par action et menus contextuels en mode
+  sombre quand Windows est en thème sombre ; icône de l'application allégée
+  (30 Ko -> 7 Ko).
 
 ### Corrigé
 
@@ -19,6 +47,8 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
   bannissements, dossiers) hors de la fenêtre. Les boutons sont désormais
   ancrés au bord droit et toujours visibles ; le libellé occupe la place
   restante avec une troncature mesurée en pixels (chemin complet au survol).
+- En mode compact, la hauteur de la fenêtre est mesurée correctement (le
+  repli ne coupait pas au bon endroit).
 
 ## [0.9.0] - 2026-07-11
 
@@ -286,7 +316,8 @@ Première version.
 - Tests unitaires : playlist, scan/filtre d'extensions, round-trip et clamp de
   la configuration.
 
-[Non publié]: https://github.com/Sauldu/iwallpaper/compare/v0.9.0...HEAD
+[Non publié]: https://github.com/Sauldu/iwallpaper/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/Sauldu/iwallpaper/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/Sauldu/iwallpaper/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/Sauldu/iwallpaper/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/Sauldu/iwallpaper/compare/v0.7.0...v0.7.1
