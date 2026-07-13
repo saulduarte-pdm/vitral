@@ -1,0 +1,14 @@
+# Configuration de cargo-audit (job "audit" de ci.yml).
+#
+# Advisories ignorees avec justification. A reevaluer si l'arbre de
+# dependances change (cargo tree -i quick-xml --target all).
+
+[advisories]
+ignore = [
+    # quick-xml 0.39.4 (DoS par epuisement memoire dans NsReader) : tire
+    # uniquement par wayland-scanner (pile Wayland/Linux de winit et rfd),
+    # jamais compile pour la cible Windows livree. wayland-scanner epingle
+    # quick-xml 0.39, aucune mise a jour compatible disponible.
+    "RUSTSEC-2026-0194",
+    "RUSTSEC-2026-0195",
+]
