@@ -12,7 +12,7 @@ impl App {
     pub(crate) fn ui_panneau_bas(&mut self, ctx: &egui::Context) {
         // REGLE EGUI : TopBottomPanel doit etre declare AVANT le CentralPanel.
         egui::TopBottomPanel::bottom("panneau_bas").show(ctx, |ui| {
-            ui.separator();
+            section_separator(ui);
             ui.horizontal(|ui| {
                 ui.label("Intervalle (s) :");
                 let resp = ui.text_edit_singleline(&mut self.interval_input);
@@ -76,7 +76,7 @@ impl App {
                 // le closure egui. Le seek est applique apres la boucle.
                 let video_paths: Vec<std::path::PathBuf> =
                     self.videos.iter().map(|v| v.path.clone()).collect();
-                ui.separator();
+                section_separator(ui);
                 ui.label(match kind {
                     ReviewKind::Current => "Images en cours :",
                     ReviewKind::Previous => "Images précédentes :",
@@ -112,10 +112,10 @@ impl App {
                                             seek_pending = Some((path.clone(), 60));
                                         }
                                     }
-                                    if ui.small_button("Corbeille").clicked() {
+                                    if small_button_danger(ui, "Corbeille").clicked() {
                                         self.recycle(path.clone(), i, kind);
                                     }
-                                    if ui.small_button("Bannir").clicked() {
+                                    if small_button_danger(ui, "Bannir").clicked() {
                                         self.ban(path.clone(), i, kind);
                                     }
                                     if ui.small_button("Ouvrir").clicked() {
@@ -148,7 +148,7 @@ impl App {
             }
 
             // Section repliable de personnalisation des raccourcis.
-            ui.separator();
+            section_separator(ui);
             collapsing_section(ui, "Raccourcis", None, |ui| {
                 // Modificateurs communs aux cases de la capture.
                 ui.horizontal(|ui| {
@@ -212,7 +212,7 @@ impl App {
             });
 
             // Section repliable des bannissements.
-            ui.separator();
+            section_separator(ui);
             let n_ban = self.config.banned.len();
             let ban_header = if n_ban == 0 {
                 "Bannissements".to_string()
@@ -236,7 +236,7 @@ impl App {
                                 ui.with_layout(
                                     egui::Layout::right_to_left(egui::Align::Center),
                                     |ui| {
-                                        if ui.small_button("Supprimer").clicked() {
+                                        if small_button_danger(ui, "Supprimer").clicked() {
                                             to_recycle = Some(idx_reel);
                                         }
                                         if ui.small_button("Debannir").clicked() {
@@ -270,7 +270,7 @@ impl App {
                 }
             }
 
-            ui.separator();
+            section_separator(ui);
             if setting_checkbox(
                 ui,
                 &mut self.launch_at_startup,
@@ -309,7 +309,7 @@ impl App {
                 }
             });
 
-            ui.separator();
+            section_separator(ui);
             ui.label(&self.status);
             // Capture apres le dernier widget : min_rect.height() = hauteur du
             // contenu du panneau, independante de la taille de la fenetre.
@@ -352,7 +352,7 @@ impl App {
                     });
                 });
             });
-            ui.separator();
+            section_separator(ui);
 
             ui.horizontal(|ui| {
                 if ui.button("Ajouter un dossier").clicked() {
@@ -393,7 +393,7 @@ impl App {
                 }
             });
 
-            if ui.button("Tout réinitialiser le cycle").clicked() {
+            if button_danger(ui, "Tout réinitialiser le cycle").clicked() {
                 self.seen.clear();
                 self.folder_infos_dirty = true;
                 // On retente aussi les fichiers marques illisibles : la

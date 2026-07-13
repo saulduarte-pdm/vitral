@@ -1023,6 +1023,7 @@ impl eframe::App for App {
 
         // Installe les handlers une seule fois (OnceCell interne).
         if !self.hotkey_handler_set {
+            crate::ds::apply_style(ctx);
             if let Some(mgr) = self.hotkeys.as_ref() {
                 mgr.install_handler(ctx.clone());
             }

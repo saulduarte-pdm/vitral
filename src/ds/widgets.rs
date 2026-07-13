@@ -1,6 +1,6 @@
-use egui::{Response, Ui};
+use egui::{Response, RichText, Ui};
 
-use crate::ds::tokens::{COLOR_EMPTY, COLOR_ERROR, COLOR_WARNING};
+use crate::ds::tokens::{ACCENT, COLOR_EMPTY, COLOR_ERROR, COLOR_WARNING};
 
 /// Elide `s` par la gauche en se basant sur un budget en pixels.
 ///
@@ -103,11 +103,27 @@ pub fn status_label(ui: &mut Ui, text: &str, kind: StatusKind) -> Response {
     ui.colored_label(color, text)
 }
 
+/// Bouton plein en couleur d'accent (bleu), texte blanc. Hierarchie primaire.
+pub fn button_primary(ui: &mut Ui, text: &str) -> Response {
+    ui.add(egui::Button::new(RichText::new(text).color(egui::Color32::WHITE)).fill(ACCENT))
+}
+
+/// Bouton danger : fond secondaire du theme, texte en COLOR_ERROR. Taille normale.
+pub fn button_danger(ui: &mut Ui, text: &str) -> Response {
+    ui.add(egui::Button::new(RichText::new(text).color(COLOR_ERROR)))
+}
+
+/// Bouton danger compact : fond secondaire du theme, texte en COLOR_ERROR. Taille small.
+pub fn small_button_danger(ui: &mut Ui, text: &str) -> Response {
+    ui.add(egui::Button::new(RichText::new(text).color(COLOR_ERROR)).small())
+}
+
 /// Button whose label flips between `label_on` (when `active`) and `label_off`.
 /// Returns `true` when clicked. Caller is responsible for toggling state.
+/// Rendu en primaire (fond ACCENT, texte blanc) — sert au bouton Demarrer/Arreter.
 pub fn toggle_button(ui: &mut Ui, active: bool, label_on: &str, label_off: &str) -> bool {
     let label = if active { label_on } else { label_off };
-    ui.button(label).clicked()
+    button_primary(ui, label).clicked()
 }
 
 /// Checkbox that signals whether the value changed (caller handles side effects).
