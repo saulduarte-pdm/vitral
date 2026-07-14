@@ -121,6 +121,15 @@ struct App {
     /// continuent de fonctionner en arriere-plan.
     hidden: bool,
     wants_tray_anchor: bool,
+    /// Vrai apres un auto-resize : une fois la taille stabilisee, replace la
+    /// fenetre dans la zone de travail (une section depliee en mode compact
+    /// agrandit la fenetre vers le bas, qui sortirait sinon sous la barre des
+    /// taches).
+    wants_clamp: bool,
+    /// Bord bas (outer, points logiques) memorise au debut d'un auto-resize,
+    /// restitue une fois la taille stabilisee : la fenetre grandit et retrecit
+    /// par le haut, son bas restant pose au meme endroit.
+    clamp_anchor_bottom: Option<f32>,
     last_auto_size: Option<egui::Vec2>,
     bottom_used_h: f32,
     central_used_h: f32,
@@ -145,6 +154,37 @@ fn tray_anchor_pos_from_rect(
     egui::pos2(
         work_right as f32 - win_size.x - TRAY_MARGIN,
         work_bottom as f32 - win_size.y - TRAY_MARGIN,
+    )
+}
+
+/// Ramene le coin haut-gauche `pos` d'une fenetre de taille `win_size` (outer,
+/// points logiques) dans la zone de travail logique, avec TRAY_MARGIN de marge.
+/// Si la fenetre est plus grande que la zone, priorite au bord haut/gauche
+/// (barre de titre toujours accessible).
+fn clamp_pos_to_work_area(
+    work_left: i32,
+    work_top: i32,
+    work_right: i32,
+    work_bottom: i32,
+    win_size: egui::Vec2,
+    pos: egui::Pos2,
+) -> egui::Pos2 {
+    let max_x = work_right as f32 - win_size.x - TRAY_MARGIN;
+    let max_y = work_bottom as f32 - win_size.y - TRAY_MARGIN;
+    egui::pos2(
+        pos.x.min(max_x).max(work_left as f32 + TRAY_MARGIN),
+        pos.y.min(max_y).max(work_top as f32 + TRAY_MARGIN),
+    )
+}
+
+/// Position cible apres un auto-resize : restitue le bord bas memorise avant le
+/// resize (`anchor_bottom`), pour que la fenetre grandisse et retrecisse par le
+/// haut en restant posee au meme endroit (au-dessus de la barre des taches).
+/// Sans bord memorise, la position actuelle est conservee.
+fn pos_preserving_bottom(outer: egui::Rect, anchor_bottom: Option<f32>) -> egui::Pos2 {
+    egui::pos2(
+        outer.min.x,
+        anchor_bottom.map_or(outer.min.y, |b| b - outer.height()),
     )
 }
 
@@ -260,6 +300,8 @@ impl App {
             // Lancement normal (fenetre visible) : ancrer en bas a droite,
             // comme une ouverture depuis le tray (choix utilisateur 2026-07-10).
             wants_tray_anchor: !start_hidden,
+            wants_clamp: false,
+            clamp_anchor_bottom: None,
             last_auto_size: None,
             bottom_used_h: 0.0,
             central_used_h: 0.0,
@@ -1305,6 +1347,13 @@ impl eframe::App for App {
             };
             let size_stable = Some(desired) == self.last_auto_size;
             if !size_stable {
+                if !self.wants_clamp {
+                    // Debut d'une sequence de resize : memorise le bord bas
+                    // actuel, il sera restitue une fois la taille stabilisee.
+                    self.clamp_anchor_bottom =
+                        ctx.input(|i| i.viewport().outer_rect).map(|r| r.max.y);
+                    self.wants_clamp = true;
+                }
                 ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(desired));
                 self.last_auto_size = Some(desired);
             } else if self.wants_tray_anchor {
@@ -1313,6 +1362,27 @@ impl eframe::App for App {
                 let pos = tray_anchor_pos(ctx);
                 ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos));
                 self.wants_tray_anchor = false;
+                self.wants_clamp = false;
+                self.clamp_anchor_bottom = None;
+            } else if self.wants_clamp {
+                // Auto-resize stabilise (ex : section depliee ou repliee en mode
+                // compact) : restitue le bord bas memorise (la fenetre grandit et
+                // retrecit par le haut) puis clampe dans la zone de travail.
+                self.wants_clamp = false;
+                if let Some(outer) = ctx.input(|i| i.viewport().outer_rect) {
+                    let pos = clamp_pos_to_work_area(
+                        (work.left as f32 / ppp).round() as i32,
+                        (work.top as f32 / ppp).round() as i32,
+                        (work.right as f32 / ppp).round() as i32,
+                        (work.bottom as f32 / ppp).round() as i32,
+                        outer.size(),
+                        pos_preserving_bottom(outer, self.clamp_anchor_bottom),
+                    );
+                    if pos != outer.min {
+                        ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos));
+                    }
+                }
+                self.clamp_anchor_bottom = None;
             }
         }
     }
@@ -1405,7 +1475,7 @@ mod hotkey_ui_tests {
 
 #[cfg(test)]
 mod tray_tests {
-    use super::tray_anchor_pos_from_rect;
+    use super::{clamp_pos_to_work_area, pos_preserving_bottom, tray_anchor_pos_from_rect};
 
     #[test]
     fn tray_anchor_pos_coin_bas_droit() {
@@ -1425,5 +1495,68 @@ mod tray_tests {
         // y = 1080 - 300 - 8 = 772
         let pos = tray_anchor_pos_from_rect(1920, 1080, egui::vec2(520.0, 300.0));
         assert_eq!(pos, egui::pos2(1392.0, 772.0));
+    }
+
+    #[test]
+    fn clamp_remonte_fenetre_qui_deborde_en_bas() {
+        // Zone de travail 0,0 -> 1920,1040 ; fenetre 520 x 600 posee a y=700 :
+        // le bas (1300) depasse 1040, la fenetre doit remonter a
+        // y = 1040 - 600 - 8 = 432. x inchange.
+        let pos = clamp_pos_to_work_area(
+            0,
+            0,
+            1920,
+            1040,
+            egui::vec2(520.0, 600.0),
+            egui::pos2(1392.0, 700.0),
+        );
+        assert_eq!(pos, egui::pos2(1392.0, 432.0));
+    }
+
+    #[test]
+    fn clamp_ne_bouge_pas_une_fenetre_dans_la_zone() {
+        let pos = clamp_pos_to_work_area(
+            0,
+            0,
+            1920,
+            1040,
+            egui::vec2(520.0, 300.0),
+            egui::pos2(1392.0, 732.0),
+        );
+        assert_eq!(pos, egui::pos2(1392.0, 732.0));
+    }
+
+    #[test]
+    fn repli_redescend_la_fenetre_sur_le_bord_bas_memorise() {
+        // Avant depli : fenetre 520 x 600, bas a y = 1032 (au-dessus de la barre).
+        // Apres repli la fenetre ne fait plus que 300 de haut mais son coin haut
+        // est reste a y = 432 : elle doit redescendre pour retrouver bas = 1032,
+        // soit y = 1032 - 300 = 732.
+        let outer = egui::Rect::from_min_size(egui::pos2(1392.0, 432.0), egui::vec2(520.0, 300.0));
+        let pos = pos_preserving_bottom(outer, Some(1032.0));
+        assert_eq!(pos, egui::pos2(1392.0, 732.0));
+    }
+
+    #[test]
+    fn sans_bord_memorise_la_position_reste_inchangee() {
+        let outer = egui::Rect::from_min_size(egui::pos2(1392.0, 432.0), egui::vec2(520.0, 300.0));
+        let pos = pos_preserving_bottom(outer, None);
+        assert_eq!(pos, egui::pos2(1392.0, 432.0));
+    }
+
+    #[test]
+    fn clamp_ne_sort_pas_par_le_haut_si_fenetre_trop_grande() {
+        // Fenetre plus haute que la zone de travail : priorite au bord haut
+        // (y = top + marge), le bas peut depasser mais la barre de titre reste
+        // accessible.
+        let pos = clamp_pos_to_work_area(
+            0,
+            0,
+            1920,
+            1040,
+            egui::vec2(520.0, 1200.0),
+            egui::pos2(1392.0, 500.0),
+        );
+        assert_eq!(pos, egui::pos2(1392.0, 8.0));
     }
 }
