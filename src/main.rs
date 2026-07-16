@@ -1013,7 +1013,7 @@ impl App {
     pub(crate) fn seek_video_on(&self, screen: usize, secs: i64) {
         for v in &self.videos {
             if v.screen == screen {
-                v.seek_relative(secs);
+                v.seek(v.elapsed().as_secs(), secs);
             }
         }
     }

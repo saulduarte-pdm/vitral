@@ -35,6 +35,53 @@ pub fn seek_command_json(secs: i64) -> String {
     format!("{{\"command\":[\"seek\",{secs},\"relative\"]}}\n")
 }
 
+/// Renvoie la commande JSON IPC mpv de seek absolu, terminee par un saut de
+/// ligne, prete a etre ecrite dans le named pipe.
+///
+/// `pos_secs` : position cible en secondes depuis le debut du fichier.
+pub fn seek_absolute_command_json(pos_secs: u64) -> String {
+    format!("{{\"command\":[\"seek\",{pos_secs},\"absolute\"]}}\n")
+}
+
+/// Marge en secondes avant la fin de la video en-deca de laquelle un seek
+/// relatif est borne a un seek absolu (voir `seek_target`).
+const SEEK_END_MARGIN_SECS: u64 = 10;
+
+/// Resultat du calcul de borne d'un seek : soit relatif (comportement non
+/// borne actuel), soit absolu (borne a la fin de la video moins la marge).
+#[derive(Debug, PartialEq)]
+pub enum SeekCmd {
+    Relative(i64),
+    Absolute(u64),
+}
+
+/// Calcule la commande de seek a envoyer a mpv, en bornant le seek relatif
+/// pres de la fin de la video pour eviter de provoquer une fin anticipee.
+///
+/// `elapsed_secs` : temps ecoule depuis le lancement de mpv (approximation de
+/// la position de lecture, voir VideoSession::elapsed).
+/// `jump_secs` : saut demande (positif = avancer).
+/// `duration_secs` : duree connue du fichier, ou None si indisponible.
+///
+/// Si la duree est inconnue, ou si la position visee (elapsed + jump) ne
+/// depasse pas duration - SEEK_END_MARGIN_SECS, le seek relatif non borne est
+/// conserve. Sinon, un seek absolu a duration - SEEK_END_MARGIN_SECS est
+/// renvoye.
+///
+/// Fonction pure testable independamment de VideoSession.
+pub fn seek_target(elapsed_secs: u64, jump_secs: i64, duration_secs: Option<u64>) -> SeekCmd {
+    let Some(duration_secs) = duration_secs else {
+        return SeekCmd::Relative(jump_secs);
+    };
+    let pos_approx = elapsed_secs as i64;
+    let borne = duration_secs as i64 - SEEK_END_MARGIN_SECS as i64;
+    if pos_approx + jump_secs > borne {
+        SeekCmd::Absolute(duration_secs.saturating_sub(SEEK_END_MARGIN_SECS))
+    } else {
+        SeekCmd::Relative(jump_secs)
+    }
+}
+
 /// Construit la liste d'arguments a passer a mpv.
 ///
 /// Fonction pure separee pour permettre les tests unitaires sans fenetre reelle.
@@ -169,7 +216,7 @@ impl VideoSession {
     ///
     /// Un named pipe unique est genere a chaque spawn (via `pipe_name`) et
     /// passe a mpv via `--input-ipc-server`. mpv cree le pipe au demarrage ;
-    /// `seek_relative` peut alors y ecrire des commandes JSON sans polling.
+    /// `seek` peut alors y ecrire des commandes JSON sans polling.
     pub fn spawn(
         mpv: &Path,
         video: &Path,
@@ -270,18 +317,23 @@ impl VideoSession {
         }
     }
 
-    /// Envoie une commande de seek relatif a mpv via le named pipe IPC.
+    /// Envoie une commande de seek a mpv via le named pipe IPC.
+    ///
+    /// `elapsed_secs` est fourni par l'appelant (typiquement
+    /// `self.elapsed().as_secs()`) : approximation de la position de lecture
+    /// utilisee pour borner le seek pres de la fin de la video (voir
+    /// `seek_target`). `jump_secs` est le saut demande (positif = avancer).
     ///
     /// Best effort : toute erreur (pipe pas encore cree par mpv, mpv deja
     /// sorti, permissions) est silencieusement ignoree. Aucune lecture de
     /// reponse, aucun thread, aucun polling.
-    ///
-    /// Seeker au-dela de la fin de la video termine simplement la video (mpv
-    /// quitte proprement, la rotation enchaine sur le fond suivant) --
-    /// comportement assume, aucun traitement special n'est necessaire.
-    pub fn seek_relative(&self, secs: i64) {
+    pub fn seek(&self, elapsed_secs: u64, jump_secs: i64) {
+        let cmd = match seek_target(elapsed_secs, jump_secs, self.duration_secs) {
+            SeekCmd::Relative(s) => seek_command_json(s),
+            SeekCmd::Absolute(p) => seek_absolute_command_json(p),
+        };
         if let Ok(mut f) = std::fs::OpenOptions::new().write(true).open(&self.ipc_pipe) {
-            let _ = f.write_all(seek_command_json(secs).as_bytes());
+            let _ = f.write_all(cmd.as_bytes());
         }
     }
 }
@@ -461,5 +513,48 @@ mod tests {
         let duree = 60u64;
         let elapsed = Duration::from_secs(duree + WATCHDOG_MARGIN_SECS + 1);
         assert!(overdue(elapsed, Some(duree)));
+    }
+
+    // --- Tests de la fonction pure seek_target (borne de fin de video) ---
+
+    #[test]
+    fn seek_target_saut_loin_de_la_fin_reste_relatif() {
+        // pos_approx + saut = 120, duration - 10 = 590 : 120 <= 590.
+        assert_eq!(seek_target(60, 60, Some(600)), SeekCmd::Relative(60));
+    }
+
+    #[test]
+    fn seek_target_saut_depassant_la_fin_devient_absolu() {
+        // pos_approx + saut = 1140 > 590 : borne.
+        assert_eq!(seek_target(540, 600, Some(600)), SeekCmd::Absolute(590));
+    }
+
+    #[test]
+    fn seek_target_duree_inconnue_reste_relatif() {
+        assert_eq!(seek_target(540, 600, None), SeekCmd::Relative(600));
+    }
+
+    #[test]
+    fn seek_target_position_deja_au_dela_devient_absolu() {
+        // pos_approx + saut = 655 > 590 : borne.
+        assert_eq!(seek_target(595, 60, Some(600)), SeekCmd::Absolute(590));
+    }
+
+    #[test]
+    fn seek_target_duree_dix_secondes_borne_a_zero() {
+        // duration.saturating_sub(10) = 0.
+        assert_eq!(seek_target(0, 60, Some(10)), SeekCmd::Absolute(0));
+    }
+
+    #[test]
+    fn seek_target_saut_negatif_reste_relatif() {
+        // pos_approx + saut = 240, 240 <= 590 : relatif.
+        assert_eq!(seek_target(300, -60, Some(600)), SeekCmd::Relative(-60));
+    }
+
+    #[test]
+    fn seek_absolute_command_json_format_exact() {
+        let cmd = seek_absolute_command_json(590);
+        assert_eq!(cmd, "{\"command\":[\"seek\",590,\"absolute\"]}\n");
     }
 }

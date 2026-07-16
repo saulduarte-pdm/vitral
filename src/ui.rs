@@ -363,7 +363,7 @@ impl App {
                 // Appliquer le seek en dehors de la boucle et du closure egui.
                 if let Some((seek_path, secs)) = seek_pending {
                     if let Some(session) = self.videos.iter().find(|v| v.path == seek_path) {
-                        session.seek_relative(secs);
+                        session.seek(session.elapsed().as_secs(), secs);
                     }
                 }
                 if ui.button(icon_label(Icon::X, "Fermer la revue")).clicked() {
