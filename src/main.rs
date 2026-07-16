@@ -141,6 +141,9 @@ struct App {
     /// Dernier etat envoye au tray (running, next_tick). Evite les appels
     /// set_icon/set_tooltip a chaque frame quand rien n'a change.
     tray_state_envoye: Option<(bool, Instant)>,
+    /// Textures bitmap stitch (icone appli + icones +1/+10 min). None avant le premier
+    /// rendu (egui::Context requis pour creer les textures).
+    stitch_tex: Option<ui::StitchTextures>,
 }
 
 /// Position hors ecran (valeur utilisee par Windows pour les fenetres masquees).
@@ -308,6 +311,7 @@ impl App {
             instance,
             videos: Vec::new(),
             tray_state_envoye: None,
+            stitch_tex: None,
         }
     }
 
@@ -763,9 +767,18 @@ impl App {
                 self.running = false;
                 diag::log("running=false cause=epuisement");
                 self.status = "Stock épuisé : écran noir. Recharger ou recommencer.".into();
-            } else if !self.videos.is_empty() {
+            } else if !self.videos.is_empty() && !screens.is_empty() {
+                // Des ecrans attendaient un media mais aucun n'a pu etre tire.
+                // NB : si tous les ecrans portent deja une video, `screens` est
+                // vide et on ne touche pas au statut (rien n'a ete demande).
                 self.blacken_screens(&screens);
-                self.status = "Stock d'images épuisé : écran(s) au noir pendant la vidéo.".into();
+                self.status = if epuisee {
+                    "Plus d'images en stock : écran(s) libre(s) au noir jusqu'à la fin de la vidéo."
+                        .into()
+                } else {
+                    "Seules des vidéos restent : écran(s) libre(s) au noir jusqu'à la fin de la vidéo en cours."
+                        .into()
+                };
             }
             return;
         }
@@ -994,7 +1007,7 @@ impl App {
 
     /// Avance la lecture de la video sur l'ecran `screen` de `secs` secondes
     /// (best effort, no-op si aucune session ne tourne sur cet ecran).
-    fn seek_video_on(&self, screen: usize, secs: i64) {
+    pub(crate) fn seek_video_on(&self, screen: usize, secs: i64) {
         for v in &self.videos {
             if v.screen == screen {
                 v.seek_relative(secs);
@@ -1068,9 +1081,9 @@ impl eframe::App for App {
         ctx.set_theme(egui::ThemePreference::from(self.config.theme));
 
         // Installe les handlers une seule fois (OnceCell interne).
+        // NB : fontes et style sont installes dans la closure de run_native,
+        // avant la premiere frame (voir main).
         if !self.hotkey_handler_set {
-            crate::ds::install_fonts(ctx);
-            crate::ds::apply_style(ctx);
             if let Some(mgr) = self.hotkeys.as_ref() {
                 mgr.install_handler(ctx.clone());
             }
@@ -1337,7 +1350,7 @@ impl eframe::App for App {
                 let compact_h = (self.central_used_h + self.bottom_used_h + COMPACT_PADDING_H)
                     .min(max_h)
                     .max(WINDOW_MIN_H);
-                egui::vec2(WINDOW_MIN_W, compact_h)
+                egui::vec2(COMPACT_W, compact_h)
             } else {
                 // Mode normal : fenetre toujours a pleine hauteur de la zone de travail
                 // (choix utilisateur 2026-07-10), quel que soit le nombre de dossiers ;
@@ -1402,6 +1415,12 @@ fn heure_locale_dans(secs: u64) -> (u32, u32) {
 }
 
 fn main() -> eframe::Result<()> {
+    // Journalise toute panique dans diagnostic.log avant l'abandon : l'appli
+    // n'a pas de console, sans cela un crash au demarrage est muet.
+    std::panic::set_hook(Box::new(|info| {
+        diag::log(&format!("PANIQUE: {info}"));
+    }));
+
     // Unicite : si une instance tourne deja, on la reveille et on sort sans rien
     // initialiser (ni COM, ni fenetre, ni tray).
     let primary = match instance::acquire() {
@@ -1444,7 +1463,15 @@ fn main() -> eframe::Result<()> {
     let result = eframe::run_native(
         "Wallpaper Rotator",
         options,
-        Box::new(move |_cc| Ok(Box::new(App::new(start_hidden, primary)))),
+        Box::new(move |cc| {
+            // Fontes installees AVANT la premiere frame : ctx.set_fonts ne prend
+            // effet qu'au debut de la frame suivante, or la famille "accent"
+            // (libelles Ecran/Theme) est utilisee des le premier rendu — l'installer
+            // dans update() paniquerait ("not bound to any fonts").
+            crate::ds::install_fonts(&cc.egui_ctx);
+            crate::ds::apply_style(&cc.egui_ctx);
+            Ok(Box::new(App::new(start_hidden, primary)))
+        }),
     );
 
     unsafe {

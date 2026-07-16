@@ -1,6 +1,53 @@
 use egui::{Response, RichText, Ui};
 
-use crate::ds::tokens::{ACCENT, COLOR_EMPTY, COLOR_ERROR, COLOR_WARNING};
+use crate::ds::tokens::{
+    accent_font, ACCENT, BTN_H_LG, COLOR_EMPTY, COLOR_ERROR, COLOR_WARNING, LABEL_SLOT_W, PRIMARY,
+    RADIUS_LG,
+};
+
+/// Libelle fort (famille accent) dans un slot de largeur fixe `LABEL_SLOT_W`,
+/// aligne a gauche et centre verticalement sur `row_h` avec compensation
+/// OPTIQUE : la famille accent (Bahnschrift) n'a presque pas de jambages, le
+/// centrage geometrique la fait paraitre trop haute ; on la descend de
+/// `size * tweak` (facteur calibre visuellement avec l'utilisateur, ligne
+/// par ligne : 0.2 pour "Ecran N", 0.4 pour "Theme").
+/// Si `align_colon` est vrai et que `text` se termine par " :", le ":" est
+/// dessine a une position FIXE (bord droit du slot) au lieu de suivre le texte :
+/// les chiffres de Bahnschrift sont proportionnels ("2" plus large que "1"),
+/// sans cela le ":" se decale d'une ligne "Ecran N" a l'autre.
+pub fn label_slot_accent(
+    ui: &mut Ui,
+    text: &str,
+    size: f32,
+    row_h: f32,
+    tweak: f32,
+    align_colon: bool,
+) {
+    // Rectangle a taille EXACTE + dessin direct du texte : contrairement a un
+    // sous-layout, le slot ne peut jamais s'elargir avec le rendu du texte
+    // (sinon la colonne suivante bouge d'une ligne a l'autre selon le DPI).
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(LABEL_SLOT_W, row_h), egui::Sense::hover());
+    let color = ui.visuals().strong_text_color();
+    let font_id = accent_font(size);
+    let (base, colon) = match text.strip_suffix(" :") {
+        Some(base) if align_colon => (base, true),
+        _ => (text, false),
+    };
+    let galley = ui
+        .painter()
+        .layout_no_wrap(base.to_owned(), font_id.clone(), color);
+    let y = rect.top() + ((row_h - galley.size().y) / 2.0 + size * tweak).max(0.0);
+    ui.painter()
+        .galley(egui::pos2(rect.left(), y), galley, color);
+    if colon {
+        // 70 px du bord gauche : juste apres le chiffre le plus large ("Ecran 2"
+        // ~65 px), et avant la duree ancree a droite (~90 px). Au bord droit du
+        // slot le ":" tomberait sur la duree.
+        let galley_colon = ui.painter().layout_no_wrap(":".to_owned(), font_id, color);
+        ui.painter()
+            .galley(egui::pos2(rect.left() + 70.0, y), galley_colon, color);
+    }
+}
 
 /// Elide `s` par la gauche en se basant sur un budget en pixels.
 ///
@@ -86,6 +133,42 @@ pub fn label_elide_px(ui: &mut egui::Ui, full: &str, tooltip: &str) -> egui::Res
     ui.label(text).on_hover_text(tooltip)
 }
 
+/// Variante attenuee de `label_elide_px` : texte small, couleur faible.
+/// Mesure la largeur avec la police Small pour que l'elision corresponde au rendu.
+/// N'utilise PAS `Label::truncate()` (piege repaint, cf. label_elide_px).
+pub fn label_elide_px_weak(ui: &mut egui::Ui, full: &str, tooltip: &str) -> egui::Response {
+    let font_id = egui::TextStyle::Small.resolve(ui.style());
+    let available = ui.available_width();
+    let weak_color = ui.visuals().weak_text_color();
+    let text = {
+        let font_id_clone = font_id.clone();
+        let text_owned = full.to_owned();
+        let w = ui.fonts(|f| {
+            f.layout_no_wrap(text_owned, font_id_clone, egui::Color32::PLACEHOLDER)
+                .size()
+                .x
+        });
+        if w <= available {
+            full.to_string()
+        } else {
+            let font_id_clone2 = font_id.clone();
+            elide_start_px(full, available, &|s: &str| {
+                ui.fonts(|f| {
+                    f.layout_no_wrap(
+                        s.to_owned(),
+                        font_id_clone2.clone(),
+                        egui::Color32::PLACEHOLDER,
+                    )
+                    .size()
+                    .x
+                })
+            })
+        }
+    };
+    ui.label(egui::RichText::new(text).small().color(weak_color))
+        .on_hover_text(tooltip)
+}
+
 /// Semantic status kind for colored labels.
 pub enum StatusKind {
     Error,
@@ -103,9 +186,25 @@ pub fn status_label(ui: &mut Ui, text: &str, kind: StatusKind) -> Response {
     ui.colored_label(color, text)
 }
 
-/// Bouton plein en couleur d'accent (bleu), texte blanc. Hierarchie primaire.
+/// Bouton plein en couleur primaire (orange), texte blanc. Hierarchie primaire lecture.
+#[allow(dead_code)]
 pub fn button_primary(ui: &mut Ui, text: &str) -> Response {
+    ui.add(egui::Button::new(RichText::new(text).color(egui::Color32::WHITE)).fill(PRIMARY))
+}
+
+/// Bouton plein en couleur d'accent (violet), texte blanc. Action utilitaire
+/// (navigation, revoir, gestion dossiers). Taille normale.
+pub fn button_utility(ui: &mut Ui, text: &str) -> Response {
     ui.add(egui::Button::new(RichText::new(text).color(egui::Color32::WHITE)).fill(ACCENT))
+}
+
+/// Variante compacte de `button_utility`. Taille small.
+pub fn small_button_utility(ui: &mut Ui, text: &str) -> Response {
+    ui.add(
+        egui::Button::new(RichText::new(text).color(egui::Color32::WHITE))
+            .fill(ACCENT)
+            .small(),
+    )
 }
 
 /// Bouton danger : fond secondaire du theme, texte en COLOR_ERROR. Taille normale.
@@ -121,6 +220,7 @@ pub fn small_button_danger(ui: &mut Ui, text: &str) -> Response {
 /// Button whose label flips between `label_on` (when `active`) and `label_off`.
 /// Returns `true` when clicked. Caller is responsible for toggling state.
 /// Rendu en primaire (fond ACCENT, texte blanc) — sert au bouton Demarrer/Arreter.
+#[allow(dead_code)]
 pub fn toggle_button(ui: &mut Ui, active: bool, label_on: &str, label_off: &str) -> bool {
     let label = if active { label_on } else { label_off };
     button_primary(ui, label).clicked()
@@ -129,6 +229,159 @@ pub fn toggle_button(ui: &mut Ui, active: bool, label_on: &str, label_off: &str)
 /// Checkbox that signals whether the value changed (caller handles side effects).
 pub fn setting_checkbox(ui: &mut Ui, value: &mut bool, label: &str) -> bool {
     ui.checkbox(value, label).changed()
+}
+
+/// Conteneur carte a fond legerement plus clair que le fond de fenetre,
+/// coins arrondis RADIUS_LG, marge interne 12 px, occupant toute la largeur
+/// disponible. Suit le theme (clair ou sombre) via faint_bg_color.
+pub fn card(ui: &mut egui::Ui, add_contents: impl FnOnce(&mut egui::Ui)) {
+    let fill = ui.visuals().faint_bg_color;
+    egui::Frame::none()
+        .fill(fill)
+        .rounding(egui::Rounding::same(RADIUS_LG))
+        .inner_margin(egui::Margin::same(12.0))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            add_contents(ui);
+        });
+}
+
+/// Ajoute un bouton dans une zone (w, h) au contenu CENTRE.
+/// PIEGE EGUI : Button aligne son texte sur le layout parent (gauche en layout
+/// vertical) ; centered_and_justified force le centrage quel que soit le parent.
+pub fn add_button_centered(ui: &mut Ui, w: f32, h: f32, bouton: egui::Button<'_>) -> Response {
+    ui.allocate_ui_with_layout(
+        egui::vec2(w, h),
+        egui::Layout::centered_and_justified(egui::Direction::LeftToRight),
+        |ui| ui.add(bouton),
+    )
+    .inner
+}
+
+/// Bouton pleine largeur en couleur primaire (orange), texte blanc centre.
+/// Hauteur minimale BTN_H_LG, coins arrondis RADIUS_LG.
+pub fn button_primary_full(ui: &mut Ui, text: &str) -> Response {
+    let w = ui.available_width();
+    let bouton = egui::Button::new(RichText::new(text).color(egui::Color32::WHITE))
+        .fill(PRIMARY)
+        .min_size(egui::vec2(w, BTN_H_LG))
+        .rounding(egui::Rounding::same(RADIUS_LG));
+    add_button_centered(ui, w, BTN_H_LG, bouton)
+}
+
+/// Bouton pleine largeur en couleur d'accent (violet), texte blanc centre.
+/// Hauteur minimale BTN_H_LG, coins arrondis RADIUS_LG.
+#[allow(dead_code)]
+pub fn button_utility_full(ui: &mut Ui, text: &str) -> Response {
+    let w = ui.available_width();
+    let bouton = egui::Button::new(RichText::new(text).color(egui::Color32::WHITE))
+        .fill(ACCENT)
+        .min_size(egui::vec2(w, BTN_H_LG))
+        .rounding(egui::Rounding::same(RADIUS_LG));
+    add_button_centered(ui, w, BTN_H_LG, bouton)
+}
+
+/// Bouton au fond par defaut du theme, texte centre, taille explicite (w, h).
+/// Accepte un WidgetText pour permettre des RichText ou LayoutJob (icone + texte).
+/// Coins arrondis RADIUS_LG.
+pub fn button_neutral_sized(
+    ui: &mut Ui,
+    text: impl Into<egui::WidgetText>,
+    w: f32,
+    h: f32,
+) -> Response {
+    let bouton = egui::Button::new(text)
+        .min_size(egui::vec2(w, h))
+        .rounding(egui::Rounding::same(RADIUS_LG));
+    add_button_centered(ui, w, h, bouton)
+}
+
+/// Bouton neutre a contenu (icone bitmap optionnelle + texte) CENTRE, peint a la
+/// main. PIEGE EGUI : `Button::image_and_text` peint toujours son contenu a gauche
+/// quel que soit le layout parent ; ce widget centre reellement icone + texte.
+/// `enabled = false` : rendu attenue, aucun clic.
+pub fn button_icon_text_centered(
+    ui: &mut Ui,
+    w: f32,
+    h: f32,
+    icon: Option<egui::load::SizedTexture>,
+    text: &str,
+    enabled: bool,
+) -> Response {
+    let sense = if enabled {
+        egui::Sense::click()
+    } else {
+        egui::Sense::hover()
+    };
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(w, h), sense);
+    if ui.is_rect_visible(rect) {
+        // Couleurs copiees en locales pour liberer l'emprunt du style.
+        let (bg, txt_color) = {
+            let style = ui.style();
+            if enabled {
+                let v = style.interact(&response);
+                (v.weak_bg_fill, v.text_color())
+            } else {
+                (
+                    style.visuals.widgets.noninteractive.weak_bg_fill,
+                    style.visuals.weak_text_color(),
+                )
+            }
+        };
+        ui.painter()
+            .rect_filled(rect, egui::Rounding::same(RADIUS_LG), bg);
+        let font_id = egui::TextStyle::Button.resolve(ui.style());
+        let galley = ui
+            .painter()
+            .layout_no_wrap(text.to_owned(), font_id, txt_color);
+        let gap = 6.0;
+        let icon_total = icon.map(|t| t.size.x + gap).unwrap_or(0.0);
+        let total_w = icon_total + galley.size().x;
+        let mut x = rect.center().x - total_w / 2.0;
+        if let Some(t) = icon {
+            let img_rect = egui::Rect::from_center_size(
+                egui::pos2(x + t.size.x / 2.0, rect.center().y),
+                t.size,
+            );
+            egui::Image::new(t).paint_at(ui, img_rect);
+            x += t.size.x + gap;
+        }
+        let text_pos = egui::pos2(x, rect.center().y - galley.size().y / 2.0);
+        ui.painter().galley(text_pos, galley, txt_color);
+    }
+    response
+}
+
+/// Bouton pilule : si selectionne, fond ACCENT et texte blanc ; sinon fond
+/// transparent (pour s'inserer dans la piste d'un selecteur segmente).
+/// Coins arrondis RADIUS_LG.
+pub fn pill_selected(ui: &mut Ui, selected: bool, text: &str) -> Response {
+    if selected {
+        ui.add(
+            egui::Button::new(RichText::new(text).color(egui::Color32::WHITE))
+                .fill(ACCENT)
+                .rounding(egui::Rounding::same(RADIUS_LG)),
+        )
+    } else {
+        ui.add(
+            egui::Button::new(text)
+                .fill(egui::Color32::TRANSPARENT)
+                .stroke(egui::Stroke::NONE)
+                .rounding(egui::Rounding::same(RADIUS_LG)),
+        )
+    }
+}
+
+/// Piste d'un selecteur segmente : cadre sombre arrondi qui contient les pilules
+/// (voir `pill_selected`). Reproduit le selecteur de theme de la maquette.
+pub fn segmented_track(ui: &mut Ui, add_contents: impl FnOnce(&mut Ui)) {
+    egui::Frame::none()
+        .fill(ui.visuals().extreme_bg_color)
+        .rounding(egui::Rounding::same(RADIUS_LG))
+        .inner_margin(egui::Margin::same(4.0))
+        .show(ui, |ui| {
+            ui.horizontal(|ui| add_contents(ui));
+        });
 }
 
 #[cfg(test)]

@@ -5,34 +5,244 @@ use crate::hotkeys;
 use crate::rotation::review_label;
 use crate::{shellops, startup, App, ReviewKind};
 
+/// Textures bitmap stitch chargees une seule fois au premier rendu.
+pub(crate) struct StitchTextures {
+    /// Icone applicative 64x64 (vignette mode compact).
+    pub app_icon: egui::TextureHandle,
+    /// Icone "+1 min" 48x48 (bouton seek).
+    pub plus1: egui::TextureHandle,
+    /// Icone "+10 min" 48x48 (bouton seek).
+    pub plus10: egui::TextureHandle,
+    /// Icone corbeille coloree 32x32 (bouton Tout retirer, maquette).
+    pub trash: egui::TextureHandle,
+    /// Icone fleches circulaires 32x32 (bouton Reinitialiser le cycle, maquette).
+    pub reset: egui::TextureHandle,
+}
+
 impl App {
-    /// Affiche le panneau du bas (intervalle, commandes, revue, raccourcis,
-    /// bannissements, demarrage, theme, statut). Capture la hauteur du contenu
-    /// dans `self.bottom_used_h` pour le calcul de hauteur du panneau central.
+    // --- Actions metier extraites (une seule copie de chaque logique) ---
+
+    /// Logique metier "Tout retirer" : efface dossiers + cache, persiste, rafraichit.
+    /// Appelant responsable de gerer confirm_remove_all avant/apres.
+    fn action_tout_retirer(&mut self) {
+        let n = self.config.folders.len();
+        self.config.folders.clear();
+        self.folder_images.clear();
+        self.persist();
+        self.refresh();
+        self.status = format!("{n} dossier(s) retire(s).");
+        self.confirm_remove_all = false;
+    }
+
+    /// Logique metier "Reinitialiser le cycle" : vide seen/unreadable, persiste,
+    /// rafraichit.
+    fn action_reset_cycle(&mut self) {
+        self.seen.clear();
+        self.folder_infos_dirty = true;
+        self.unreadable.clear();
+        self.persist_state();
+        self.refresh();
+        self.status = "Cycle réinitialisé.".into();
+    }
+
+    /// Applique l'etat courant de `launch_at_startup` au registre Windows et met a
+    /// jour le statut ; resynchronise le drapeau sur le registre en cas d'erreur.
+    fn apply_startup_setting(&mut self) {
+        match startup::set_enabled(self.launch_at_startup) {
+            Ok(()) => {
+                self.status = if self.launch_at_startup {
+                    "Lancement au démarrage activé".into()
+                } else {
+                    "Lancement au démarrage désactivé".into()
+                };
+            }
+            Err(e) => {
+                self.status = format!("Erreur démarrage auto: {e}");
+                // Resynchronise sur l'etat reel du registre.
+                self.launch_at_startup = startup::is_enabled();
+            }
+        }
+    }
+
+    /// Cree les trois textures bitmap stitch UNE SEULE FOIS (a la premiere frame).
+    /// Sans effet apres la premiere initialisation.
+    fn ensure_stitch_textures(&mut self, ctx: &egui::Context) {
+        if self.stitch_tex.is_some() {
+            return;
+        }
+        let app_icon = ctx.load_texture(
+            "stitch-app",
+            egui::ColorImage::from_rgba_unmultiplied(
+                [64, 64],
+                include_bytes!("../assets/stitch/app-64.rgba"),
+            ),
+            egui::TextureOptions::LINEAR,
+        );
+        let plus1 = ctx.load_texture(
+            "stitch-plus1",
+            egui::ColorImage::from_rgba_unmultiplied(
+                [48, 48],
+                include_bytes!("../assets/stitch/plus1-48.rgba"),
+            ),
+            egui::TextureOptions::LINEAR,
+        );
+        let plus10 = ctx.load_texture(
+            "stitch-plus10",
+            egui::ColorImage::from_rgba_unmultiplied(
+                [48, 48],
+                include_bytes!("../assets/stitch/plus10-48.rgba"),
+            ),
+            egui::TextureOptions::LINEAR,
+        );
+        let trash = ctx.load_texture(
+            "stitch-trash",
+            egui::ColorImage::from_rgba_unmultiplied(
+                [32, 32],
+                include_bytes!("../assets/stitch/trash-32.rgba"),
+            ),
+            egui::TextureOptions::LINEAR,
+        );
+        let reset = ctx.load_texture(
+            "stitch-reset",
+            egui::ColorImage::from_rgba_unmultiplied(
+                [32, 32],
+                include_bytes!("../assets/stitch/reset-32.rgba"),
+            ),
+            egui::TextureOptions::LINEAR,
+        );
+        self.stitch_tex = Some(StitchTextures {
+            app_icon,
+            plus1,
+            plus10,
+            trash,
+            reset,
+        });
+    }
+
+    /// Actions destructives mode etendu (panneau central) : "Tout retirer" avec
+    /// confirmation deux clics et "Tout réinitialiser le cycle". Conserve le rendu
+    /// horizontal existant (boutons a taille normale sur une ligne).
+    fn ui_actions_destructives(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            if self.confirm_remove_all {
+                if ui
+                    .add(egui::Button::new(
+                        egui::RichText::new("Confirmer le retrait de tout")
+                            .color(egui::Color32::LIGHT_RED),
+                    ))
+                    .clicked()
+                {
+                    self.action_tout_retirer();
+                }
+                if button_danger(ui, &icon_label(Icon::X, "Annuler")).clicked() {
+                    self.confirm_remove_all = false;
+                }
+            } else {
+                if ui
+                    .add_enabled(
+                        !self.config.folders.is_empty(),
+                        egui::Button::new(
+                            egui::RichText::new(icon_label(Icon::Trash2, "Tout retirer"))
+                                .color(COLOR_ERROR),
+                        ),
+                    )
+                    .clicked()
+                {
+                    self.confirm_remove_all = true;
+                }
+                if button_danger(
+                    ui,
+                    &icon_label(Icon::RotateCcw, "Tout réinitialiser le cycle"),
+                )
+                .clicked()
+                {
+                    self.action_reset_cycle();
+                }
+            }
+        });
+    }
+
+    /// Actions destructives mode compact : deux boutons neutres sombres cote a cote
+    /// pleine largeur. Icone Trash2 rendue en COLOR_ERROR via LayoutJob ; logique
+    /// de confirmation deux clics conservee.
+    fn ui_actions_destructives_compact(&mut self, ui: &mut egui::Ui) {
+        let w = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
+        if self.confirm_remove_all {
+            // Etat de confirmation : deux boutons (Confirmer / Annuler) pleine ligne.
+            ui.horizontal(|ui| {
+                if button_neutral_sized(
+                    ui,
+                    egui::RichText::new("Confirmer le retrait de tout")
+                        .color(egui::Color32::LIGHT_RED),
+                    w,
+                    BTN_H_MD,
+                )
+                .clicked()
+                {
+                    self.action_tout_retirer();
+                }
+                if button_neutral_sized(
+                    ui,
+                    egui::RichText::new(icon_label(Icon::X, "Annuler")).color(COLOR_ERROR),
+                    w,
+                    BTN_H_MD,
+                )
+                .clicked()
+                {
+                    self.confirm_remove_all = false;
+                }
+            });
+        } else {
+            // Icones bitmap de la maquette (corbeille coloree, fleches circulaires),
+            // avec repli sur les glyphes Lucide si les textures ne sont pas chargees.
+            let icons = self.stitch_tex.as_ref().map(|t| {
+                (
+                    egui::load::SizedTexture::new(t.trash.id(), egui::vec2(18.0, 18.0)),
+                    egui::load::SizedTexture::new(t.reset.id(), egui::vec2(18.0, 18.0)),
+                )
+            });
+            ui.horizontal(|ui| {
+                // Boutons a contenu centre peint a la main (image_and_text d'egui
+                // peint toujours a gauche, cf. button_icon_text_centered).
+                let actif = !self.config.folders.is_empty();
+                let tex_trash = icons.map(|(t, _)| t);
+                if button_icon_text_centered(ui, w, BTN_H_MD, tex_trash, "Tout retirer", actif)
+                    .clicked()
+                {
+                    self.confirm_remove_all = true;
+                }
+                let tex_reset = icons.map(|(_, t)| t);
+                if button_icon_text_centered(
+                    ui,
+                    w,
+                    BTN_H_MD,
+                    tex_reset,
+                    "Réinitialiser le cycle",
+                    true,
+                )
+                .clicked()
+                {
+                    self.action_reset_cycle();
+                }
+            });
+        }
+    }
+
+    /// Affiche le panneau du bas (commandes, revue, prolonger, statut, raccourcis,
+    /// bannissements, options, theme). Capture la hauteur dans `self.bottom_used_h`.
     pub(crate) fn ui_panneau_bas(&mut self, ctx: &egui::Context) {
+        self.ensure_stitch_textures(ctx);
         // REGLE EGUI : TopBottomPanel doit etre declare AVANT le CentralPanel.
         egui::TopBottomPanel::bottom("panneau_bas").show(ctx, |ui| {
             section_separator(ui);
-            ui.horizontal(|ui| {
-                ui.label("Intervalle (s) :");
-                let resp = ui.text_edit_singleline(&mut self.interval_input);
-                if resp.lost_focus() {
-                    if let Ok(v) = self.interval_input.parse::<u64>() {
-                        self.config.interval_secs = v.max(MIN_INTERVAL_SECS);
-                    }
-                    // On resynchronise toujours le champ sur la valeur réelle.
-                    self.interval_input = self.config.interval_secs.to_string();
-                    self.persist();
-                }
-            });
 
-            ui.add_space(SPACING_SM);
-            if toggle_button(
-                ui,
-                self.running,
-                &icon_label(Icon::Square, "Arrêter"),
-                &icon_label(Icon::Play, "Démarrer"),
-            ) {
+            // 3. Bouton Demarrer/Arreter : pleine largeur, orange, texte blanc centre.
+            let lbl_toggle = if self.running {
+                icon_label(Icon::Square, "Arrêter")
+            } else {
+                icon_label(Icon::Play, "Démarrer")
+            };
+            if button_primary_full(ui, &lbl_toggle).clicked() {
                 self.running = !self.running;
                 crate::diag::log(&format!(
                     "running={} cause=bouton demarrer/arreter",
@@ -49,40 +259,69 @@ impl App {
                 }
             }
 
+            // 4. Ligne Fond precedent / Fond suivant : deux boutons neutres demi-largeur.
+            // Ordre humain : le precedent a gauche, le suivant a droite.
             ui.add_space(SPACING_XS);
-            ui.horizontal(|ui| {
-                if ui
-                    .button(icon_label(Icon::SkipForward, "Fond suivant"))
+            {
+                let w = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
+                ui.horizontal(|ui| {
+                    if button_neutral_sized(
+                        ui,
+                        egui::RichText::new(icon_label(Icon::SkipBack, "Fond précédent")),
+                        w,
+                        BTN_H_MD,
+                    )
                     .clicked()
-                {
-                    self.action_next();
-                }
-                if ui
-                    .button(icon_label(Icon::SkipBack, "Fond précédent"))
+                    {
+                        self.action_previous();
+                    }
+                    if button_neutral_sized(
+                        ui,
+                        egui::RichText::new(icon_label(Icon::SkipForward, "Fond suivant")),
+                        w,
+                        BTN_H_MD,
+                    )
                     .clicked()
-                {
-                    self.action_previous();
-                }
-            });
+                    {
+                        self.action_next();
+                    }
+                });
+            }
 
+            // 5. Ligne Historique / Revoir en cours : deux boutons neutres
+            // demi-largeur, meme ordre humain (passe a gauche, present a droite).
+            // "Historique" plutot que "Revoir précédentes" : le libelle long
+            // debordait de la demi-largeur et desalignait les 4 boutons.
             ui.add_space(SPACING_XS);
-            ui.horizontal(|ui| {
-                if ui
-                    .button(icon_label(Icon::Eye, "Revoir en cours"))
+            {
+                let w = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
+                ui.horizontal(|ui| {
+                    if button_neutral_sized(
+                        ui,
+                        egui::RichText::new(icon_label(Icon::History, "Historique")),
+                        w,
+                        BTN_H_MD,
+                    )
                     .clicked()
-                {
-                    self.review_dims = self.compute_review_dims(self.current_batch.len());
-                    self.review = Some(ReviewKind::Current);
-                }
-                if ui
-                    .button(icon_label(Icon::History, "Revoir précédentes"))
+                    {
+                        self.review_dims = self.compute_review_dims(self.previous_batch.len());
+                        self.review = Some(ReviewKind::Previous);
+                    }
+                    if button_neutral_sized(
+                        ui,
+                        egui::RichText::new(icon_label(Icon::Eye, "Revoir en cours")),
+                        w,
+                        BTN_H_MD,
+                    )
                     .clicked()
-                {
-                    self.review_dims = self.compute_review_dims(self.previous_batch.len());
-                    self.review = Some(ReviewKind::Previous);
-                }
-            });
+                    {
+                        self.review_dims = self.compute_review_dims(self.current_batch.len());
+                        self.review = Some(ReviewKind::Current);
+                    }
+                });
+            }
 
+            // Section de revue detaillee : inchangee.
             if let Some(kind) = self.review {
                 let batch = match kind {
                     ReviewKind::Current => self.current_batch.clone(),
@@ -105,8 +344,7 @@ impl App {
                         // Dimensions calculees une seule fois a l'ouverture (review_dims) :
                         // pas d'appel COM a chaque frame.
                         let dims = self.review_dims.get(i).cloned().unwrap_or_default();
-                        // Duree du media, servie par le cache par chemin (le lot
-                        // peut changer pendant que la revue est ouverte).
+                        // Duree du media, servie par le cache par chemin.
                         let dur = self.review_duration(path);
                         // Ligne video en lecture : deux boutons de seek en plus.
                         let seekable = kind == ReviewKind::Current && video_paths.contains(path);
@@ -149,8 +387,7 @@ impl App {
                                         shellops::open_in_viewer(path);
                                     }
                                     // Duree du media (videos uniquement, chaine vide
-                                    // sinon), en couleur d'accent du theme pour la
-                                    // lisibilite.
+                                    // sinon), en couleur d'accent du theme pour la lisibilite.
                                     if !dur.is_empty() {
                                         ui.colored_label(ui.visuals().hyperlink_color, &dur);
                                     }
@@ -174,187 +411,491 @@ impl App {
                 }
             }
 
-            // Section repliable de personnalisation des raccourcis.
-            section_separator(ui);
-            collapsing_section(ui, "Raccourcis", None, |ui| {
-                // Modificateurs communs aux cases de la capture.
-                ui.horizontal(|ui| {
-                    ui.label("Modificateurs :");
-                    ui.checkbox(&mut self.capture_ctrl, "Ctrl");
-                    ui.checkbox(&mut self.capture_alt, "Alt");
-                    ui.checkbox(&mut self.capture_shift, "Maj");
-                    ui.checkbox(&mut self.capture_win, "Win");
+            // 6. Carte "Prolonger" : une ligne par ecran avec boutons violets +1/+10 min.
+            let n_ecrans = self.monitor_count as usize;
+            if n_ecrans > 0 {
+                section_separator(ui);
+                let ecrans_actifs: std::collections::HashSet<usize> =
+                    self.videos.iter().map(|v| v.screen).collect();
+                // Duree de la video en cours par ecran (cache review_durations),
+                // calculee AVANT le closure card pour eviter un double emprunt de self.
+                let chemins: Vec<Option<std::path::PathBuf>> = (0..n_ecrans)
+                    .map(|i| {
+                        self.videos
+                            .iter()
+                            .find(|v| v.screen == i)
+                            .map(|v| v.path.clone())
+                    })
+                    .collect();
+                let durees: Vec<String> = chemins
+                    .into_iter()
+                    .map(|p| p.map(|p| self.review_duration(&p)).unwrap_or_default())
+                    .collect();
+                // Capture les ids de texture avant le borrow mutable du closure card.
+                let tex_ids = self.stitch_tex.as_ref().map(|t| {
+                    (
+                        egui::load::SizedTexture::new(t.plus1.id(), egui::vec2(18.0, 18.0)),
+                        egui::load::SizedTexture::new(t.plus10.id(), egui::vec2(18.0, 18.0)),
+                    )
                 });
-                ui.add_space(SPACING_XS);
-
-                let action_defs: [(hotkeys::HotkeyAction, &str); 4] = [
-                    (hotkeys::HotkeyAction::ReviewCurrent, "Revoir en cours"),
-                    (hotkeys::HotkeyAction::ReviewPrevious, "Revoir precedentes"),
-                    (hotkeys::HotkeyAction::Next, "Fond suivant"),
-                    (hotkeys::HotkeyAction::Pause, "Pause / Reprise"),
-                ];
-                let combos = [
-                    self.config.hotkeys.review_current.clone(),
-                    self.config.hotkeys.review_previous.clone(),
-                    self.config.hotkeys.next.clone(),
-                    self.config.hotkeys.pause.clone(),
-                ];
-
-                let mut reset = false;
-                let mut set_action: Option<hotkeys::HotkeyAction> = None;
-
-                for ((action, label), combo) in action_defs.iter().zip(combos.iter()) {
-                    let is_conflict = self.hotkey_conflicts.contains(action);
-                    ui.horizontal(|ui| {
-                        ui.label(*label);
-                        if is_conflict {
-                            status_label(
+                card(ui, |ui| {
+                    // Pas de titre : les lignes "Ecran N" se suffisent (choix utilisateur).
+                    for i in 0..n_ecrans {
+                        let actif = ecrans_actifs.contains(&i);
+                        ui.horizontal(|ui| {
+                            // Hauteur REELLE des boutons +1/+10 (texte Button +
+                            // padding vertical) : les slots libelle et duree se
+                            // centrent dessus, sinon ils s'alignent trop haut
+                            // (egui ne re-centre pas les items poses avant un
+                            // item plus haut).
+                            let row_h = ui.text_style_height(&egui::TextStyle::Button)
+                                + 2.0 * ui.spacing().button_padding.y;
+                            // Libelle dans une colonne de largeur FIXE alignee a
+                            // gauche : "Ecran 1", "Ecran 2" et "Theme" partagent le
+                            // meme bord gauche (demande utilisateur).
+                            label_slot_accent(
                                 ui,
-                                &format!("{} (deja utilise)", hotkeys::display_combo(combo)),
-                                StatusKind::Error,
+                                &format!("Écran {} :", i + 1),
+                                TEXT_LABEL_LG,
+                                row_h,
+                                0.2,
+                                true,
                             );
-                        } else {
-                            ui.label(hotkeys::display_combo(combo));
-                        }
-                        if self.capturing == Some(*action) {
-                            ui.label("Appuie sur une touche...");
-                        } else if ui
-                            .small_button(icon_label(Icon::Keyboard, "Definir la touche"))
-                            .clicked()
-                        {
-                            set_action = Some(*action);
-                        }
-                    });
-                }
-
-                ui.add_space(SPACING_XS);
-                if ui
-                    .button(icon_label(Icon::RotateCcw, "Reinitialiser les raccourcis"))
-                    .clicked()
-                {
-                    reset = true;
-                }
-
-                if let Some(action) = set_action {
-                    self.capturing = Some(action);
-                }
-                if reset {
-                    self.config.hotkeys = Hotkeys::default();
-                    self.reapply_hotkeys();
-                }
-            });
-
-            // Section repliable des bannissements.
-            section_separator(ui);
-            let n_ban = self.config.banned.len();
-            let ban_header = if n_ban == 0 {
-                "Bannissements".to_string()
-            } else {
-                format!("Bannissements ({n_ban})")
-            };
-            let mut to_unban: Option<usize> = None;
-            let mut to_recycle: Option<usize> = None;
-            collapsing_section(ui, &ban_header, Some("bannissements"), |ui| {
-                if self.config.banned.is_empty() {
-                    ui.label("Aucune image bannie.");
-                } else {
-                    let ordre = ordre_bans(&self.config.banned);
-                    bounded_scroll(ui, "ban_scroll", SCROLL_BAN_H, |ui| {
-                        for &idx_reel in &ordre {
-                            let path = &self.config.banned[idx_reel];
-                            let full = path.display().to_string();
-                            ui.horizontal(|ui| {
-                                // Layout droite-a-gauche : boutons ancres a droite,
-                                // libelle prend la largeur restante.
-                                ui.with_layout(
-                                    egui::Layout::right_to_left(egui::Align::Center),
-                                    |ui| {
-                                        if small_button_danger(
-                                            ui,
-                                            &icon_label(Icon::Trash2, "Supprimer"),
-                                        )
-                                        .clicked()
-                                        {
-                                            to_recycle = Some(idx_reel);
+                            // Duree : placee DANS le layout RTL, apres les boutons
+                            // (donc a leur gauche), avec un espace fixe. Impossible
+                            // de chevaucher les boutons, et comme les boutons sont
+                            // identiques sur toutes les lignes, les durees restent
+                            // alignees entre elles. Placeholder "durée" grise sans
+                            // video, vraie duree en violet sinon.
+                            let dur = durees.get(i).map(String::as_str).unwrap_or("");
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    ui.add_enabled_ui(actif, |ui| {
+                                        if let Some((tex_plus1, tex_plus10)) = tex_ids {
+                                            // Boutons image+texte avec icones bitmap.
+                                            if ui
+                                                .add(
+                                                    egui::Button::image_and_text(
+                                                        tex_plus10,
+                                                        egui::RichText::new("+10 min")
+                                                            .color(egui::Color32::WHITE),
+                                                    )
+                                                    .fill(ACCENT),
+                                                )
+                                                .clicked()
+                                            {
+                                                self.seek_video_on(i, 600);
+                                            }
+                                            if ui
+                                                .add(
+                                                    egui::Button::image_and_text(
+                                                        tex_plus1,
+                                                        egui::RichText::new("+1 min")
+                                                            .color(egui::Color32::WHITE),
+                                                    )
+                                                    .fill(ACCENT),
+                                                )
+                                                .clicked()
+                                            {
+                                                self.seek_video_on(i, 60);
+                                            }
+                                        } else {
+                                            // Repli texte si textures non encore chargees.
+                                            if small_button_utility(ui, "+10 min").clicked() {
+                                                self.seek_video_on(i, 600);
+                                            }
+                                            if small_button_utility(ui, "+1 min").clicked() {
+                                                self.seek_video_on(i, 60);
+                                            }
                                         }
-                                        if ui
-                                            .small_button(icon_label(Icon::Undo2, "Debannir"))
-                                            .clicked()
-                                        {
-                                            to_unban = Some(idx_reel);
-                                        }
-                                        if ui
-                                            .small_button(icon_label(Icon::FolderOpen, "Ouvrir"))
-                                            .clicked()
-                                        {
-                                            shellops::open_in_viewer(path);
-                                        }
-                                        label_elide_px(ui, &full, &full);
-                                    },
-                                );
-                            });
-                        }
-                    });
-                }
-            });
-            if let Some(i) = to_unban {
-                self.config.banned.remove(i);
-                self.persist();
-                self.refresh();
+                                    });
+                                    // Espace fixe puis duree, collees aux boutons.
+                                    // Taille 16 : degage un espace apres le ":" du
+                                    // libelle (demande utilisateur), le budget est
+                                    // serre entre libelle et boutons.
+                                    ui.add_space(6.0);
+                                    let texte = if dur.is_empty() {
+                                        egui::RichText::new("durée")
+                                            .size(16.0)
+                                            .color(ui.visuals().weak_text_color())
+                                    } else {
+                                        egui::RichText::new(dur)
+                                            .size(16.0)
+                                            .color(ui.visuals().hyperlink_color)
+                                    };
+                                    ui.add(egui::Label::new(texte).extend());
+                                },
+                            );
+                        });
+                    }
+                });
             }
-            if let Some(i) = to_recycle {
-                let path = self.config.banned[i].clone();
-                match shellops::recycle(&path) {
-                    Ok(()) => {
-                        self.config.banned.remove(i);
+
+            // 7. Carte de statut : quatre colonnes (intervalle, ecrans, dossiers,
+            // demarrage auto), icones larges comme la maquette.
+            section_separator(ui);
+            let mut toggle_startup = false;
+            card(ui, |ui| {
+                // Chaque colonne empile deux zones de hauteur FIXE (icone puis
+                // texte) pour que les quatre icones et les quatre libelles soient
+                // alignes entre eux quel que soit leur contenu.
+                let zone_icone = |ui: &mut egui::Ui, texte: egui::RichText| {
+                    ui.allocate_ui_with_layout(
+                        egui::vec2(ui.available_width(), STAT_ICON_ZONE_H),
+                        egui::Layout::centered_and_justified(egui::Direction::TopDown),
+                        |ui| {
+                            ui.label(texte);
+                        },
+                    );
+                };
+                let zone_texte = |ui: &mut egui::Ui, texte: egui::RichText| {
+                    ui.allocate_ui_with_layout(
+                        egui::vec2(ui.available_width(), STAT_TEXT_ZONE_H),
+                        egui::Layout::centered_and_justified(egui::Direction::TopDown),
+                        |ui| {
+                            // extend() : jamais de retour a la ligne, quitte a
+                            // deborder de quelques pixels dans l'inter-colonne.
+                            ui.add(egui::Label::new(texte).extend());
+                        },
+                    );
+                };
+                ui.columns(4, |cols| {
+                    // Colonne (a) : icone Clock + champ d'edition de l'intervalle + " s".
+                    cols[0].vertical_centered(|ui| {
+                        zone_icone(
+                            ui,
+                            egui::RichText::new(char::from(Icon::Clock).to_string())
+                                .size(STAT_ICON_SIZE),
+                        );
+                        ui.allocate_ui_with_layout(
+                            egui::vec2(ui.available_width(), STAT_TEXT_ZONE_H),
+                            egui::Layout::left_to_right(egui::Align::Center),
+                            |ui| {
+                                // Centre le duo champ + "s" dans la colonne (l'horizontal
+                                // d'egui est aligne a gauche par defaut).
+                                let contenu_w = 48.0 + ui.spacing().item_spacing.x + 12.0;
+                                ui.add_space(((ui.available_width() - contenu_w) / 2.0).max(0.0));
+                                let resp = ui.add(
+                                    egui::TextEdit::singleline(&mut self.interval_input)
+                                        .desired_width(48.0)
+                                        .horizontal_align(egui::Align::Center),
+                                );
+                                if resp.lost_focus() {
+                                    if let Ok(v) = self.interval_input.parse::<u64>() {
+                                        self.config.interval_secs = v.max(MIN_INTERVAL_SECS);
+                                    }
+                                    // Resynchronise toujours le champ sur la valeur reelle.
+                                    self.interval_input = self.config.interval_secs.to_string();
+                                    self.persist();
+                                }
+                                ui.label(egui::RichText::new("s").size(TEXT_LABEL_LG));
+                            },
+                        );
+                    });
+                    // Colonne (b) : icone Monitor + "N ecran(s)".
+                    cols[1].vertical_centered(|ui| {
+                        zone_icone(
+                            ui,
+                            egui::RichText::new(char::from(Icon::Monitor).to_string())
+                                .size(STAT_ICON_SIZE),
+                        );
+                        zone_texte(
+                            ui,
+                            egui::RichText::new(format!(
+                                "{n_ecrans} écran{}",
+                                if n_ecrans > 1 { "s" } else { "" }
+                            ))
+                            .size(STAT_TEXT_SIZE),
+                        );
+                    });
+                    // Colonne (c) : icone Folder + "N dossier(s)".
+                    let n_dossiers_stat = self.config.folders.len();
+                    cols[2].vertical_centered(|ui| {
+                        zone_icone(
+                            ui,
+                            egui::RichText::new(char::from(Icon::Folder).to_string())
+                                .size(STAT_ICON_SIZE),
+                        );
+                        zone_texte(
+                            ui,
+                            egui::RichText::new(format!(
+                                "{n_dossiers_stat} dossier{}",
+                                if n_dossiers_stat > 1 { "s" } else { "" }
+                            ))
+                            .size(STAT_TEXT_SIZE),
+                        );
+                    });
+                    // Colonne (d) : demarrage automatique (maquette "Launch at
+                    // startup") ; l'icone Power EST le bouton (violette si actif),
+                    // libelle simple en dessous sans fond de selection.
+                    cols[3].vertical_centered(|ui| {
+                        let couleur = if self.launch_at_startup {
+                            ACCENT
+                        } else {
+                            ui.visuals().weak_text_color()
+                        };
+                        let bouton_power = egui::Button::new(
+                            egui::RichText::new(char::from(Icon::Power).to_string())
+                                .size(STAT_ICON_SIZE)
+                                .color(couleur),
+                        )
+                        .fill(egui::Color32::TRANSPARENT)
+                        .stroke(egui::Stroke::NONE);
+                        ui.allocate_ui_with_layout(
+                            egui::vec2(ui.available_width(), STAT_ICON_ZONE_H),
+                            egui::Layout::centered_and_justified(egui::Direction::TopDown),
+                            |ui| {
+                                // Padding nul : l'icone occupe la meme zone que les
+                                // labels des autres colonnes (alignement vertical).
+                                ui.spacing_mut().button_padding = egui::vec2(0.0, 0.0);
+                                if ui
+                                    .add(bouton_power)
+                                    .on_hover_text("Lancer au démarrage de Windows")
+                                    .clicked()
+                                {
+                                    toggle_startup = true;
+                                }
+                            },
+                        );
+                        zone_texte(ui, egui::RichText::new("Démarrage").size(STAT_TEXT_SIZE));
+                    });
+                });
+            });
+            if toggle_startup {
+                self.launch_at_startup = !self.launch_at_startup;
+                self.apply_startup_setting();
+            }
+
+            // 8-9. Raccourcis, bannissements et options : vue etendue uniquement.
+            // Le mode compact colle a la maquette (commandes + prolonger + statut + theme).
+            if !self.config.compact {
+                section_separator(ui);
+                collapsing_section(ui, "Raccourcis", None, |ui| {
+                    // Modificateurs communs aux cases de la capture.
+                    ui.horizontal(|ui| {
+                        ui.label("Modificateurs :");
+                        ui.checkbox(&mut self.capture_ctrl, "Ctrl");
+                        ui.checkbox(&mut self.capture_alt, "Alt");
+                        ui.checkbox(&mut self.capture_shift, "Maj");
+                        ui.checkbox(&mut self.capture_win, "Win");
+                    });
+                    ui.add_space(SPACING_XS);
+
+                    let action_defs: [(hotkeys::HotkeyAction, &str); 4] = [
+                        (hotkeys::HotkeyAction::ReviewCurrent, "Revoir en cours"),
+                        (hotkeys::HotkeyAction::ReviewPrevious, "Revoir precedentes"),
+                        (hotkeys::HotkeyAction::Next, "Fond suivant"),
+                        (hotkeys::HotkeyAction::Pause, "Pause / Reprise"),
+                    ];
+                    let combos = [
+                        self.config.hotkeys.review_current.clone(),
+                        self.config.hotkeys.review_previous.clone(),
+                        self.config.hotkeys.next.clone(),
+                        self.config.hotkeys.pause.clone(),
+                    ];
+
+                    let mut reset = false;
+                    let mut set_action: Option<hotkeys::HotkeyAction> = None;
+
+                    for ((action, label), combo) in action_defs.iter().zip(combos.iter()) {
+                        let is_conflict = self.hotkey_conflicts.contains(action);
+                        ui.horizontal(|ui| {
+                            ui.label(*label);
+                            if is_conflict {
+                                status_label(
+                                    ui,
+                                    &format!("{} (deja utilise)", hotkeys::display_combo(combo)),
+                                    StatusKind::Error,
+                                );
+                            } else {
+                                ui.label(hotkeys::display_combo(combo));
+                            }
+                            if self.capturing == Some(*action) {
+                                ui.label("Appuie sur une touche...");
+                            } else if ui
+                                .small_button(icon_label(Icon::Keyboard, "Definir la touche"))
+                                .clicked()
+                            {
+                                set_action = Some(*action);
+                            }
+                        });
+                    }
+
+                    ui.add_space(SPACING_XS);
+                    if ui
+                        .button(icon_label(Icon::RotateCcw, "Reinitialiser les raccourcis"))
+                        .clicked()
+                    {
+                        reset = true;
+                    }
+
+                    if let Some(action) = set_action {
+                        self.capturing = Some(action);
+                    }
+                    if reset {
+                        self.config.hotkeys = Hotkeys::default();
+                        self.reapply_hotkeys();
+                    }
+                });
+
+                // Bannissements.
+                section_separator(ui);
+                let n_ban = self.config.banned.len();
+                let ban_header = if n_ban == 0 {
+                    "Bannissements".to_string()
+                } else {
+                    format!("Bannissements ({n_ban})")
+                };
+                let mut to_unban: Option<usize> = None;
+                let mut to_recycle: Option<usize> = None;
+                collapsing_section(ui, &ban_header, Some("bannissements"), |ui| {
+                    if self.config.banned.is_empty() {
+                        ui.label("Aucune image bannie.");
+                    } else {
+                        let ordre = ordre_bans(&self.config.banned);
+                        bounded_scroll(ui, "ban_scroll", SCROLL_BAN_H, |ui| {
+                            for &idx_reel in &ordre {
+                                let path = &self.config.banned[idx_reel];
+                                let full = path.display().to_string();
+                                ui.horizontal(|ui| {
+                                    // Layout droite-a-gauche : boutons ancres a droite,
+                                    // libelle prend la largeur restante.
+                                    ui.with_layout(
+                                        egui::Layout::right_to_left(egui::Align::Center),
+                                        |ui| {
+                                            if small_button_danger(
+                                                ui,
+                                                &icon_label(Icon::Trash2, "Supprimer"),
+                                            )
+                                            .clicked()
+                                            {
+                                                to_recycle = Some(idx_reel);
+                                            }
+                                            if ui
+                                                .small_button(icon_label(Icon::Undo2, "Debannir"))
+                                                .clicked()
+                                            {
+                                                to_unban = Some(idx_reel);
+                                            }
+                                            if ui
+                                                .small_button(icon_label(
+                                                    Icon::FolderOpen,
+                                                    "Ouvrir",
+                                                ))
+                                                .clicked()
+                                            {
+                                                shellops::open_in_viewer(path);
+                                            }
+                                            label_elide_px(ui, &full, &full);
+                                        },
+                                    );
+                                });
+                            }
+                        });
+                    }
+                });
+                if let Some(i) = to_unban {
+                    self.config.banned.remove(i);
+                    self.persist();
+                    self.refresh();
+                }
+                if let Some(i) = to_recycle {
+                    let path = self.config.banned[i].clone();
+                    match shellops::recycle(&path) {
+                        Ok(()) => {
+                            self.config.banned.remove(i);
+                            self.persist();
+                            self.refresh();
+                        }
+                        Err(e) => self.status = format!("Erreur Corbeille: {e}"),
+                    }
+                }
+
+                // 9. Bloc Options regroupe (trois cases a cocher, inchange).
+                section_separator(ui);
+                {
+                    let mut recursive = self.config.recursive;
+                    if setting_checkbox(ui, &mut recursive, "Inclure les sous-dossiers") {
+                        self.config.recursive = recursive;
                         self.persist();
                         self.refresh();
                     }
-                    Err(e) => self.status = format!("Erreur Corbeille: {e}"),
                 }
-            }
+                {
+                    let mut multi_videos = self.config.multi_videos;
+                    if setting_checkbox(
+                        ui,
+                        &mut multi_videos,
+                        "Plusieurs videos simultanees (au plus une par ecran)",
+                    ) {
+                        // Pas de refresh : le quota s'applique au prochain apply_next ;
+                        // les videos deja en cours finissent normalement.
+                        self.config.multi_videos = multi_videos;
+                        self.persist();
+                    }
+                }
+                if setting_checkbox(
+                    ui,
+                    &mut self.launch_at_startup,
+                    "Lancer au démarrage de Windows",
+                ) {
+                    self.apply_startup_setting();
+                }
+            } // fin vue etendue (raccourcis / bannissements / options)
 
+            // 10. Carte theme : "Theme :" + segmente pilule Clair/Sombre/Auto.
             section_separator(ui);
-            if setting_checkbox(
-                ui,
-                &mut self.launch_at_startup,
-                "Lancer au démarrage de Windows",
-            ) {
-                match startup::set_enabled(self.launch_at_startup) {
-                    Ok(()) => {
-                        self.status = if self.launch_at_startup {
-                            "Lancement au démarrage activé".into()
-                        } else {
-                            "Lancement au démarrage désactivé".into()
-                        };
+            card(ui, |ui| {
+                ui.horizontal(|ui| {
+                    let mut changed = false;
+                    let cur = self.config.theme;
+                    // Libelle dans la meme colonne fixe que les lignes "Ecran N"
+                    // (meme bord gauche, demande utilisateur), piste segmentee a droite.
+                    // Hauteur REELLE de la piste segmentee : pilule (texte Button +
+                    // padding) plus la marge interne de la piste (4 px x 2), pour
+                    // centrer le libelle sur les pilules.
+                    let row_h = ui.text_style_height(&egui::TextStyle::Button)
+                        + 2.0 * ui.spacing().button_padding.y
+                        + 8.0;
+                    // Indente le libelle pour l'aligner sur le bord gauche de la
+                    // case d'intervalle de la carte de statut (demande utilisateur).
+                    ui.add_space(18.0);
+                    label_slot_accent(ui, "Thème :", TEXT_LABEL_XL, row_h, 0.55, false);
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        segmented_track(ui, |ui| {
+                            if pill_selected(ui, cur == ThemeMode::Light, "Clair").clicked() {
+                                self.config.theme = ThemeMode::Light;
+                                changed = true;
+                            }
+                            if pill_selected(ui, cur == ThemeMode::Dark, "Sombre").clicked() {
+                                self.config.theme = ThemeMode::Dark;
+                                changed = true;
+                            }
+                            if pill_selected(ui, cur == ThemeMode::Auto, "Auto").clicked() {
+                                self.config.theme = ThemeMode::Auto;
+                                changed = true;
+                            }
+                        });
+                    });
+                    if changed {
+                        self.persist();
                     }
-                    Err(e) => {
-                        self.status = format!("Erreur démarrage auto: {e}");
-                        // Resynchronise la case sur l'état réel du registre.
-                        self.launch_at_startup = startup::is_enabled();
-                    }
-                }
-            }
-
-            ui.horizontal(|ui| {
-                ui.label("Thème :");
-                let mut changed = false;
-                changed |= ui
-                    .selectable_value(&mut self.config.theme, ThemeMode::Light, "Clair")
-                    .clicked();
-                changed |= ui
-                    .selectable_value(&mut self.config.theme, ThemeMode::Dark, "Sombre")
-                    .clicked();
-                changed |= ui
-                    .selectable_value(&mut self.config.theme, ThemeMode::Auto, "Auto")
-                    .clicked();
-                if changed {
-                    self.persist();
-                }
+                });
             });
 
-            section_separator(ui);
-            ui.label(&self.status);
+            // 11. Mode compact uniquement : actions destructives (Tout retirer / Reinitialiser).
+            if self.config.compact {
+                section_separator(ui);
+                self.ui_actions_destructives_compact(ui);
+            }
+
+            // 12. Label de statut : vue etendue uniquement (le mode compact reste
+            // sobre, demande utilisateur).
+            if !self.config.compact {
+                section_separator(ui);
+                ui.label(&self.status);
+            }
             // Capture apres le dernier widget : min_rect.height() = hauteur du
             // contenu du panneau, independante de la taille de la fenetre.
             self.bottom_used_h = ui.min_rect().height();
@@ -375,152 +916,127 @@ impl App {
         work_area: windows::Win32::Foundation::RECT,
         title_bar_h: f32,
     ) {
+        self.ensure_stitch_textures(ctx);
         egui::CentralPanel::default().show(ctx, |ui| {
-            // Titre : heading a gauche, bouton compact a droite (layout RTL).
-            ui.horizontal(|ui| {
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let libelle = if self.config.compact {
-                        "Afficher la liste"
-                    } else {
-                        "Masquer la liste"
-                    };
-                    if ui.small_button(libelle).clicked() {
-                        self.config.compact = !self.config.compact;
-                        self.persist();
-                        self.last_auto_size = None;
-                        self.wants_tray_anchor = true;
+            if self.config.compact {
+                // 1. Titre centre horizontalement en heading.
+                ui.vertical_centered(|ui| {
+                    ui.heading("Wallpaper Rotator");
+                });
+
+                // 2. Vignette icone applicative + bouton "Afficher les dossiers (N)".
+                // La vignette (carree violette ~56 px) est placee a gauche ; le bouton
+                // violet prend toute la largeur restante avec la meme hauteur minimale.
+                let n_dossiers = self.config.folders.len();
+                let h_btn: f32 = 56.0_f32.max(BTN_H_LG);
+                let mut clicked = false;
+                ui.horizontal(|ui| {
+                    // Vignette : icone applicative nue (sans cadre, choix utilisateur).
+                    if let Some(tex) = self.stitch_tex.as_ref() {
+                        let icon_tex = egui::load::SizedTexture::new(
+                            tex.app_icon.id(),
+                            egui::vec2(h_btn, h_btn),
+                        );
+                        ui.add(egui::Image::new(icon_tex));
                     }
-                    // heading dans un sous-layout LTR pour qu'il prenne la largeur restante.
-                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                        ui.heading("Wallpaper Rotator");
+                    // Bouton violet occupant toute la largeur restante.
+                    let w = ui.available_width();
+                    let libelle_dossiers = format!(
+                        "{} Afficher les dossiers ({})",
+                        char::from(Icon::Folder),
+                        n_dossiers
+                    );
+                    let bouton = egui::Button::new(
+                        egui::RichText::new(&libelle_dossiers).color(egui::Color32::WHITE),
+                    )
+                    .fill(ACCENT)
+                    .min_size(egui::vec2(w, h_btn))
+                    .rounding(egui::Rounding::same(RADIUS_LG));
+                    if add_button_centered(ui, w, h_btn, bouton).clicked() {
+                        clicked = true;
+                    }
+                });
+                if clicked {
+                    self.config.compact = false;
+                    self.persist();
+                    self.last_auto_size = None;
+                    self.wants_tray_anchor = true;
+                }
+            } else {
+                // Mode etendu : en-tete existant conserve (heading a gauche,
+                // "Masquer les dossiers" a droite en small_button_utility).
+                ui.horizontal(|ui| {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let libelle = format!("{} Masquer les dossiers", char::from(Icon::Folder));
+                        if small_button_utility(ui, &libelle).clicked() {
+                            self.config.compact = true;
+                            self.persist();
+                            self.last_auto_size = None;
+                            self.wants_tray_anchor = true;
+                        }
+                        // heading dans un sous-layout LTR pour qu'il prenne la largeur restante.
+                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                            ui.heading("Wallpaper Rotator");
+                        });
                     });
                 });
-            });
-            section_separator(ui);
 
-            ui.horizontal(|ui| {
-                if ui
-                    .button(icon_label(Icon::FolderPlus, "Ajouter un dossier"))
-                    .clicked()
-                {
-                    self.pick_folders();
-                }
-                if ui
-                    .button(icon_label(Icon::RefreshCw, "Rafraîchir les dossiers"))
-                    .clicked()
-                {
-                    self.refresh();
-                }
-                // Retirer tous les dossiers d'un coup, avec confirmation en
-                // deux clics (le retrait unitaire reste le petit bouton croix).
-                if self.confirm_remove_all {
-                    if ui
-                        .button(
-                            egui::RichText::new("Confirmer le retrait de tout")
-                                .color(egui::Color32::LIGHT_RED),
-                        )
+                section_separator(ui);
+
+                // b. Barre d'outils dossiers.
+                ui.horizontal(|ui| {
+                    if button_utility(ui, &icon_label(Icon::FolderPlus, "Ajouter un dossier"))
                         .clicked()
                     {
-                        let n = self.config.folders.len();
-                        self.config.folders.clear();
-                        self.folder_images.clear();
-                        self.persist();
+                        self.pick_folders();
+                    }
+                    if button_utility(ui, &icon_label(Icon::RefreshCw, "Rafraîchir les dossiers"))
+                        .clicked()
+                    {
                         self.refresh();
-                        self.status = format!("{n} dossier(s) retire(s).");
-                        self.confirm_remove_all = false;
                     }
-                    if ui.button(icon_label(Icon::X, "Annuler")).clicked() {
-                        self.confirm_remove_all = false;
+                });
+
+                // Actions destructives : logique partagee.
+                self.ui_actions_destructives(ui);
+
+                // Synthese et tri : utilise le cache folder_infos.
+                let compteurs: Vec<(usize, usize)> = self
+                    .folder_infos
+                    .iter()
+                    .map(|fi| (fi.vues, fi.total))
+                    .collect();
+                let ordre = ordre_dossiers(
+                    &self.folder_infos,
+                    self.config.folder_sort,
+                    &self.filter_input,
+                );
+
+                let n_dossiers = compteurs.len();
+                let n_epuises = compteurs
+                    .iter()
+                    .filter(|(vues, total)| *total > 0 && vues >= total)
+                    .count();
+                let total_vues: usize = compteurs.iter().map(|(vues, _)| vues).sum();
+                let total_images: usize = compteurs.iter().map(|(_, total)| total).sum();
+                let n_affiches = ordre.len();
+
+                // Ligne de synthese.
+                ui.horizontal(|ui| {
+                    ui.label(format!("{n_dossiers} dossiers"));
+                    ui.label("—");
+                    if n_epuises > 0 {
+                        status_label(ui, &format!("{n_epuises} epuises"), StatusKind::Warning);
+                    } else {
+                        ui.label(format!("{n_epuises} epuises"));
                     }
-                } else if ui
-                    .add_enabled(
-                        !self.config.folders.is_empty(),
-                        egui::Button::new(icon_label(Icon::Trash2, "Tout retirer")),
-                    )
-                    .clicked()
-                {
-                    self.confirm_remove_all = true;
-                }
-            });
+                    ui.label(format!("— {total_vues}/{total_images} vues"));
+                    if !self.filter_input.is_empty() {
+                        ui.label(format!("— affiches : {n_affiches}/{n_dossiers}"));
+                    }
+                });
 
-            if button_danger(
-                ui,
-                &icon_label(Icon::RotateCcw, "Tout réinitialiser le cycle"),
-            )
-            .clicked()
-            {
-                self.seen.clear();
-                self.folder_infos_dirty = true;
-                // On retente aussi les fichiers marques illisibles : la
-                // reinitialisation complete repart d'une ardoise vierge.
-                self.unreadable.clear();
-                self.persist_state();
-                self.refresh();
-                self.status = "Cycle réinitialisé.".into();
-            }
-
-            ui.add_space(SPACING_XS);
-            let mut recursive = self.config.recursive;
-            if setting_checkbox(ui, &mut recursive, "Inclure les sous-dossiers") {
-                self.config.recursive = recursive;
-                self.persist();
-                self.refresh();
-            }
-
-            let mut multi_videos = self.config.multi_videos;
-            if setting_checkbox(
-                ui,
-                &mut multi_videos,
-                "Plusieurs videos simultanees (au plus une par ecran)",
-            ) {
-                // Pas de refresh : le quota s'applique au prochain apply_next ;
-                // les videos deja en cours finissent normalement.
-                self.config.multi_videos = multi_videos;
-                self.persist();
-            }
-
-            // Synthese et tri : on utilise le cache folder_infos (recalcule si
-            // necessaire en debut de frame, avant les panneaux). On extrait les
-            // compteurs dans un Vec<(vues, total)> pour eviter un emprunt immutable
-            // prolonge de self pendant les closures UI qui peuvent emprunter self
-            // mutuellement.
-            let compteurs: Vec<(usize, usize)> = self
-                .folder_infos
-                .iter()
-                .map(|fi| (fi.vues, fi.total))
-                .collect();
-            let ordre = ordre_dossiers(
-                &self.folder_infos,
-                self.config.folder_sort,
-                &self.filter_input,
-            );
-
-            let n_dossiers = compteurs.len();
-            let n_epuises = compteurs
-                .iter()
-                .filter(|(vues, total)| *total > 0 && vues >= total)
-                .count();
-            let total_vues: usize = compteurs.iter().map(|(vues, _)| vues).sum();
-            let total_images: usize = compteurs.iter().map(|(_, total)| total).sum();
-            let n_affiches = ordre.len();
-
-            // Ligne de synthese.
-            ui.horizontal(|ui| {
-                ui.label(format!("{n_dossiers} dossiers"));
-                ui.label("—");
-                if n_epuises > 0 {
-                    status_label(ui, &format!("{n_epuises} epuises"), StatusKind::Warning);
-                } else {
-                    ui.label(format!("{n_epuises} epuises"));
-                }
-                ui.label(format!("— {total_vues}/{total_images} vues"));
-                if !self.filter_input.is_empty() {
-                    ui.label(format!("— affiches : {n_affiches}/{n_dossiers}"));
-                }
-            });
-
-            if !self.config.compact {
-                // Controles tri + filtre (masques en mode compact).
+                // Controles tri + filtre.
                 ui.horizontal(|ui| {
                     let mut sort_changed = false;
                     egui::ComboBox::from_label("Tri")
@@ -591,20 +1107,32 @@ impl App {
                             // ce dossier (cache rempli apres le 1er refresh).
                             let scanned = self.folder_images.get(idx).is_some();
                             let (seen, total) = compteurs.get(idx).copied().unwrap_or((0, 0));
+                            let full = f.display().to_string();
+                            // Nom du dossier : composant final du chemin, repli sur le chemin complet.
+                            let nom = f
+                                .file_name()
+                                .map(|n| n.to_string_lossy().into_owned())
+                                .unwrap_or_else(|| full.clone());
                             ui.horizontal(|ui| {
-                                // Le bouton X reste ancre a gauche, hors du sous-layout RTL.
-                                if ui.small_button(char::from(Icon::X).to_string()).clicked() {
-                                    to_remove = Some(idx);
-                                }
-                                let full = f.display().to_string();
-                                // Layout droite-a-gauche : Recommencer, compteur,
-                                // puis libelle elide en pixels (prend la largeur restante).
+                                // Icone dossier coloree (ambre) ancree a gauche.
+                                ui.colored_label(
+                                    COLOR_WARNING,
+                                    char::from(Icon::Folder).to_string(),
+                                );
+                                // Layout droite-a-gauche : croix (droite), Recommencer, compteur,
+                                // puis nom + chemin (gauche, largeur restante).
                                 // Troncature manuelle : `Label::truncate()` provoque une
                                 // boucle de repaint permanente (piege documente).
                                 ui.with_layout(
                                     egui::Layout::right_to_left(egui::Align::Center),
                                     |ui| {
-                                        // Recommencer ce dossier : toujours visible, inactif
+                                        // (1) Croix rouge de suppression ancree a droite (RTL : premier).
+                                        if small_button_danger(ui, &char::from(Icon::X).to_string())
+                                            .clicked()
+                                        {
+                                            to_remove = Some(idx);
+                                        }
+                                        // (2) Recommencer ce dossier : toujours visible, inactif
                                         // tant qu'aucune image de ce dossier n'est vue.
                                         if ui
                                             .add_enabled(
@@ -619,7 +1147,7 @@ impl App {
                                         {
                                             reset_folder = Some(idx);
                                         }
-                                        // Compteur vues/total ; orange si epuise, rouge si vide.
+                                        // (3) Compteur vues/total ; orange si epuise, rouge si vide.
                                         if scanned && total == 0 {
                                             status_label(ui, "aucune image", StatusKind::Empty);
                                         } else if total > 0 && seen >= total {
@@ -631,8 +1159,14 @@ impl App {
                                         } else {
                                             ui.label(format!("{seen}/{total}"));
                                         }
-                                        // Libelle elide en pixels, prend la largeur restante.
-                                        label_elide_px(ui, &full, &full);
+                                        // (4) Nom + chemin en sous-layout LTR (largeur restante).
+                                        ui.with_layout(
+                                            egui::Layout::left_to_right(egui::Align::Center),
+                                            |ui| {
+                                                ui.label(&nom).on_hover_text(&full);
+                                                label_elide_px_weak(ui, &full, &full);
+                                            },
+                                        );
                                     },
                                 );
                             });

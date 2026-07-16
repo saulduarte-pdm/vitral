@@ -1,9 +1,17 @@
-use egui::{Color32, Rounding};
+use egui::{Color32, FontFamily, FontId, Rounding, TextStyle};
+
+/// FontId de la famille d'accent (Bahnschrift, voir install_fonts) pour les
+/// libelles forts "Ecran N" et "Theme".
+pub fn accent_font(size: f32) -> FontId {
+    FontId::new(size, FontFamily::Name("accent".into()))
+}
 
 /// Configure le style global (coins, couleurs d'accent, padding boutons) pour les
 /// deux themes (clair et sombre). A appeler une seule fois au demarrage.
 pub fn apply_style(ctx: &egui::Context) {
     let rounding = Rounding::same(RADIUS);
+
+    // Reglages communs aux deux themes (coins, selection, padding).
     for theme in [egui::Theme::Light, egui::Theme::Dark] {
         ctx.style_mut_of(theme, |style| {
             // Coins arrondis sur tous les etats de widget.
@@ -19,8 +27,44 @@ pub fn apply_style(ctx: &egui::Context) {
             style.visuals.hyperlink_color = ACCENT;
             // Padding boutons plus respirants (Windows 11).
             style.spacing.button_padding = egui::vec2(12.0, 6.0);
+            // Echelle typographique de la maquette : titres et corps nettement
+            // plus grands que les valeurs par defaut d'egui, pour la lisibilite.
+            style
+                .text_styles
+                .insert(TextStyle::Heading, FontId::proportional(TEXT_HEADING));
+            style
+                .text_styles
+                .insert(TextStyle::Body, FontId::proportional(TEXT_BODY));
+            style
+                .text_styles
+                .insert(TextStyle::Button, FontId::proportional(TEXT_BODY));
+            style
+                .text_styles
+                .insert(TextStyle::Small, FontId::proportional(TEXT_SMALL));
         });
     }
+
+    // Reglages sombres uniquement : fond quasi noir, widgets sur SURFACE.
+    ctx.style_mut_of(egui::Theme::Dark, |style| {
+        // Fond de fenetre et de panneau quasi noir (#0A0A0A).
+        style.visuals.panel_fill = BG_DARK;
+        style.visuals.window_fill = BG_DARK;
+        // Fond legerement visible pour les cartes (#2E2E2E).
+        style.visuals.faint_bg_color = SURFACE;
+        // Fond extremement sombre pour les champs de saisie (#181818).
+        style.visuals.extreme_bg_color = Color32::from_rgb(24, 24, 24);
+        // Boutons inactifs plus lumineux que les cartes (#444444), texte eclairci :
+        // les boutons neutres ressortent au lieu de se fondre dans le gris.
+        style.visuals.widgets.inactive.weak_bg_fill = Color32::from_rgb(68, 68, 68);
+        style.visuals.widgets.inactive.bg_fill = Color32::from_rgb(68, 68, 68);
+        style.visuals.widgets.inactive.fg_stroke.color = Color32::from_gray(225);
+        // Survol : legerement plus clair.
+        style.visuals.widgets.hovered.weak_bg_fill = Color32::from_rgb(84, 84, 84);
+        style.visuals.widgets.hovered.fg_stroke.color = Color32::from_gray(245);
+        // Actif : encore plus clair.
+        style.visuals.widgets.active.weak_bg_fill = Color32::from_rgb(100, 100, 100);
+        style.visuals.widgets.active.fg_stroke.color = Color32::from_gray(255);
+    });
 }
 
 // Semantic color palette
@@ -28,16 +72,53 @@ pub const COLOR_ERROR: Color32 = Color32::from_rgb(220, 38, 38);
 pub const COLOR_WARNING: Color32 = Color32::from_rgb(234, 88, 12);
 pub const COLOR_EMPTY: Color32 = Color32::from_rgb(234, 88, 12);
 
-// Accent (bleu Windows 11)
-pub const ACCENT: Color32 = Color32::from_rgb(37, 99, 235);
+/// Couleur primaire : orange maquette #FD723B (Demarrer, Arreter).
+pub const PRIMARY: Color32 = Color32::from_rgb(253, 114, 59);
+
+// Accent : violet maquette #AE72F8 (actions utilitaires : navigation, revoir, gestion dossiers).
+// Sert aussi a la selection et aux liens via apply_style.
+pub const ACCENT: Color32 = Color32::from_rgb(174, 114, 248);
+
+// Fond des boutons neutres et des cartes (#2E2E2E, theme sombre).
+pub const SURFACE: Color32 = Color32::from_rgb(46, 46, 46);
+
+// Fond de fenetre quasi noir (#0A0A0A, theme sombre).
+pub const BG_DARK: Color32 = Color32::from_rgb(10, 10, 10);
+
+// Echelle typographique (maquette : gros titres, corps lisible).
+pub const TEXT_HEADING: f32 = 32.0;
+pub const TEXT_BODY: f32 = 18.0;
+pub const TEXT_SMALL: f32 = 13.0;
+// Taille des icones de la carte de statut (horloge, ecrans, dossiers).
+pub const STAT_ICON_SIZE: f32 = 40.0;
+// Hauteurs fixes des deux rangees (icone puis texte) de la carte de statut,
+// identiques pour les quatre colonnes afin d'aligner icones et libelles.
+pub const STAT_ICON_ZONE_H: f32 = 48.0;
+pub const STAT_TEXT_ZONE_H: f32 = 28.0;
+// Libelles forts des cartes compactes (Ecran N, Theme), plus grands que le corps.
+pub const TEXT_LABEL_LG: f32 = 20.0;
+// Libelle "Theme" seul sur sa ligne : encore plus grand pour meubler l'espace.
+pub const TEXT_LABEL_XL: f32 = 24.0;
+// Colonne de libelle a gauche des lignes "Ecran N" et "Theme" : largeur fixe
+// (dessin direct, jamais elargie par le texte) pour que tous les libelles
+// partagent le meme bord gauche. La duree, elle, est ancree a DROITE contre
+// les boutons +1/+10 (voir ui.rs) : aucun budget de largeur a gerer entre les deux.
+pub const LABEL_SLOT_W: f32 = 96.0;
+// Texte des colonnes de la carte de statut (ecrans, dossiers, demarrage),
+// entre Small et Body pour rester lisible sans deborder des colonnes.
+pub const STAT_TEXT_SIZE: f32 = 16.0;
 
 // Window sizing
 pub const WINDOW_MIN_W: f32 = 520.0;
+// Largeur de la fenetre en mode compact (maquette plus etroite que le mode etendu).
+pub const COMPACT_W: f32 = 400.0;
 pub const WINDOW_MIN_H: f32 = 260.0;
 pub const TRAY_MARGIN: f32 = 8.0;
 
 // Vertical spacing
 pub const SPACING_XS: f32 = 4.0;
+// Reserve pour les espacement intermediaires (non utilise dans le binaire pour l'instant).
+#[allow(dead_code)]
 pub const SPACING_SM: f32 = 6.0;
 // Reserve pour les futurs espacement de sections (non utilise dans le binaire pour l'instant).
 #[allow(dead_code)]
@@ -45,6 +126,15 @@ pub const SPACING_MD: f32 = 12.0;
 
 // Rayon de coins unifies (Windows 11)
 pub const RADIUS: f32 = 8.0;
+
+// Rayon de coins elargi pour les cartes et gros boutons.
+pub const RADIUS_LG: f32 = 12.0;
+
+// Hauteur minimale des gros boutons pleine largeur (Demarrer/Arreter, dossiers).
+pub const BTN_H_LG: f32 = 48.0;
+
+// Hauteur minimale des boutons de navigation a demi-largeur (Fond suivant, etc.).
+pub const BTN_H_MD: f32 = 44.0;
 
 // Scroll area heights
 pub const SCROLL_REVIEW_H: f32 = 160.0;
@@ -83,9 +173,24 @@ mod tests {
     }
 
     #[test]
-    fn accent_is_blue_dominant() {
-        assert!(ACCENT.b() > ACCENT.r());
+    fn accent_is_violet() {
+        // Violet maquette #AE72F8 : dominante froide (b > g) et composante rouge elevee (r > g).
+        assert_eq!(ACCENT, Color32::from_rgb(174, 114, 248));
         assert!(ACCENT.b() > ACCENT.g());
+        assert!(ACCENT.r() > ACCENT.g());
+    }
+
+    #[test]
+    fn primary_is_orange() {
+        // Orange maquette #FD723B : rouge dominant, puis vert, puis bleu faible.
+        assert_eq!(PRIMARY, Color32::from_rgb(253, 114, 59));
+        assert!(PRIMARY.r() > PRIMARY.g());
+        assert!(PRIMARY.g() > PRIMARY.b());
+    }
+
+    #[test]
+    fn primary_differs_from_warning() {
+        assert_ne!(PRIMARY, COLOR_WARNING);
     }
 
     #[test]
@@ -105,5 +210,13 @@ mod tests {
     fn scroll_heights_positive() {
         assert!(SCROLL_REVIEW_H > 0.0);
         assert!(SCROLL_BAN_H > 0.0);
+    }
+
+    #[test]
+    fn btn_heights_ordered() {
+        // Les boutons MD sont plus petits que les LG.
+        assert!(BTN_H_MD < BTN_H_LG);
+        // Le rayon standard est plus petit que le rayon elargi.
+        assert!(RADIUS < RADIUS_LG);
     }
 }
