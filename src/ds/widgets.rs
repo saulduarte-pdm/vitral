@@ -1,8 +1,8 @@
-use egui::{Response, RichText, Ui};
+use egui::{Color32, Response, RichText, Ui};
 
 use crate::ds::tokens::{
-    accent_font, ACCENT, BTN_H_LG, COLOR_EMPTY, COLOR_ERROR, COLOR_WARNING, LABEL_SLOT_W, PRIMARY,
-    RADIUS_LG,
+    accent_font, ACCENT, BTN_H_LG, BTN_H_MD, COLOR_EMPTY, COLOR_ERROR, COLOR_WARNING, LABEL_SLOT_W,
+    PRIMARY, RADIUS_LG, TEXT_BODY,
 };
 
 /// Libelle fort (famille accent) dans un slot de largeur fixe `LABEL_SLOT_W`,
@@ -194,6 +194,7 @@ pub fn button_primary(ui: &mut Ui, text: &str) -> Response {
 
 /// Bouton plein en couleur d'accent (violet), texte blanc. Action utilitaire
 /// (navigation, revoir, gestion dossiers). Taille normale.
+#[allow(dead_code)]
 pub fn button_utility(ui: &mut Ui, text: &str) -> Response {
     ui.add(egui::Button::new(RichText::new(text).color(egui::Color32::WHITE)).fill(ACCENT))
 }
@@ -208,6 +209,7 @@ pub fn small_button_utility(ui: &mut Ui, text: &str) -> Response {
 }
 
 /// Bouton danger : fond secondaire du theme, texte en COLOR_ERROR. Taille normale.
+#[allow(dead_code)]
 pub fn button_danger(ui: &mut Ui, text: &str) -> Response {
     ui.add(egui::Button::new(RichText::new(text).color(COLOR_ERROR)))
 }
@@ -229,6 +231,71 @@ pub fn toggle_button(ui: &mut Ui, active: bool, label_on: &str, label_off: &str)
 /// Checkbox that signals whether the value changed (caller handles side effects).
 pub fn setting_checkbox(ui: &mut Ui, value: &mut bool, label: &str) -> bool {
     ui.checkbox(value, label).changed()
+}
+
+/// Chip de statistique : fond faint_bg_color (SURFACE en sombre, gris clair en
+/// clair), coins RADIUS_LG, largeur IMPOSEE `w`
+/// (marges comprises), contenu "valeur + libelle" centre horizontalement.
+/// La valeur est en couleur forte (ou `value_color` si fourni), le libelle en
+/// couleur de texte normale. Le texte est une seule galley (LayoutJob) pour un
+/// centrage exact et une hauteur identique entre chips.
+pub fn stat_chip(ui: &mut Ui, value: &str, label: &str, value_color: Option<Color32>, w: f32) {
+    const MARGIN_X: f32 = 10.0;
+    let value_fg = value_color.unwrap_or_else(|| ui.visuals().strong_text_color());
+    let label_fg = ui.visuals().text_color();
+    let font = egui::FontId::proportional(TEXT_BODY);
+    let mut job = egui::text::LayoutJob::default();
+    job.append(
+        value,
+        0.0,
+        egui::TextFormat {
+            font_id: font.clone(),
+            color: value_fg,
+            ..Default::default()
+        },
+    );
+    job.append(
+        label,
+        5.0,
+        egui::TextFormat {
+            font_id: font,
+            color: label_fg,
+            ..Default::default()
+        },
+    );
+    let galley = ui.fonts(|f| f.layout_job(job));
+    egui::Frame::none()
+        .fill(ui.visuals().faint_bg_color)
+        .rounding(egui::Rounding::same(RADIUS_LG))
+        .inner_margin(egui::Margin::symmetric(MARGIN_X, 6.0))
+        .show(ui, |ui| {
+            let inner_w = (w - MARGIN_X * 2.0).max(galley.size().x);
+            ui.set_min_width(inner_w);
+            ui.horizontal(|ui| {
+                ui.add_space(((inner_w - galley.size().x) / 2.0).max(0.0));
+                ui.label(galley);
+            });
+        });
+}
+
+/// Bouton taille explicite (w, h) en couleur primaire (orange), texte blanc centre.
+/// Coins arrondis RADIUS_LG. Modelise sur button_neutral_sized.
+pub fn button_primary_sized(ui: &mut Ui, text: impl Into<egui::WidgetText>, w: f32) -> Response {
+    let bouton = egui::Button::new(text)
+        .fill(PRIMARY)
+        .min_size(egui::vec2(w, BTN_H_MD))
+        .rounding(egui::Rounding::same(RADIUS_LG));
+    add_button_centered(ui, w, BTN_H_MD, bouton)
+}
+
+/// Bouton taille explicite (w, h) en couleur d'accent (violet), texte blanc centre.
+/// Coins arrondis RADIUS_LG. Modelise sur button_neutral_sized.
+pub fn button_utility_sized(ui: &mut Ui, text: impl Into<egui::WidgetText>, w: f32) -> Response {
+    let bouton = egui::Button::new(text)
+        .fill(ACCENT)
+        .min_size(egui::vec2(w, BTN_H_MD))
+        .rounding(egui::Rounding::same(RADIUS_LG));
+    add_button_centered(ui, w, BTN_H_MD, bouton)
 }
 
 /// Conteneur carte a fond legerement plus clair que le fond de fenetre,

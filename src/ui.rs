@@ -119,49 +119,6 @@ impl App {
         });
     }
 
-    /// Actions destructives mode etendu (panneau central) : "Tout retirer" avec
-    /// confirmation deux clics et "Tout réinitialiser le cycle". Conserve le rendu
-    /// horizontal existant (boutons a taille normale sur une ligne).
-    fn ui_actions_destructives(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
-            if self.confirm_remove_all {
-                if ui
-                    .add(egui::Button::new(
-                        egui::RichText::new("Confirmer le retrait de tout")
-                            .color(egui::Color32::LIGHT_RED),
-                    ))
-                    .clicked()
-                {
-                    self.action_tout_retirer();
-                }
-                if button_danger(ui, &icon_label(Icon::X, "Annuler")).clicked() {
-                    self.confirm_remove_all = false;
-                }
-            } else {
-                if ui
-                    .add_enabled(
-                        !self.config.folders.is_empty(),
-                        egui::Button::new(
-                            egui::RichText::new(icon_label(Icon::Trash2, "Tout retirer"))
-                                .color(COLOR_ERROR),
-                        ),
-                    )
-                    .clicked()
-                {
-                    self.confirm_remove_all = true;
-                }
-                if button_danger(
-                    ui,
-                    &icon_label(Icon::RotateCcw, "Tout réinitialiser le cycle"),
-                )
-                .clicked()
-                {
-                    self.action_reset_cycle();
-                }
-            }
-        });
-    }
-
     /// Actions destructives mode compact : deux boutons neutres sombres cote a cote
     /// pleine largeur. Icone Trash2 rendue en COLOR_ERROR via LayoutJob ; logique
     /// de confirmation deux clics conservee.
@@ -573,12 +530,35 @@ impl App {
                             egui::Layout::left_to_right(egui::Align::Center),
                             |ui| {
                                 // Centre le duo champ + "s" dans la colonne (l'horizontal
-                                // d'egui est aligne a gauche par defaut).
-                                let contenu_w = 48.0 + ui.spacing().item_spacing.x + 12.0;
-                                ui.add_space(((ui.available_width() - contenu_w) / 2.0).max(0.0));
+                                // d'egui est aligne a gauche par defaut). La case est
+                                // ajustee au nombre de chiffres saisis (mesure galley),
+                                // avec un minimum pour rester cliquable a 1-2 chiffres.
+                                // Champ et "s" en STAT_TEXT_SIZE comme les autres
+                                // colonnes, pour que tous les bas de texte tombent sur
+                                // la meme ligne (zones centrees de meme hauteur).
+                                let stat_font = egui::FontId::proportional(STAT_TEXT_SIZE);
+                                let field_w = {
+                                    let g = ui.fonts(|f| {
+                                        f.layout_no_wrap(
+                                            self.interval_input.clone(),
+                                            stat_font.clone(),
+                                            egui::Color32::WHITE,
+                                        )
+                                    });
+                                    (g.size().x + 10.0).max(28.0)
+                                };
+                                // Centre le CHAMP seul sur l'axe de la colonne (donc
+                                // sous le centre de l'horloge) ; le "s" s'accroche a
+                                // sa droite, hors du calcul de centrage.
+                                ui.add_space(((ui.available_width() - field_w) / 2.0).max(0.0));
+                                // Marge verticale nulle : la boite colle au texte, donc
+                                // le bas de l'ecriture (et non de la case) s'aligne sur
+                                // le bas des textes voisins une fois centre dans la zone.
                                 let resp = ui.add(
                                     egui::TextEdit::singleline(&mut self.interval_input)
-                                        .desired_width(48.0)
+                                        .desired_width(field_w)
+                                        .font(stat_font)
+                                        .margin(egui::Margin::symmetric(5.0, 0.0))
                                         .horizontal_align(egui::Align::Center),
                                 );
                                 if resp.lost_focus() {
@@ -589,7 +569,7 @@ impl App {
                                     self.interval_input = self.config.interval_secs.to_string();
                                     self.persist();
                                 }
-                                ui.label(egui::RichText::new("s").size(TEXT_LABEL_LG));
+                                ui.label(egui::RichText::new("s").size(STAT_TEXT_SIZE));
                             },
                         );
                     });
@@ -963,42 +943,40 @@ impl App {
                     self.wants_tray_anchor = true;
                 }
             } else {
-                // Mode etendu : en-tete existant conserve (heading a gauche,
-                // "Masquer les dossiers" a droite en small_button_utility).
-                ui.horizontal(|ui| {
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let libelle = format!("{} Masquer les dossiers", char::from(Icon::Folder));
-                        if small_button_utility(ui, &libelle).clicked() {
-                            self.config.compact = true;
-                            self.persist();
-                            self.last_auto_size = None;
-                            self.wants_tray_anchor = true;
-                        }
-                        // heading dans un sous-layout LTR pour qu'il prenne la largeur restante.
-                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                            ui.heading("Wallpaper Rotator");
-                        });
-                    });
-                });
+                // Mode etendu : en-tete centre, icone applicative en grand devant
+                // le titre ("Masquer les dossiers" est descendu dans la toolbar).
+                // Centrage manuel : largeur du groupe icone + titre mesuree via la
+                // galley du heading, rangee a hauteur FIXE (icone) pour un centrage
+                // vertical stable (meme piege que les chips, cf. plus bas).
+                {
+                    let icon_s = 48.0;
+                    // Titre a la hauteur de l'icone : famille "accent" (Bahnschrift,
+                    // comme les libelles Ecran/Theme), condensee donc tient en largeur.
+                    let title_font = accent_font(44.0);
+                    let galley = ui.painter().layout_no_wrap(
+                        "Wallpaper Rotator".to_owned(),
+                        title_font.clone(),
+                        ui.visuals().text_color(),
+                    );
+                    let total_w = icon_s + ui.spacing().item_spacing.x + galley.size().x;
+                    ui.allocate_ui_with_layout(
+                        egui::vec2(ui.available_width(), icon_s),
+                        egui::Layout::left_to_right(egui::Align::Center),
+                        |ui| {
+                            ui.add_space(((ui.available_width() - total_w) / 2.0).max(0.0));
+                            if let Some(tex) = self.stitch_tex.as_ref() {
+                                let icon_tex = egui::load::SizedTexture::new(
+                                    tex.app_icon.id(),
+                                    egui::vec2(icon_s, icon_s),
+                                );
+                                ui.add(egui::Image::new(icon_tex));
+                            }
+                            ui.label(egui::RichText::new("Wallpaper Rotator").font(title_font));
+                        },
+                    );
+                }
 
                 section_separator(ui);
-
-                // b. Barre d'outils dossiers.
-                ui.horizontal(|ui| {
-                    if button_utility(ui, &icon_label(Icon::FolderPlus, "Ajouter un dossier"))
-                        .clicked()
-                    {
-                        self.pick_folders();
-                    }
-                    if button_utility(ui, &icon_label(Icon::RefreshCw, "Rafraîchir les dossiers"))
-                        .clicked()
-                    {
-                        self.refresh();
-                    }
-                });
-
-                // Actions destructives : logique partagee.
-                self.ui_actions_destructives(ui);
 
                 // Synthese et tri : utilise le cache folder_infos.
                 let compteurs: Vec<(usize, usize)> = self
@@ -1021,65 +999,196 @@ impl App {
                 let total_images: usize = compteurs.iter().map(|(_, total)| total).sum();
                 let n_affiches = ordre.len();
 
-                // Ligne de synthese.
-                ui.horizontal(|ui| {
-                    ui.label(format!("{n_dossiers} dossiers"));
-                    ui.label("—");
-                    if n_epuises > 0 {
-                        status_label(ui, &format!("{n_epuises} epuises"), StatusKind::Warning);
+                // Chips de synthese : 3 chips (+ 1 si filtre actif) qui se
+                // partagent TOUTE la largeur disponible, au prorata de la
+                // longueur de leur texte ("vues" peut porter beaucoup de
+                // chiffres et recoit donc plus de place). PIEGE : avec
+                // Align::Center la hauteur de rangee grandit a chaque Frame et
+                // le centrage decale chaque chip suivante vers le bas (effet
+                // escalier) ; Align::Min ancre toutes les chips sur le haut.
+                {
+                    // Epuises en orange si > 0.
+                    let epuises_color = if n_epuises > 0 {
+                        Some(COLOR_WARNING)
                     } else {
-                        ui.label(format!("{n_epuises} epuises"));
-                    }
-                    ui.label(format!("— {total_vues}/{total_images} vues"));
+                        None
+                    };
+                    let mut chips: Vec<(String, &str, Option<egui::Color32>)> = vec![
+                        (n_dossiers.to_string(), "dossiers", None),
+                        (n_epuises.to_string(), "\u{e9}puis\u{e9}s", epuises_color),
+                        (format!("{total_vues}/{total_images}"), "vues", None),
+                    ];
                     if !self.filter_input.is_empty() {
-                        ui.label(format!("— affiches : {n_affiches}/{n_dossiers}"));
+                        chips.push((format!("{n_affiches}/{n_dossiers}"), "affich\u{e9}s", None));
                     }
-                });
+                    let spacing = ui.spacing().item_spacing.x;
+                    let avail = ui.available_width() - spacing * (chips.len() as f32 - 1.0);
+                    let poids: Vec<f32> = chips
+                        .iter()
+                        .map(|(v, l, _)| (v.chars().count() + l.chars().count() + 1) as f32)
+                        .collect();
+                    let total_poids: f32 = poids.iter().sum();
+                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Min), |ui| {
+                        for ((value, label, color), p) in chips.iter().zip(&poids) {
+                            stat_chip(ui, value, label, *color, avail * p / total_poids);
+                        }
+                    });
+                }
 
-                // Controles tri + filtre.
-                ui.horizontal(|ui| {
-                    let mut sort_changed = false;
-                    egui::ComboBox::from_label("Tri")
-                        .selected_text(match self.config.folder_sort {
-                            FolderSort::Ajout => "Ordre d'ajout",
-                            FolderSort::Nom => "Nom",
-                            FolderSort::Avancement => "Avancement",
-                        })
-                        .show_ui(ui, |ui| {
-                            sort_changed |= ui
-                                .selectable_value(
-                                    &mut self.config.folder_sort,
-                                    FolderSort::Ajout,
-                                    "Ordre d'ajout",
+                ui.add_space(SPACING_XS);
+
+                // Toolbar 2x2 : Ligne 1 (Ajouter / Rafraichir).
+                {
+                    let w = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
+                    ui.horizontal(|ui| {
+                        let label_ajouter =
+                            egui::RichText::new(icon_label(Icon::FolderPlus, "Ajouter un dossier"))
+                                .color(egui::Color32::WHITE);
+                        if button_primary_sized(ui, label_ajouter, w).clicked() {
+                            self.pick_folders();
+                        }
+                        if button_neutral_sized(
+                            ui,
+                            icon_label(Icon::RefreshCw, "Rafra\u{ee}chir"),
+                            w,
+                            BTN_H_MD,
+                        )
+                        .clicked()
+                        {
+                            self.refresh();
+                        }
+                    });
+                }
+
+                ui.add_space(SPACING_XS);
+
+                // Toolbar 2x2 : Ligne 2 (Filtrer / Tout supprimer ou confirmation).
+                {
+                    let w = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
+                    ui.horizontal(|ui| {
+                        if self.confirm_remove_all {
+                            // Mode confirmation : deux boutons (Confirmer / Annuler).
+                            if button_neutral_sized(
+                                ui,
+                                egui::RichText::new("Confirmer le retrait de tout")
+                                    .color(egui::Color32::LIGHT_RED),
+                                w,
+                                BTN_H_MD,
+                            )
+                            .clicked()
+                            {
+                                self.action_tout_retirer();
+                            }
+                            if button_neutral_sized(
+                                ui,
+                                egui::RichText::new(icon_label(Icon::X, "Annuler"))
+                                    .color(COLOR_ERROR),
+                                w,
+                                BTN_H_MD,
+                            )
+                            .clicked()
+                            {
+                                self.confirm_remove_all = false;
+                            }
+                        } else {
+                            // Mode normal : Filtrer + Tout supprimer.
+                            let label_filtrer =
+                                egui::RichText::new(icon_label(Icon::Filter, "Filtrer"))
+                                    .color(egui::Color32::WHITE);
+                            if button_utility_sized(ui, label_filtrer, w).clicked() {
+                                self.show_filter = !self.show_filter;
+                            }
+                            ui.add_enabled_ui(!self.config.folders.is_empty(), |ui| {
+                                if button_neutral_sized(
+                                    ui,
+                                    egui::RichText::new(icon_label(Icon::Trash2, "Tout supprimer"))
+                                        .color(COLOR_ERROR),
+                                    w,
+                                    BTN_H_MD,
                                 )
-                                .clicked();
-                            sort_changed |= ui
-                                .selectable_value(
-                                    &mut self.config.folder_sort,
-                                    FolderSort::Nom,
-                                    "Nom",
-                                )
-                                .clicked();
-                            sort_changed |= ui
-                                .selectable_value(
-                                    &mut self.config.folder_sort,
-                                    FolderSort::Avancement,
-                                    "Avancement",
-                                )
-                                .clicked();
-                        });
-                    if sort_changed {
-                        self.persist();
-                    }
-                    ui.label("Filtrer :");
-                    ui.add(
-                        egui::TextEdit::singleline(&mut self.filter_input)
-                            .desired_width(FILTER_INPUT_W),
-                    );
-                    if ui.button(icon_label(Icon::X, "Effacer")).clicked() {
-                        self.filter_input.clear();
-                    }
-                });
+                                .clicked()
+                                {
+                                    self.confirm_remove_all = true;
+                                }
+                            });
+                        }
+                    });
+                }
+
+                ui.add_space(SPACING_XS);
+
+                // Toolbar 2x2 : Ligne 3 (Reinitialiser le cycle / Masquer les dossiers).
+                {
+                    let w = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
+                    ui.horizontal(|ui| {
+                        if button_neutral_sized(
+                            ui,
+                            icon_label(Icon::RotateCcw, "R\u{e9}initialiser le cycle"),
+                            w,
+                            BTN_H_MD,
+                        )
+                        .clicked()
+                        {
+                            self.action_reset_cycle();
+                        }
+                        let label_masquer =
+                            egui::RichText::new(icon_label(Icon::Folder, "Masquer les dossiers"))
+                                .color(egui::Color32::WHITE);
+                        if button_utility_sized(ui, label_masquer, w).clicked() {
+                            self.config.compact = true;
+                            self.persist();
+                            self.last_auto_size = None;
+                            self.wants_tray_anchor = true;
+                        }
+                    });
+                }
+
+                // Controles tri + filtre : visibles seulement si show_filter est vrai.
+                if self.show_filter {
+                    ui.horizontal(|ui| {
+                        let mut sort_changed = false;
+                        egui::ComboBox::from_label("Tri")
+                            .selected_text(match self.config.folder_sort {
+                                FolderSort::Ajout => "Ordre d'ajout",
+                                FolderSort::Nom => "Nom",
+                                FolderSort::Avancement => "Avancement",
+                            })
+                            .show_ui(ui, |ui| {
+                                sort_changed |= ui
+                                    .selectable_value(
+                                        &mut self.config.folder_sort,
+                                        FolderSort::Ajout,
+                                        "Ordre d'ajout",
+                                    )
+                                    .clicked();
+                                sort_changed |= ui
+                                    .selectable_value(
+                                        &mut self.config.folder_sort,
+                                        FolderSort::Nom,
+                                        "Nom",
+                                    )
+                                    .clicked();
+                                sort_changed |= ui
+                                    .selectable_value(
+                                        &mut self.config.folder_sort,
+                                        FolderSort::Avancement,
+                                        "Avancement",
+                                    )
+                                    .clicked();
+                            });
+                        if sort_changed {
+                            self.persist();
+                        }
+                        ui.label("Filtrer :");
+                        ui.add(
+                            egui::TextEdit::singleline(&mut self.filter_input)
+                                .desired_width(FILTER_INPUT_W),
+                        );
+                        if ui.button(icon_label(Icon::X, "Effacer")).clicked() {
+                            self.filter_input.clear();
+                        }
+                    });
+                }
 
                 // Liste des dossiers : occupe tout l'espace disponible jusqu'au
                 // bord de la zone de travail, puis scrolle.
@@ -1120,7 +1229,7 @@ impl App {
                                     char::from(Icon::Folder).to_string(),
                                 );
                                 // Layout droite-a-gauche : croix (droite), Recommencer, compteur,
-                                // puis nom + chemin (gauche, largeur restante).
+                                // puis nom + chemin sur deux lignes (gauche, largeur restante).
                                 // Troncature manuelle : `Label::truncate()` provoque une
                                 // boucle de repaint permanente (piege documente).
                                 ui.with_layout(
@@ -1159,17 +1268,23 @@ impl App {
                                         } else {
                                             ui.label(format!("{seen}/{total}"));
                                         }
-                                        // (4) Nom + chemin en sous-layout LTR (largeur restante).
+                                        // (4) Nom (ligne 1) + chemin elide (ligne 2) dans un
+                                        // sous-layout LTR, largeur restante.
                                         ui.with_layout(
                                             egui::Layout::left_to_right(egui::Align::Center),
                                             |ui| {
-                                                ui.label(&nom).on_hover_text(&full);
-                                                label_elide_px_weak(ui, &full, &full);
+                                                ui.vertical(|ui| {
+                                                    // Espacement reduit entre les deux lignes.
+                                                    ui.spacing_mut().item_spacing.y = 2.0;
+                                                    ui.label(&nom).on_hover_text(&full);
+                                                    label_elide_px_weak(ui, &full, &full);
+                                                });
                                             },
                                         );
                                     },
                                 );
                             });
+                            ui.add_space(SPACING_XS);
                         }
                     });
                 if let Some(i) = to_remove {

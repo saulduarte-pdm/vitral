@@ -111,6 +111,8 @@ struct App {
     filter_input: String,
     /// Confirmation en attente pour "Tout retirer" (les dossiers).
     confirm_remove_all: bool,
+    /// Panneau tri+filtre visible (bascule par le bouton Filtrer, non persiste).
+    show_filter: bool,
     /// Icone de zone de notification (None si creation echoue).
     tray: Option<tray::Tray>,
     /// Vrai quand l'utilisateur a demande a quitter (autorise la fermeture).
@@ -297,6 +299,7 @@ impl App {
             capture_win: true,
             filter_input: String::new(),
             confirm_remove_all: false,
+            show_filter: false,
             tray: tray::Tray::new(monitor_count as usize),
             quitting: false,
             hidden: start_hidden,
