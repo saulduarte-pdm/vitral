@@ -29,25 +29,47 @@ pub(crate) fn rotation_status(total: usize, unseen: usize) -> RotationStatus {
     }
 }
 
+/// Determine le nom de la collection (dossier configure) contenant `path`.
+///
+/// Cherche le dossier de `folders` le plus specifique (le plus grand nombre
+/// de composantes) dont `path` est un descendant, et renvoie son nom (composante
+/// finale). Si aucun dossier configure ne correspond, replie sur le nom du
+/// dossier parent immediat de `path`. Renvoie une chaine vide si ni l'un ni
+/// l'autre n'existe.
+///
+/// Fonction pure : aucun acces disque (pas de `exists`, `metadata`, etc.).
+pub(crate) fn collection_name(path: &Path, folders: &[PathBuf]) -> String {
+    let meilleur = folders
+        .iter()
+        .map(PathBuf::as_path)
+        .filter(|dossier| path.starts_with(dossier))
+        .max_by_key(|dossier| dossier.components().count());
+    match meilleur {
+        Some(dossier) => dossier
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default(),
+        None => path
+            .parent()
+            .and_then(|p| p.file_name())
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default(),
+    }
+}
+
 /// Construit le libelle d'affichage pour une entree du panneau de revue.
 ///
-/// Format : "Ecran N (dims) -- [video] nom" si c'est une video,
-///          "Ecran N (dims) -- nom" sinon.
-pub(crate) fn review_label(screen: usize, dims: &str, path: &Path) -> String {
-    let name = path
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_default();
+/// Format : "Ecran N -- [video] <collection>" si c'est une video,
+///          "Ecran N -- <collection>" sinon. La collection est resolue via
+/// `collection_name` a partir des dossiers configures.
+pub(crate) fn review_label(screen: usize, path: &Path, folders: &[PathBuf]) -> String {
+    let collection = collection_name(path, folders);
     let prefix = if crate::scanner::is_video(path) {
         "[video] "
     } else {
         ""
     };
-    if dims.is_empty() {
-        format!("Ecran {} -- {prefix}{name}", screen + 1)
-    } else {
-        format!("Ecran {} ({dims}) -- {prefix}{name}", screen + 1)
-    }
+    format!("Ecran {} -- {prefix}{collection}", screen + 1)
 }
 
 /// Formate une duree en secondes en chaine lisible.
@@ -476,26 +498,78 @@ mod plan_batch_tests {
 }
 
 #[cfg(test)]
-mod review_label_tests {
-    use super::review_label;
-    use std::path::Path;
+mod collection_name_tests {
+    use super::collection_name;
+    use std::path::{Path, PathBuf};
 
     #[test]
-    fn label_image_sans_prefixe() {
-        let label = review_label(0, "1920x1080", Path::new("fond.jpg"));
-        assert_eq!(label, "Ecran 1 (1920x1080) -- fond.jpg");
+    fn fichier_directement_sous_un_dossier_configure() {
+        let folders = vec![PathBuf::from("C:/wallpapers/nature")];
+        let path = Path::new("C:/wallpapers/nature/sunset.png");
+        assert_eq!(collection_name(path, &folders), "nature");
+    }
+
+    #[test]
+    fn fichier_sous_un_sous_dossier_d_un_dossier_configure() {
+        // Le sous-dossier "2024/janvier" n'est pas configure ; le dossier
+        // racine configure "nature" doit etre retenu.
+        let folders = vec![PathBuf::from("C:/wallpapers/nature")];
+        let path = Path::new("C:/wallpapers/nature/2024/janvier/snow.jpg");
+        assert_eq!(collection_name(path, &folders), "nature");
+    }
+
+    #[test]
+    fn fichier_hors_de_tout_dossier_configure_repli_sur_parent_immediat() {
+        let folders = vec![PathBuf::from("C:/wallpapers/nature")];
+        let path = Path::new("C:/other/archive/file.png");
+        assert_eq!(collection_name(path, &folders), "archive");
+    }
+
+    #[test]
+    fn ambiguite_le_plus_specifique_gagne() {
+        let folders = vec![
+            PathBuf::from("C:/wallpapers"),
+            PathBuf::from("C:/wallpapers/nature"),
+        ];
+        let path = Path::new("C:/wallpapers/nature/2024/snow.jpg");
+        assert_eq!(collection_name(path, &folders), "nature");
+    }
+
+    #[test]
+    fn aucun_dossier_configure_et_aucun_parent_chaine_vide() {
+        let folders: Vec<PathBuf> = Vec::new();
+        let path = Path::new("file.png");
+        assert_eq!(collection_name(path, &folders), "");
+    }
+}
+
+#[cfg(test)]
+mod review_label_tests {
+    use super::review_label;
+    use std::path::{Path, PathBuf};
+
+    #[test]
+    fn label_image_sous_dossier_configure() {
+        let folders = vec![PathBuf::from("C:/wallpapers/nature")];
+        let path = Path::new("C:/wallpapers/nature/fond.jpg");
+        let label = review_label(0, path, &folders);
+        assert_eq!(label, "Ecran 1 -- nature");
     }
 
     #[test]
     fn label_video_avec_prefixe() {
-        let label = review_label(1, "2560x1440", Path::new("clip.mp4"));
-        assert_eq!(label, "Ecran 2 (2560x1440) -- [video] clip.mp4");
+        let folders = vec![PathBuf::from("C:/wallpapers/nature")];
+        let path = Path::new("C:/wallpapers/nature/clip.mp4");
+        let label = review_label(1, path, &folders);
+        assert_eq!(label, "Ecran 2 -- [video] nature");
     }
 
     #[test]
-    fn label_dims_vides() {
-        let label = review_label(0, "", Path::new("fond.png"));
-        assert_eq!(label, "Ecran 1 -- fond.png");
+    fn label_hors_dossier_configure_repli_sur_parent() {
+        let folders: Vec<PathBuf> = Vec::new();
+        let path = Path::new("C:/other/archive/fond.png");
+        let label = review_label(0, path, &folders);
+        assert_eq!(label, "Ecran 1 -- archive");
     }
 }
 

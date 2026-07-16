@@ -306,7 +306,7 @@ impl App {
                         // Ligne video en lecture : deux boutons de seek en plus.
                         let seekable = kind == ReviewKind::Current && video_paths.contains(path);
                         ui.horizontal(|ui| {
-                            let line = review_label(i, &dims, path);
+                            let line = review_label(i, path, &self.config.folders);
                             // Layout droite-a-gauche : les boutons sont ajoutes en
                             // premier (de droite vers la gauche), le libelle prend
                             // la largeur restante et s'elide en pixels.
@@ -348,8 +348,13 @@ impl App {
                                     if !dur.is_empty() {
                                         ui.colored_label(ui.visuals().hyperlink_color, &dur);
                                     }
-                                    // Libelle elide en pixels, chemin complet au survol.
-                                    label_elide_px(ui, &line, &path.display().to_string());
+                                    // Libelle elide en pixels, chemin complet et dims au survol.
+                                    let hover = if dims.is_empty() {
+                                        path.display().to_string()
+                                    } else {
+                                        format!("{}\n{}", path.display(), dims)
+                                    };
+                                    label_elide_px(ui, &line, &hover);
                                 },
                             );
                         });
