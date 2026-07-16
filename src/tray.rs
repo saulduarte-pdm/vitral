@@ -53,7 +53,11 @@ struct SharedState {
 /// Icone tray et son menu.
 pub struct Tray {
     icon: TrayIcon,
+    /// Item Demarrer/Arreter conserve pour mettre a jour son libelle selon l'etat.
+    startstop_item: IconMenuItem,
     /// Identifiants des elements de menu (copies a la creation, avant transfert).
+    /// L'en-tete (icone + nom) ouvre la fenetre, comme "Afficher les dossiers".
+    entete_id: MenuId,
     startstop_id: MenuId,
     next_id: MenuId,
     previous_id: MenuId,
@@ -83,8 +87,17 @@ impl Tray {
         let sombre = theme_apps_sombre();
 
         let menu = Menu::new();
+        // En-tete de la maquette stitch : icone applicative + nom. Cliquable
+        // (ouvre la fenetre) car un item desactive serait grise par Windows,
+        // icone comprise.
+        let entete = IconMenuItem::new(
+            "Wallpaper Rotator",
+            true,
+            Some(charger_icone_menu("app", sombre)),
+            None,
+        );
         let startstop = IconMenuItem::new(
-            "Demarrer / Arreter",
+            "Démarrer / Arrêter",
             true,
             Some(charger_icone_menu("demarrer", sombre)),
             None,
@@ -96,7 +109,7 @@ impl Tray {
             None,
         );
         let previous = IconMenuItem::new(
-            "Fond precedent",
+            "Fond précédent",
             true,
             Some(charger_icone_menu("precedent", sombre)),
             None,
@@ -109,13 +122,13 @@ impl Tray {
         let mut seek_ids: Vec<(MenuId, usize, i64)> = Vec::new();
         for i in 0..n_ecrans {
             let item1 = IconMenuItem::new(
-                format!("Ecran {} +1 min", i + 1),
+                format!("Écran {} : +1 min", i + 1),
                 true,
                 Some(icone_seek.clone()),
                 None,
             );
             let item10 = IconMenuItem::new(
-                format!("Ecran {} +10 min", i + 1),
+                format!("Écran {} : +10 min", i + 1),
                 true,
                 Some(icone_seek.clone()),
                 None,
@@ -139,13 +152,13 @@ impl Tray {
             None,
         );
         let blackout = IconMenuItem::new(
-            "Ecran noir / Quitter",
+            "Écran noir / Quitter",
             true,
             Some(charger_icone_menu("ecran-noir", sombre)),
             None,
         );
         let show = IconMenuItem::new(
-            "Afficher la fenetre",
+            "Afficher les dossiers",
             true,
             Some(charger_icone_menu("fenetre", sombre)),
             None,
@@ -158,6 +171,7 @@ impl Tray {
         );
 
         // Copies des identifiants avant que les items soient consommes par append_items.
+        let entete_id = entete.id().clone();
         let startstop_id = startstop.id().clone();
         let next_id = next.id().clone();
         let previous_id = previous.id().clone();
@@ -167,20 +181,29 @@ impl Tray {
         let show_id = show.id().clone();
         let quit_id = quit.id().clone();
 
-        // Items fixes avant les seeks.
-        menu.append_items(&[&startstop, &next, &previous]).ok()?;
+        // Ordre de la maquette stitch : en-tete, actions de lecture, seeks par
+        // ecran, Afficher les dossiers + Revoir, puis sortie.
+        menu.append_items(&[
+            &entete,
+            &PredefinedMenuItem::separator(),
+            &startstop,
+            &next,
+            &previous,
+            &pause,
+            &PredefinedMenuItem::separator(),
+        ])
+        .ok()?;
         // Items de seek par ecran (vide si n_ecrans == 0).
         for item in &seek_items {
             menu.append_items(&[item as &dyn tray_icon::menu::IsMenuItem])
                 .ok()?;
         }
-        // Items fixes apres les seeks.
         menu.append_items(&[
-            &pause,
-            &review,
-            &blackout,
             &PredefinedMenuItem::separator(),
             &show,
+            &review,
+            &PredefinedMenuItem::separator(),
+            &blackout,
             &quit,
         ])
         .ok()?;
@@ -194,6 +217,8 @@ impl Tray {
 
         Some(Self {
             icon: tray,
+            startstop_item: startstop,
+            entete_id,
             startstop_id,
             next_id,
             previous_id,
@@ -230,6 +255,7 @@ impl Tray {
         });
 
         let shared = Arc::clone(&self.shared);
+        let entete_id = self.entete_id.clone();
         let startstop_id = self.startstop_id.clone();
         let next_id = self.next_id.clone();
         let previous_id = self.previous_id.clone();
@@ -256,7 +282,7 @@ impl Tray {
                 Some(TrayAction::ReviewCurrent)
             } else if ev.id == blackout_id {
                 Some(TrayAction::Blackout)
-            } else if ev.id == show_id {
+            } else if ev.id == show_id || ev.id == entete_id {
                 Some(TrayAction::Show)
             } else if ev.id == quit_id {
                 Some(TrayAction::Quit)
@@ -287,6 +313,10 @@ impl Tray {
     ///   tooltip generique "rotation active".
     pub fn set_state(&self, running: bool, prochain: Option<(u32, u32)>) {
         let _ = self.icon.set_icon(Some(make_icon(!running)));
+        // Libelle dynamique comme la maquette : "Arrêter" quand la rotation
+        // tourne, "Démarrer" quand elle est arretee.
+        self.startstop_item
+            .set_text(if running { "Arrêter" } else { "Démarrer" });
         let tooltip = if running {
             match prochain {
                 Some((h, m)) => format!("Wallpaper Rotator - prochain fond a {:02}:{:02}", h, m),
@@ -301,8 +331,8 @@ impl Tray {
 
 /// Icone 32x32 de la zone de notification : RGBA brut embarque (aucun decodage).
 ///
-/// `paused` : true = icone orange (pause), false = icone gris (actif).
-/// L'ancien assets/icon-32.rgba reste reference par d'autres modules (fenetre).
+/// Logo stitch (moniteur montagnes) : couleurs quand la rotation est active,
+/// version grisee quand elle est en pause.
 fn make_icon(paused: bool) -> Icon {
     let rgba = if paused {
         include_bytes!("../assets/tray-pause-32.rgba").to_vec()
@@ -314,39 +344,32 @@ fn make_icon(paused: bool) -> Icon {
 
 /// Charge une icone de menu 16x16 RGBA embarquee.
 ///
-/// `nom` : nom de base du fichier (ex. "demarrer").
-/// `sombre` : true = theme sombre -> fichier -light-16 (glyphe clair) ;
-///            false = theme clair -> fichier -dark-16 (glyphe fonce).
+/// Maquette stitch : les actions de lecture sont ORANGE, les actions
+/// utilitaires (seek, revoir, dossiers) VIOLETTES, memes couleurs dans les
+/// deux themes (fichiers -color-16). L'icone applicative ("app") est en
+/// couleurs natives. Seuls ecran-noir et quitter restent monochromes et
+/// suivent le theme : `sombre` true -> -light-16 (glyphe clair), false ->
+/// -dark-16 (glyphe fonce).
 fn charger_icone_menu(nom: &str, sombre: bool) -> tray_icon::menu::Icon {
-    // Les deux variantes de chaque icone sont embarquees a la compilation.
+    // Les variantes de chaque icone sont embarquees a la compilation.
     // On ne peut pas construire le chemin dynamiquement avec include_bytes! ;
     // on utilise un match sur le nom pour selectionner les bons octets.
-    let rgba: Vec<u8> = if sombre {
-        match nom {
-            "demarrer" => include_bytes!("../assets/menu/demarrer-light-16.rgba").to_vec(),
-            "suivant" => include_bytes!("../assets/menu/suivant-light-16.rgba").to_vec(),
-            "precedent" => include_bytes!("../assets/menu/precedent-light-16.rgba").to_vec(),
-            "seek" => include_bytes!("../assets/menu/seek-light-16.rgba").to_vec(),
-            "pause" => include_bytes!("../assets/menu/pause-light-16.rgba").to_vec(),
-            "revoir" => include_bytes!("../assets/menu/revoir-light-16.rgba").to_vec(),
-            "ecran-noir" => include_bytes!("../assets/menu/ecran-noir-light-16.rgba").to_vec(),
-            "fenetre" => include_bytes!("../assets/menu/fenetre-light-16.rgba").to_vec(),
-            "quitter" => include_bytes!("../assets/menu/quitter-light-16.rgba").to_vec(),
-            _ => vec![0u8; 1024],
+    let rgba: Vec<u8> = match nom {
+        "app" => include_bytes!("../assets/menu/app-16.rgba").to_vec(),
+        "demarrer" => include_bytes!("../assets/menu/demarrer-color-16.rgba").to_vec(),
+        "suivant" => include_bytes!("../assets/menu/suivant-color-16.rgba").to_vec(),
+        "precedent" => include_bytes!("../assets/menu/precedent-color-16.rgba").to_vec(),
+        "seek" => include_bytes!("../assets/menu/seek-color-16.rgba").to_vec(),
+        "pause" => include_bytes!("../assets/menu/pause-color-16.rgba").to_vec(),
+        "revoir" => include_bytes!("../assets/menu/revoir-color-16.rgba").to_vec(),
+        "fenetre" => include_bytes!("../assets/menu/fenetre-color-16.rgba").to_vec(),
+        "ecran-noir" if sombre => {
+            include_bytes!("../assets/menu/ecran-noir-light-16.rgba").to_vec()
         }
-    } else {
-        match nom {
-            "demarrer" => include_bytes!("../assets/menu/demarrer-dark-16.rgba").to_vec(),
-            "suivant" => include_bytes!("../assets/menu/suivant-dark-16.rgba").to_vec(),
-            "precedent" => include_bytes!("../assets/menu/precedent-dark-16.rgba").to_vec(),
-            "seek" => include_bytes!("../assets/menu/seek-dark-16.rgba").to_vec(),
-            "pause" => include_bytes!("../assets/menu/pause-dark-16.rgba").to_vec(),
-            "revoir" => include_bytes!("../assets/menu/revoir-dark-16.rgba").to_vec(),
-            "ecran-noir" => include_bytes!("../assets/menu/ecran-noir-dark-16.rgba").to_vec(),
-            "fenetre" => include_bytes!("../assets/menu/fenetre-dark-16.rgba").to_vec(),
-            "quitter" => include_bytes!("../assets/menu/quitter-dark-16.rgba").to_vec(),
-            _ => vec![0u8; 1024],
-        }
+        "ecran-noir" => include_bytes!("../assets/menu/ecran-noir-dark-16.rgba").to_vec(),
+        "quitter" if sombre => include_bytes!("../assets/menu/quitter-light-16.rgba").to_vec(),
+        "quitter" => include_bytes!("../assets/menu/quitter-dark-16.rgba").to_vec(),
+        _ => vec![0u8; 1024],
     };
     tray_icon::menu::Icon::from_rgba(rgba, 16, 16).expect("icone menu valide")
 }
