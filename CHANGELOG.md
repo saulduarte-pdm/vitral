@@ -7,6 +7,40 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [0.11.0] - 2026-07-17
+
+### Modifié
+
+- Nouvelle identité visuelle orange/violet fidèle aux maquettes, sur les deux
+  modes de la fenêtre :
+  - mode compact : titre centré, vignette du logo, bouton « Afficher les
+    dossiers » violet pleine largeur, « Démarrer » orange pleine largeur,
+    navigation en boutons demi-largeur (précédent à gauche, suivant à
+    droite), carte « Écran N » avec durée vidéo et boutons +1/+10 min,
+    carte de statut (intervalle éditable, écrans, dossiers), sélecteur de
+    thème en piste segmentée ;
+  - mode étendu : pastilles de synthèse (dossiers, épuisés, vues) occupant
+    toute la largeur au prorata de leur contenu et lisibles dans les deux
+    thèmes, barre d'outils en deux colonnes (Ajouter, Rafraîchir, Filtrer,
+    Tout supprimer, Réinitialiser le cycle, Masquer les dossiers), en-tête
+    icône + titre centrés.
+- Nouveau logo (moniteur aux montagnes et soleil couchant) appliqué partout :
+  icône de l'exécutable, de la fenêtre, vignette du mode compact (détourée)
+  et zone de notification — en couleurs quand la rotation est active, grisée
+  en pause.
+- Menu de la zone de notification refondu selon la maquette : en-tête icône +
+  nom de l'application (ouvre la fenêtre), libellé « Démarrer » / « Arrêter »
+  suivant l'état, libellés accentués, actions de lecture en orange et actions
+  utilitaires (+1/+10 min, dossiers, revoir) en violet.
+- Champ d'intervalle de la carte de statut : case ajustée au nombre de
+  chiffres, centrée sous l'horloge, bas du texte aligné sur les libellés
+  voisins.
+
+### Corrigé
+
+- La fenêtre compacte reste dans la zone de travail lors du dépli/repli des
+  sections (Raccourcis, Bannissements).
+
 ## [0.10.0] - 2026-07-14
 
 ### Ajouté
@@ -316,7 +350,8 @@ Première version.
 - Tests unitaires : playlist, scan/filtre d'extensions, round-trip et clamp de
   la configuration.
 
-[Non publié]: https://github.com/Sauldu/iwallpaper/compare/v0.10.0...HEAD
+[Non publié]: https://github.com/Sauldu/iwallpaper/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/Sauldu/iwallpaper/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/Sauldu/iwallpaper/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/Sauldu/iwallpaper/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/Sauldu/iwallpaper/compare/v0.7.1...v0.8.0
