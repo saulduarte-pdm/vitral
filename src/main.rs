@@ -113,6 +113,13 @@ struct App {
     confirm_remove_all: bool,
     /// Panneau tri+filtre visible (bascule par le bouton Filtrer, non persiste).
     show_filter: bool,
+    /// Page Parametres affichee a la place des panneaux habituels (non persiste,
+    /// toujours false a l'ouverture de l'application).
+    show_settings: bool,
+    /// Vrai a l'init si `config.autoplay` est actif et que des dossiers sont
+    /// configures : consomme au debut de la premiere frame de `update` pour
+    /// demarrer la rotation (replique exactement l'action du bouton Demarrer).
+    wants_autoplay: bool,
     /// Icone de zone de notification (None si creation echoue).
     tray: Option<tray::Tray>,
     /// Vrai quand l'utilisateur a demande a quitter (autorise la fermeture).
@@ -261,6 +268,7 @@ impl App {
         };
         let interval_input = config.interval_secs.to_string();
         let launch_at_startup = startup::is_enabled();
+        let wants_autoplay = config.autoplay && !config.folders.is_empty();
         let mut hk = hotkeys::HotkeyManager::new();
         let mut hotkey_conflicts = Vec::new();
         if let Some(mgr) = hk.as_mut() {
@@ -300,6 +308,8 @@ impl App {
             filter_input: String::new(),
             confirm_remove_all: false,
             show_filter: false,
+            show_settings: false,
+            wants_autoplay,
             tray: tray::Tray::new(monitor_count as usize),
             quitting: false,
             hidden: start_hidden,
@@ -1080,6 +1090,20 @@ impl App {
 
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // Auto-play au lancement : consomme le drapeau une seule fois, a la
+        // premiere frame, en repliquant exactement l'action du bouton
+        // Demarrer/Arreter (voir ui_panneau_bas).
+        if self.wants_autoplay {
+            self.wants_autoplay = false;
+            self.running = true;
+            diag::log("running=true cause=autoplay");
+            if self.playlist.is_none() {
+                self.refresh();
+            }
+            self.apply_next();
+            self.rearm_timer();
+        }
+
         // Applique la préférence de thème (clair / sombre / suivi système).
         ctx.set_theme(egui::ThemePreference::from(self.config.theme));
 
@@ -1335,8 +1359,12 @@ impl eframe::App for App {
         // endroits qui en ont besoin (list_max_h et auto-sizing fenetre).
         let work_area = work_area_rect();
 
-        self.ui_panneau_bas(ctx);
-        self.ui_panneau_central(ctx, work_area, title_bar_h);
+        if self.show_settings {
+            self.ui_page_parametres(ctx);
+        } else {
+            self.ui_panneau_bas(ctx);
+            self.ui_panneau_central(ctx, work_area, title_bar_h);
+        }
 
         let is_maximized = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
         if !self.hidden && !is_maximized {

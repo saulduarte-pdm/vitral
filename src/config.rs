@@ -90,6 +90,9 @@ pub struct Config {
     /// Mode compact : masque la liste des dossiers, fenetre retractee en bas a droite.
     #[serde(default)]
     pub compact: bool,
+    /// Demarre la rotation automatiquement au lancement de l'application.
+    #[serde(default)]
+    pub autoplay: bool,
 }
 
 /// Valeur par defaut du champ `recursive` (vrai) pour les configs anciennes
@@ -110,6 +113,7 @@ impl Default for Config {
             folder_sort: FolderSort::Ajout,
             multi_videos: false,
             compact: false,
+            autoplay: false,
         }
     }
 }
@@ -161,6 +165,7 @@ mod tests {
             folder_sort: FolderSort::Ajout,
             multi_videos: false,
             compact: false,
+            autoplay: false,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -283,6 +288,7 @@ mod tests {
             folder_sort: FolderSort::Nom,
             multi_videos: false,
             compact: false,
+            autoplay: false,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -312,6 +318,7 @@ mod tests {
             folder_sort: FolderSort::Ajout,
             multi_videos: true,
             compact: false,
+            autoplay: false,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -343,10 +350,41 @@ mod tests {
             folder_sort: FolderSort::Ajout,
             multi_videos: false,
             compact: true,
+            autoplay: false,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
         assert!(loaded.compact);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn config_sans_autoplay_migre_vers_false() {
+        let path = temp_path("autoplay_migr");
+        std::fs::write(&path, r#"{"folders":[],"interval_secs":300}"#).unwrap();
+        let loaded = Config::load(&path);
+        assert!(!loaded.autoplay);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn round_trip_preserve_autoplay_true() {
+        let path = temp_path("autoplay_rt");
+        let config = Config {
+            folders: vec![],
+            interval_secs: 300,
+            banned: vec![],
+            hotkeys: Hotkeys::default(),
+            recursive: true,
+            theme: ThemeMode::Auto,
+            folder_sort: FolderSort::Ajout,
+            multi_videos: false,
+            compact: false,
+            autoplay: true,
+        };
+        config.save(&path).unwrap();
+        let loaded = Config::load(&path);
+        assert!(loaded.autoplay);
         let _ = std::fs::remove_file(&path);
     }
 }

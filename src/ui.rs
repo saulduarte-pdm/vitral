@@ -652,89 +652,237 @@ impl App {
                 self.apply_startup_setting();
             }
 
-            // 8-9. Raccourcis, bannissements et options : vue etendue uniquement.
-            // Le mode compact colle a la maquette (commandes + prolonger + statut + theme).
+            // 8. Bouton Parametres : pleine largeur, visible dans les DEUX modes.
+            // Remplace les anciens accordeons Raccourcis/Bannissements, les cases
+            // a cocher et la carte Theme, deplaces dans la page Parametres
+            // (voir ui_page_parametres).
+            section_separator(ui);
+            if button_neutral_sized(
+                ui,
+                icon_label(Icon::Settings, "Paramètres"),
+                ui.available_width(),
+                BTN_H_MD,
+            )
+            .clicked()
+            {
+                self.show_settings = true;
+            }
+
+            // 11. Mode compact uniquement : actions destructives (Tout retirer / Reinitialiser).
+            if self.config.compact {
+                section_separator(ui);
+                self.ui_actions_destructives_compact(ui);
+            }
+
+            // 12. Label de statut : vue etendue uniquement (le mode compact reste
+            // sobre, demande utilisateur).
             if !self.config.compact {
                 section_separator(ui);
-                collapsing_section(ui, "Raccourcis", None, |ui| {
-                    // Modificateurs communs aux cases de la capture.
-                    ui.horizontal(|ui| {
-                        ui.label("Modificateurs :");
-                        ui.checkbox(&mut self.capture_ctrl, "Ctrl");
-                        ui.checkbox(&mut self.capture_alt, "Alt");
-                        ui.checkbox(&mut self.capture_shift, "Maj");
-                        ui.checkbox(&mut self.capture_win, "Win");
-                    });
-                    ui.add_space(SPACING_XS);
+                ui.label(&self.status);
+            }
+            // Capture apres le dernier widget : min_rect.height() = hauteur du
+            // contenu du panneau, independante de la taille de la fenetre.
+            self.bottom_used_h = ui.min_rect().height();
+        });
+    }
 
-                    let action_defs: [(hotkeys::HotkeyAction, &str); 4] = [
-                        (hotkeys::HotkeyAction::ReviewCurrent, "Revoir en cours"),
-                        (hotkeys::HotkeyAction::ReviewPrevious, "Revoir precedentes"),
-                        (hotkeys::HotkeyAction::Next, "Fond suivant"),
-                        (hotkeys::HotkeyAction::Pause, "Pause / Reprise"),
-                    ];
-                    let combos = [
-                        self.config.hotkeys.review_current.clone(),
-                        self.config.hotkeys.review_previous.clone(),
-                        self.config.hotkeys.next.clone(),
-                        self.config.hotkeys.pause.clone(),
-                    ];
+    /// Affiche la page Parametres, en remplacement des panneaux habituels
+    /// (panneau du bas + panneau central) quand `self.show_settings` est vrai.
+    /// Un unique CentralPanel avec ScrollArea verticale, de haut en bas :
+    /// bouton Retour, carte Theme, quatre cases a cocher, liste Raccourcis,
+    /// liste Bannissements. Logique interne inchangee (deplacee depuis
+    /// ui_panneau_bas, pas dupliquee).
+    pub(crate) fn ui_page_parametres(&mut self, ctx: &egui::Context) {
+        egui::CentralPanel::default().show(ctx, |ui| {
+            egui::ScrollArea::vertical()
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    // Bouton Retour : pleine largeur, meme gabarit que Parametres.
+                    if button_neutral_sized(
+                        ui,
+                        icon_label(Icon::ArrowLeft, "Retour"),
+                        ui.available_width(),
+                        BTN_H_MD,
+                    )
+                    .clicked()
+                    {
+                        self.show_settings = false;
+                    }
 
-                    let mut reset = false;
-                    let mut set_action: Option<hotkeys::HotkeyAction> = None;
-
-                    for ((action, label), combo) in action_defs.iter().zip(combos.iter()) {
-                        let is_conflict = self.hotkey_conflicts.contains(action);
+                    // Carte theme : "Theme :" + segmente pilule Clair/Sombre/Auto.
+                    section_separator(ui);
+                    card(ui, |ui| {
                         ui.horizontal(|ui| {
-                            ui.label(*label);
-                            if is_conflict {
-                                status_label(
-                                    ui,
-                                    &format!("{} (deja utilise)", hotkeys::display_combo(combo)),
-                                    StatusKind::Error,
-                                );
-                            } else {
-                                ui.label(hotkeys::display_combo(combo));
-                            }
-                            if self.capturing == Some(*action) {
-                                ui.label("Appuie sur une touche...");
-                            } else if ui
-                                .small_button(icon_label(Icon::Keyboard, "Definir la touche"))
-                                .clicked()
-                            {
-                                set_action = Some(*action);
+                            let mut changed = false;
+                            let cur = self.config.theme;
+                            // Libelle dans la meme colonne fixe que les lignes "Ecran N"
+                            // (meme bord gauche, demande utilisateur), piste segmentee a droite.
+                            // Hauteur REELLE de la piste segmentee : pilule (texte Button +
+                            // padding) plus la marge interne de la piste (4 px x 2), pour
+                            // centrer le libelle sur les pilules.
+                            let row_h = ui.text_style_height(&egui::TextStyle::Button)
+                                + 2.0 * ui.spacing().button_padding.y
+                                + 8.0;
+                            // Indente le libelle pour l'aligner sur le bord gauche de la
+                            // case d'intervalle de la carte de statut (demande utilisateur).
+                            ui.add_space(18.0);
+                            label_slot_accent(ui, "Thème :", TEXT_LABEL_XL, row_h, 0.55, false);
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    segmented_track(ui, |ui| {
+                                        if pill_selected(ui, cur == ThemeMode::Light, "Clair")
+                                            .clicked()
+                                        {
+                                            self.config.theme = ThemeMode::Light;
+                                            changed = true;
+                                        }
+                                        if pill_selected(ui, cur == ThemeMode::Dark, "Sombre")
+                                            .clicked()
+                                        {
+                                            self.config.theme = ThemeMode::Dark;
+                                            changed = true;
+                                        }
+                                        if pill_selected(ui, cur == ThemeMode::Auto, "Auto")
+                                            .clicked()
+                                        {
+                                            self.config.theme = ThemeMode::Auto;
+                                            changed = true;
+                                        }
+                                    });
+                                },
+                            );
+                            if changed {
+                                self.persist();
                             }
                         });
-                    }
+                    });
 
-                    ui.add_space(SPACING_XS);
-                    if ui
-                        .button(icon_label(Icon::RotateCcw, "Reinitialiser les raccourcis"))
-                        .clicked()
+                    // Quatre cases a cocher.
+                    section_separator(ui);
                     {
-                        reset = true;
+                        let mut recursive = self.config.recursive;
+                        if setting_checkbox(ui, &mut recursive, "Inclure les sous-dossiers") {
+                            self.config.recursive = recursive;
+                            self.persist();
+                            self.refresh();
+                        }
+                    }
+                    {
+                        let mut multi_videos = self.config.multi_videos;
+                        if setting_checkbox(
+                            ui,
+                            &mut multi_videos,
+                            "Plusieurs videos simultanees (au plus une par ecran)",
+                        ) {
+                            // Pas de refresh : le quota s'applique au prochain apply_next ;
+                            // les videos deja en cours finissent normalement.
+                            self.config.multi_videos = multi_videos;
+                            self.persist();
+                        }
+                    }
+                    if setting_checkbox(
+                        ui,
+                        &mut self.launch_at_startup,
+                        "Lancer au démarrage de Windows",
+                    ) {
+                        self.apply_startup_setting();
+                    }
+                    {
+                        let mut autoplay = self.config.autoplay;
+                        if setting_checkbox(ui, &mut autoplay, "Lancer la rotation au démarrage") {
+                            self.config.autoplay = autoplay;
+                            self.persist();
+                        }
                     }
 
-                    if let Some(action) = set_action {
-                        self.capturing = Some(action);
-                    }
-                    if reset {
-                        self.config.hotkeys = Hotkeys::default();
-                        self.reapply_hotkeys();
-                    }
-                });
+                    // Raccourcis : contenu de l'ancien accordeon, affiche directement.
+                    section_separator(ui);
+                    ui.label(egui::RichText::new("Raccourcis").strong());
+                    ui.add_space(SPACING_XS);
+                    {
+                        // Modificateurs communs aux cases de la capture.
+                        ui.horizontal(|ui| {
+                            ui.label("Modificateurs :");
+                            ui.checkbox(&mut self.capture_ctrl, "Ctrl");
+                            ui.checkbox(&mut self.capture_alt, "Alt");
+                            ui.checkbox(&mut self.capture_shift, "Maj");
+                            ui.checkbox(&mut self.capture_win, "Win");
+                        });
+                        ui.add_space(SPACING_XS);
 
-                // Bannissements.
-                section_separator(ui);
-                let n_ban = self.config.banned.len();
-                let ban_header = if n_ban == 0 {
-                    "Bannissements".to_string()
-                } else {
-                    format!("Bannissements ({n_ban})")
-                };
-                let mut to_unban: Option<usize> = None;
-                let mut to_recycle: Option<usize> = None;
-                collapsing_section(ui, &ban_header, Some("bannissements"), |ui| {
+                        let action_defs: [(hotkeys::HotkeyAction, &str); 4] = [
+                            (hotkeys::HotkeyAction::ReviewCurrent, "Revoir en cours"),
+                            (hotkeys::HotkeyAction::ReviewPrevious, "Revoir precedentes"),
+                            (hotkeys::HotkeyAction::Next, "Fond suivant"),
+                            (hotkeys::HotkeyAction::Pause, "Pause / Reprise"),
+                        ];
+                        let combos = [
+                            self.config.hotkeys.review_current.clone(),
+                            self.config.hotkeys.review_previous.clone(),
+                            self.config.hotkeys.next.clone(),
+                            self.config.hotkeys.pause.clone(),
+                        ];
+
+                        let mut reset = false;
+                        let mut set_action: Option<hotkeys::HotkeyAction> = None;
+
+                        for ((action, label), combo) in action_defs.iter().zip(combos.iter()) {
+                            let is_conflict = self.hotkey_conflicts.contains(action);
+                            ui.horizontal(|ui| {
+                                ui.label(*label);
+                                if is_conflict {
+                                    status_label(
+                                        ui,
+                                        &format!(
+                                            "{} (deja utilise)",
+                                            hotkeys::display_combo(combo)
+                                        ),
+                                        StatusKind::Error,
+                                    );
+                                } else {
+                                    ui.label(hotkeys::display_combo(combo));
+                                }
+                                if self.capturing == Some(*action) {
+                                    ui.label("Appuie sur une touche...");
+                                } else if ui
+                                    .small_button(icon_label(Icon::Keyboard, "Definir la touche"))
+                                    .clicked()
+                                {
+                                    set_action = Some(*action);
+                                }
+                            });
+                        }
+
+                        ui.add_space(SPACING_XS);
+                        if ui
+                            .button(icon_label(Icon::RotateCcw, "Reinitialiser les raccourcis"))
+                            .clicked()
+                        {
+                            reset = true;
+                        }
+
+                        if let Some(action) = set_action {
+                            self.capturing = Some(action);
+                        }
+                        if reset {
+                            self.config.hotkeys = Hotkeys::default();
+                            self.reapply_hotkeys();
+                        }
+                    }
+
+                    // Bannissements : contenu de l'ancien accordeon, affiche directement.
+                    section_separator(ui);
+                    let n_ban = self.config.banned.len();
+                    let ban_header = if n_ban == 0 {
+                        "Bannissements".to_string()
+                    } else {
+                        format!("Bannissements ({n_ban})")
+                    };
+                    ui.label(egui::RichText::new(ban_header).strong());
+                    ui.add_space(SPACING_XS);
+                    let mut to_unban: Option<usize> = None;
+                    let mut to_recycle: Option<usize> = None;
                     if self.config.banned.is_empty() {
                         ui.label("Aucune image bannie.");
                     } else {
@@ -779,111 +927,23 @@ impl App {
                             }
                         });
                     }
-                });
-                if let Some(i) = to_unban {
-                    self.config.banned.remove(i);
-                    self.persist();
-                    self.refresh();
-                }
-                if let Some(i) = to_recycle {
-                    let path = self.config.banned[i].clone();
-                    match shellops::recycle(&path) {
-                        Ok(()) => {
-                            self.config.banned.remove(i);
-                            self.persist();
-                            self.refresh();
-                        }
-                        Err(e) => self.status = format!("Erreur Corbeille: {e}"),
-                    }
-                }
-
-                // 9. Bloc Options regroupe (trois cases a cocher, inchange).
-                section_separator(ui);
-                {
-                    let mut recursive = self.config.recursive;
-                    if setting_checkbox(ui, &mut recursive, "Inclure les sous-dossiers") {
-                        self.config.recursive = recursive;
+                    if let Some(i) = to_unban {
+                        self.config.banned.remove(i);
                         self.persist();
                         self.refresh();
                     }
-                }
-                {
-                    let mut multi_videos = self.config.multi_videos;
-                    if setting_checkbox(
-                        ui,
-                        &mut multi_videos,
-                        "Plusieurs videos simultanees (au plus une par ecran)",
-                    ) {
-                        // Pas de refresh : le quota s'applique au prochain apply_next ;
-                        // les videos deja en cours finissent normalement.
-                        self.config.multi_videos = multi_videos;
-                        self.persist();
-                    }
-                }
-                if setting_checkbox(
-                    ui,
-                    &mut self.launch_at_startup,
-                    "Lancer au démarrage de Windows",
-                ) {
-                    self.apply_startup_setting();
-                }
-            } // fin vue etendue (raccourcis / bannissements / options)
-
-            // 10. Carte theme : "Theme :" + segmente pilule Clair/Sombre/Auto.
-            section_separator(ui);
-            card(ui, |ui| {
-                ui.horizontal(|ui| {
-                    let mut changed = false;
-                    let cur = self.config.theme;
-                    // Libelle dans la meme colonne fixe que les lignes "Ecran N"
-                    // (meme bord gauche, demande utilisateur), piste segmentee a droite.
-                    // Hauteur REELLE de la piste segmentee : pilule (texte Button +
-                    // padding) plus la marge interne de la piste (4 px x 2), pour
-                    // centrer le libelle sur les pilules.
-                    let row_h = ui.text_style_height(&egui::TextStyle::Button)
-                        + 2.0 * ui.spacing().button_padding.y
-                        + 8.0;
-                    // Indente le libelle pour l'aligner sur le bord gauche de la
-                    // case d'intervalle de la carte de statut (demande utilisateur).
-                    ui.add_space(18.0);
-                    label_slot_accent(ui, "Thème :", TEXT_LABEL_XL, row_h, 0.55, false);
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        segmented_track(ui, |ui| {
-                            if pill_selected(ui, cur == ThemeMode::Light, "Clair").clicked() {
-                                self.config.theme = ThemeMode::Light;
-                                changed = true;
+                    if let Some(i) = to_recycle {
+                        let path = self.config.banned[i].clone();
+                        match shellops::recycle(&path) {
+                            Ok(()) => {
+                                self.config.banned.remove(i);
+                                self.persist();
+                                self.refresh();
                             }
-                            if pill_selected(ui, cur == ThemeMode::Dark, "Sombre").clicked() {
-                                self.config.theme = ThemeMode::Dark;
-                                changed = true;
-                            }
-                            if pill_selected(ui, cur == ThemeMode::Auto, "Auto").clicked() {
-                                self.config.theme = ThemeMode::Auto;
-                                changed = true;
-                            }
-                        });
-                    });
-                    if changed {
-                        self.persist();
+                            Err(e) => self.status = format!("Erreur Corbeille: {e}"),
+                        }
                     }
                 });
-            });
-
-            // 11. Mode compact uniquement : actions destructives (Tout retirer / Reinitialiser).
-            if self.config.compact {
-                section_separator(ui);
-                self.ui_actions_destructives_compact(ui);
-            }
-
-            // 12. Label de statut : vue etendue uniquement (le mode compact reste
-            // sobre, demande utilisateur).
-            if !self.config.compact {
-                section_separator(ui);
-                ui.label(&self.status);
-            }
-            // Capture apres le dernier widget : min_rect.height() = hauteur du
-            // contenu du panneau, independante de la taille de la fenetre.
-            self.bottom_used_h = ui.min_rect().height();
         });
     }
 

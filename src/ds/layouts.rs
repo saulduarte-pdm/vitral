@@ -23,21 +23,3 @@ pub fn section_separator(ui: &mut Ui) {
     ui.separator();
     ui.add_space(SPACING_XS);
 }
-
-/// Collapsible section header.
-///
-/// - `title`: displayed header label.
-/// - `id_salt`: optional stable ID override (needed when `title` is dynamic).
-/// - Returns `Some(R)` when open, `None` when collapsed.
-pub fn collapsing_section<R>(
-    ui: &mut Ui,
-    title: &str,
-    id_salt: Option<&str>,
-    content: impl FnOnce(&mut Ui) -> R,
-) -> Option<R> {
-    let mut header = egui::CollapsingHeader::new(title);
-    if let Some(salt) = id_salt {
-        header = header.id_salt(salt);
-    }
-    header.show(ui, content).body_returned
-}
