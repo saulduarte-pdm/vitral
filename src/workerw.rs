@@ -28,7 +28,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, EnumWindows, FindWindowExW, FindWindowW,
     GetClassNameW, GetParent, GetSystemMetrics, GetWindow, GetWindowThreadProcessId,
     RegisterClassW, SendMessageTimeoutW, SetWindowPos, EVENT_OBJECT_CREATE, EVENT_OBJECT_REORDER,
-    EVENT_OBJECT_SHOW, GW_HWNDNEXT, OBJID_WINDOW, SMTO_NORMAL, SM_XVIRTUALSCREEN,
+    EVENT_OBJECT_SHOW, GW_CHILD, GW_HWNDNEXT, OBJID_WINDOW, SMTO_NORMAL, SM_XVIRTUALSCREEN,
     SM_YVIRTUALSCREEN, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, WINEVENT_OUTOFCONTEXT, WNDCLASSW,
     WS_CHILD, WS_VISIBLE,
 };
@@ -465,6 +465,20 @@ pub fn install_raise_hook(host: HWND) -> Option<RaiseHook> {
         }
         Some(RaiseHook { hwnd_raw })
     }
+}
+
+/// Indique si `hwnd` a au moins une fenetre enfant.
+///
+/// Sert au watchdog de fenetre manquante : l'hote video doit recevoir mpv
+/// comme enfant (via --wid) tres vite apres son lancement ; l'absence
+/// prolongee d'enfant signale que mpv est bloque avant d'avoir cree sa
+/// fenetre (fichier illisible, I/O bloquee). No-op (renvoie false) sur un
+/// handle invalide.
+pub fn hote_a_enfant(hwnd: HWND) -> bool {
+    if hwnd.is_invalid() || hwnd == HWND::default() {
+        return false;
+    }
+    unsafe { GetWindow(hwnd, GW_CHILD).is_ok() }
 }
 
 /// Detruit la fenetre hote. Sans effet si hwnd est invalide ou deja detruit.

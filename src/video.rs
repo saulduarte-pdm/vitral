@@ -186,6 +186,24 @@ pub fn overdue(elapsed: Duration, duration_secs: Option<u64>) -> bool {
     }
 }
 
+/// Seuil en secondes au-dela duquel l'absence de fenetre enfant dans l'hote
+/// signale que mpv est bloque avant d'avoir rendu quoi que ce soit.
+///
+/// mpv cree sa fenetre en moins d'une seconde en conditions normales ; 15 s
+/// couvrent largement un demarrage lent (disque reseau) et restent
+/// superieurs au seuil failed_fast (10 s) pour ne pas interferer avec la
+/// detection d'erreur rapide.
+const FENETRE_MANQUANTE_SECS: u64 = 15;
+
+/// Indique si mpv est bloque sans avoir jamais cree sa fenetre dans l'hote.
+///
+/// Vrai uniquement si l'hote n'a aucune fenetre enfant (`!a_enfant`) ET que
+/// `elapsed` depasse `FENETRE_MANQUANTE_SECS`. Fonction pure testable
+/// independamment de VideoSession.
+pub fn fenetre_manquante(elapsed: Duration, a_enfant: bool) -> bool {
+    !a_enfant && elapsed > Duration::from_secs(FENETRE_MANQUANTE_SECS)
+}
+
 /// Cherche mpv.exe a cote de l'executable courant.
 ///
 /// Renvoie Some(chemin) si le fichier existe, None sinon. Utilise
@@ -329,6 +347,18 @@ impl VideoSession {
     /// Exposee pour le journal de diagnostic (watchdog).
     pub fn duration_secs(&self) -> Option<u64> {
         self.duration_secs
+    }
+
+    /// Watchdog de fenetre : vrai si mpv n'a jamais cree de fenetre enfant
+    /// dans l'hote apres FENETRE_MANQUANTE_SECS.
+    ///
+    /// Si l'hote a deja ete detruit (host == None), la session est en fin de
+    /// vie : on considere par prudence qu'il y a un enfant pour ne pas la
+    /// tuer par ce chemin. Deleguee a la fonction pure `fenetre_manquante`
+    /// pour la testabilite.
+    pub fn is_fenetre_manquante(&self) -> bool {
+        let a_enfant = self.host.map(workerw::hote_a_enfant).unwrap_or(true);
+        fenetre_manquante(self.elapsed(), a_enfant)
     }
 
     /// Tue mpv et detruit la fenetre hote.
@@ -553,6 +583,33 @@ mod tests {
         let duree = 60u64;
         let elapsed = Duration::from_secs(duree + WATCHDOG_MARGIN_SECS + 1);
         assert!(overdue(elapsed, Some(duree)));
+    }
+
+    // --- Tests de la fonction pure fenetre_manquante (watchdog de fenetre) ---
+
+    #[test]
+    fn fenetre_manquante_false_si_enfant_present() {
+        // Enfant present : jamais fenetre_manquante, peu importe le temps ecoule.
+        assert!(!fenetre_manquante(Duration::from_secs(9999), true));
+    }
+
+    #[test]
+    fn fenetre_manquante_false_si_elapsed_sous_le_seuil() {
+        let elapsed = Duration::from_secs(FENETRE_MANQUANTE_SECS - 1);
+        assert!(!fenetre_manquante(elapsed, false));
+    }
+
+    #[test]
+    fn fenetre_manquante_false_si_elapsed_egal_au_seuil() {
+        // Seuil strict (>) : elapsed == FENETRE_MANQUANTE_SECS renvoie false.
+        let elapsed = Duration::from_secs(FENETRE_MANQUANTE_SECS);
+        assert!(!fenetre_manquante(elapsed, false));
+    }
+
+    #[test]
+    fn fenetre_manquante_true_si_elapsed_depasse_le_seuil() {
+        let elapsed = Duration::from_secs(FENETRE_MANQUANTE_SECS + 1);
+        assert!(fenetre_manquante(elapsed, false));
     }
 
     // --- Tests de la fonction pure seek_target (borne de fin de video) ---

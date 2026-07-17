@@ -1394,7 +1394,30 @@ impl eframe::App for App {
         // couvrirait l'ecran en noir indefiniment.
         if !self.videos.is_empty() {
             let mut liberes: Vec<usize> = Vec::new();
+            let mut unreadable_ajoute = false;
             for v in self.videos.iter_mut() {
+                // Watchdog de fenetre : mpv reste vivant sans jamais creer sa
+                // fenetre enfant dans l'hote (I/O bloquee sur un fichier
+                // devenu illisible, dossier supprime pendant la lecture). Le
+                // watchdog de duree (is_overdue ci-dessous) ne peut pas tirer
+                // dans ce cas car la duree Shell est inconnue (None). Le
+                // fichier n'a jamais rien affiche : il est exclu de la
+                // rotation.
+                if v.is_fenetre_manquante() {
+                    let nom = v
+                        .path
+                        .file_name()
+                        .map(|n| n.to_string_lossy().into_owned())
+                        .unwrap_or_default();
+                    diag::log(&format!(
+                        "watchdog fenetre: kill {nom} ecran {} elapsed={}s (aucune fenetre mpv dans l'hote)",
+                        v.screen,
+                        v.elapsed().as_secs()
+                    ));
+                    self.unreadable.insert(v.path.clone());
+                    unreadable_ajoute = true;
+                    v.kill();
+                }
                 // Watchdog : mpv depassant la duree connue du fichier + marge est
                 // repute bloque (fichier aux metadonnees cassees, demuxer qui ne
                 // sort jamais) : on le tue, ce qui rend finished_success Some et
@@ -1421,6 +1444,9 @@ impl eframe::App for App {
             }
             if !liberes.is_empty() {
                 self.apply_batch_on(Some(&liberes));
+            }
+            if unreadable_ajoute {
+                self.persist_state();
             }
         }
 
