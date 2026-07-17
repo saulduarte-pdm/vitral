@@ -97,3 +97,13 @@ pub fn monitor_rect(dw: &IDesktopWallpaper, index: u32) -> windows::core::Result
         dw.GetMonitorRECT(PCWSTR(id.as_ptr()))
     }
 }
+
+/// Vrai si le moniteur d'index `index` est reellement connecte.
+///
+/// Le shell garde dans IDesktopWallpaper les chemins des moniteurs debranches
+/// ou eteints (ils comptent dans GetMonitorDevicePathCount), mais
+/// GetMonitorRECT echoue alors (E_FAIL). Un tel ecran doit etre saute
+/// silencieusement par la rotation, pas traite comme une erreur.
+pub fn monitor_connected(dw: &IDesktopWallpaper, index: u32) -> bool {
+    monitor_rect(dw, index).is_ok()
+}

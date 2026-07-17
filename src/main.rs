@@ -721,7 +721,10 @@ impl App {
         // Les ecrans portant une video encore active sont exclus du lot de ce tick.
         let ecrans_video: std::collections::HashSet<usize> =
             self.videos.iter().map(|v| v.screen).collect();
-        let screens = ecrans_du_lot(n, &ecrans_video, restrict);
+        let mut screens = ecrans_du_lot(n, &ecrans_video, restrict);
+        // Les moniteurs debranches/eteints restent comptes par le shell mais
+        // n'ont plus de rectangle : les sauter sans message d'erreur.
+        screens.retain(|&e| wallpaper::monitor_connected(&self.dw, e as u32));
 
         if self.playlist.is_none() {
             return;
@@ -1034,7 +1037,10 @@ impl App {
     /// reversible : un second appui a "Fond precedent" re-applique ce qui etait
     /// affiche avant le premier appui, revenant ainsi au lot d'origine.
     fn apply_previous(&mut self) {
-        let lot = lot_precedent(&self.previous_batch);
+        let mut lot = lot_precedent(&self.previous_batch);
+        // Meme filtre que la rotation : un moniteur debranche/eteint est
+        // saute sans message d'erreur.
+        lot.retain(|(ecran, _)| wallpaper::monitor_connected(&self.dw, *ecran as u32));
         if lot.is_empty() {
             self.status = "Aucun fond précédent.".into();
             return;
