@@ -1187,7 +1187,10 @@ impl eframe::App for App {
                         self.apply_next();
                         self.rearm_timer();
                     } else {
-                        // On passe a l'arret : tuer la video active.
+                        // On passe a l'arret : ecrans au noir, images statiques
+                        // comprises, puis tuer la video active (meme ordre que
+                        // Blackout : la destruction des hotes revele du noir).
+                        self.blacken_all_screens();
                         self.kill_all_videos();
                     }
                 }

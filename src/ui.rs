@@ -212,6 +212,9 @@ impl App {
                     self.apply_next();
                     self.rearm_timer();
                 } else {
+                    // Arreter = ecrans au noir, images statiques comprises ;
+                    // noircir AVANT de tuer les videos (meme ordre que Blackout).
+                    self.blacken_all_screens();
                     self.kill_all_videos();
                 }
             }
