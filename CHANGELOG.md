@@ -15,6 +15,12 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
   à la ligne la plus longue (plafond 800 px, extension vers la gauche pour
   rester posée côté tray), et revient à sa largeur à la fermeture.
 
+### Modifié
+
+- Page Paramètres : chaque zone (cases à cocher, Raccourcis, Bannissements)
+  est délimitée par une carte à fond gris, comme la carte Thème et les cartes
+  des deux autres vues.
+
 ### Corrigé
 
 - La position de lecture approximée tient compte des sauts déjà effectués :

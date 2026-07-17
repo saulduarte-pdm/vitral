@@ -838,49 +838,57 @@ impl App {
                         });
                     });
 
-                    // Quatre cases a cocher.
+                    // Quatre cases a cocher, en carte pour delimiter la zone
+                    // (meme fond SURFACE que les cartes des deux autres vues).
                     section_separator(ui);
-                    {
-                        let mut recursive = self.config.recursive;
-                        if setting_checkbox(ui, &mut recursive, "Inclure les sous-dossiers") {
-                            self.config.recursive = recursive;
-                            self.persist();
-                            self.refresh();
+                    card(ui, |ui| {
+                        {
+                            let mut recursive = self.config.recursive;
+                            if setting_checkbox(ui, &mut recursive, "Inclure les sous-dossiers") {
+                                self.config.recursive = recursive;
+                                self.persist();
+                                self.refresh();
+                            }
                         }
-                    }
-                    {
-                        let mut multi_videos = self.config.multi_videos;
+                        {
+                            let mut multi_videos = self.config.multi_videos;
+                            if setting_checkbox(
+                                ui,
+                                &mut multi_videos,
+                                "Plusieurs videos simultanees (au plus une par ecran)",
+                            ) {
+                                // Pas de refresh : le quota s'applique au prochain apply_next ;
+                                // les videos deja en cours finissent normalement.
+                                self.config.multi_videos = multi_videos;
+                                self.persist();
+                            }
+                        }
                         if setting_checkbox(
                             ui,
-                            &mut multi_videos,
-                            "Plusieurs videos simultanees (au plus une par ecran)",
+                            &mut self.launch_at_startup,
+                            "Lancer au démarrage de Windows",
                         ) {
-                            // Pas de refresh : le quota s'applique au prochain apply_next ;
-                            // les videos deja en cours finissent normalement.
-                            self.config.multi_videos = multi_videos;
-                            self.persist();
+                            self.apply_startup_setting();
                         }
-                    }
-                    if setting_checkbox(
-                        ui,
-                        &mut self.launch_at_startup,
-                        "Lancer au démarrage de Windows",
-                    ) {
-                        self.apply_startup_setting();
-                    }
-                    {
-                        let mut autoplay = self.config.autoplay;
-                        if setting_checkbox(ui, &mut autoplay, "Lancer la rotation au démarrage") {
-                            self.config.autoplay = autoplay;
-                            self.persist();
+                        {
+                            let mut autoplay = self.config.autoplay;
+                            if setting_checkbox(
+                                ui,
+                                &mut autoplay,
+                                "Lancer la rotation au démarrage",
+                            ) {
+                                self.config.autoplay = autoplay;
+                                self.persist();
+                            }
                         }
-                    }
+                    });
 
-                    // Raccourcis : contenu de l'ancien accordeon, affiche directement.
+                    // Raccourcis : contenu de l'ancien accordeon, en carte pour
+                    // delimiter la zone.
                     section_separator(ui);
-                    ui.label(egui::RichText::new("Raccourcis").strong());
-                    ui.add_space(SPACING_XS);
-                    {
+                    card(ui, |ui| {
+                        ui.label(egui::RichText::new("Raccourcis").strong());
+                        ui.add_space(SPACING_XS);
                         // Modificateurs communs aux cases de la capture.
                         ui.horizontal(|ui| {
                             ui.label("Modificateurs :");
@@ -949,9 +957,10 @@ impl App {
                             self.config.hotkeys = Hotkeys::default();
                             self.reapply_hotkeys();
                         }
-                    }
+                    });
 
-                    // Bannissements : contenu de l'ancien accordeon, affiche directement.
+                    // Bannissements : contenu de l'ancien accordeon, en carte
+                    // pour delimiter la zone.
                     section_separator(ui);
                     let n_ban = self.config.banned.len();
                     let ban_header = if n_ban == 0 {
@@ -959,54 +968,59 @@ impl App {
                     } else {
                         format!("Bannissements ({n_ban})")
                     };
-                    ui.label(egui::RichText::new(ban_header).strong());
-                    ui.add_space(SPACING_XS);
                     let mut to_unban: Option<usize> = None;
                     let mut to_recycle: Option<usize> = None;
-                    if self.config.banned.is_empty() {
-                        ui.label("Aucune image bannie.");
-                    } else {
-                        let ordre = ordre_bans(&self.config.banned);
-                        bounded_scroll(ui, "ban_scroll", SCROLL_BAN_H, |ui| {
-                            for &idx_reel in &ordre {
-                                let path = &self.config.banned[idx_reel];
-                                let full = path.display().to_string();
-                                ui.horizontal(|ui| {
-                                    // Layout droite-a-gauche : boutons ancres a droite,
-                                    // libelle prend la largeur restante.
-                                    ui.with_layout(
-                                        egui::Layout::right_to_left(egui::Align::Center),
-                                        |ui| {
-                                            if small_button_danger(
-                                                ui,
-                                                &icon_label(Icon::Trash2, "Supprimer"),
-                                            )
-                                            .clicked()
-                                            {
-                                                to_recycle = Some(idx_reel);
-                                            }
-                                            if ui
-                                                .small_button(icon_label(Icon::Undo2, "Debannir"))
+                    card(ui, |ui| {
+                        ui.label(egui::RichText::new(ban_header).strong());
+                        ui.add_space(SPACING_XS);
+                        if self.config.banned.is_empty() {
+                            ui.label("Aucune image bannie.");
+                        } else {
+                            let ordre = ordre_bans(&self.config.banned);
+                            bounded_scroll(ui, "ban_scroll", SCROLL_BAN_H, |ui| {
+                                for &idx_reel in &ordre {
+                                    let path = &self.config.banned[idx_reel];
+                                    let full = path.display().to_string();
+                                    ui.horizontal(|ui| {
+                                        // Layout droite-a-gauche : boutons ancres a droite,
+                                        // libelle prend la largeur restante.
+                                        ui.with_layout(
+                                            egui::Layout::right_to_left(egui::Align::Center),
+                                            |ui| {
+                                                if small_button_danger(
+                                                    ui,
+                                                    &icon_label(Icon::Trash2, "Supprimer"),
+                                                )
                                                 .clicked()
-                                            {
-                                                to_unban = Some(idx_reel);
-                                            }
-                                            if ui
-                                                .small_button(icon_label(
-                                                    Icon::FolderOpen,
-                                                    "Ouvrir",
-                                                ))
-                                                .clicked()
-                                            {
-                                                shellops::open_in_viewer(path);
-                                            }
-                                            label_elide_px(ui, &full, &full);
-                                        },
-                                    );
-                                });
-                            }
-                        });
-                    }
+                                                {
+                                                    to_recycle = Some(idx_reel);
+                                                }
+                                                if ui
+                                                    .small_button(icon_label(
+                                                        Icon::Undo2,
+                                                        "Debannir",
+                                                    ))
+                                                    .clicked()
+                                                {
+                                                    to_unban = Some(idx_reel);
+                                                }
+                                                if ui
+                                                    .small_button(icon_label(
+                                                        Icon::FolderOpen,
+                                                        "Ouvrir",
+                                                    ))
+                                                    .clicked()
+                                                {
+                                                    shellops::open_in_viewer(path);
+                                                }
+                                                label_elide_px(ui, &full, &full);
+                                            },
+                                        );
+                                    });
+                                }
+                            });
+                        }
+                    });
                     if let Some(i) = to_unban {
                         self.config.banned.remove(i);
                         self.persist();
