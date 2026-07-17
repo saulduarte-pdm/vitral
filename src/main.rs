@@ -37,8 +37,8 @@ use crate::folders::FolderInfo;
 
 use paths::{black_image_path, config_path, state_path};
 use rotation::{
-    ecrans_du_lot, format_erreurs_lot, lot_precedent, plan_batch, rotation_status, RotationStatus,
-    MAX_TENTATIVES_TIRAGE,
+    ecrans_du_lot, format_erreurs_lot, lot_precedent, plan_batch, rotation_status, tirer_existant,
+    RotationStatus, MAX_TENTATIVES_TIRAGE,
 };
 
 /// Quel lot le panneau de revue affiche.
@@ -760,8 +760,23 @@ impl App {
         let lot = {
             // Emprunt mutable de la playlist limite a ce bloc.
             let playlist_ref = self.playlist.as_mut().unwrap();
-            let mut draw =
-                || -> Option<PathBuf> { playlist_ref.next_batch(1).map(|mut b| b.remove(0)) };
+            let mut draw = || -> Option<PathBuf> {
+                let mut tirage_brut =
+                    || -> Option<PathBuf> { playlist_ref.next_batch(1).map(|mut b| b.remove(0)) };
+                let existe = |p: &Path| p.exists();
+                let mut disparu = |p: &Path| {
+                    diag::log(&format!(
+                        "fichier disparu retire du tirage: {}",
+                        p.display()
+                    ))
+                };
+                tirer_existant(
+                    &mut tirage_brut,
+                    &existe,
+                    &mut disparu,
+                    MAX_TENTATIVES_TIRAGE,
+                )
+            };
             let mut defer = |p: PathBuf| differes.push(p);
             plan_batch(
                 &mut draw,
@@ -892,11 +907,19 @@ impl App {
         let mut chemin_retenu: Option<PathBuf> = None;
 
         // Boucle bornee : si on tombe sur des videos, on les differe et on continue.
+        // Un chemin disparu du disque est simplement saute (pas de push_back).
         for _ in 0..MAX_TENTATIVES_TIRAGE {
             let Some(mut batch) = pl.next_batch(1) else {
                 break;
             };
             let p = batch.remove(0);
+            if !p.exists() {
+                diag::log(&format!(
+                    "fichier disparu retire du tirage: {}",
+                    p.display()
+                ));
+                continue;
+            }
             if scanner::is_video(&p) {
                 differes.push(p);
                 continue;

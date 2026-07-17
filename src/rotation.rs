@@ -181,6 +181,33 @@ pub(crate) fn plan_batch(
     lot
 }
 
+/// Tire un chemin existant en ecartant silencieusement les chemins disparus.
+///
+/// Appelle `draw()` jusqu'a `max` fois. Pour chaque chemin tire, si `existe(chemin)`
+/// est vrai, il est renvoye immediatement. Sinon, `disparu(chemin)` est appele (trace
+/// de diagnostic) et le tirage continue avec le chemin suivant. Le chemin disparu est
+/// simplement abandonne : il n'est ni remis en fin de playlist, ni marque illisible.
+///
+/// Renvoie None si `draw()` s'epuise (renvoie None) ou si `max` tentatives ont ete
+/// consommees sans trouver de chemin existant.
+///
+/// Fonction pure (testable) : l'acces disque reel est injecte via `existe`.
+pub(crate) fn tirer_existant(
+    draw: &mut dyn FnMut() -> Option<PathBuf>,
+    existe: &dyn Fn(&Path) -> bool,
+    disparu: &mut dyn FnMut(&Path),
+    max: usize,
+) -> Option<PathBuf> {
+    for _ in 0..max {
+        let chemin = draw()?;
+        if existe(&chemin) {
+            return Some(chemin);
+        }
+        disparu(&chemin);
+    }
+    None
+}
+
 /// Renvoie les paires (index_ecran, chemin) des entrees NON vides de `previous`.
 ///
 /// Convention : un chemin vide (as_os_str().is_empty()) marque un ecran au noir ;
@@ -513,6 +540,89 @@ mod plan_batch_tests {
 
         let lot = plan_batch(&mut draw, &mut defer, &is_video, &[0, 1, 2], 1);
         assert_eq!(lot.len(), 1);
+    }
+}
+
+#[cfg(test)]
+mod tirer_existant_tests {
+    use super::tirer_existant;
+    use std::path::{Path, PathBuf};
+
+    fn p(name: &str) -> PathBuf {
+        PathBuf::from(name)
+    }
+
+    #[test]
+    fn chemin_existant_renvoye_au_premier_tirage() {
+        let chemins = vec![p("a.jpg")];
+        let mut idx = 0usize;
+        let mut draw = || {
+            let r = chemins.get(idx).cloned();
+            idx += 1;
+            r
+        };
+        let existe = |_: &Path| true;
+        let mut disparus: Vec<PathBuf> = Vec::new();
+        let mut disparu = |c: &Path| disparus.push(c.to_path_buf());
+
+        let resultat = tirer_existant(&mut draw, &existe, &mut disparu, 10);
+        assert_eq!(resultat, Some(p("a.jpg")));
+        assert!(disparus.is_empty());
+    }
+
+    #[test]
+    fn chemins_inexistants_sautes_puis_premier_existant_renvoye() {
+        let chemins = vec![p("morte1.jpg"), p("morte2.jpg"), p("vivante.jpg")];
+        let mut idx = 0usize;
+        let mut draw = || {
+            let r = chemins.get(idx).cloned();
+            idx += 1;
+            r
+        };
+        let existe = |c: &Path| c == Path::new("vivante.jpg");
+        let mut disparus: Vec<PathBuf> = Vec::new();
+        let mut disparu = |c: &Path| disparus.push(c.to_path_buf());
+
+        let resultat = tirer_existant(&mut draw, &existe, &mut disparu, 10);
+        assert_eq!(resultat, Some(p("vivante.jpg")));
+        assert_eq!(disparus, vec![p("morte1.jpg"), p("morte2.jpg")]);
+    }
+
+    #[test]
+    fn tous_inexistants_renvoie_none_et_draw_epuise() {
+        let chemins = vec![p("morte1.jpg"), p("morte2.jpg")];
+        let mut idx = 0usize;
+        let mut draw = || {
+            let r = chemins.get(idx).cloned();
+            idx += 1;
+            r
+        };
+        let existe = |_: &Path| false;
+        let mut disparus: Vec<PathBuf> = Vec::new();
+        let mut disparu = |c: &Path| disparus.push(c.to_path_buf());
+
+        let resultat = tirer_existant(&mut draw, &existe, &mut disparu, 10);
+        assert_eq!(resultat, None);
+        assert_eq!(disparus, vec![p("morte1.jpg"), p("morte2.jpg")]);
+    }
+
+    #[test]
+    fn borne_max_respectee_sur_draw_infini() {
+        // draw() renvoie toujours un chemin inexistant : la boucle doit
+        // s'arreter apres `max` tentatives, pas boucler indefiniment.
+        let mut compte = 0usize;
+        let mut draw = || {
+            compte += 1;
+            Some(p("toujours_absente.jpg"))
+        };
+        let existe = |_: &Path| false;
+        let mut nb_disparus = 0usize;
+        let mut disparu = |_: &Path| nb_disparus += 1;
+
+        let resultat = tirer_existant(&mut draw, &existe, &mut disparu, 5);
+        assert_eq!(resultat, None);
+        assert_eq!(compte, 5);
+        assert_eq!(nb_disparus, 5);
     }
 }
 
