@@ -107,3 +107,50 @@ pub fn monitor_rect(dw: &IDesktopWallpaper, index: u32) -> windows::core::Result
 pub fn monitor_connected(dw: &IDesktopWallpaper, index: u32) -> bool {
     monitor_rect(dw, index).is_ok()
 }
+
+/// Relit aupres du shell le chemin actuellement enregistre pour le moniteur
+/// d'index `monitor_index`.
+///
+/// Sert a verifier qu'un `set_wallpaper` reussi a bien ete pris en compte :
+/// une instance `IDesktopWallpaper` orpheline peut renvoyer S_OK a
+/// `SetWallpaper` sans que le shell n'applique reellement le changement.
+pub fn get_wallpaper(dw: &IDesktopWallpaper, monitor_index: u32) -> windows::core::Result<String> {
+    unsafe {
+        let monitor_id = dw.GetMonitorDevicePathAt(monitor_index)?;
+        let wallpaper = dw.GetWallpaper(PCWSTR(monitor_id.as_ptr()))?;
+        let chemin = wallpaper.to_hstring()?.to_string_lossy();
+        Ok(chemin)
+    }
+}
+
+/// Compare deux chemins Windows de maniere insensible a la casse.
+///
+/// Limite connue : ne normalise ni les separateurs (`/` vs `\`), ni les
+/// chemins courts 8.3, ni les liens symboliques ou jonctions ; deux chemins
+/// qui designent le meme fichier par des graphies differentes sur ces points
+/// seront a tort consideres comme differents. Suffisant ici car les deux
+/// chaines comparees proviennent toutes deux du shell Windows (une posee par
+/// l'app, une relue via GetWallpaper) et partagent la meme forme.
+pub(crate) fn meme_chemin(a: &str, b: &str) -> bool {
+    a.eq_ignore_ascii_case(b)
+}
+
+#[cfg(test)]
+mod tests_meme_chemin {
+    use super::meme_chemin;
+
+    #[test]
+    fn casse_differente_est_egale() {
+        assert!(meme_chemin(r"C:\Images\Fond.PNG", r"c:\images\fond.png"));
+    }
+
+    #[test]
+    fn chemins_differents_ne_sont_pas_egaux() {
+        assert!(!meme_chemin(r"C:\Images\Fond1.png", r"C:\Images\Fond2.png"));
+    }
+
+    #[test]
+    fn chaines_vides_sont_egales() {
+        assert!(meme_chemin("", ""));
+    }
+}

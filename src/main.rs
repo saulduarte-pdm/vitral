@@ -555,6 +555,50 @@ impl App {
         }
     }
 
+    /// Pose `chemin` sur `ecran` puis verifie aupres du shell que la pose a
+    /// reellement pris effet.
+    ///
+    /// Contexte : une instance `IDesktopWallpaper` peut devenir orpheline
+    /// apres plusieurs heures d'execution -- `SetWallpaper` renvoie alors
+    /// S_OK sans que Windows n'applique quoi que ce soit. Sans cette
+    /// verification, l'ecran concerne resterait fige indefiniment (par
+    /// exemple sur l'image noire) sans que rien ne le signale. Si la
+    /// verification detecte un chemin different (ou GetWallpaper en echec),
+    /// l'instance COM est recreee et la pose rejouee une seule fois : pas de
+    /// boucle, pas de deuxieme verification.
+    ///
+    /// Un echec de VERIFICATION n'est jamais transforme en erreur : seule la
+    /// pose (initiale ou rejouee) peut faire remonter un `SetError`.
+    fn poser_fond(&mut self, ecran: u32, chemin: &Path) -> Result<(), wallpaper::SetError> {
+        wallpaper::set_wallpaper(&self.dw, ecran, chemin)?;
+
+        let chemin_pose = chemin.to_string_lossy().into_owned();
+        let verifie = match wallpaper::get_wallpaper(&self.dw, ecran) {
+            Ok(relu) => wallpaper::meme_chemin(&relu, &chemin_pose),
+            Err(_) => false,
+        };
+        if verifie {
+            return Ok(());
+        }
+
+        diag::log(&format!(
+            "set_wallpaper sans effet ecran {ecran}: recreation de l'instance IDesktopWallpaper"
+        ));
+        match wallpaper::create_desktop_wallpaper() {
+            Ok((dw, monitor_count)) => {
+                self.dw = dw;
+                self.monitor_count = monitor_count;
+                wallpaper::set_wallpaper(&self.dw, ecran, chemin)
+            }
+            Err(e) => {
+                diag::log(&format!(
+                    "recreation IDesktopWallpaper echouee ecran {ecran}: {e}"
+                ));
+                Ok(())
+            }
+        }
+    }
+
     /// Passe au noir chaque ecran de `ecrans` qui affiche encore un media.
     ///
     /// Utilise quand le stock est epuise pour ces ecrans (typiquement pendant
@@ -571,7 +615,7 @@ impl App {
             {
                 continue;
             }
-            if wallpaper::set_wallpaper(&self.dw, ecran as u32, &noir).is_ok() {
+            if self.poser_fond(ecran as u32, &noir).is_ok() {
                 let old = std::mem::replace(&mut self.current_batch[ecran], PathBuf::new());
                 if ecran < self.previous_batch.len() {
                     self.previous_batch[ecran] = old;
@@ -599,7 +643,7 @@ impl App {
             self.previous_batch.resize(n, PathBuf::new());
         }
         for ecran in 0..n {
-            if wallpaper::set_wallpaper(&self.dw, ecran as u32, &noir).is_ok() {
+            if self.poser_fond(ecran as u32, &noir).is_ok() {
                 let old = std::mem::replace(&mut self.current_batch[ecran], PathBuf::new());
                 self.previous_batch[ecran] = old;
             }
@@ -621,7 +665,7 @@ impl App {
             // noir, ces revelations transitoires sont invisibles au lieu
             // de flasher l'ancienne image restee sous la video.
             if let Some(noir) = black_image_path() {
-                let _ = wallpaper::set_wallpaper(&self.dw, ecran as u32, &noir);
+                let _ = self.poser_fond(ecran as u32, &noir);
             }
             // Lancer la video via mpv + WorkerW.
             let mpv = video::mpv_path();
@@ -682,7 +726,7 @@ impl App {
             }
         } else {
             // Appliquer une image via IDesktopWallpaper (comportement existant inchange).
-            match wallpaper::set_wallpaper(&self.dw, ecran as u32, chemin) {
+            match self.poser_fond(ecran as u32, chemin) {
                 Ok(()) => {
                     self.seen.insert(chemin.to_path_buf());
                     self.folder_infos_dirty = true;
@@ -974,7 +1018,7 @@ impl App {
             return;
         };
 
-        match wallpaper::set_wallpaper(&self.dw, i as u32, &path) {
+        match self.poser_fond(i as u32, &path) {
             Ok(()) => {
                 // Basculer l'ancienne valeur dans previous_batch avant d'ecrire la nouvelle,
                 // comme le font apply_media_on et blacken_screens.
