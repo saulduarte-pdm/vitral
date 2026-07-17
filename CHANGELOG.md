@@ -25,6 +25,12 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 - La position de lecture approximée tient compte des sauts déjà effectués :
   enchaîner « +1 min » ne permet plus de dépasser la borne de fin de la vidéo.
+- Messages d'erreur d'application contextualisés (écran et nom de fichier) au
+  lieu de ne garder que le dernier message brut ; une vidéo illisible exclue
+  en cours de rotation est désormais signalée dans le statut ; les lignes
+  d'écran noir de la revue affichent un libellé explicite au lieu d'un nom de
+  collection vide, sans boutons d'action inapplicables ; accents harmonisés
+  sur plusieurs messages visibles par l'utilisateur.
 
 ## [0.12.0] - 2026-07-17
 

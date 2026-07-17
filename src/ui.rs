@@ -30,7 +30,7 @@ impl App {
         self.folder_images.clear();
         self.persist();
         self.refresh();
-        self.status = format!("{n} dossier(s) retire(s).");
+        self.status = format!("{n} dossier(s) retiré(s).");
         self.confirm_remove_all = false;
     }
 
@@ -317,13 +317,17 @@ impl App {
                 let mut seek_pending: Option<(std::path::PathBuf, i64)> = None;
                 bounded_scroll(ui, "revue_scroll", SCROLL_REVIEW_H, |ui| {
                     for (i, path) in batch.iter().enumerate() {
+                        // Convention : un chemin vide marque un ecran au noir. Pas
+                        // de media reel derriere -> aucune action ne fait sens
+                        // (Ouvrir/Bannir/Corbeille sur un chemin vide serait un bug).
+                        let is_black = path.as_os_str().is_empty();
                         // Dimensions calculees une seule fois a l'ouverture (review_dims) :
                         // pas d'appel COM a chaque frame.
                         let dims = self.review_dims.get(i).cloned().unwrap_or_default();
                         // Duree du media, servie par le cache par chemin.
                         let dur = self.review_duration(path);
                         // Ligne video en lecture : deux boutons de seek en plus.
-                        let seek_ok = if kind == ReviewKind::Current {
+                        let seek_ok = if kind == ReviewKind::Current && !is_black {
                             video_seek_ok.get(path).copied()
                         } else {
                             None
@@ -336,47 +340,58 @@ impl App {
                             ui.with_layout(
                                 egui::Layout::right_to_left(egui::Align::Center),
                                 |ui| {
-                                    // Boutons de seek relatif : uniquement pour les
-                                    // videos du lot en cours effectivement en lecture,
-                                    // grises si le saut depasserait la fin du fichier.
-                                    // Ordre RTL inverse l'ordre visuel voulu.
-                                    if let Some((ok1, ok10)) = seek_ok {
-                                        if ui
-                                            .add_enabled(ok10, egui::Button::new("+10 min").small())
-                                            .clicked()
+                                    if !is_black {
+                                        // Boutons de seek relatif : uniquement pour les
+                                        // videos du lot en cours effectivement en lecture,
+                                        // grises si le saut depasserait la fin du fichier.
+                                        // Ordre RTL inverse l'ordre visuel voulu.
+                                        if let Some((ok1, ok10)) = seek_ok {
+                                            if ui
+                                                .add_enabled(
+                                                    ok10,
+                                                    egui::Button::new("+10 min").small(),
+                                                )
+                                                .clicked()
+                                            {
+                                                seek_pending = Some((path.clone(), 600));
+                                            }
+                                            if ui
+                                                .add_enabled(
+                                                    ok1,
+                                                    egui::Button::new("+1 min").small(),
+                                                )
+                                                .clicked()
+                                            {
+                                                seek_pending = Some((path.clone(), 60));
+                                            }
+                                        }
+                                        if small_button_danger(
+                                            ui,
+                                            &icon_label(Icon::Trash2, "Corbeille"),
+                                        )
+                                        .clicked()
                                         {
-                                            seek_pending = Some((path.clone(), 600));
+                                            self.recycle(path.clone(), i, kind);
+                                        }
+                                        if small_button_danger(
+                                            ui,
+                                            &icon_label(Icon::Ban, "Bannir"),
+                                        )
+                                        .clicked()
+                                        {
+                                            self.ban(path.clone(), i, kind);
                                         }
                                         if ui
-                                            .add_enabled(ok1, egui::Button::new("+1 min").small())
+                                            .small_button(icon_label(Icon::FolderOpen, "Ouvrir"))
                                             .clicked()
                                         {
-                                            seek_pending = Some((path.clone(), 60));
+                                            shellops::open_in_viewer(path);
                                         }
-                                    }
-                                    if small_button_danger(
-                                        ui,
-                                        &icon_label(Icon::Trash2, "Corbeille"),
-                                    )
-                                    .clicked()
-                                    {
-                                        self.recycle(path.clone(), i, kind);
-                                    }
-                                    if small_button_danger(ui, &icon_label(Icon::Ban, "Bannir"))
-                                        .clicked()
-                                    {
-                                        self.ban(path.clone(), i, kind);
-                                    }
-                                    if ui
-                                        .small_button(icon_label(Icon::FolderOpen, "Ouvrir"))
-                                        .clicked()
-                                    {
-                                        shellops::open_in_viewer(path);
-                                    }
-                                    // Duree du media (videos uniquement, chaine vide
-                                    // sinon), en couleur d'accent du theme pour la lisibilite.
-                                    if !dur.is_empty() {
-                                        ui.colored_label(ui.visuals().hyperlink_color, &dur);
+                                        // Duree du media (videos uniquement, chaine vide
+                                        // sinon), en couleur d'accent du theme pour la lisibilite.
+                                        if !dur.is_empty() {
+                                            ui.colored_label(ui.visuals().hyperlink_color, &dur);
+                                        }
                                     }
                                     // Largeur interieure necessaire pour cette
                                     // ligne sans elision : la partie deja
@@ -384,7 +399,8 @@ impl App {
                                     // duree, marges) ne depend PAS de la largeur
                                     // de la fenetre, la valeur est donc stable
                                     // d'une frame a l'autre (pas d'oscillation
-                                    // d'autosize). Max-accumulee sur les lignes.
+                                    // d'autosize). Max-accumulee sur les lignes,
+                                    // y compris les lignes d'ecran noir (sans boutons).
                                     let full_w = ui.fonts(|f| {
                                         f.layout_no_wrap(
                                             line.clone(),
@@ -403,13 +419,18 @@ impl App {
                                         self.review_needed_w =
                                             Some(self.review_needed_w.unwrap_or(0.0).max(needed));
                                     }
-                                    // Libelle elide en pixels, chemin complet et dims au survol.
-                                    let hover = if dims.is_empty() {
-                                        path.display().to_string()
+                                    if is_black {
+                                        // Pas de chemin reel : libelle seul, pas de survol.
+                                        ui.label(&line);
                                     } else {
-                                        format!("{}\n{}", path.display(), dims)
-                                    };
-                                    label_elide_px(ui, &line, &hover);
+                                        // Libelle elide en pixels, chemin complet et dims au survol.
+                                        let hover = if dims.is_empty() {
+                                            path.display().to_string()
+                                        } else {
+                                            format!("{}\n{}", path.display(), dims)
+                                        };
+                                        label_elide_px(ui, &line, &hover);
+                                    }
                                 },
                             );
                         });
@@ -901,7 +922,7 @@ impl App {
 
                         let action_defs: [(hotkeys::HotkeyAction, &str); 4] = [
                             (hotkeys::HotkeyAction::ReviewCurrent, "Revoir en cours"),
-                            (hotkeys::HotkeyAction::ReviewPrevious, "Revoir precedentes"),
+                            (hotkeys::HotkeyAction::ReviewPrevious, "Revoir précédentes"),
                             (hotkeys::HotkeyAction::Next, "Fond suivant"),
                             (hotkeys::HotkeyAction::Pause, "Pause / Reprise"),
                         ];
@@ -923,7 +944,7 @@ impl App {
                                     status_label(
                                         ui,
                                         &format!(
-                                            "{} (deja utilise)",
+                                            "{} (déjà utilisé)",
                                             hotkeys::display_combo(combo)
                                         ),
                                         StatusKind::Error,
@@ -934,7 +955,7 @@ impl App {
                                 if self.capturing == Some(*action) {
                                     ui.label("Appuie sur une touche...");
                                 } else if ui
-                                    .small_button(icon_label(Icon::Keyboard, "Definir la touche"))
+                                    .small_button(icon_label(Icon::Keyboard, "Définir la touche"))
                                     .clicked()
                                 {
                                     set_action = Some(*action);
@@ -944,7 +965,7 @@ impl App {
 
                         ui.add_space(SPACING_XS);
                         if ui
-                            .button(icon_label(Icon::RotateCcw, "Reinitialiser les raccourcis"))
+                            .button(icon_label(Icon::RotateCcw, "Réinitialiser les raccourcis"))
                             .clicked()
                         {
                             reset = true;
@@ -1421,7 +1442,7 @@ impl App {
                                         } else if total > 0 && seen >= total {
                                             status_label(
                                                 ui,
-                                                &format!("epuise {seen}/{total}"),
+                                                &format!("épuisé {seen}/{total}"),
                                                 StatusKind::Warning,
                                             );
                                         } else {

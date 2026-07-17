@@ -37,7 +37,7 @@ use crate::folders::FolderInfo;
 
 use paths::{black_image_path, config_path, state_path};
 use rotation::{
-    ecrans_du_lot, lot_precedent, plan_batch, rotation_status, RotationStatus,
+    ecrans_du_lot, format_erreurs_lot, lot_precedent, plan_batch, rotation_status, RotationStatus,
     MAX_TENTATIVES_TIRAGE,
 };
 
@@ -394,14 +394,14 @@ impl App {
         unreadable.sort();
         self.state.unreadable = unreadable;
         if let Err(e) = self.state.save(&self.state_path) {
-            self.status = format!("Erreur sauvegarde etat: {e}");
+            self.status = format!("Erreur sauvegarde état : {e}");
         }
     }
 
     /// Sauvegarde la config et signale tout echec dans la barre de statut.
     fn persist(&mut self) {
         if let Err(e) = self.config.save(&self.config_path) {
-            self.status = format!("Erreur sauvegarde config: {e}");
+            self.status = format!("Erreur sauvegarde config : {e}");
         }
     }
 
@@ -717,12 +717,19 @@ impl App {
                 i += 1;
             }
         }
+        let mut video_illisible: Option<String> = None;
         for v in &mut terminees {
             // try_wait met le statut en cache : ce second appel est fiable.
             let succes = v.finished_success().unwrap_or(false);
             if video::failed_fast(succes, v.elapsed()) {
                 self.unreadable.insert(v.path.clone());
                 self.persist_state();
+                let nom = v
+                    .path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| v.path.display().to_string());
+                video_illisible = Some(format!("Vidéo illisible, exclue : {nom}"));
             }
         }
 
@@ -809,12 +816,18 @@ impl App {
 
         // Appliquer le lot : images via IDesktopWallpaper, video via mpv+WorkerW.
         let mut last_err: Option<String> = None;
+        let mut nb_echecs = 0usize;
         let seen_before = self.seen.len();
         let unreadable_before = self.unreadable.len();
 
         for (ecran, chemin) in &lot {
             if let Some(err) = self.apply_media_on(*ecran, chemin) {
-                last_err = Some(err);
+                nb_echecs += 1;
+                let nom = chemin
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| chemin.display().to_string());
+                last_err = Some(format!("écran {} ({nom}) : {err}", ecran + 1));
             }
         }
 
@@ -850,8 +863,10 @@ impl App {
             restrict
         ));
 
-        self.status = if let Some(e) = last_err {
-            format!("Erreur sur un ecran (autres appliques): {e}")
+        self.status = if let Some(dernier) = last_err {
+            format_erreurs_lot(nb_echecs, &dernier)
+        } else if let Some(msg) = video_illisible {
+            msg
         } else if self
             .playlist
             .as_ref()
@@ -1057,9 +1072,15 @@ impl App {
         let seen_before = self.seen.len();
         let unreadable_before = self.unreadable.len();
         let mut last_err: Option<String> = None;
+        let mut nb_echecs = 0usize;
         for (ecran, chemin) in lot {
             if let Some(err) = self.apply_media_on(ecran, &chemin) {
-                last_err = Some(err);
+                nb_echecs += 1;
+                let nom = chemin
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| chemin.display().to_string());
+                last_err = Some(format!("écran {} ({nom}) : {err}", ecran + 1));
             }
         }
         // Re-affirmer le z-order des fenetres video.
@@ -1069,8 +1090,8 @@ impl App {
         if self.seen.len() != seen_before || self.unreadable.len() != unreadable_before {
             self.persist_state();
         }
-        self.status = if let Some(e) = last_err {
-            format!("Erreur sur un ecran (autres appliques): {e}")
+        self.status = if let Some(dernier) = last_err {
+            format_erreurs_lot(nb_echecs, &dernier)
         } else {
             "Fond(s) précédent(s) réappliqué(s)".into()
         };

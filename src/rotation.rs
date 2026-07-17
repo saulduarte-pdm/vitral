@@ -63,6 +63,9 @@ pub(crate) fn collection_name(path: &Path, folders: &[PathBuf]) -> String {
 ///          "Ecran N -- <collection>" sinon. La collection est resolue via
 /// `collection_name` a partir des dossiers configures.
 pub(crate) fn review_label(screen: usize, path: &Path, folders: &[PathBuf]) -> String {
+    if path.as_os_str().is_empty() {
+        return format!("Ecran {} -- (écran noir)", screen + 1);
+    }
     let collection = collection_name(path, folders);
     let prefix = if crate::scanner::is_video(path) {
         "[video] "
@@ -70,6 +73,22 @@ pub(crate) fn review_label(screen: usize, path: &Path, folders: &[PathBuf]) -> S
         ""
     };
     format!("Ecran {} -- {prefix}{collection}", screen + 1)
+}
+
+/// Formate le statut d'erreur pour un lot dont un ou plusieurs ecrans ont
+/// echoue lors de l'application (rotation ou "Fond precedent").
+///
+/// `nb_echecs` : nombre total d'ecrans en erreur dans le lot.
+/// `dernier` : description du dernier echec rencontre, au format
+/// "ecran N (nom_fichier) : message".
+///
+/// Fonction pure (testable).
+pub(crate) fn format_erreurs_lot(nb_echecs: usize, dernier: &str) -> String {
+    if nb_echecs <= 1 {
+        format!("Erreur : {dernier}")
+    } else {
+        format!("{nb_echecs} écrans en erreur, dernier : {dernier}")
+    }
 }
 
 /// Formate une duree en secondes en chaine lisible.
@@ -570,6 +589,35 @@ mod review_label_tests {
         let path = Path::new("C:/other/archive/fond.png");
         let label = review_label(0, path, &folders);
         assert_eq!(label, "Ecran 1 -- archive");
+    }
+
+    #[test]
+    fn label_chemin_vide_ecran_noir() {
+        let folders: Vec<PathBuf> = Vec::new();
+        let path = Path::new("");
+        let label = review_label(2, path, &folders);
+        assert_eq!(label, "Ecran 3 -- (écran noir)");
+    }
+}
+
+#[cfg(test)]
+mod format_erreurs_lot_tests {
+    use super::format_erreurs_lot;
+
+    #[test]
+    fn un_seul_echec() {
+        assert_eq!(
+            format_erreurs_lot(1, "ecran 1 (a.jpg) : disque plein"),
+            "Erreur : ecran 1 (a.jpg) : disque plein"
+        );
+    }
+
+    #[test]
+    fn plusieurs_echecs() {
+        assert_eq!(
+            format_erreurs_lot(3, "ecran 2 (b.mp4) : mpv introuvable"),
+            "3 écrans en erreur, dernier : ecran 2 (b.mp4) : mpv introuvable"
+        );
     }
 }
 
