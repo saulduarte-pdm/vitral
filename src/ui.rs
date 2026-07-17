@@ -376,11 +376,8 @@ impl App {
                                         {
                                             self.recycle(path.clone(), i, kind);
                                         }
-                                        if small_button_danger(
-                                            ui,
-                                            &icon_label(Icon::Ban, "Bannir"),
-                                        )
-                                        .clicked()
+                                        if small_button_danger(ui, &icon_label(Icon::Ban, "Bannir"))
+                                            .clicked()
                                         {
                                             self.ban(path.clone(), i, kind);
                                         }
