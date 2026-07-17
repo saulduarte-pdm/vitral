@@ -7,6 +7,8 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [0.13.0] - 2026-07-17
+
 ### Ajouté
 
 - Les boutons « +1 min / +10 min » se désactivent (estompés) quand le saut
@@ -31,6 +33,8 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
   d'écran noir de la revue affichent un libellé explicite au lieu d'un nom de
   collection vide, sans boutons d'action inapplicables ; accents harmonisés
   sur plusieurs messages visibles par l'utilisateur.
+- « Arrêter » remet tous les écrans au noir : un écran qui affichait une image
+  statique gardait son image alors que les écrans vidéo redevenaient noirs.
 
 ## [0.12.0] - 2026-07-17
 
@@ -401,7 +405,8 @@ Première version.
 - Tests unitaires : playlist, scan/filtre d'extensions, round-trip et clamp de
   la configuration.
 
-[Non publié]: https://github.com/Sauldu/iwallpaper/compare/v0.12.0...HEAD
+[Non publié]: https://github.com/Sauldu/iwallpaper/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/Sauldu/iwallpaper/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/Sauldu/iwallpaper/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/Sauldu/iwallpaper/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/Sauldu/iwallpaper/compare/v0.9.0...v0.10.0
