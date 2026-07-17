@@ -7,6 +7,32 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [0.12.0] - 2026-07-17
+
+### Ajouté
+
+- Page Paramètres accessible depuis les deux modes de la fenêtre (bouton
+  « Paramètres » pleine largeur) : elle remplace les panneaux habituels et
+  regroupe le retour, la carte Thème, les cases à cocher, les raccourcis et
+  les bannissements, sans accordéons.
+- Lecture automatique au lancement (case « Lancer la rotation au démarrage »,
+  désactivée par défaut) : quand elle est cochée, la rotation démarre seule à
+  l'ouverture de l'application, comme un appui sur « Démarrer ».
+
+### Modifié
+
+- Revue et historique : les entrées sont libellées par collection (le dossier
+  configuré le plus spécifique) au lieu du nom de fichier ; les dimensions et
+  le chemin complet restent visibles dans l'info-bulle.
+- Avance +1/+10 min sur les vidéos : le saut est borné avant la fin de la
+  vidéo (plus de fin accidentelle quand le saut dépasse la durée restante).
+
+### Corrigé
+
+- Un écran débranché ou éteint est sauté silencieusement par la rotation et
+  « Fond précédent » au lieu d'afficher « monitor_rect échoue (0x80004005) » ;
+  il reprend la rotation dès son rallumage.
+
 ## [0.11.0] - 2026-07-17
 
 ### Modifié
@@ -350,7 +376,8 @@ Première version.
 - Tests unitaires : playlist, scan/filtre d'extensions, round-trip et clamp de
   la configuration.
 
-[Non publié]: https://github.com/Sauldu/iwallpaper/compare/v0.11.0...HEAD
+[Non publié]: https://github.com/Sauldu/iwallpaper/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/Sauldu/iwallpaper/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/Sauldu/iwallpaper/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/Sauldu/iwallpaper/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/Sauldu/iwallpaper/compare/v0.8.0...v0.9.0
