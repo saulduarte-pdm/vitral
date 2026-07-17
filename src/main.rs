@@ -87,6 +87,11 @@ struct App {
     /// Dimensions des ecrans au moment de l'ouverture de la revue (calcule une seule
     /// fois via COM a l'ouverture, reutilise a chaque frame pendant que la revue est ouverte).
     review_dims: Vec<String>,
+    /// Largeur interieure de fenetre necessaire pour afficher la ligne la plus
+    /// longue de la revue sans elision (mesuree pendant le rendu, voir ui.rs).
+    /// Sert au dimensionnement automatique revue ouverte (closure `largeur`),
+    /// bornee entre la largeur du mode et REVIEW_W. None avant le premier rendu.
+    review_needed_w: Option<f32>,
     /// Cache des durees des videos affichees dans la revue, par chemin.
     /// Rempli a la demande (un seul appel COM par fichier, jamais par frame) :
     /// le lot courant peut changer pendant que la revue est ouverte (rotation,
@@ -135,10 +140,12 @@ struct App {
     /// agrandit la fenetre vers le bas, qui sortirait sinon sous la barre des
     /// taches).
     wants_clamp: bool,
-    /// Bord bas (outer, points logiques) memorise au debut d'un auto-resize,
-    /// restitue une fois la taille stabilisee : la fenetre grandit et retrecit
-    /// par le haut, son bas restant pose au meme endroit.
-    clamp_anchor_bottom: Option<f32>,
+    /// Coin bas-droit (outer, points logiques) memorise au debut d'un
+    /// auto-resize, restitue une fois la taille stabilisee : la fenetre
+    /// grandit et retrecit par le haut et par la gauche, son coin bas-droit
+    /// restant pose au meme endroit (au-dessus de la barre des taches, cote
+    /// tray).
+    clamp_anchor_br: Option<egui::Pos2>,
     last_auto_size: Option<egui::Vec2>,
     bottom_used_h: f32,
     central_used_h: f32,
@@ -189,15 +196,15 @@ fn clamp_pos_to_work_area(
     )
 }
 
-/// Position cible apres un auto-resize : restitue le bord bas memorise avant le
-/// resize (`anchor_bottom`), pour que la fenetre grandisse et retrecisse par le
-/// haut en restant posee au meme endroit (au-dessus de la barre des taches).
-/// Sans bord memorise, la position actuelle est conservee.
-fn pos_preserving_bottom(outer: egui::Rect, anchor_bottom: Option<f32>) -> egui::Pos2 {
-    egui::pos2(
-        outer.min.x,
-        anchor_bottom.map_or(outer.min.y, |b| b - outer.height()),
-    )
+/// Position cible apres un auto-resize : restitue le coin bas-droit memorise
+/// avant le resize (`anchor_br`), pour que la fenetre grandisse et retrecisse
+/// par le haut et par la gauche en restant posee au meme endroit (au-dessus de
+/// la barre des taches, pres du tray). Sans coin memorise, la position
+/// actuelle est conservee.
+fn pos_preserving_bottom_right(outer: egui::Rect, anchor_br: Option<egui::Pos2>) -> egui::Pos2 {
+    anchor_br.map_or(outer.min, |br| {
+        egui::pos2(br.x - outer.width(), br.y - outer.height())
+    })
 }
 
 fn work_area_rect() -> windows::Win32::Foundation::RECT {
@@ -296,6 +303,7 @@ impl App {
             previous_batch: Vec::new(),
             review: None,
             review_dims: Vec::new(),
+            review_needed_w: None,
             review_durations: std::collections::HashMap::new(),
             hotkeys: hk,
             hotkey_conflicts,
@@ -317,7 +325,7 @@ impl App {
             // comme une ouverture depuis le tray (choix utilisateur 2026-07-10).
             wants_tray_anchor: !start_hidden,
             wants_clamp: false,
-            clamp_anchor_bottom: None,
+            clamp_anchor_br: None,
             last_auto_size: None,
             bottom_used_h: 0.0,
             central_used_h: 0.0,
@@ -1026,7 +1034,7 @@ impl App {
     pub(crate) fn seek_video_on(&self, screen: usize, secs: i64) {
         for v in &self.videos {
             if v.screen == screen {
-                v.seek(v.elapsed().as_secs(), secs);
+                v.seek(secs);
             }
         }
     }
@@ -1381,27 +1389,40 @@ impl eframe::App for App {
             // fenetre (inner + title_bar) tient dans la zone et que l'ancrage tray
             // ne produit pas de position negative.
             let max_h = (work_h - title_bar_h - TRAY_MARGIN * 2.0).max(WINDOW_MIN_H);
+            // Revue ouverte : la fenetre s'ajuste a la ligne la plus longue de
+            // la revue (review_needed_w, mesuree au rendu), entre la largeur du
+            // mode et REVIEW_W bornee a la zone de travail -- lisible sans
+            // redimensionnement manuel ni espace vide superflu.
+            let work_w = (work.right - work.left) as f32 / ppp;
+            let largeur = |base: f32| {
+                if self.review.is_some() {
+                    let cap = REVIEW_W.min(work_w - TRAY_MARGIN * 2.0).max(base);
+                    self.review_needed_w.map_or(cap, |w| w.clamp(base, cap))
+                } else {
+                    base
+                }
+            };
             let desired = if self.config.compact {
                 // Mode compact : la fenetre se retracte a la hauteur reellement
                 // occupee par les deux panels (central + bas) plus les marges.
                 let compact_h = (self.central_used_h + self.bottom_used_h + COMPACT_PADDING_H)
                     .min(max_h)
                     .max(WINDOW_MIN_H);
-                egui::vec2(COMPACT_W, compact_h)
+                egui::vec2(largeur(COMPACT_W), compact_h)
             } else {
                 // Mode normal : fenetre toujours a pleine hauteur de la zone de travail
                 // (choix utilisateur 2026-07-10), quel que soit le nombre de dossiers ;
                 // `desired` etant constant d'une frame a l'autre, un
                 // redimensionnement manuel n'est pas combattu.
-                egui::vec2(WINDOW_MIN_W, max_h)
+                egui::vec2(largeur(WINDOW_MIN_W), max_h)
             };
             let size_stable = Some(desired) == self.last_auto_size;
             if !size_stable {
                 if !self.wants_clamp {
-                    // Debut d'une sequence de resize : memorise le bord bas
-                    // actuel, il sera restitue une fois la taille stabilisee.
-                    self.clamp_anchor_bottom =
-                        ctx.input(|i| i.viewport().outer_rect).map(|r| r.max.y);
+                    // Debut d'une sequence de resize : memorise le coin
+                    // bas-droit actuel, il sera restitue une fois la taille
+                    // stabilisee.
+                    self.clamp_anchor_br = ctx.input(|i| i.viewport().outer_rect).map(|r| r.max);
                     self.wants_clamp = true;
                 }
                 ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(desired));
@@ -1413,11 +1434,12 @@ impl eframe::App for App {
                 ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos));
                 self.wants_tray_anchor = false;
                 self.wants_clamp = false;
-                self.clamp_anchor_bottom = None;
+                self.clamp_anchor_br = None;
             } else if self.wants_clamp {
-                // Auto-resize stabilise (ex : section depliee ou repliee en mode
-                // compact) : restitue le bord bas memorise (la fenetre grandit et
-                // retrecit par le haut) puis clampe dans la zone de travail.
+                // Auto-resize stabilise (ex : section depliee ou repliee en
+                // mode compact, revue ouverte ou fermee) : restitue le coin
+                // bas-droit memorise (la fenetre grandit et retrecit par le
+                // haut et par la gauche) puis clampe dans la zone de travail.
                 self.wants_clamp = false;
                 if let Some(outer) = ctx.input(|i| i.viewport().outer_rect) {
                     let pos = clamp_pos_to_work_area(
@@ -1426,13 +1448,13 @@ impl eframe::App for App {
                         (work.right as f32 / ppp).round() as i32,
                         (work.bottom as f32 / ppp).round() as i32,
                         outer.size(),
-                        pos_preserving_bottom(outer, self.clamp_anchor_bottom),
+                        pos_preserving_bottom_right(outer, self.clamp_anchor_br),
                     );
                     if pos != outer.min {
                         ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos));
                     }
                 }
-                self.clamp_anchor_bottom = None;
+                self.clamp_anchor_br = None;
             }
         }
     }
@@ -1539,7 +1561,7 @@ mod hotkey_ui_tests {
 
 #[cfg(test)]
 mod tray_tests {
-    use super::{clamp_pos_to_work_area, pos_preserving_bottom, tray_anchor_pos_from_rect};
+    use super::{clamp_pos_to_work_area, pos_preserving_bottom_right, tray_anchor_pos_from_rect};
 
     #[test]
     fn tray_anchor_pos_coin_bas_droit() {
@@ -1591,20 +1613,30 @@ mod tray_tests {
     }
 
     #[test]
-    fn repli_redescend_la_fenetre_sur_le_bord_bas_memorise() {
-        // Avant depli : fenetre 520 x 600, bas a y = 1032 (au-dessus de la barre).
+    fn repli_redescend_la_fenetre_sur_le_coin_bas_droit_memorise() {
+        // Avant depli : fenetre 520 x 600, coin bas-droit a (1912, 1032).
         // Apres repli la fenetre ne fait plus que 300 de haut mais son coin haut
         // est reste a y = 432 : elle doit redescendre pour retrouver bas = 1032,
-        // soit y = 1032 - 300 = 732.
+        // soit y = 1032 - 300 = 732. Largeur inchangee : x = 1912 - 520 = 1392.
         let outer = egui::Rect::from_min_size(egui::pos2(1392.0, 432.0), egui::vec2(520.0, 300.0));
-        let pos = pos_preserving_bottom(outer, Some(1032.0));
+        let pos = pos_preserving_bottom_right(outer, Some(egui::pos2(1912.0, 1032.0)));
         assert_eq!(pos, egui::pos2(1392.0, 732.0));
     }
 
     #[test]
-    fn sans_bord_memorise_la_position_reste_inchangee() {
+    fn elargissement_revue_grandit_vers_la_gauche() {
+        // Fenetre passee de 520 a 800 de large (revue ouverte), coin haut-gauche
+        // encore a x = 1392 : le bord droit memorise 1912 impose
+        // x = 1912 - 800 = 1112, la fenetre s'etend vers la gauche.
+        let outer = egui::Rect::from_min_size(egui::pos2(1392.0, 432.0), egui::vec2(800.0, 600.0));
+        let pos = pos_preserving_bottom_right(outer, Some(egui::pos2(1912.0, 1032.0)));
+        assert_eq!(pos, egui::pos2(1112.0, 432.0));
+    }
+
+    #[test]
+    fn sans_coin_memorise_la_position_reste_inchangee() {
         let outer = egui::Rect::from_min_size(egui::pos2(1392.0, 432.0), egui::vec2(520.0, 300.0));
-        let pos = pos_preserving_bottom(outer, None);
+        let pos = pos_preserving_bottom_right(outer, None);
         assert_eq!(pos, egui::pos2(1392.0, 432.0));
     }
 

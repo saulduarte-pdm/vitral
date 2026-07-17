@@ -82,6 +82,27 @@ pub fn seek_target(elapsed_secs: u64, jump_secs: i64, duration_secs: Option<u64>
     }
 }
 
+/// Position de lecture approximee : temps ecoule depuis le spawn de mpv
+/// corrige du decalage cumule des seeks deja envoyes. Bornee a zero (un seek
+/// arriere pourrait rendre la somme negative alors que mpv borne a 0).
+///
+/// Fonction pure testable independamment de VideoSession.
+pub fn position_approx(elapsed_secs: u64, offset_secs: i64) -> u64 {
+    (elapsed_secs as i64 + offset_secs).max(0) as u64
+}
+
+/// Indique si un saut relatif de `jump_secs` tient dans les bornes de la
+/// video, c'est-a-dire ne serait PAS borne par `seek_target`. Sert a griser
+/// les boutons +1/+10 min de l'UI quand le saut depasserait la fin.
+///
+/// Duree inconnue = saut permis (meme comportement best effort que le seek).
+pub fn seek_possible(elapsed_secs: u64, jump_secs: i64, duration_secs: Option<u64>) -> bool {
+    matches!(
+        seek_target(elapsed_secs, jump_secs, duration_secs),
+        SeekCmd::Relative(_)
+    )
+}
+
 /// Construit la liste d'arguments a passer a mpv.
 ///
 /// Fonction pure separee pour permettre les tests unitaires sans fenetre reelle.
@@ -203,6 +224,10 @@ pub struct VideoSession {
     /// ou None si la propriete est indisponible. Utilisee par le watchdog
     /// (is_overdue) pour detecter les sessions bloquees.
     duration_secs: Option<u64>,
+    /// Decalage cumule (secondes) des seeks deja envoyes a mpv. La position de
+    /// lecture approximee est elapsed + ce decalage : sans lui, marteler +1 min
+    /// resterait permis puisque elapsed ignore les sauts deja effectues.
+    seek_offset_secs: std::cell::Cell<i64>,
 }
 
 impl VideoSession {
@@ -247,6 +272,7 @@ impl VideoSession {
             started: Instant::now(),
             ipc_pipe: ipc,
             duration_secs,
+            seek_offset_secs: std::cell::Cell::new(0),
         })
     }
 
@@ -279,6 +305,14 @@ impl VideoSession {
     /// Duree ecoulee depuis le lancement de mpv.
     pub fn elapsed(&self) -> Duration {
         self.started.elapsed()
+    }
+
+    /// Position de lecture approximee en secondes : temps ecoule depuis le
+    /// spawn corrige du decalage cumule des seeks deja envoyes (voir
+    /// `position_approx`). Sert au bornage des seeks et au grisage des
+    /// boutons +1/+10 de l'UI.
+    pub fn position_secs(&self) -> u64 {
+        position_approx(self.elapsed().as_secs(), self.seek_offset_secs.get())
     }
 
     /// Watchdog : vrai si mpv depasse la duree connue du fichier + marge.
@@ -319,21 +353,27 @@ impl VideoSession {
 
     /// Envoie une commande de seek a mpv via le named pipe IPC.
     ///
-    /// `elapsed_secs` est fourni par l'appelant (typiquement
-    /// `self.elapsed().as_secs()`) : approximation de la position de lecture
-    /// utilisee pour borner le seek pres de la fin de la video (voir
-    /// `seek_target`). `jump_secs` est le saut demande (positif = avancer).
+    /// `jump_secs` est le saut demande (positif = avancer). Le saut est borne
+    /// pres de la fin de la video via `seek_target`, a partir de la position
+    /// approximee `position_secs` (elapsed + seeks deja envoyes). Le decalage
+    /// cumule n'est mis a jour que si l'ecriture sur le pipe reussit.
     ///
     /// Best effort : toute erreur (pipe pas encore cree par mpv, mpv deja
     /// sorti, permissions) est silencieusement ignoree. Aucune lecture de
     /// reponse, aucun thread, aucun polling.
-    pub fn seek(&self, elapsed_secs: u64, jump_secs: i64) {
-        let cmd = match seek_target(elapsed_secs, jump_secs, self.duration_secs) {
-            SeekCmd::Relative(s) => seek_command_json(s),
-            SeekCmd::Absolute(p) => seek_absolute_command_json(p),
-        };
+    pub fn seek(&self, jump_secs: i64) {
+        let (cmd, nouveau_decalage) =
+            match seek_target(self.position_secs(), jump_secs, self.duration_secs) {
+                SeekCmd::Relative(s) => (seek_command_json(s), self.seek_offset_secs.get() + s),
+                SeekCmd::Absolute(p) => (
+                    seek_absolute_command_json(p),
+                    p as i64 - self.elapsed().as_secs() as i64,
+                ),
+            };
         if let Ok(mut f) = std::fs::OpenOptions::new().write(true).open(&self.ipc_pipe) {
-            let _ = f.write_all(cmd.as_bytes());
+            if f.write_all(cmd.as_bytes()).is_ok() {
+                self.seek_offset_secs.set(nouveau_decalage);
+            }
         }
     }
 }
@@ -556,5 +596,45 @@ mod tests {
     fn seek_absolute_command_json_format_exact() {
         let cmd = seek_absolute_command_json(590);
         assert_eq!(cmd, "{\"command\":[\"seek\",590,\"absolute\"]}\n");
+    }
+
+    // --- Tests de la fonction pure seek_possible (grisage des boutons) ---
+
+    #[test]
+    fn seek_possible_saut_dans_les_bornes() {
+        // pos_approx + saut = 120 <= 590 : permis.
+        assert!(seek_possible(60, 60, Some(600)));
+    }
+
+    #[test]
+    fn seek_possible_saut_depassant_la_fin_refuse() {
+        // pos_approx + saut = 1140 > 590 : le bouton doit se griser.
+        assert!(!seek_possible(540, 600, Some(600)));
+    }
+
+    #[test]
+    fn seek_possible_duree_inconnue_permis() {
+        assert!(seek_possible(540, 600, None));
+    }
+
+    #[test]
+    fn seek_possible_video_courte_refuse() {
+        // Video de 3 min : +10 min toujours refuse, des le depart.
+        assert!(!seek_possible(0, 600, Some(180)));
+    }
+
+    // --- Tests de la fonction pure position_approx (position corrigee des seeks) ---
+
+    #[test]
+    fn position_approx_cumule_les_seeks() {
+        // 10 s ecoulees + 2 seeks de 60 s deja envoyes : position 130 s.
+        // Sur une video de 3 min (180 s), un 3e +1 min doit etre refuse.
+        assert_eq!(position_approx(10, 120), 130);
+        assert!(!seek_possible(position_approx(10, 120), 60, Some(180)));
+    }
+
+    #[test]
+    fn position_approx_bornee_a_zero() {
+        assert_eq!(position_approx(5, -60), 0);
     }
 }

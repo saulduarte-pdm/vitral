@@ -7,6 +7,19 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+
+- Les boutons « +1 min / +10 min » se désactivent (estompés) quand le saut
+  dépasserait la fin de la vidéo, dans la revue comme dans la carte Prolonger.
+- La fenêtre s'élargit automatiquement à l'ouverture de l'historique, ajustée
+  à la ligne la plus longue (plafond 800 px, extension vers la gauche pour
+  rester posée côté tray), et revient à sa largeur à la fermeture.
+
+### Corrigé
+
+- La position de lecture approximée tient compte des sauts déjà effectués :
+  enchaîner « +1 min » ne permet plus de dépasser la borne de fin de la vidéo.
+
 ## [0.12.0] - 2026-07-17
 
 ### Ajouté

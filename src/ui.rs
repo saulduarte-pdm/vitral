@@ -284,11 +284,30 @@ impl App {
                     ReviewKind::Current => self.current_batch.clone(),
                     ReviewKind::Previous => self.previous_batch.clone(),
                 };
-                // Ensemble des chemins video en cours de lecture, collecte avant
-                // la boucle pour eviter un conflit d'emprunt avec &mut self dans
-                // le closure egui. Le seek est applique apres la boucle.
-                let video_paths: Vec<std::path::PathBuf> =
-                    self.videos.iter().map(|v| v.path.clone()).collect();
+                // Largeur necessaire recalculee a chaque frame (le lot peut
+                // changer revue ouverte) : max-accumulee ligne par ligne
+                // ci-dessous, lue par le dimensionnement dans App::update.
+                self.review_needed_w = None;
+                // Chemins video en cours de lecture -> (saut +1 min permis,
+                // saut +10 min permis), collecte avant la boucle pour eviter un
+                // conflit d'emprunt avec &mut self dans le closure egui. Le
+                // seek est applique apres la boucle. Un saut qui depasserait
+                // la borne de fin (seek_target) grise le bouton correspondant.
+                let video_seek_ok: std::collections::HashMap<std::path::PathBuf, (bool, bool)> =
+                    self.videos
+                        .iter()
+                        .map(|v| {
+                            let pos = v.position_secs();
+                            let duree = v.duration_secs();
+                            (
+                                v.path.clone(),
+                                (
+                                    crate::video::seek_possible(pos, 60, duree),
+                                    crate::video::seek_possible(pos, 600, duree),
+                                ),
+                            )
+                        })
+                        .collect();
                 section_separator(ui);
                 ui.label(match kind {
                     ReviewKind::Current => "Images en cours :",
@@ -304,7 +323,11 @@ impl App {
                         // Duree du media, servie par le cache par chemin.
                         let dur = self.review_duration(path);
                         // Ligne video en lecture : deux boutons de seek en plus.
-                        let seekable = kind == ReviewKind::Current && video_paths.contains(path);
+                        let seek_ok = if kind == ReviewKind::Current {
+                            video_seek_ok.get(path).copied()
+                        } else {
+                            None
+                        };
                         ui.horizontal(|ui| {
                             let line = review_label(i, path, &self.config.folders);
                             // Layout droite-a-gauche : les boutons sont ajoutes en
@@ -314,13 +337,20 @@ impl App {
                                 egui::Layout::right_to_left(egui::Align::Center),
                                 |ui| {
                                     // Boutons de seek relatif : uniquement pour les
-                                    // videos du lot en cours effectivement en lecture.
+                                    // videos du lot en cours effectivement en lecture,
+                                    // grises si le saut depasserait la fin du fichier.
                                     // Ordre RTL inverse l'ordre visuel voulu.
-                                    if seekable {
-                                        if ui.small_button("+10 min").clicked() {
+                                    if let Some((ok1, ok10)) = seek_ok {
+                                        if ui
+                                            .add_enabled(ok10, egui::Button::new("+10 min").small())
+                                            .clicked()
+                                        {
                                             seek_pending = Some((path.clone(), 600));
                                         }
-                                        if ui.small_button("+1 min").clicked() {
+                                        if ui
+                                            .add_enabled(ok1, egui::Button::new("+1 min").small())
+                                            .clicked()
+                                        {
                                             seek_pending = Some((path.clone(), 60));
                                         }
                                     }
@@ -348,6 +378,31 @@ impl App {
                                     if !dur.is_empty() {
                                         ui.colored_label(ui.visuals().hyperlink_color, &dur);
                                     }
+                                    // Largeur interieure necessaire pour cette
+                                    // ligne sans elision : la partie deja
+                                    // consommee (inner - available : boutons,
+                                    // duree, marges) ne depend PAS de la largeur
+                                    // de la fenetre, la valeur est donc stable
+                                    // d'une frame a l'autre (pas d'oscillation
+                                    // d'autosize). Max-accumulee sur les lignes.
+                                    let full_w = ui.fonts(|f| {
+                                        f.layout_no_wrap(
+                                            line.clone(),
+                                            egui::TextStyle::Body.resolve(ui.style()),
+                                            egui::Color32::PLACEHOLDER,
+                                        )
+                                        .size()
+                                        .x
+                                    });
+                                    if let Some(inner) = ui.ctx().input(|i| i.viewport().inner_rect)
+                                    {
+                                        let needed = (inner.width() - ui.available_width()
+                                            + full_w
+                                            + REVIEW_SLACK_W)
+                                            .ceil();
+                                        self.review_needed_w =
+                                            Some(self.review_needed_w.unwrap_or(0.0).max(needed));
+                                    }
                                     // Libelle elide en pixels, chemin complet et dims au survol.
                                     let hover = if dims.is_empty() {
                                         path.display().to_string()
@@ -363,7 +418,7 @@ impl App {
                 // Appliquer le seek en dehors de la boucle et du closure egui.
                 if let Some((seek_path, secs)) = seek_pending {
                     if let Some(session) = self.videos.iter().find(|v| v.path == seek_path) {
-                        session.seek(session.elapsed().as_secs(), secs);
+                        session.seek(secs);
                     }
                 }
                 if ui.button(icon_label(Icon::X, "Fermer la revue")).clicked() {
@@ -377,8 +432,6 @@ impl App {
             let n_ecrans = self.monitor_count as usize;
             if n_ecrans > 0 {
                 section_separator(ui);
-                let ecrans_actifs: std::collections::HashSet<usize> =
-                    self.videos.iter().map(|v| v.screen).collect();
                 // Duree de la video en cours par ecran (cache review_durations),
                 // calculee AVANT le closure card pour eviter un double emprunt de self.
                 let chemins: Vec<Option<std::path::PathBuf>> = (0..n_ecrans)
@@ -393,6 +446,25 @@ impl App {
                     .into_iter()
                     .map(|p| p.map(|p| self.review_duration(&p)).unwrap_or_default())
                     .collect();
+                // Par ecran : (saut +1 min permis, saut +10 min permis). Un
+                // saut qui depasserait la borne de fin (seek_target) grise le
+                // bouton ; pas de video sur l'ecran = les deux grises.
+                let seek_ok: Vec<(bool, bool)> = (0..n_ecrans)
+                    .map(|i| {
+                        self.videos
+                            .iter()
+                            .find(|v| v.screen == i)
+                            .map(|v| {
+                                let pos = v.position_secs();
+                                let duree = v.duration_secs();
+                                (
+                                    crate::video::seek_possible(pos, 60, duree),
+                                    crate::video::seek_possible(pos, 600, duree),
+                                )
+                            })
+                            .unwrap_or((false, false))
+                    })
+                    .collect();
                 // Capture les ids de texture avant le borrow mutable du closure card.
                 let tex_ids = self.stitch_tex.as_ref().map(|t| {
                     (
@@ -403,7 +475,7 @@ impl App {
                 card(ui, |ui| {
                     // Pas de titre : les lignes "Ecran N" se suffisent (choix utilisateur).
                     for i in 0..n_ecrans {
-                        let actif = ecrans_actifs.contains(&i);
+                        let (ok1, ok10) = seek_ok.get(i).copied().unwrap_or((false, false));
                         ui.horizontal(|ui| {
                             // Hauteur REELLE des boutons +1/+10 (texte Button +
                             // padding vertical) : les slots libelle et duree se
@@ -433,45 +505,53 @@ impl App {
                             ui.with_layout(
                                 egui::Layout::right_to_left(egui::Align::Center),
                                 |ui| {
-                                    ui.add_enabled_ui(actif, |ui| {
-                                        if let Some((tex_plus1, tex_plus10)) = tex_ids {
-                                            // Boutons image+texte avec icones bitmap.
-                                            if ui
-                                                .add(
-                                                    egui::Button::image_and_text(
-                                                        tex_plus10,
-                                                        egui::RichText::new("+10 min")
-                                                            .color(egui::Color32::WHITE),
-                                                    )
-                                                    .fill(ACCENT),
+                                    // Couleurs ACCENT constantes : un widget
+                                    // desactive est estompe par egui vers le fond
+                                    // (rendu violet grise, prefere par
+                                    // l'utilisateur a un gris explicite).
+                                    if let Some((tex_plus1, tex_plus10)) = tex_ids {
+                                        // Boutons image+texte avec icones bitmap.
+                                        if ui
+                                            .add_enabled(
+                                                ok10,
+                                                egui::Button::image_and_text(
+                                                    tex_plus10,
+                                                    egui::RichText::new("+10 min")
+                                                        .color(egui::Color32::WHITE),
                                                 )
-                                                .clicked()
-                                            {
-                                                self.seek_video_on(i, 600);
-                                            }
-                                            if ui
-                                                .add(
-                                                    egui::Button::image_and_text(
-                                                        tex_plus1,
-                                                        egui::RichText::new("+1 min")
-                                                            .color(egui::Color32::WHITE),
-                                                    )
-                                                    .fill(ACCENT),
+                                                .fill(ACCENT),
+                                            )
+                                            .clicked()
+                                        {
+                                            self.seek_video_on(i, 600);
+                                        }
+                                        if ui
+                                            .add_enabled(
+                                                ok1,
+                                                egui::Button::image_and_text(
+                                                    tex_plus1,
+                                                    egui::RichText::new("+1 min")
+                                                        .color(egui::Color32::WHITE),
                                                 )
-                                                .clicked()
-                                            {
-                                                self.seek_video_on(i, 60);
-                                            }
-                                        } else {
-                                            // Repli texte si textures non encore chargees.
+                                                .fill(ACCENT),
+                                            )
+                                            .clicked()
+                                        {
+                                            self.seek_video_on(i, 60);
+                                        }
+                                    } else {
+                                        // Repli texte si textures non encore chargees.
+                                        ui.add_enabled_ui(ok10, |ui| {
                                             if small_button_utility(ui, "+10 min").clicked() {
                                                 self.seek_video_on(i, 600);
                                             }
+                                        });
+                                        ui.add_enabled_ui(ok1, |ui| {
                                             if small_button_utility(ui, "+1 min").clicked() {
                                                 self.seek_video_on(i, 60);
                                             }
-                                        }
-                                    });
+                                        });
+                                    }
                                     // Espace fixe puis duree, collees aux boutons.
                                     // Taille 16 : degage un espace apres le ":" du
                                     // libelle (demande utilisateur), le budget est

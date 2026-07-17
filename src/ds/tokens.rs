@@ -112,6 +112,13 @@ pub const STAT_TEXT_SIZE: f32 = 16.0;
 pub const WINDOW_MIN_W: f32 = 520.0;
 // Largeur de la fenetre en mode compact (maquette plus etroite que le mode etendu).
 pub const COMPACT_W: f32 = 400.0;
+// Plafond de largeur de la fenetre quand la revue (historique en
+// cours/precedentes) est ouverte : la largeur reelle s'ajuste a la ligne la
+// plus longue (App::review_needed_w) sans depasser ce plafond ni la zone de
+// travail, pour rester lisible sans espace vide superflu.
+pub const REVIEW_W: f32 = 800.0;
+// Respiration ajoutee a droite du texte dans la largeur ajustee de la revue.
+pub const REVIEW_SLACK_W: f32 = 8.0;
 pub const WINDOW_MIN_H: f32 = 260.0;
 pub const TRAY_MARGIN: f32 = 8.0;
 
