@@ -456,21 +456,58 @@ impl App {
             })
             .collect();
 
-        // Purge des orphelins : ne garder dans `seen` que des images encore
-        // presentes au scan (fichier supprime ou dossier retire de la config).
-        let present: HashSet<&PathBuf> = all.iter().collect();
-        let before = self.seen.len();
-        self.seen.retain(|p| present.contains(p));
-        let seen_changed = self.seen.len() != before;
+        // Purge des chemins disparus dans les trois listes persistantes (bannies,
+        // vues, illisibles). Garde-fou disque debranche : une entree n'est retiree
+        // que si sa racine configuree est encore presente sur le disque ; une
+        // racine momentanement absente (disque externe debranche) laisse ses
+        // entrees intactes, voir folders::chemins_a_purger.
+        let racines = self.config.folders.clone();
+        let racine_existe = |p: &Path| p.is_dir();
+        let fichier_existe = |p: &Path| p.exists();
 
-        // Purge des illisibles disparus du disque : `all` les exclut deja, donc on
-        // teste l'existence du fichier (ensemble minuscule, cout negligeable).
-        let before_unreadable = self.unreadable.len();
-        self.unreadable.retain(|p| p.exists());
-        let unreadable_changed = self.unreadable.len() != before_unreadable;
+        let banned_purge = folders::chemins_a_purger(
+            &self.config.banned,
+            &racines,
+            &racine_existe,
+            &fichier_existe,
+        );
+        let banned_changed = !banned_purge.is_empty();
+        if banned_changed {
+            self.config.banned.retain(|p| !banned_purge.contains(p));
+        }
 
+        let seen_vec: Vec<PathBuf> = self.seen.iter().cloned().collect();
+        let seen_purge =
+            folders::chemins_a_purger(&seen_vec, &racines, &racine_existe, &fichier_existe);
+        let seen_changed = !seen_purge.is_empty();
+        for p in &seen_purge {
+            self.seen.remove(p);
+        }
+
+        let unreadable_vec: Vec<PathBuf> = self.unreadable.iter().cloned().collect();
+        let unreadable_purge =
+            folders::chemins_a_purger(&unreadable_vec, &racines, &racine_existe, &fichier_existe);
+        let unreadable_changed = !unreadable_purge.is_empty();
+        for p in &unreadable_purge {
+            self.unreadable.remove(p);
+        }
+
+        if banned_changed {
+            self.persist();
+        }
         if seen_changed || unreadable_changed {
             self.persist_state();
+        }
+        if seen_changed {
+            self.folder_infos_dirty = true;
+        }
+        let nb_banned = banned_purge.len();
+        let nb_seen = seen_purge.len();
+        let nb_unreadable = unreadable_purge.len();
+        if nb_banned + nb_seen + nb_unreadable > 0 {
+            diag::log(&format!(
+                "purge refresh: {nb_banned} bannies, {nb_seen} vues, {nb_unreadable} illisibles"
+            ));
         }
 
         // Images encore a voir = scannees, non vues.

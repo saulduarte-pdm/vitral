@@ -1,5 +1,5 @@
 use crate::config::FolderSort;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 pub struct FolderInfo {
     pub chemin: String,
@@ -52,6 +52,93 @@ pub fn ordre_bans(banned: &[PathBuf]) -> Vec<usize> {
         .collect();
     keyed.sort_by(|(_, a), (_, b)| a.cmp(b));
     keyed.into_iter().map(|(i, _)| i).collect()
+}
+
+/// Determine les entrees a retirer d'une liste persistante (bannies, vues,
+/// illisibles) parce que leur fichier a disparu du disque.
+///
+/// Garde-fou disque debranche : une entree n'est proposee a la purge que si
+/// elle se trouve sous au moins une racine de `racines` dont `racine_existe`
+/// est vrai. Une racine (disque externe, dossier reseau) momentanement
+/// absente ne doit jamais vider l'historique associe : les entrees qui en
+/// dependent sont alors conservees telles quelles, meme si `fichier_existe`
+/// est faux pour elles. Une entree hors de toute racine configuree est de
+/// meme toujours conservee.
+///
+/// Fonction pure : l'acces disque est injecte via `racine_existe` et
+/// `fichier_existe`.
+pub(crate) fn chemins_a_purger(
+    entrees: &[PathBuf],
+    racines: &[PathBuf],
+    racine_existe: &dyn Fn(&Path) -> bool,
+    fichier_existe: &dyn Fn(&Path) -> bool,
+) -> Vec<PathBuf> {
+    entrees
+        .iter()
+        .filter(|entree| {
+            let sous_racine_vivante = racines
+                .iter()
+                .any(|racine| entree.starts_with(racine) && racine_existe(racine));
+            sous_racine_vivante && !fichier_existe(entree)
+        })
+        .cloned()
+        .collect()
+}
+
+#[cfg(test)]
+mod chemins_a_purger_tests {
+    use super::chemins_a_purger;
+    use std::path::PathBuf;
+
+    #[test]
+    fn entree_morte_sous_racine_existante_purgee() {
+        let entrees = vec![PathBuf::from("C:/fonds/nature/morte.jpg")];
+        let racines = vec![PathBuf::from("C:/fonds/nature")];
+        let racine_existe = |_: &std::path::Path| true;
+        let fichier_existe = |_: &std::path::Path| false;
+        let res = chemins_a_purger(&entrees, &racines, &racine_existe, &fichier_existe);
+        assert_eq!(res, vec![PathBuf::from("C:/fonds/nature/morte.jpg")]);
+    }
+
+    #[test]
+    fn entree_vivante_sous_racine_existante_conservee() {
+        let entrees = vec![PathBuf::from("C:/fonds/nature/vivante.jpg")];
+        let racines = vec![PathBuf::from("C:/fonds/nature")];
+        let racine_existe = |_: &std::path::Path| true;
+        let fichier_existe = |_: &std::path::Path| true;
+        let res = chemins_a_purger(&entrees, &racines, &racine_existe, &fichier_existe);
+        assert!(res.is_empty());
+    }
+
+    #[test]
+    fn entree_morte_sous_racine_absente_conservee_garde_fou() {
+        let entrees = vec![PathBuf::from("D:/fonds/externe/morte.jpg")];
+        let racines = vec![PathBuf::from("D:/fonds/externe")];
+        let racine_existe = |_: &std::path::Path| false;
+        let fichier_existe = |_: &std::path::Path| false;
+        let res = chemins_a_purger(&entrees, &racines, &racine_existe, &fichier_existe);
+        assert!(res.is_empty());
+    }
+
+    #[test]
+    fn entree_hors_de_toute_racine_conservee_meme_morte() {
+        let entrees = vec![PathBuf::from("C:/ailleurs/morte.jpg")];
+        let racines = vec![PathBuf::from("C:/fonds/nature")];
+        let racine_existe = |_: &std::path::Path| true;
+        let fichier_existe = |_: &std::path::Path| false;
+        let res = chemins_a_purger(&entrees, &racines, &racine_existe, &fichier_existe);
+        assert!(res.is_empty());
+    }
+
+    #[test]
+    fn listes_vides_renvoie_vide() {
+        let entrees: Vec<PathBuf> = Vec::new();
+        let racines: Vec<PathBuf> = Vec::new();
+        let racine_existe = |_: &std::path::Path| true;
+        let fichier_existe = |_: &std::path::Path| true;
+        let res = chemins_a_purger(&entrees, &racines, &racine_existe, &fichier_existe);
+        assert!(res.is_empty());
+    }
 }
 
 #[cfg(test)]
