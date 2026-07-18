@@ -685,8 +685,12 @@ impl App {
         if wallpaper::set_wallpaper_all(&self.dw, &noir).is_err() {
             return;
         }
+        // Verifier via GetWallpaper(NULL), le miroir de la pose globale :
+        // relire le slot d'un moniteur precis juste apres une pose NULL peut
+        // encore renvoyer l'ancien chemin et declencher a tort la recreation
+        // COM + re-pose (latence et fondu relance constates au Quitter).
         let noir_str = noir.to_string_lossy().into_owned();
-        let verifie = match wallpaper::get_wallpaper(&self.dw, 0) {
+        let verifie = match wallpaper::get_wallpaper_all(&self.dw) {
             Ok(relu) => wallpaper::meme_chemin(&relu, &noir_str),
             Err(_) => false,
         };

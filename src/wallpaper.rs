@@ -87,6 +87,23 @@ pub fn set_wallpaper_all(dw: &IDesktopWallpaper, path: &Path) -> Result<(), SetE
     Ok(())
 }
 
+/// Relit le fond commun a TOUS les moniteurs (`GetWallpaper(NULL)`).
+///
+/// Miroir de `set_wallpaper_all` : apres une pose globale, le shell
+/// enregistre un fond partage que seul GetWallpaper avec identifiant NULL
+/// restitue -- relire le slot d'un moniteur precis peut encore renvoyer
+/// l'ancien chemin juste apres la pose, ce qui ferait echouer a tort la
+/// verification (et declencherait une recreation COM + re-pose inutiles).
+/// Si les moniteurs ont des fonds differents, le shell renvoie une chaine
+/// vide : la comparaison echoue alors naturellement.
+pub fn get_wallpaper_all(dw: &IDesktopWallpaper) -> windows::core::Result<String> {
+    unsafe {
+        let wallpaper = dw.GetWallpaper(PCWSTR::null())?;
+        let chemin = wallpaper.to_hstring()?.to_string_lossy();
+        Ok(chemin)
+    }
+}
+
 /// Réactive l'affichage des fonds d'écran (`Enable(true)`).
 ///
 /// L'écran noir de l'app est désormais une image noire posée par écran
