@@ -196,6 +196,24 @@ fn clamp_pos_to_work_area(
     )
 }
 
+/// Taille outer predite pour une taille inner desiree : ajoute les decorations
+/// mesurees sur la fenetre courante (outer - inner). Sans mesures (viewport pas
+/// encore rempli), retombe sur une largeur inchangee et `fallback_title_h` de
+/// barre de titre.
+fn predicted_outer_size(
+    desired: egui::Vec2,
+    outer: Option<egui::Rect>,
+    inner: Option<egui::Rect>,
+    fallback_title_h: f32,
+) -> egui::Vec2 {
+    let deco = outer
+        .zip(inner)
+        .map_or(egui::vec2(0.0, fallback_title_h), |(o, i)| {
+            o.size() - i.size()
+        });
+    desired + deco
+}
+
 /// Position cible apres un auto-resize : restitue le coin bas-droit memorise
 /// avant le resize (`anchor_br`), pour que la fenetre grandisse et retrecisse
 /// par le haut et par la gauche en restant posee au meme endroit (au-dessus de
@@ -1638,12 +1656,48 @@ impl eframe::App for App {
             };
             let size_stable = Some(desired) == self.last_auto_size;
             if !size_stable {
+                let (outer, inner) =
+                    ctx.input(|i| (i.viewport().outer_rect, i.viewport().inner_rect));
                 if !self.wants_clamp {
                     // Debut d'une sequence de resize : memorise le coin
                     // bas-droit actuel, il sera restitue une fois la taille
                     // stabilisee.
-                    self.clamp_anchor_br = ctx.input(|i| i.viewport().outer_rect).map(|r| r.max);
+                    self.clamp_anchor_br = outer.map(|r| r.max);
                     self.wants_clamp = true;
+                }
+                // Position PREDITE envoyee dans la MEME frame que le resize
+                // (taille outer estimee = inner desiree + decorations
+                // mesurees) : la fenetre bouge en un seul mouvement au lieu
+                // de deux (resize a la frame N, repositionnement a la frame
+                // N+1, visiblement saccade). Les branches de stabilisation
+                // ci-dessous restent comme correctif si la prediction differe
+                // du resultat reel (arrondi DPI, contraintes de l'OS).
+                let predicted = predicted_outer_size(desired, outer, inner, title_bar_h);
+                let pos = if self.wants_tray_anchor {
+                    Some(tray_anchor_pos_from_rect(
+                        (work.right as f32 / ppp).round() as i32,
+                        (work.bottom as f32 / ppp).round() as i32,
+                        predicted,
+                    ))
+                } else {
+                    outer.map(|o| {
+                        clamp_pos_to_work_area(
+                            (work.left as f32 / ppp).round() as i32,
+                            (work.top as f32 / ppp).round() as i32,
+                            (work.right as f32 / ppp).round() as i32,
+                            (work.bottom as f32 / ppp).round() as i32,
+                            predicted,
+                            pos_preserving_bottom_right(
+                                egui::Rect::from_min_size(o.min, predicted),
+                                self.clamp_anchor_br,
+                            ),
+                        )
+                    })
+                };
+                if let Some(pos) = pos {
+                    if outer.is_none_or(|o| pos != o.min) {
+                        ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos));
+                    }
                 }
                 ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(desired));
                 self.last_auto_size = Some(desired);
@@ -1781,7 +1835,28 @@ mod hotkey_ui_tests {
 
 #[cfg(test)]
 mod tray_tests {
-    use super::{clamp_pos_to_work_area, pos_preserving_bottom_right, tray_anchor_pos_from_rect};
+    use super::{
+        clamp_pos_to_work_area, pos_preserving_bottom_right, predicted_outer_size,
+        tray_anchor_pos_from_rect,
+    };
+
+    #[test]
+    fn predicted_outer_size_ajoute_les_decorations_mesurees() {
+        // Fenetre courante : outer 528 x 340, inner 520 x 300 -> decorations
+        // 8 x 40. Pour une inner desiree 520 x 500, outer predite 528 x 540.
+        let outer = egui::Rect::from_min_size(egui::pos2(100.0, 100.0), egui::vec2(528.0, 340.0));
+        let inner = egui::Rect::from_min_size(egui::pos2(104.0, 132.0), egui::vec2(520.0, 300.0));
+        let predicted =
+            predicted_outer_size(egui::vec2(520.0, 500.0), Some(outer), Some(inner), 32.0);
+        assert_eq!(predicted, egui::vec2(528.0, 540.0));
+    }
+
+    #[test]
+    fn predicted_outer_size_fallback_sans_viewport() {
+        // Sans rects mesures : largeur inchangee, hauteur + barre de titre.
+        let predicted = predicted_outer_size(egui::vec2(520.0, 500.0), None, None, 32.0);
+        assert_eq!(predicted, egui::vec2(520.0, 532.0));
+    }
 
     #[test]
     fn tray_anchor_pos_coin_bas_droit() {
