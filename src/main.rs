@@ -560,7 +560,8 @@ impl App {
     /// (verification COM du shell) ET non exclu manuellement par
     /// l'utilisateur via `config.disabled_screens`.
     fn ecran_utilisable(&self, i: usize) -> bool {
-        wallpaper::monitor_connected(&self.dw, i as u32) && !self.config.disabled_screens.contains(&i)
+        wallpaper::monitor_connected(&self.dw, i as u32)
+            && !self.config.disabled_screens.contains(&i)
     }
 
     /// Tue la session video sur l'ecran `screen` si elle existe.

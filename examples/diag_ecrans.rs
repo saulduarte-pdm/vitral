@@ -11,7 +11,7 @@
 //!
 //! Lancement : `cargo run --example diag_ecrans` (aucun argument).
 
-use windows::core::{PCWSTR, Result as WinResult};
+use windows::core::{Result as WinResult, PCWSTR};
 use windows::Win32::Devices::Display::{
     DisplayConfigGetDeviceInfo, GetDisplayConfigBufferSizes, QueryDisplayConfig,
     DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME, DISPLAYCONFIG_DEVICE_INFO_HEADER,
@@ -131,7 +131,11 @@ unsafe extern "system" fn enum_monitor_callback(
     let mut info = MONITORINFOEXW::default();
     info.monitorInfo.cbSize = std::mem::size_of::<MONITORINFOEXW>() as u32;
     if GetMonitorInfoW(hmonitor, &mut info as *mut MONITORINFOEXW as *mut _).as_bool() {
-        liste.push((hmonitor, info.monitorInfo.rcMonitor, info.monitorInfo.dwFlags));
+        liste.push((
+            hmonitor,
+            info.monitorInfo.rcMonitor,
+            info.monitorInfo.dwFlags,
+        ));
     }
     BOOL(1)
 }

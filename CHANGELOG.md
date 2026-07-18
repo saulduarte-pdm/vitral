@@ -7,6 +7,25 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [0.15.0] - 2026-07-18
+
+### Ajouté
+
+- Cases à cocher « Utiliser l'écran N » dans les Paramètres pour exclure
+  manuellement un écran de la rotation (utile pour un écran éteint que Windows
+  considère toujours actif) ; décocher coupe la vidéo en cours sur cet écran et
+  le choix est mémorisé ; la dernière case ne peut pas être décochée.
+- Bouton Quitter en mode compact, à la place de Tout retirer (le retrait des
+  dossiers reste disponible en vue étendue) ; son glyphe est affiché en rouge.
+- Exemple de diagnostic `diag_ecrans` (développeurs) qui compare les quatre
+  APIs Windows d'état des moniteurs.
+
+### Modifié
+
+- L'interface n'affiche plus que les écrans réellement actifs : revue en cours,
+  carte Prolonger (numéro d'écran réel) et compteur d'écrans de la carte de
+  statut ignorent les écrans débranchés ou exclus.
+
 ## [0.14.0] - 2026-07-18
 
 ### Ajouté
@@ -432,7 +451,8 @@ Première version.
 - Tests unitaires : playlist, scan/filtre d'extensions, round-trip et clamp de
   la configuration.
 
-[Non publié]: https://github.com/Sauldu/iwallpaper/compare/v0.14.0...HEAD
+[Non publié]: https://github.com/Sauldu/iwallpaper/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/Sauldu/iwallpaper/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/Sauldu/iwallpaper/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/Sauldu/iwallpaper/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/Sauldu/iwallpaper/compare/v0.11.0...v0.12.0

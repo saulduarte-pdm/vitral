@@ -785,10 +785,7 @@ mod indices_ecrans_actifs_tests {
 
     #[test]
     fn aucun_connecte() {
-        assert_eq!(
-            indices_ecrans_actifs(3, |_| false),
-            Vec::<usize>::new()
-        );
+        assert_eq!(indices_ecrans_actifs(3, |_| false), Vec::<usize>::new());
     }
 
     #[test]
