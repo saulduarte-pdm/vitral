@@ -2,6 +2,7 @@ use crate::config::{FolderSort, Hotkeys, ThemeMode, MIN_INTERVAL_SECS};
 use crate::ds::*;
 use crate::folders::{ordre_bans, ordre_dossiers};
 use crate::hotkeys;
+use crate::i18n::{tr, TrKey};
 use crate::rotation::{indices_ecrans_actifs, review_label};
 use crate::{shellops, startup, App, ReviewKind};
 
@@ -32,7 +33,7 @@ impl App {
         self.folder_images.clear();
         self.persist();
         self.refresh();
-        self.status = format!("{n} dossier(s) retiré(s).");
+        self.status = format!("{n}{}", tr(self.lang, TrKey::StatutDossiersRetiresSuffixe));
         self.confirm_remove_all = false;
     }
 
@@ -44,7 +45,7 @@ impl App {
         self.unreadable.clear();
         self.persist_state();
         self.refresh();
-        self.status = "Cycle réinitialisé.".into();
+        self.status = tr(self.lang, TrKey::StatutCycleReinitialise).into();
     }
 
     /// Applique l'etat courant de `launch_at_startup` au registre Windows et met a
@@ -53,13 +54,13 @@ impl App {
         match startup::set_enabled(self.launch_at_startup) {
             Ok(()) => {
                 self.status = if self.launch_at_startup {
-                    "Lancement au démarrage activé".into()
+                    tr(self.lang, TrKey::StatutDemarrageActive).into()
                 } else {
-                    "Lancement au démarrage désactivé".into()
+                    tr(self.lang, TrKey::StatutDemarrageDesactive).into()
                 };
             }
             Err(e) => {
-                self.status = format!("Erreur démarrage auto: {e}");
+                self.status = format!("{}{e}", tr(self.lang, TrKey::PrefixeErreurDemarrageAuto));
                 // Resynchronise sur l'etat reel du registre.
                 self.launch_at_startup = startup::is_enabled();
             }
@@ -195,7 +196,7 @@ impl App {
                 BTN_H_MD,
                 None,
                 Some((char::from(Icon::LogOut), COLOR_ERROR)),
-                "Quitter",
+                tr(self.lang, TrKey::BtnQuitter),
                 true,
             )
             .clicked()
@@ -208,7 +209,7 @@ impl App {
                 BTN_H_MD,
                 tex_reset,
                 None,
-                "Réinitialiser le cycle",
+                tr(self.lang, TrKey::BtnReinitialiserCycle),
                 true,
             )
             .clicked()
@@ -270,9 +271,9 @@ impl App {
 
             // 3. Bouton Demarrer/Arreter : pleine largeur, orange, texte blanc centre.
             let (glyphe_toggle, texte_toggle) = if self.running {
-                (Icon::Square, "Arrêter")
+                (Icon::Square, tr(self.lang, TrKey::BtnArreter))
             } else {
-                (Icon::Play, "Démarrer")
+                (Icon::Play, tr(self.lang, TrKey::BtnDemarrer))
             };
             if button_primary_full(ui, char::from(glyphe_toggle), texte_toggle).clicked() {
                 self.running = !self.running;
@@ -302,7 +303,10 @@ impl App {
                 ui.horizontal(|ui| {
                     if button_neutral_sized(
                         ui,
-                        egui::RichText::new(icon_label(Icon::SkipBack, "Fond précédent")),
+                        egui::RichText::new(icon_label(
+                            Icon::SkipBack,
+                            tr(self.lang, TrKey::BtnFondPrecedent),
+                        )),
                         w,
                         BTN_H_MD,
                     )
@@ -312,7 +316,10 @@ impl App {
                     }
                     if button_neutral_sized(
                         ui,
-                        egui::RichText::new(icon_label(Icon::SkipForward, "Fond suivant")),
+                        egui::RichText::new(icon_label(
+                            Icon::SkipForward,
+                            tr(self.lang, TrKey::BtnFondSuivant),
+                        )),
                         w,
                         BTN_H_MD,
                     )
@@ -333,7 +340,10 @@ impl App {
                 ui.horizontal(|ui| {
                     if button_neutral_sized(
                         ui,
-                        egui::RichText::new(icon_label(Icon::History, "Historique")),
+                        egui::RichText::new(icon_label(
+                            Icon::History,
+                            tr(self.lang, TrKey::BtnHistorique),
+                        )),
                         w,
                         BTN_H_MD,
                     )
@@ -344,7 +354,10 @@ impl App {
                     }
                     if button_neutral_sized(
                         ui,
-                        egui::RichText::new(icon_label(Icon::Eye, "Revoir en cours")),
+                        egui::RichText::new(icon_label(
+                            Icon::Eye,
+                            tr(self.lang, TrKey::BtnRevoirEnCours),
+                        )),
                         w,
                         BTN_H_MD,
                     )
@@ -394,8 +407,8 @@ impl App {
                     .collect();
                 section_separator(ui);
                 ui.label(match kind {
-                    ReviewKind::Current => "Images en cours :",
-                    ReviewKind::Previous => "Images précédentes :",
+                    ReviewKind::Current => tr(self.lang, TrKey::TitreImagesEnCours),
+                    ReviewKind::Previous => tr(self.lang, TrKey::TitreImagesPrecedentes),
                 });
                 // Seek demande pendant la boucle : (chemin, secondes).
                 let mut seek_pending: Option<(std::path::PathBuf, i64)> = None;
@@ -442,14 +455,25 @@ impl App {
                                             if ui
                                                 .add_enabled(
                                                     ok10,
-                                                    egui::Button::new("+10 m").small(),
+                                                    egui::Button::new(tr(
+                                                        self.lang,
+                                                        TrKey::LabelPlus10m,
+                                                    ))
+                                                    .small(),
                                                 )
                                                 .clicked()
                                             {
                                                 seek_pending = Some((path.clone(), 600));
                                             }
                                             if ui
-                                                .add_enabled(ok1, egui::Button::new("+1 m").small())
+                                                .add_enabled(
+                                                    ok1,
+                                                    egui::Button::new(tr(
+                                                        self.lang,
+                                                        TrKey::LabelPlus1m,
+                                                    ))
+                                                    .small(),
+                                                )
                                                 .clicked()
                                             {
                                                 seek_pending = Some((path.clone(), 60));
@@ -457,7 +481,11 @@ impl App {
                                             if ui
                                                 .add_enabled(
                                                     okrecul,
-                                                    egui::Button::new("-1 m").small(),
+                                                    egui::Button::new(tr(
+                                                        self.lang,
+                                                        TrKey::LabelMoins1m,
+                                                    ))
+                                                    .small(),
                                                 )
                                                 .clicked()
                                             {
@@ -466,19 +494,28 @@ impl App {
                                         }
                                         if small_button_danger(
                                             ui,
-                                            &icon_label(Icon::Trash2, "Corbeille"),
+                                            &icon_label(
+                                                Icon::Trash2,
+                                                tr(self.lang, TrKey::BtnCorbeille),
+                                            ),
                                         )
                                         .clicked()
                                         {
                                             self.recycle(path.clone(), i, kind);
                                         }
-                                        if small_button_danger(ui, &icon_label(Icon::Ban, "Bannir"))
-                                            .clicked()
+                                        if small_button_danger(
+                                            ui,
+                                            &icon_label(Icon::Ban, tr(self.lang, TrKey::BtnBannir)),
+                                        )
+                                        .clicked()
                                         {
                                             self.ban(path.clone(), i, kind);
                                         }
                                         if ui
-                                            .small_button(icon_label(Icon::FolderOpen, "Ouvrir"))
+                                            .small_button(icon_label(
+                                                Icon::FolderOpen,
+                                                tr(self.lang, TrKey::BtnOuvrir),
+                                            ))
                                             .clicked()
                                         {
                                             shellops::open_in_viewer(path);
@@ -538,7 +575,10 @@ impl App {
                         session.seek(secs);
                     }
                 }
-                if ui.button(icon_label(Icon::X, "Fermer la revue")).clicked() {
+                if ui
+                    .button(icon_label(Icon::X, tr(self.lang, TrKey::BtnFermerRevue)))
+                    .clicked()
+                {
                     self.review = None;
                     self.review_dims.clear();
                     self.review_durations.clear();
@@ -657,8 +697,11 @@ impl App {
                                                 ok10,
                                                 egui::Button::image_and_text(
                                                     tex_plus10,
-                                                    egui::RichText::new("+10 m")
-                                                        .color(egui::Color32::WHITE),
+                                                    egui::RichText::new(tr(
+                                                        self.lang,
+                                                        TrKey::LabelPlus10m,
+                                                    ))
+                                                    .color(egui::Color32::WHITE),
                                                 )
                                                 .fill(ACCENT),
                                             )
@@ -671,8 +714,11 @@ impl App {
                                                 ok1,
                                                 egui::Button::image_and_text(
                                                     tex_plus1,
-                                                    egui::RichText::new("+1 m")
-                                                        .color(egui::Color32::WHITE),
+                                                    egui::RichText::new(tr(
+                                                        self.lang,
+                                                        TrKey::LabelPlus1m,
+                                                    ))
+                                                    .color(egui::Color32::WHITE),
                                                 )
                                                 .fill(ACCENT),
                                             )
@@ -687,8 +733,11 @@ impl App {
                                             .add_enabled(
                                                 okrecul,
                                                 egui::Button::new(
-                                                    egui::RichText::new("-1 m")
-                                                        .color(egui::Color32::WHITE),
+                                                    egui::RichText::new(tr(
+                                                        self.lang,
+                                                        TrKey::LabelMoins1m,
+                                                    ))
+                                                    .color(egui::Color32::WHITE),
                                                 )
                                                 .fill(ACCENT),
                                             )
@@ -699,17 +748,32 @@ impl App {
                                     } else {
                                         // Repli texte si textures non encore chargees.
                                         ui.add_enabled_ui(ok10, |ui| {
-                                            if small_button_utility(ui, "+10 m").clicked() {
+                                            if small_button_utility(
+                                                ui,
+                                                tr(self.lang, TrKey::LabelPlus10m),
+                                            )
+                                            .clicked()
+                                            {
                                                 self.seek_video_on(i, 600);
                                             }
                                         });
                                         ui.add_enabled_ui(ok1, |ui| {
-                                            if small_button_utility(ui, "+1 m").clicked() {
+                                            if small_button_utility(
+                                                ui,
+                                                tr(self.lang, TrKey::LabelPlus1m),
+                                            )
+                                            .clicked()
+                                            {
                                                 self.seek_video_on(i, 60);
                                             }
                                         });
                                         ui.add_enabled_ui(okrecul, |ui| {
-                                            if small_button_utility(ui, "-1 m").clicked() {
+                                            if small_button_utility(
+                                                ui,
+                                                tr(self.lang, TrKey::LabelMoins1m),
+                                            )
+                                            .clicked()
+                                            {
                                                 self.seek_video_on(i, -60);
                                             }
                                         });
@@ -720,8 +784,11 @@ impl App {
                                     // serre entre libelle et boutons.
                                     ui.add_space(6.0);
                                     let texte = if dur.is_empty() {
-                                        egui::RichText::new("durée")
-                                            .size(16.0)
+                                        egui::RichText::new(tr(
+                                            self.lang,
+                                            TrKey::LabelDureePlaceholder,
+                                        ))
+                                        .size(16.0)
                                             .color(ui.visuals().weak_text_color())
                                     } else {
                                         egui::RichText::new(dur)
@@ -769,13 +836,16 @@ impl App {
                         .x
                     })
                 };
-                let s_w = mesure(ui, "s", STAT_TEXT_SIZE);
+                let lbl_secondes = tr(self.lang, TrKey::LabelSecondes);
+                let lbl_demarrage = tr(self.lang, TrKey::TitreDemarrage);
+                let lbl_intervalle = tr(self.lang, TrKey::TitreIntervalle);
+                let s_w = mesure(ui, lbl_secondes, STAT_TEXT_SIZE);
                 // Largeur de chaque colonne = max(titre, controle), plus une
                 // marge de securite (l'arrondi de peinture des glyphes peut
                 // depasser la mesure galley d'un pixel et tronquer le titre).
                 let w_demarrage =
-                    mesure(ui, "Démarrage", TEXT_SMALL).max(STAT_POWER_COMPACT_SIZE) + 6.0;
-                let w_intervalle = mesure(ui, "Intervalle", TEXT_SMALL)
+                    mesure(ui, lbl_demarrage, TEXT_SMALL).max(STAT_POWER_COMPACT_SIZE) + 6.0;
+                let w_intervalle = mesure(ui, lbl_intervalle, TEXT_SMALL)
                     .max(field_w + ui.spacing().item_spacing.x + s_w)
                     + 6.0;
                 // Marge horizontale interne des pilules (largeur totale d'une
@@ -816,7 +886,7 @@ impl App {
                                 egui::Layout::top_down(egui::Align::Center),
                                 |ui| {
                                     ui.spacing_mut().item_spacing.y = 0.0;
-                                    zone_titre(ui, w_intervalle, titre("Intervalle"));
+                                    zone_titre(ui, w_intervalle, titre(lbl_intervalle));
                                     ui.allocate_ui_with_layout(
                                         egui::vec2(w_intervalle, BTN_H_MD - titre_h),
                                         egui::Layout::left_to_right(egui::Align::Center),
@@ -827,7 +897,10 @@ impl App {
                                                 ((w_intervalle - contenu_w) / 2.0).max(0.0),
                                             );
                                             self.ui_champ_intervalle(ui, field_w);
-                                            ui.label(egui::RichText::new("s").size(STAT_TEXT_SIZE));
+                                            ui.label(
+                                                egui::RichText::new(lbl_secondes)
+                                                    .size(STAT_TEXT_SIZE),
+                                            );
                                         },
                                     );
                                 },
@@ -841,8 +914,11 @@ impl App {
                             .max(0.0);
                         if button_neutral_sized(
                             ui,
-                            egui::RichText::new(icon_label(Icon::Settings, "Paramètres"))
-                                .size(TEXT_BTN_FULL),
+                            egui::RichText::new(icon_label(
+                                Icon::Settings,
+                                tr(self.lang, TrKey::BtnParametres),
+                            ))
+                            .size(TEXT_BTN_FULL),
                             w_params,
                             BTN_H_MD,
                         )
@@ -859,7 +935,7 @@ impl App {
                                 egui::Layout::top_down(egui::Align::Center),
                                 |ui| {
                                     ui.spacing_mut().item_spacing.y = 0.0;
-                                    zone_titre(ui, w_demarrage, titre("Démarrage"));
+                                    zone_titre(ui, w_demarrage, titre(lbl_demarrage));
                                     ui.allocate_ui_with_layout(
                                         egui::vec2(w_demarrage, BTN_H_MD - titre_h),
                                         egui::Layout::centered_and_justified(
@@ -883,7 +959,10 @@ impl App {
                                             .stroke(egui::Stroke::NONE);
                                             if ui
                                                 .add(bouton_power)
-                                                .on_hover_text("Lancer au démarrage de Windows")
+                                                .on_hover_text(tr(
+                                                    self.lang,
+                                                    TrKey::TooltipLancerDemarrage,
+                                                ))
                                                 .clicked()
                                             {
                                                 toggle_startup = true;
@@ -913,7 +992,7 @@ impl App {
                 let ctx_quit = ui.ctx().clone();
                 if button_danger_sized(
                     ui,
-                    &icon_label(Icon::LogOut, "Quitter"),
+                    &icon_label(Icon::LogOut, tr(self.lang, TrKey::BtnQuitter)),
                     ui.available_width(),
                 )
                 .clicked()
@@ -961,8 +1040,11 @@ impl App {
                         ui.horizontal(|ui| {
                             if button_neutral_sized(
                                 ui,
-                                egui::RichText::new(icon_label(Icon::ArrowLeft, "Retour"))
-                                    .size(TEXT_BTN_FULL),
+                                egui::RichText::new(icon_label(
+                                    Icon::ArrowLeft,
+                                    tr(self.lang, TrKey::BtnRetour),
+                                ))
+                                .size(TEXT_BTN_FULL),
                                 w,
                                 BTN_H_MD,
                             )
@@ -975,8 +1057,11 @@ impl App {
                             // ramenera ensuite a la vue etendue.
                             if button_neutral_sized(
                                 ui,
-                                egui::RichText::new(icon_label(Icon::Maximize2, "Vue étendue"))
-                                    .size(TEXT_BTN_FULL),
+                                egui::RichText::new(icon_label(
+                                    Icon::Maximize2,
+                                    tr(self.lang, TrKey::BtnVueEtendue),
+                                ))
+                                .size(TEXT_BTN_FULL),
                                 w,
                                 BTN_H_MD,
                             )
@@ -990,8 +1075,11 @@ impl App {
                         });
                     } else if button_neutral_sized(
                         ui,
-                        egui::RichText::new(icon_label(Icon::ArrowLeft, "Retour"))
-                            .size(TEXT_BTN_FULL),
+                        egui::RichText::new(icon_label(
+                            Icon::ArrowLeft,
+                            tr(self.lang, TrKey::BtnRetour),
+                        ))
+                        .size(TEXT_BTN_FULL),
                         ui.available_width(),
                         BTN_H_MD,
                     )
@@ -1017,25 +1105,44 @@ impl App {
                             // Indente le libelle pour l'aligner sur le bord gauche de la
                             // case d'intervalle de la carte de statut (demande utilisateur).
                             ui.add_space(18.0);
-                            label_slot_accent(ui, "Thème :", TEXT_LABEL_XL, row_h, 0.55, false);
+                            label_slot_accent(
+                                ui,
+                                tr(self.lang, TrKey::LabelTheme),
+                                TEXT_LABEL_XL,
+                                row_h,
+                                0.55,
+                                false,
+                            );
                             ui.with_layout(
                                 egui::Layout::right_to_left(egui::Align::Center),
                                 |ui| {
                                     segmented_track(ui, |ui| {
-                                        if pill_selected(ui, cur == ThemeMode::Light, "Clair")
-                                            .clicked()
+                                        if pill_selected(
+                                            ui,
+                                            cur == ThemeMode::Light,
+                                            tr(self.lang, TrKey::PilleClair),
+                                        )
+                                        .clicked()
                                         {
                                             self.config.theme = ThemeMode::Light;
                                             changed = true;
                                         }
-                                        if pill_selected(ui, cur == ThemeMode::Dark, "Sombre")
-                                            .clicked()
+                                        if pill_selected(
+                                            ui,
+                                            cur == ThemeMode::Dark,
+                                            tr(self.lang, TrKey::PilleSombre),
+                                        )
+                                        .clicked()
                                         {
                                             self.config.theme = ThemeMode::Dark;
                                             changed = true;
                                         }
-                                        if pill_selected(ui, cur == ThemeMode::Auto, "Auto")
-                                            .clicked()
+                                        if pill_selected(
+                                            ui,
+                                            cur == ThemeMode::Auto,
+                                            tr(self.lang, TrKey::PilleAuto),
+                                        )
+                                        .clicked()
                                         {
                                             self.config.theme = ThemeMode::Auto;
                                             changed = true;
@@ -1055,7 +1162,11 @@ impl App {
                     card(ui, |ui| {
                         {
                             let mut recursive = self.config.recursive;
-                            if setting_checkbox(ui, &mut recursive, "Inclure les sous-dossiers") {
+                            if setting_checkbox(
+                                ui,
+                                &mut recursive,
+                                tr(self.lang, TrKey::ChkInclureSousDossiers),
+                            ) {
                                 self.config.recursive = recursive;
                                 self.persist();
                                 self.refresh();
@@ -1066,7 +1177,7 @@ impl App {
                             if setting_checkbox(
                                 ui,
                                 &mut multi_videos,
-                                "Plusieurs videos simultanees (au plus une par ecran)",
+                                tr(self.lang, TrKey::ChkPlusieursVideos),
                             ) {
                                 // Pas de refresh : le quota s'applique au prochain apply_next ;
                                 // les videos deja en cours finissent normalement.
@@ -1077,7 +1188,7 @@ impl App {
                         if setting_checkbox(
                             ui,
                             &mut self.launch_at_startup,
-                            "Lancer au démarrage de Windows",
+                            tr(self.lang, TrKey::TooltipLancerDemarrage),
                         ) {
                             self.apply_startup_setting();
                         }
@@ -1086,7 +1197,7 @@ impl App {
                             if setting_checkbox(
                                 ui,
                                 &mut autoplay,
-                                "Lancer la rotation au démarrage",
+                                tr(self.lang, TrKey::ChkLancerRotationDemarrage),
                             ) {
                                 self.config.autoplay = autoplay;
                                 self.persist();
@@ -1099,7 +1210,7 @@ impl App {
                     // physiquement (non detectable par les API Windows).
                     section_separator(ui);
                     card(ui, |ui| {
-                        ui.label(egui::RichText::new("Écrans").strong());
+                        ui.label(egui::RichText::new(tr(self.lang, TrKey::TitreEcrans)).strong());
                         ui.add_space(SPACING_XS);
                         let n = self.monitor_count as usize;
                         let mut a_persister = false;
@@ -1118,7 +1229,11 @@ impl App {
                                 if setting_checkbox(
                                     ui,
                                     &mut utilise,
-                                    &format!("Utiliser l'écran {}", i + 1),
+                                    &format!(
+                                        "{} {}",
+                                        tr(self.lang, TrKey::ChkUtiliserEcranPrefixe),
+                                        i + 1
+                                    ),
                                 ) {
                                     if utilise {
                                         self.config.disabled_screens.retain(|&x| x != i);
@@ -1144,27 +1259,42 @@ impl App {
                     // delimiter la zone.
                     section_separator(ui);
                     card(ui, |ui| {
-                        ui.label(egui::RichText::new("Raccourcis").strong());
+                        ui.label(egui::RichText::new(tr(self.lang, TrKey::TitreRaccourcis)).strong());
                         ui.add_space(SPACING_XS);
                         // Modificateurs communs aux cases de la capture.
                         ui.horizontal(|ui| {
-                            ui.label("Modificateurs :");
-                            ui.checkbox(&mut self.capture_ctrl, "Ctrl");
-                            ui.checkbox(&mut self.capture_alt, "Alt");
-                            ui.checkbox(&mut self.capture_shift, "Maj");
-                            ui.checkbox(&mut self.capture_win, "Win");
+                            ui.label(tr(self.lang, TrKey::LabelModificateurs));
+                            ui.checkbox(&mut self.capture_ctrl, tr(self.lang, TrKey::ModCtrl));
+                            ui.checkbox(&mut self.capture_alt, tr(self.lang, TrKey::ModAlt));
+                            ui.checkbox(&mut self.capture_shift, tr(self.lang, TrKey::ModMaj));
+                            ui.checkbox(&mut self.capture_win, tr(self.lang, TrKey::ModWin));
                         });
                         ui.add_space(SPACING_XS);
 
                         let action_defs: [(hotkeys::HotkeyAction, &str); 6] = [
-                            (hotkeys::HotkeyAction::ReviewCurrent, "Revoir en cours"),
-                            (hotkeys::HotkeyAction::ReviewPrevious, "Revoir précédentes"),
-                            (hotkeys::HotkeyAction::Next, "Fond suivant"),
-                            (hotkeys::HotkeyAction::Previous, "Fond précédent"),
-                            (hotkeys::HotkeyAction::Pause, "Pause / Reprise"),
+                            (
+                                hotkeys::HotkeyAction::ReviewCurrent,
+                                tr(self.lang, TrKey::BtnRevoirEnCours),
+                            ),
+                            (
+                                hotkeys::HotkeyAction::ReviewPrevious,
+                                tr(self.lang, TrKey::ActionRevoirPrecedentes),
+                            ),
+                            (
+                                hotkeys::HotkeyAction::Next,
+                                tr(self.lang, TrKey::BtnFondSuivant),
+                            ),
+                            (
+                                hotkeys::HotkeyAction::Previous,
+                                tr(self.lang, TrKey::BtnFondPrecedent),
+                            ),
+                            (
+                                hotkeys::HotkeyAction::Pause,
+                                tr(self.lang, TrKey::ActionPauseReprise),
+                            ),
                             (
                                 hotkeys::HotkeyAction::ToggleWindow,
-                                "Afficher / masquer la fenêtre",
+                                tr(self.lang, TrKey::ActionAfficherMasquerFenetre),
                             ),
                         ];
                         let combos = [
@@ -1187,8 +1317,9 @@ impl App {
                                     status_label(
                                         ui,
                                         &format!(
-                                            "{} (déjà utilisé)",
-                                            hotkeys::display_combo(combo)
+                                            "{}{}",
+                                            hotkeys::display_combo(combo),
+                                            tr(self.lang, TrKey::SuffixeDejaUtilise)
                                         ),
                                         StatusKind::Error,
                                     );
@@ -1196,9 +1327,12 @@ impl App {
                                     ui.label(hotkeys::display_combo(combo));
                                 }
                                 if self.capturing == Some(*action) {
-                                    ui.label("Appuie sur une touche...");
+                                    ui.label(tr(self.lang, TrKey::StatutAppuieTouche));
                                 } else if ui
-                                    .small_button(icon_label(Icon::Keyboard, "Définir la touche"))
+                                    .small_button(icon_label(
+                                        Icon::Keyboard,
+                                        tr(self.lang, TrKey::BtnDefinirTouche),
+                                    ))
                                     .clicked()
                                 {
                                     set_action = Some(*action);
@@ -1208,7 +1342,10 @@ impl App {
 
                         ui.add_space(SPACING_XS);
                         if ui
-                            .button(icon_label(Icon::RotateCcw, "Réinitialiser les raccourcis"))
+                            .button(icon_label(
+                                Icon::RotateCcw,
+                                tr(self.lang, TrKey::BtnReinitialiserRaccourcis),
+                            ))
                             .clicked()
                         {
                             reset = true;
@@ -1227,10 +1364,11 @@ impl App {
                     // pour delimiter la zone.
                     section_separator(ui);
                     let n_ban = self.config.banned.len();
+                    let titre_ban = tr(self.lang, TrKey::TitreBannissements);
                     let ban_header = if n_ban == 0 {
-                        "Bannissements".to_string()
+                        titre_ban.to_string()
                     } else {
-                        format!("Bannissements ({n_ban})")
+                        format!("{titre_ban} ({n_ban})")
                     };
                     let mut to_unban: Option<usize> = None;
                     let mut to_recycle: Option<usize> = None;
@@ -1238,7 +1376,7 @@ impl App {
                         ui.label(egui::RichText::new(ban_header).strong());
                         ui.add_space(SPACING_XS);
                         if self.config.banned.is_empty() {
-                            ui.label("Aucune image bannie.");
+                            ui.label(tr(self.lang, TrKey::LabelAucuneImageBannie));
                         } else {
                             let ordre = ordre_bans(&self.config.banned);
                             bounded_scroll(ui, "ban_scroll", SCROLL_BAN_H, |ui| {
@@ -1253,7 +1391,10 @@ impl App {
                                             |ui| {
                                                 if small_button_danger(
                                                     ui,
-                                                    &icon_label(Icon::Trash2, "Supprimer"),
+                                                    &icon_label(
+                                                        Icon::Trash2,
+                                                        tr(self.lang, TrKey::BtnSupprimer),
+                                                    ),
                                                 )
                                                 .clicked()
                                                 {
@@ -1262,7 +1403,7 @@ impl App {
                                                 if ui
                                                     .small_button(icon_label(
                                                         Icon::Undo2,
-                                                        "Debannir",
+                                                        tr(self.lang, TrKey::BtnDebannir),
                                                     ))
                                                     .clicked()
                                                 {
@@ -1271,7 +1412,7 @@ impl App {
                                                 if ui
                                                     .small_button(icon_label(
                                                         Icon::FolderOpen,
-                                                        "Ouvrir",
+                                                        tr(self.lang, TrKey::BtnOuvrir),
                                                     ))
                                                     .clicked()
                                                 {
@@ -1298,7 +1439,10 @@ impl App {
                                 self.persist();
                                 self.refresh();
                             }
-                            Err(e) => self.status = format!("Erreur Corbeille: {e}"),
+                            Err(e) => {
+                                self.status =
+                                    format!("{}{e}", tr(self.lang, TrKey::PrefixeErreurCorbeille))
+                            }
                         }
                     }
                 });
@@ -1347,7 +1491,8 @@ impl App {
                     // place reservee au selecteur de langues.
                     let w_selecteur = 64.0_f32 + ui.spacing().item_spacing.x;
                     let w = (ui.available_width() - w_selecteur).max(0.0);
-                    let libelle_dossiers = icon_label(Icon::Maximize2, "Vue étendue");
+                    let libelle_dossiers =
+                        icon_label(Icon::Maximize2, tr(self.lang, TrKey::BtnVueEtendue));
                     let bouton = egui::Button::new(
                         egui::RichText::new(&libelle_dossiers)
                             .size(TEXT_BTN_FULL)
@@ -1457,12 +1602,24 @@ impl App {
                         None
                     };
                     let mut chips: Vec<(String, &str, Option<egui::Color32>)> = vec![
-                        (n_dossiers.to_string(), "dossiers", None),
-                        (n_epuises.to_string(), "\u{e9}puis\u{e9}s", epuises_color),
-                        (format!("{total_vues}/{total_images}"), "vues", None),
+                        (n_dossiers.to_string(), tr(self.lang, TrKey::ChipDossiers), None),
+                        (
+                            n_epuises.to_string(),
+                            tr(self.lang, TrKey::ChipEpuises),
+                            epuises_color,
+                        ),
+                        (
+                            format!("{total_vues}/{total_images}"),
+                            tr(self.lang, TrKey::ChipVues),
+                            None,
+                        ),
                     ];
                     if !self.filter_input.is_empty() {
-                        chips.push((format!("{n_affiches}/{n_dossiers}"), "affich\u{e9}s", None));
+                        chips.push((
+                            format!("{n_affiches}/{n_dossiers}"),
+                            tr(self.lang, TrKey::ChipAffiches),
+                            None,
+                        ));
                     }
                     let spacing = ui.spacing().item_spacing.x;
                     let avail = ui.available_width() - spacing * (chips.len() as f32 - 1.0);
@@ -1484,15 +1641,17 @@ impl App {
                 {
                     let w = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
                     ui.horizontal(|ui| {
-                        let label_ajouter =
-                            egui::RichText::new(icon_label(Icon::FolderPlus, "Ajouter un dossier"))
-                                .color(egui::Color32::WHITE);
+                        let label_ajouter = egui::RichText::new(icon_label(
+                            Icon::FolderPlus,
+                            tr(self.lang, TrKey::BtnAjouterDossier),
+                        ))
+                        .color(egui::Color32::WHITE);
                         if button_primary_sized(ui, label_ajouter, w).clicked() {
                             self.pick_folders();
                         }
                         if button_neutral_sized(
                             ui,
-                            icon_label(Icon::RefreshCw, "Rafra\u{ee}chir"),
+                            icon_label(Icon::RefreshCw, tr(self.lang, TrKey::BtnRafraichir)),
                             w,
                             BTN_H_MD,
                         )
@@ -1513,7 +1672,7 @@ impl App {
                             // Mode confirmation : deux boutons (Confirmer / Annuler).
                             if button_neutral_sized(
                                 ui,
-                                egui::RichText::new("Confirmer le retrait de tout")
+                                egui::RichText::new(tr(self.lang, TrKey::BtnConfirmerRetraitTout))
                                     .color(egui::Color32::LIGHT_RED),
                                 w,
                                 BTN_H_MD,
@@ -1524,8 +1683,11 @@ impl App {
                             }
                             if button_neutral_sized(
                                 ui,
-                                egui::RichText::new(icon_label(Icon::X, "Annuler"))
-                                    .color(COLOR_ERROR),
+                                egui::RichText::new(icon_label(
+                                    Icon::X,
+                                    tr(self.lang, TrKey::BtnAnnuler),
+                                ))
+                                .color(COLOR_ERROR),
                                 w,
                                 BTN_H_MD,
                             )
@@ -1535,17 +1697,22 @@ impl App {
                             }
                         } else {
                             // Mode normal : Filtrer + Tout supprimer.
-                            let label_filtrer =
-                                egui::RichText::new(icon_label(Icon::Filter, "Filtrer"))
-                                    .color(egui::Color32::WHITE);
+                            let label_filtrer = egui::RichText::new(icon_label(
+                                Icon::Filter,
+                                tr(self.lang, TrKey::BtnFiltrer),
+                            ))
+                            .color(egui::Color32::WHITE);
                             if button_utility_sized(ui, label_filtrer, w).clicked() {
                                 self.show_filter = !self.show_filter;
                             }
                             ui.add_enabled_ui(!self.config.folders.is_empty(), |ui| {
                                 if button_neutral_sized(
                                     ui,
-                                    egui::RichText::new(icon_label(Icon::Trash2, "Tout supprimer"))
-                                        .color(COLOR_ERROR),
+                                    egui::RichText::new(icon_label(
+                                        Icon::Trash2,
+                                        tr(self.lang, TrKey::BtnToutSupprimer),
+                                    ))
+                                    .color(COLOR_ERROR),
                                     w,
                                     BTN_H_MD,
                                 )
@@ -1566,7 +1733,7 @@ impl App {
                     ui.horizontal(|ui| {
                         if button_neutral_sized(
                             ui,
-                            icon_label(Icon::RotateCcw, "R\u{e9}initialiser le cycle"),
+                            icon_label(Icon::RotateCcw, tr(self.lang, TrKey::BtnReinitialiserCycle)),
                             w,
                             BTN_H_MD,
                         )
@@ -1577,9 +1744,11 @@ impl App {
                         // "Vue compacte" (ex "Masquer les dossiers") : dit ou on
                         // va plutot que ce qui disparait (retour utilisateur),
                         // miroir du bouton "Vue étendue" du mode compact.
-                        let label_masquer =
-                            egui::RichText::new(icon_label(Icon::Minimize2, "Vue compacte"))
-                                .color(egui::Color32::WHITE);
+                        let label_masquer = egui::RichText::new(icon_label(
+                            Icon::Minimize2,
+                            tr(self.lang, TrKey::BtnVueCompacte),
+                        ))
+                        .color(egui::Color32::WHITE);
                         if button_utility_sized(ui, label_masquer, w).clicked() {
                             self.config.compact = true;
                             self.persist();
@@ -1593,44 +1762,50 @@ impl App {
                 if self.show_filter {
                     ui.horizontal(|ui| {
                         let mut sort_changed = false;
-                        egui::ComboBox::from_label("Tri")
+                        let lbl_ordre_ajout = tr(self.lang, TrKey::TriOrdreAjout);
+                        let lbl_nom = tr(self.lang, TrKey::TriNom);
+                        let lbl_avancement = tr(self.lang, TrKey::TriAvancement);
+                        egui::ComboBox::from_label(tr(self.lang, TrKey::TriLabel))
                             .selected_text(match self.config.folder_sort {
-                                FolderSort::Ajout => "Ordre d'ajout",
-                                FolderSort::Nom => "Nom",
-                                FolderSort::Avancement => "Avancement",
+                                FolderSort::Ajout => lbl_ordre_ajout,
+                                FolderSort::Nom => lbl_nom,
+                                FolderSort::Avancement => lbl_avancement,
                             })
                             .show_ui(ui, |ui| {
                                 sort_changed |= ui
                                     .selectable_value(
                                         &mut self.config.folder_sort,
                                         FolderSort::Ajout,
-                                        "Ordre d'ajout",
+                                        lbl_ordre_ajout,
                                     )
                                     .clicked();
                                 sort_changed |= ui
                                     .selectable_value(
                                         &mut self.config.folder_sort,
                                         FolderSort::Nom,
-                                        "Nom",
+                                        lbl_nom,
                                     )
                                     .clicked();
                                 sort_changed |= ui
                                     .selectable_value(
                                         &mut self.config.folder_sort,
                                         FolderSort::Avancement,
-                                        "Avancement",
+                                        lbl_avancement,
                                     )
                                     .clicked();
                             });
                         if sort_changed {
                             self.persist();
                         }
-                        ui.label("Filtrer :");
+                        ui.label(tr(self.lang, TrKey::LabelFiltrerDeuxPoints));
                         ui.add(
                             egui::TextEdit::singleline(&mut self.filter_input)
                                 .desired_width(FILTER_INPUT_W),
                         );
-                        if ui.button(icon_label(Icon::X, "Effacer")).clicked() {
+                        if ui
+                            .button(icon_label(Icon::X, tr(self.lang, TrKey::BtnEffacer)))
+                            .clicked()
+                        {
                             self.filter_input.clear();
                         }
                     });
@@ -1699,7 +1874,7 @@ impl App {
                                                 seen > 0,
                                                 egui::Button::new(icon_label(
                                                     Icon::RotateCcw,
-                                                    "Recommencer",
+                                                    tr(self.lang, TrKey::BtnRecommencer),
                                                 ))
                                                 .small(),
                                             )
@@ -1709,11 +1884,18 @@ impl App {
                                         }
                                         // (3) Compteur vues/total ; orange si epuise, rouge si vide.
                                         if scanned && total == 0 {
-                                            status_label(ui, "aucune image", StatusKind::Empty);
+                                            status_label(
+                                                ui,
+                                                tr(self.lang, TrKey::LabelAucuneImage),
+                                                StatusKind::Empty,
+                                            );
                                         } else if total > 0 && seen >= total {
                                             status_label(
                                                 ui,
-                                                &format!("épuisé {seen}/{total}"),
+                                                &format!(
+                                                    "{}{seen}/{total}",
+                                                    tr(self.lang, TrKey::PrefixeEpuise)
+                                                ),
                                                 StatusKind::Warning,
                                             );
                                         } else {
