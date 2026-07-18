@@ -248,9 +248,11 @@ fn compensation_ancrage(ppp: f32) -> f32 {
 /// points logiques) dans la zone de travail logique. Cote bas-droit, l'outer
 /// peut deborder de `bordure` (bordure invisible : le bord VISIBLE affleure
 /// alors le coin, meme tolerance que l'ancrage tray -- sans quoi un depli
-/// deplacerait une fenetre ancree). Cote haut-gauche, TRAY_MARGIN de marge ;
-/// si la fenetre est plus grande que la zone, priorite au bord haut/gauche
-/// (barre de titre toujours accessible).
+/// deplacerait une fenetre ancree). Cote gauche, TRAY_MARGIN de marge ; en
+/// haut, le bord exact de la zone (la vue etendue pleine hauteur pose sa
+/// barre de titre au ras du haut, retour utilisateur 2026-07-19). Si la
+/// fenetre est plus grande que la zone, priorite au bord haut/gauche (barre
+/// de titre toujours accessible).
 fn clamp_pos_to_work_area(
     work_left: i32,
     work_top: i32,
@@ -264,7 +266,7 @@ fn clamp_pos_to_work_area(
     let max_y = work_bottom as f32 - win_size.y + bordure;
     egui::pos2(
         pos.x.min(max_x).max(work_left as f32 + TRAY_MARGIN),
-        pos.y.min(max_y).max(work_top as f32 + TRAY_MARGIN),
+        pos.y.min(max_y).max(work_top as f32),
     )
 }
 
@@ -1754,11 +1756,15 @@ impl eframe::App for App {
                     .max(WINDOW_MIN_H);
                 egui::vec2(largeur(COMPACT_W), compact_h)
             } else {
-                // Mode normal : fenetre toujours a pleine hauteur de la zone de travail
-                // (choix utilisateur 2026-07-10), quel que soit le nombre de dossiers ;
-                // `desired` etant constant d'une frame a l'autre, un
+                // Mode etendu : du HAUT au BAS de la zone de travail (retour
+                // utilisateur 2026-07-19), quel que soit le nombre de dossiers.
+                // inner = zone - barre de titre + compensation de bordure :
+                // l'ancrage bas-droite (bas visible 2-3 px en dedans, valide au
+                // point 11) remonte alors la barre de titre exactement au bord
+                // haut. `desired` etant constant d'une frame a l'autre, un
                 // redimensionnement manuel n'est pas combattu.
-                egui::vec2(largeur(WINDOW_MIN_W), max_h)
+                let etendu_h = (work_h - title_bar_h + bordure).max(WINDOW_MIN_H);
+                egui::vec2(largeur(WINDOW_MIN_W), etendu_h)
             };
             let size_stable = Some(desired) == self.last_auto_size;
             if !size_stable {
@@ -2116,7 +2122,7 @@ mod tray_tests {
     #[test]
     fn clamp_ne_sort_pas_par_le_haut_si_fenetre_trop_grande() {
         // Fenetre plus haute que la zone de travail : priorite au bord haut
-        // (y = top + marge), le bas peut depasser mais la barre de titre reste
+        // exact (y = top), le bas peut depasser mais la barre de titre reste
         // accessible.
         let pos = clamp_pos_to_work_area(
             0,
@@ -2127,6 +2133,23 @@ mod tray_tests {
             egui::pos2(1392.0, 500.0),
             8.0,
         );
-        assert_eq!(pos, egui::pos2(1392.0, 8.0));
+        assert_eq!(pos, egui::pos2(1392.0, 0.0));
+    }
+
+    #[test]
+    fn clamp_vue_etendue_pleine_hauteur_touche_le_haut() {
+        // Vue etendue : outer = hauteur de zone + compensation (1040 + 8).
+        // max_y = 1040 - 1048 + 8 = 0 : la fenetre se cale exactement au bord
+        // haut, et son bas visible affleure le bas de la zone.
+        let pos = clamp_pos_to_work_area(
+            0,
+            0,
+            1920,
+            1040,
+            egui::vec2(520.0, 1048.0),
+            egui::pos2(1392.0, 200.0),
+            8.0,
+        );
+        assert_eq!(pos, egui::pos2(1392.0, 0.0));
     }
 }

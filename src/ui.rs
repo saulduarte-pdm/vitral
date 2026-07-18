@@ -206,12 +206,12 @@ impl App {
             section_separator(ui);
 
             // 3. Bouton Demarrer/Arreter : pleine largeur, orange, texte blanc centre.
-            let lbl_toggle = if self.running {
-                icon_label(Icon::Square, "Arrêter")
+            let (glyphe_toggle, texte_toggle) = if self.running {
+                (Icon::Square, "Arrêter")
             } else {
-                icon_label(Icon::Play, "Démarrer")
+                (Icon::Play, "Démarrer")
             };
-            if button_primary_full(ui, &lbl_toggle).clicked() {
+            if button_primary_full(ui, char::from(glyphe_toggle), texte_toggle).clicked() {
                 self.running = !self.running;
                 crate::diag::log(&format!(
                     "running={} cause=bouton demarrer/arreter",
@@ -1560,8 +1560,13 @@ impl App {
                     let w = work_area;
                     let ppp = ctx.pixels_per_point();
                     let work_h = (w.bottom - w.top) as f32 / ppp;
-                    // Soustrait barre de titre + panneau bas + contenu au-dessus + marges.
-                    (work_h - title_bar_h - self.bottom_used_h - above_list_h - TRAY_MARGIN * 2.0)
+                    // Miroir de la hauteur etendue de update() (zone - barre de
+                    // titre + compensation de bordure, plus de marges TRAY_MARGIN
+                    // depuis le passage pleine hauteur) : soustrait panneau bas
+                    // et contenu au-dessus de la liste.
+                    (work_h - title_bar_h + crate::compensation_ancrage(ppp)
+                        - self.bottom_used_h
+                        - above_list_h)
                         .max(100.0)
                 };
                 let mut to_remove = None;

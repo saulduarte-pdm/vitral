@@ -341,20 +341,40 @@ pub fn add_button_centered(ui: &mut Ui, w: f32, h: f32, bouton: egui::Button<'_>
     .inner
 }
 
-/// Bouton pleine largeur en couleur primaire (orange), texte blanc centre
-/// agrandi (TEXT_BTN_XL : Demarrer/Arreter, action centrale). Hauteur
-/// minimale BTN_H_LG, coins arrondis RADIUS_LG.
-pub fn button_primary_full(ui: &mut Ui, text: &str) -> Response {
+/// Bouton pleine largeur en couleur primaire (orange), glyphe Lucide + texte
+/// blanc centre agrandi (TEXT_BTN_XL : Demarrer/Arreter, action centrale).
+/// Hauteur BTN_H_LG, coins arrondis RADIUS_LG.
+/// Peint a la main : dans une galley unique le glyphe Lucide suit ses propres
+/// metriques de fonte et flotte trop haut par rapport au texte ; ici il est
+/// descendu de `GLYPH_PRIMARY_DY` (compensation OPTIQUE calibree visuellement,
+/// meme principe que le tweak de label_slot_accent) pour que son bas s'aligne
+/// sur celui des lettres.
+const GLYPH_PRIMARY_DY: f32 = 3.0;
+pub fn button_primary_full(ui: &mut Ui, glyph: char, text: &str) -> Response {
     let w = ui.available_width();
-    let bouton = egui::Button::new(
-        RichText::new(text)
-            .size(TEXT_BTN_XL)
-            .color(egui::Color32::WHITE),
-    )
-    .fill(PRIMARY)
-    .min_size(egui::vec2(w, BTN_H_LG))
-    .rounding(egui::Rounding::same(RADIUS_LG));
-    add_button_centered(ui, w, BTN_H_LG, bouton)
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(w, BTN_H_LG), egui::Sense::click());
+    if ui.is_rect_visible(rect) {
+        ui.painter()
+            .rect_filled(rect, egui::Rounding::same(RADIUS_LG), PRIMARY);
+        let font = egui::FontId::proportional(TEXT_BTN_XL);
+        let blanc = egui::Color32::WHITE;
+        let g_text = ui
+            .painter()
+            .layout_no_wrap(text.to_owned(), font.clone(), blanc);
+        let g_glyph = ui.painter().layout_no_wrap(glyph.to_string(), font, blanc);
+        let gap = 8.0;
+        let total_w = g_glyph.size().x + gap + g_text.size().x;
+        let x = rect.center().x - total_w / 2.0;
+        let glyph_pos = egui::pos2(
+            x,
+            rect.center().y - g_glyph.size().y / 2.0 + GLYPH_PRIMARY_DY,
+        );
+        let glyph_w = g_glyph.size().x;
+        ui.painter().galley(glyph_pos, g_glyph, blanc);
+        let text_pos = egui::pos2(x + glyph_w + gap, rect.center().y - g_text.size().y / 2.0);
+        ui.painter().galley(text_pos, g_text, blanc);
+    }
+    response
 }
 
 /// Bouton pleine largeur en couleur d'accent (violet), texte blanc centre.
