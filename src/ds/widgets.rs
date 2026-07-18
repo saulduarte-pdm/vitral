@@ -2,7 +2,7 @@ use egui::{Color32, Response, RichText, Ui};
 
 use crate::ds::tokens::{
     accent_font, ACCENT, BTN_H_LG, BTN_H_MD, COLOR_EMPTY, COLOR_ERROR, COLOR_WARNING, LABEL_SLOT_W,
-    PRIMARY, RADIUS_LG, TEXT_BODY, TEXT_BTN_FULL,
+    PRIMARY, RADIUS_LG, TEXT_BODY, TEXT_BTN_FULL, TEXT_BTN_XL,
 };
 
 /// Libelle fort (famille accent) dans un slot de largeur fixe `LABEL_SLOT_W`,
@@ -342,12 +342,13 @@ pub fn add_button_centered(ui: &mut Ui, w: f32, h: f32, bouton: egui::Button<'_>
 }
 
 /// Bouton pleine largeur en couleur primaire (orange), texte blanc centre
-/// agrandi (TEXT_BTN_FULL). Hauteur minimale BTN_H_LG, coins arrondis RADIUS_LG.
+/// agrandi (TEXT_BTN_XL : Demarrer/Arreter, action centrale). Hauteur
+/// minimale BTN_H_LG, coins arrondis RADIUS_LG.
 pub fn button_primary_full(ui: &mut Ui, text: &str) -> Response {
     let w = ui.available_width();
     let bouton = egui::Button::new(
         RichText::new(text)
-            .size(TEXT_BTN_FULL)
+            .size(TEXT_BTN_XL)
             .color(egui::Color32::WHITE),
     )
     .fill(PRIMARY)

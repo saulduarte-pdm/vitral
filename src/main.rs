@@ -1286,11 +1286,21 @@ impl App {
             Next => {
                 self.action_next();
             }
+            Previous => {
+                self.action_previous();
+            }
             Pause => {
                 self.running = !self.running;
                 diag::log(&format!("running={} cause=hotkey pause", self.running));
                 if !self.running {
                     self.kill_all_videos();
+                }
+            }
+            ToggleWindow => {
+                if self.hidden {
+                    self.show_from_tray(ctx);
+                } else {
+                    self.hide_to_tray(ctx);
                 }
             }
         }
@@ -1545,8 +1555,14 @@ impl eframe::App for App {
                         hotkeys::HotkeyAction::Next => {
                             self.config.hotkeys.next = combo;
                         }
+                        hotkeys::HotkeyAction::Previous => {
+                            self.config.hotkeys.previous = combo;
+                        }
                         hotkeys::HotkeyAction::Pause => {
                             self.config.hotkeys.pause = combo;
+                        }
+                        hotkeys::HotkeyAction::ToggleWindow => {
+                            self.config.hotkeys.window = combo;
                         }
                     }
                     self.reapply_hotkeys();

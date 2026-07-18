@@ -16,6 +16,7 @@ pub const MIN_INTERVAL_SECS: u64 = 5;
 /// modificateurs séparés par `+` en premier, puis la touche physique (Code).
 /// Exemple : `"super+shift+KeyV"`.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(default)]
 pub struct Hotkeys {
     /// Raccourci pour ouvrir la revue des images en cours.
     pub review_current: String,
@@ -23,8 +24,12 @@ pub struct Hotkeys {
     pub review_previous: String,
     /// Raccourci pour passer au lot suivant immédiatement.
     pub next: String,
+    /// Raccourci pour revenir au lot précédent.
+    pub previous: String,
     /// Raccourci pour basculer pause/reprise.
     pub pause: String,
+    /// Raccourci pour afficher/masquer la fenêtre.
+    pub window: String,
 }
 
 impl Default for Hotkeys {
@@ -33,7 +38,9 @@ impl Default for Hotkeys {
             review_current: "super+shift+KeyV".into(),
             review_previous: "super+shift+KeyB".into(),
             next: "super+shift+KeyN".into(),
+            previous: "super+shift+KeyP".into(),
             pause: "super+shift+Space".into(),
+            window: "super+shift+KeyW".into(),
         }
     }
 }
@@ -237,7 +244,31 @@ mod tests {
         assert!(!h.review_current.is_empty());
         assert!(!h.review_previous.is_empty());
         assert!(!h.next.is_empty());
+        assert!(!h.previous.is_empty());
         assert!(!h.pause.is_empty());
+        assert!(!h.window.is_empty());
+    }
+
+    #[test]
+    fn hotkeys_anciens_sans_previous_ni_window_migrent_vers_defaut() {
+        // Config ecrite avant l'ajout des raccourcis Fond precedent et
+        // Afficher/masquer la fenetre : les champs absents prennent le defaut,
+        // les champs presents sont conserves.
+        let path = temp_path("hk_migr_partiel");
+        std::fs::write(
+            &path,
+            r#"{"folders":[],"interval_secs":300,"hotkeys":{
+                "review_current":"super+shift+KeyV",
+                "review_previous":"super+shift+KeyB",
+                "next":"ctrl+alt+KeyZ",
+                "pause":"super+shift+Space"}}"#,
+        )
+        .unwrap();
+        let loaded = Config::load(&path);
+        assert_eq!(loaded.hotkeys.next, "ctrl+alt+KeyZ");
+        assert_eq!(loaded.hotkeys.previous, Hotkeys::default().previous);
+        assert_eq!(loaded.hotkeys.window, Hotkeys::default().window);
+        let _ = std::fs::remove_file(&path);
     }
 
     #[test]
@@ -253,7 +284,14 @@ mod tests {
     fn hotkeys_defaut_parsent() {
         use std::str::FromStr;
         let h = Hotkeys::default();
-        for s in [&h.review_current, &h.review_previous, &h.next, &h.pause] {
+        for s in [
+            &h.review_current,
+            &h.review_previous,
+            &h.next,
+            &h.previous,
+            &h.pause,
+            &h.window,
+        ] {
             global_hotkey::hotkey::HotKey::from_str(s)
                 .unwrap_or_else(|e| panic!("combo non parsable '{s}': {e}"));
         }

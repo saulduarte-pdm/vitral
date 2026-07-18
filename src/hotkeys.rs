@@ -26,8 +26,12 @@ pub enum HotkeyAction {
     ReviewPrevious,
     /// Passe immédiatement au lot suivant.
     Next,
+    /// Revient au lot précédent.
+    Previous,
     /// Bascule pause/reprise de la rotation.
     Pause,
+    /// Affiche ou masque la fenêtre (aller-retour avec le tray).
+    ToggleWindow,
 }
 
 /// État partagé entre le handler (thread OS) et le fil egui.
@@ -99,7 +103,9 @@ impl HotkeyManager {
             (HotkeyAction::ReviewCurrent, &hk.review_current),
             (HotkeyAction::ReviewPrevious, &hk.review_previous),
             (HotkeyAction::Next, &hk.next),
+            (HotkeyAction::Previous, &hk.previous),
             (HotkeyAction::Pause, &hk.pause),
+            (HotkeyAction::ToggleWindow, &hk.window),
         ] {
             match HotKey::from_str(combo) {
                 Ok(key) => {

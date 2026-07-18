@@ -907,6 +907,9 @@ impl App {
                             {
                                 self.show_settings = false;
                             }
+                            // Reste sur la page Parametres (retour utilisateur) :
+                            // seule la fenetre bascule en gabarit etendu, Retour
+                            // ramenera ensuite a la vue etendue.
                             if button_neutral_sized(
                                 ui,
                                 egui::RichText::new(icon_label(Icon::Maximize2, "Vue étendue"))
@@ -916,7 +919,6 @@ impl App {
                             )
                             .clicked()
                             {
-                                self.show_settings = false;
                                 self.config.compact = false;
                                 self.persist();
                                 self.last_auto_size = None;
@@ -1091,17 +1093,24 @@ impl App {
                         });
                         ui.add_space(SPACING_XS);
 
-                        let action_defs: [(hotkeys::HotkeyAction, &str); 4] = [
+                        let action_defs: [(hotkeys::HotkeyAction, &str); 6] = [
                             (hotkeys::HotkeyAction::ReviewCurrent, "Revoir en cours"),
                             (hotkeys::HotkeyAction::ReviewPrevious, "Revoir précédentes"),
                             (hotkeys::HotkeyAction::Next, "Fond suivant"),
+                            (hotkeys::HotkeyAction::Previous, "Fond précédent"),
                             (hotkeys::HotkeyAction::Pause, "Pause / Reprise"),
+                            (
+                                hotkeys::HotkeyAction::ToggleWindow,
+                                "Afficher / masquer la fenêtre",
+                            ),
                         ];
                         let combos = [
                             self.config.hotkeys.review_current.clone(),
                             self.config.hotkeys.review_previous.clone(),
                             self.config.hotkeys.next.clone(),
+                            self.config.hotkeys.previous.clone(),
                             self.config.hotkeys.pause.clone(),
+                            self.config.hotkeys.window.clone(),
                         ];
 
                         let mut reset = false;
@@ -1254,10 +1263,12 @@ impl App {
                 // porte deja "Wallpaper Rotator" (seule la vue etendue garde
                 // son en-tete decoratif).
 
-                // Vignette icone applicative + bouton "Afficher les dossiers (N)".
-                // La vignette (carree violette ~56 px) est placee a gauche ; le bouton
-                // violet prend toute la largeur restante avec la meme hauteur minimale.
-                let n_dossiers = self.config.folders.len();
+                // Vignette icone applicative + bouton "Vue étendue" (ex
+                // "Afficher les dossiers (N)", renomme sur retour utilisateur :
+                // meme vocabulaire que le bouton de la page Parametres). La
+                // vignette (carree violette ~56 px) est placee a gauche ; le
+                // bouton violet prend la largeur restante — le futur selecteur
+                // de langues (point 4, i18n) viendra se poser a sa droite.
                 let h_btn: f32 = 56.0_f32.max(BTN_H_LG);
                 let mut clicked = false;
                 ui.horizontal(|ui| {
@@ -1271,11 +1282,7 @@ impl App {
                     }
                     // Bouton violet occupant toute la largeur restante.
                     let w = ui.available_width();
-                    let libelle_dossiers = format!(
-                        "{} Afficher les dossiers ({})",
-                        char::from(Icon::Folder),
-                        n_dossiers
-                    );
+                    let libelle_dossiers = icon_label(Icon::Maximize2, "Vue étendue");
                     let bouton = egui::Button::new(
                         egui::RichText::new(&libelle_dossiers)
                             .size(TEXT_BTN_FULL)
@@ -1469,7 +1476,7 @@ impl App {
 
                 ui.add_space(SPACING_XS);
 
-                // Toolbar 2x2 : Ligne 3 (Reinitialiser le cycle / Masquer les dossiers).
+                // Toolbar 2x2 : Ligne 3 (Reinitialiser le cycle / Vue compacte).
                 {
                     let w = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
                     ui.horizontal(|ui| {
@@ -1483,8 +1490,11 @@ impl App {
                         {
                             self.action_reset_cycle();
                         }
+                        // "Vue compacte" (ex "Masquer les dossiers") : dit ou on
+                        // va plutot que ce qui disparait (retour utilisateur),
+                        // miroir du bouton "Vue étendue" du mode compact.
                         let label_masquer =
-                            egui::RichText::new(icon_label(Icon::Folder, "Masquer les dossiers"))
+                            egui::RichText::new(icon_label(Icon::Minimize2, "Vue compacte"))
                                 .color(egui::Color32::WHITE);
                         if button_utility_sized(ui, label_masquer, w).clicked() {
                             self.config.compact = true;

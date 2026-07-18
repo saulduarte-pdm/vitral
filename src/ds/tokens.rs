@@ -89,9 +89,12 @@ pub const BG_DARK: Color32 = Color32::from_rgb(10, 10, 10);
 pub const TEXT_HEADING: f32 = 32.0;
 pub const TEXT_BODY: f32 = 18.0;
 pub const TEXT_SMALL: f32 = 13.0;
-// Texte des boutons pleine largeur (Demarrer/Arreter, Parametres, Quitter,
-// Retour, Afficher les dossiers) : plus grand que le corps pour la lisibilite.
+// Texte des boutons pleine largeur (Parametres, Quitter, Retour, Vue
+// etendue) : plus grand que le corps pour la lisibilite.
 pub const TEXT_BTN_FULL: f32 = 22.0;
+// Texte du bouton principal Demarrer/Arreter : encore plus grand que les
+// autres boutons pleine largeur (action centrale de l'app).
+pub const TEXT_BTN_XL: f32 = 26.0;
 // Libelles forts des cartes compactes (Ecran N, Theme), plus grands que le corps.
 pub const TEXT_LABEL_LG: f32 = 20.0;
 // Libelle "Theme" seul sur sa ligne : encore plus grand pour meubler l'espace.
@@ -221,9 +224,11 @@ mod tests {
 
     #[test]
     fn texte_boutons_pleine_largeur_ordonne() {
-        // Le texte des boutons pleine largeur est entre le corps et le titre.
+        // Le texte des boutons pleine largeur est entre le corps et le titre ;
+        // Demarrer/Arreter (XL) domine les autres boutons pleine largeur.
         assert!(TEXT_BODY < TEXT_BTN_FULL);
-        assert!(TEXT_BTN_FULL < TEXT_HEADING);
+        assert!(TEXT_BTN_FULL < TEXT_BTN_XL);
+        assert!(TEXT_BTN_XL < TEXT_HEADING);
     }
 
     #[test]
