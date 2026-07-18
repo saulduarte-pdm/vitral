@@ -1,5 +1,7 @@
 use std::path::{Path, PathBuf};
 
+use crate::i18n::{tr, Lang, TrKey};
+
 /// Nombre maximal de tentatives de tirage par ecran dans plan_batch et replace_on_screen.
 ///
 /// Garde-fou contre les boucles quasi-infinies quand la playlist ne contient que
@@ -61,18 +63,25 @@ pub(crate) fn collection_name(path: &Path, folders: &[PathBuf]) -> String {
 ///
 /// Format : "Ecran N -- [video] <collection>" si c'est une video,
 ///          "Ecran N -- <collection>" sinon. La collection est resolue via
-/// `collection_name` a partir des dossiers configures.
-pub(crate) fn review_label(screen: usize, path: &Path, folders: &[PathBuf]) -> String {
+/// `collection_name` a partir des dossiers configures. Libelle compose par
+/// segments traduits (prefixe "Ecran"/"Screen", suffixe "(écran noir)"/
+/// "(black screen)") : jamais de template.
+pub(crate) fn review_label(screen: usize, path: &Path, folders: &[PathBuf], lang: Lang) -> String {
+    let prefixe = tr(lang, TrKey::RotationEcranPrefixe);
     if path.as_os_str().is_empty() {
-        return format!("Ecran {} -- (écran noir)", screen + 1);
+        return format!(
+            "{prefixe} {} -- {}",
+            screen + 1,
+            tr(lang, TrKey::RotationEcranNoir)
+        );
     }
     let collection = collection_name(path, folders);
-    let prefix = if crate::scanner::is_video(path) {
-        "[video] "
+    let video_prefix = if crate::scanner::is_video(path) {
+        tr(lang, TrKey::RotationVideoPrefixe)
     } else {
         ""
     };
-    format!("Ecran {} -- {prefix}{collection}", screen + 1)
+    format!("{prefixe} {} -- {video_prefix}{collection}", screen + 1)
 }
 
 /// Formate le statut d'erreur pour un lot dont un ou plusieurs ecrans ont
@@ -83,11 +92,14 @@ pub(crate) fn review_label(screen: usize, path: &Path, folders: &[PathBuf]) -> S
 /// "ecran N (nom_fichier) : message".
 ///
 /// Fonction pure (testable).
-pub(crate) fn format_erreurs_lot(nb_echecs: usize, dernier: &str) -> String {
+pub(crate) fn format_erreurs_lot(nb_echecs: usize, dernier: &str, lang: Lang) -> String {
     if nb_echecs <= 1 {
-        format!("Erreur : {dernier}")
+        format!("{}{dernier}", tr(lang, TrKey::RotationErreurPrefixe))
     } else {
-        format!("{nb_echecs} écrans en erreur, dernier : {dernier}")
+        format!(
+            "{nb_echecs}{}{dernier}",
+            tr(lang, TrKey::RotationEcransEnErreurSuffixe)
+        )
     }
 }
 
@@ -685,13 +697,14 @@ mod collection_name_tests {
 #[cfg(test)]
 mod review_label_tests {
     use super::review_label;
+    use crate::i18n::Lang;
     use std::path::{Path, PathBuf};
 
     #[test]
     fn label_image_sous_dossier_configure() {
         let folders = vec![PathBuf::from("C:/wallpapers/nature")];
         let path = Path::new("C:/wallpapers/nature/fond.jpg");
-        let label = review_label(0, path, &folders);
+        let label = review_label(0, path, &folders, Lang::Fr);
         assert_eq!(label, "Ecran 1 -- nature");
     }
 
@@ -699,7 +712,7 @@ mod review_label_tests {
     fn label_video_avec_prefixe() {
         let folders = vec![PathBuf::from("C:/wallpapers/nature")];
         let path = Path::new("C:/wallpapers/nature/clip.mp4");
-        let label = review_label(1, path, &folders);
+        let label = review_label(1, path, &folders, Lang::Fr);
         assert_eq!(label, "Ecran 2 -- [video] nature");
     }
 
@@ -707,7 +720,7 @@ mod review_label_tests {
     fn label_hors_dossier_configure_repli_sur_parent() {
         let folders: Vec<PathBuf> = Vec::new();
         let path = Path::new("C:/other/archive/fond.png");
-        let label = review_label(0, path, &folders);
+        let label = review_label(0, path, &folders, Lang::Fr);
         assert_eq!(label, "Ecran 1 -- archive");
     }
 
@@ -715,19 +728,28 @@ mod review_label_tests {
     fn label_chemin_vide_ecran_noir() {
         let folders: Vec<PathBuf> = Vec::new();
         let path = Path::new("");
-        let label = review_label(2, path, &folders);
+        let label = review_label(2, path, &folders, Lang::Fr);
         assert_eq!(label, "Ecran 3 -- (écran noir)");
+    }
+
+    #[test]
+    fn label_en_anglais() {
+        let folders = vec![PathBuf::from("C:/wallpapers/nature")];
+        let path = Path::new("C:/wallpapers/nature/fond.jpg");
+        let label = review_label(0, path, &folders, Lang::En);
+        assert_eq!(label, "Screen 1 -- nature");
     }
 }
 
 #[cfg(test)]
 mod format_erreurs_lot_tests {
     use super::format_erreurs_lot;
+    use crate::i18n::Lang;
 
     #[test]
     fn un_seul_echec() {
         assert_eq!(
-            format_erreurs_lot(1, "ecran 1 (a.jpg) : disque plein"),
+            format_erreurs_lot(1, "ecran 1 (a.jpg) : disque plein", Lang::Fr),
             "Erreur : ecran 1 (a.jpg) : disque plein"
         );
     }
@@ -735,8 +757,16 @@ mod format_erreurs_lot_tests {
     #[test]
     fn plusieurs_echecs() {
         assert_eq!(
-            format_erreurs_lot(3, "ecran 2 (b.mp4) : mpv introuvable"),
+            format_erreurs_lot(3, "ecran 2 (b.mp4) : mpv introuvable", Lang::Fr),
             "3 écrans en erreur, dernier : ecran 2 (b.mp4) : mpv introuvable"
+        );
+    }
+
+    #[test]
+    fn un_seul_echec_en_anglais() {
+        assert_eq!(
+            format_erreurs_lot(1, "screen 1 (a.jpg): disk full", Lang::En),
+            "Error: screen 1 (a.jpg): disk full"
         );
     }
 }

@@ -436,7 +436,7 @@ impl App {
                             None
                         };
                         ui.horizontal(|ui| {
-                            let line = review_label(i, path, &self.config.folders);
+                            let line = review_label(i, path, &self.config.folders, self.lang);
                             // Layout droite-a-gauche : les boutons sont ajoutes en
                             // premier (de droite vers la gauche), le libelle prend
                             // la largeur restante et s'elide en pixels.

@@ -18,6 +18,8 @@ use std::sync::{Arc, Condvar, Mutex};
 use tray_icon::menu::{IconMenuItem, Menu, MenuEvent, MenuId, PredefinedMenuItem};
 use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 
+use crate::i18n::{tr, Lang, TrKey};
+
 /// Action issue du menu tray.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum TrayAction {
@@ -42,11 +44,22 @@ pub enum TrayAction {
 /// l'ordre de `actifs`), produit deux entrees (ecran, secondes, libelle) :
 /// +1 min (60 s) puis +10 min (600 s). Utilisee a la fois par `Tray::new` et
 /// par `Tray::set_ecrans_actifs` pour ne jamais dupliquer la regle de nommage.
-pub(crate) fn seek_specs(actifs: &[usize]) -> Vec<(usize, i64, String)> {
+/// Libelle compose par segments (prefixe traduit + numero + suffixe traduit),
+/// jamais de template : voir docs/superpowers/specs/2026-07-18-i18n-design.md.
+pub(crate) fn seek_specs(lang: Lang, actifs: &[usize]) -> Vec<(usize, i64, String)> {
     let mut specs = Vec::with_capacity(actifs.len() * 2);
+    let prefixe = tr(lang, TrKey::TraySeekEcranPrefixe);
     for &i in actifs {
-        specs.push((i, 60, format!("Écran {} : +1 min", i + 1)));
-        specs.push((i, 600, format!("Écran {} : +10 min", i + 1)));
+        specs.push((
+            i,
+            60,
+            format!("{prefixe} {}{}", i + 1, tr(lang, TrKey::TraySeekPlus1Suffixe)),
+        ));
+        specs.push((
+            i,
+            600,
+            format!("{prefixe} {}{}", i + 1, tr(lang, TrKey::TraySeekPlus10Suffixe)),
+        ));
     }
     specs
 }
@@ -78,6 +91,16 @@ pub struct Tray {
     menu: Menu,
     /// Item Demarrer/Arreter conserve pour mettre a jour son libelle selon l'etat.
     startstop_item: IconMenuItem,
+    /// Items retextables au changement de langue (voir `set_lang`). L'entete
+    /// ("Wallpaper Rotator") est un nom propre non traduit : elle n'a pas
+    /// besoin d'etre conservee ici.
+    next_item: IconMenuItem,
+    previous_item: IconMenuItem,
+    pause_item: IconMenuItem,
+    review_item: IconMenuItem,
+    blackout_item: IconMenuItem,
+    show_item: IconMenuItem,
+    quit_item: IconMenuItem,
     /// Identifiants des elements de menu (copies a la creation, avant transfert).
     /// L'en-tete (icone + nom) ouvre la fenetre, comme "Afficher les dossiers".
     entete_id: MenuId,
@@ -91,6 +114,12 @@ pub struct Tray {
     icone_seek: tray_icon::menu::Icon,
     /// Ecrans actuellement representes par `seek_items` (indices 0-based).
     ecrans_seek: Vec<usize>,
+    /// Langue dans laquelle `seek_items` a ete construit. Comparee en plus de
+    /// `ecrans_seek` par `set_ecrans_actifs` : `set_lang` force une
+    /// reconstruction en mettant `ecrans_seek` a une valeur qui ne peut pas
+    /// correspondre (voir `set_lang`), ce qui evite de dupliquer la logique
+    /// de reconstruction entre les deux methodes.
+    lang_seek: Lang,
     /// Identifiants des items de seek : (id, index ecran 0-based, secondes).
     /// Partage avec le handler de `install_handler` ; mis a jour par
     /// `set_ecrans_actifs`. Le verrou est tres court et les deux cotes
@@ -101,6 +130,11 @@ pub struct Tray {
     blackout_id: MenuId,
     show_id: MenuId,
     quit_id: MenuId,
+    /// Dernier etat de rotation transmis par `set_state` (running). Memorise
+    /// pour que `set_lang` puisse retexter startstop_item sans dependre d'un
+    /// second appel a `set_state` par l'appelant (solution la plus simple :
+    /// un seul champ, pas de nouvelle methode dediee).
+    last_running: bool,
     shared: Arc<SharedState>,
 }
 
@@ -109,8 +143,10 @@ impl Tray {
     ///
     /// `n_ecrans` : nombre de moniteurs connus au demarrage. Pour chaque ecran i,
     /// deux items de seek sont inseres apres "Fond precedent" :
-    /// "Ecran {i+1} +1 min" et "Ecran {i+1} +10 min".
-    pub fn new(n_ecrans: usize) -> Option<Self> {
+    /// "Ecran {i+1} +1 min" et "Ecran {i+1} +10 min". `lang` : langue effective
+    /// au demarrage (voir `App::lang`) ; les libelles sont retextables ensuite
+    /// via `set_lang`.
+    pub fn new(n_ecrans: usize, lang: Lang) -> Option<Self> {
         // Active le mode sombre pour les menus popup (uxtheme.dll ordinal 135).
         // Doit etre appele avant la creation du Menu.
         activer_menus_sombres();
@@ -122,7 +158,7 @@ impl Tray {
         let menu = Menu::new();
         // En-tete de la maquette stitch : icone applicative + nom. Cliquable
         // (ouvre la fenetre) car un item desactive serait grise par Windows,
-        // icone comprise.
+        // icone comprise. Nom propre : jamais traduit, jamais retexte.
         let entete = IconMenuItem::new(
             "Wallpaper Rotator",
             true,
@@ -130,19 +166,19 @@ impl Tray {
             None,
         );
         let startstop = IconMenuItem::new(
-            "Démarrer / Arrêter",
+            tr(lang, TrKey::TrayStartStop),
             true,
             Some(charger_icone_menu("demarrer", sombre)),
             None,
         );
         let next = IconMenuItem::new(
-            "Fond suivant",
+            tr(lang, TrKey::BtnFondSuivant),
             true,
             Some(charger_icone_menu("suivant", sombre)),
             None,
         );
         let previous = IconMenuItem::new(
-            "Fond précédent",
+            tr(lang, TrKey::BtnFondPrecedent),
             true,
             Some(charger_icone_menu("precedent", sombre)),
             None,
@@ -155,38 +191,38 @@ impl Tray {
         let ecrans_seek: Vec<usize> = (0..n_ecrans).collect();
         let mut seek_items: Vec<IconMenuItem> = Vec::new();
         let mut seek_ids: Vec<(MenuId, usize, i64)> = Vec::new();
-        for (ecran, secs, label) in seek_specs(&ecrans_seek) {
+        for (ecran, secs, label) in seek_specs(lang, &ecrans_seek) {
             let item = IconMenuItem::new(label, true, Some(icone_seek.clone()), None);
             seek_ids.push((item.id().clone(), ecran, secs));
             seek_items.push(item);
         }
 
         let pause = IconMenuItem::new(
-            "Pause / Reprise",
+            tr(lang, TrKey::ActionPauseReprise),
             true,
             Some(charger_icone_menu("pause", sombre)),
             None,
         );
         let review = IconMenuItem::new(
-            "Revoir en cours",
+            tr(lang, TrKey::BtnRevoirEnCours),
             true,
             Some(charger_icone_menu("revoir", sombre)),
             None,
         );
         let blackout = IconMenuItem::new(
-            "Écran noir / Quitter",
+            tr(lang, TrKey::TrayEcranNoirQuitter),
             true,
             Some(charger_icone_menu("ecran-noir", sombre)),
             None,
         );
         let show = IconMenuItem::new(
-            "Afficher les dossiers",
+            tr(lang, TrKey::TrayAfficherDossiers),
             true,
             Some(charger_icone_menu("fenetre", sombre)),
             None,
         );
         let quit = IconMenuItem::new(
-            "Quitter",
+            tr(lang, TrKey::BtnQuitter),
             true,
             Some(charger_icone_menu("quitter", sombre)),
             None,
@@ -234,9 +270,10 @@ impl Tray {
         // interne a muda), permet d'inserer/retirer des items apres coup.
         let menu_conserve = menu.clone();
 
+        let tooltip_initial = format!("Wallpaper Rotator - {}", tr(lang, TrKey::TrayTooltipRotationPause));
         let tray = TrayIconBuilder::new()
             .with_menu(Box::new(menu))
-            .with_tooltip("Wallpaper Rotator - rotation en pause")
+            .with_tooltip(tooltip_initial)
             .with_icon(make_icon(true))
             .build()
             .ok()?;
@@ -245,6 +282,13 @@ impl Tray {
             icon: tray,
             menu: menu_conserve,
             startstop_item: startstop,
+            next_item: next,
+            previous_item: previous,
+            pause_item: pause,
+            review_item: review,
+            blackout_item: blackout,
+            show_item: show,
+            quit_item: quit,
             entete_id,
             startstop_id,
             next_id,
@@ -252,12 +296,14 @@ impl Tray {
             seek_items,
             icone_seek,
             ecrans_seek,
+            lang_seek: lang,
             seek_ids: Arc::new(Mutex::new(seek_ids)),
             pause_id,
             review_id,
             blackout_id,
             show_id,
             quit_id,
+            last_running: false,
             shared: Arc::new(SharedState {
                 inner: Mutex::new(Inner {
                     pending: Vec::new(),
@@ -348,45 +394,116 @@ impl Tray {
     /// `running` : true = rotation active, false = en pause.
     /// `prochain` : heure locale du prochain changement (heures, minutes),
     ///   utilisee uniquement quand `running` est true. Si None et running,
-    ///   tooltip generique "rotation active".
-    pub fn set_state(&self, running: bool, prochain: Option<(u32, u32)>) {
+    ///   tooltip generique "rotation active". `lang` : langue effective courante.
+    pub fn set_state(&mut self, running: bool, prochain: Option<(u32, u32)>, lang: Lang) {
         let _ = self.icon.set_icon(Some(make_icon(!running)));
         // Libelle dynamique comme la maquette : "Arrêter" quand la rotation
         // tourne, "Démarrer" quand elle est arretee.
-        self.startstop_item
-            .set_text(if running { "Arrêter" } else { "Démarrer" });
-        let tooltip = if running {
+        self.startstop_item.set_text(tr(
+            lang,
+            if running {
+                TrKey::BtnArreter
+            } else {
+                TrKey::BtnDemarrer
+            },
+        ));
+        let _ = self
+            .icon
+            .set_tooltip(Some(Self::tooltip_texte(running, prochain, lang)));
+        // Memorise pour que set_lang puisse retexter startstop_item sans
+        // dependre d'un rappel de set_state par l'appelant.
+        self.last_running = running;
+    }
+
+    /// Construit le texte du tooltip a partir de l'etat de rotation. "Wallpaper
+    /// Rotator" est un nom propre : jamais traduit, y compris dans le tooltip.
+    fn tooltip_texte(running: bool, prochain: Option<(u32, u32)>, lang: Lang) -> String {
+        if running {
             match prochain {
-                Some((h, m)) => format!("Wallpaper Rotator - prochain fond a {:02}:{:02}", h, m),
-                None => "Wallpaper Rotator - rotation active".to_owned(),
+                Some((h, m)) => format!(
+                    "Wallpaper Rotator - {}{:02}:{:02}",
+                    tr(lang, TrKey::TrayTooltipProchainFondPrefixe),
+                    h,
+                    m
+                ),
+                None => format!(
+                    "Wallpaper Rotator - {}",
+                    tr(lang, TrKey::TrayTooltipRotationActive)
+                ),
             }
         } else {
-            "Wallpaper Rotator - rotation en pause".to_owned()
-        };
-        let _ = self.icon.set_tooltip(Some(tooltip));
+            format!(
+                "Wallpaper Rotator - {}",
+                tr(lang, TrKey::TrayTooltipRotationPause)
+            )
+        }
     }
 
     /// Reconstruit les items de seek du menu pour qu'ils ne listent que les
     /// ecrans actifs donnes (connectes et non exclus par l'utilisateur).
     ///
-    /// Sans effet si `actifs` est identique a la liste deja representee.
-    /// Sinon : retire les anciens items du menu, recree les items depuis
-    /// `seek_specs`, les insere aux memes positions (SEEK_INSERT_POS et
-    /// suivantes) et met a jour la table partagee avec le handler de menu.
-    /// Les erreurs de retrait/insertion sont ignorees silencieusement, comme
-    /// le reste du code de ce module.
+    /// Sans effet si `actifs` est identique a la liste deja representee (dans
+    /// la langue deja construite). Sinon : retire les anciens items du menu,
+    /// recree les items depuis `seek_specs`, les insere aux memes positions
+    /// (SEEK_INSERT_POS et suivantes) et met a jour la table partagee avec le
+    /// handler de menu. Les erreurs de retrait/insertion sont ignorees
+    /// silencieusement, comme le reste du code de ce module.
     pub fn set_ecrans_actifs(&mut self, actifs: &[usize]) {
         if actifs == self.ecrans_seek.as_slice() {
             return;
         }
+        // Reconstruit dans la langue deja utilisee pour les items courants :
+        // set_ecrans_actifs ne change pas la langue, seule la liste d'ecrans.
+        self.rebuild_seek_items(self.lang_seek, actifs);
+    }
 
+    /// Retexte tous les items conserves dans la nouvelle langue et reconstruit
+    /// les items de seek (meme liste d'ecrans, nouveaux libelles). A appeler
+    /// par `App::update` quand la langue effective change ; l'appelant doit
+    /// rappeler `set_state` juste apres pour que le tooltip refletee le
+    /// `prochain` fond exact (non connu ici), solution la plus simple retenue
+    /// plutot que de faire porter cette donnee par `set_lang`.
+    pub fn set_lang(&mut self, lang: Lang) {
+        self.startstop_item.set_text(tr(
+            lang,
+            if self.last_running {
+                TrKey::BtnArreter
+            } else {
+                TrKey::BtnDemarrer
+            },
+        ));
+        self.next_item.set_text(tr(lang, TrKey::BtnFondSuivant));
+        self.previous_item
+            .set_text(tr(lang, TrKey::BtnFondPrecedent));
+        self.pause_item.set_text(tr(lang, TrKey::ActionPauseReprise));
+        self.review_item.set_text(tr(lang, TrKey::BtnRevoirEnCours));
+        self.blackout_item
+            .set_text(tr(lang, TrKey::TrayEcranNoirQuitter));
+        self.show_item.set_text(tr(lang, TrKey::TrayAfficherDossiers));
+        self.quit_item.set_text(tr(lang, TrKey::BtnQuitter));
+
+        // Reconstruction forcee des items de seek pour la nouvelle langue :
+        // meme liste d'ecrans, mais rebuild_seek_items ecrit lang_seek = lang,
+        // ce qui rend le prochain set_ecrans_actifs coherent.
+        let actifs = self.ecrans_seek.clone();
+        self.rebuild_seek_items(lang, &actifs);
+
+        let _ = self
+            .icon
+            .set_tooltip(Some(Self::tooltip_texte(self.last_running, None, lang)));
+    }
+
+    /// Corps commun de reconstruction des items de seek, partage par
+    /// `set_ecrans_actifs` (memes ecrans, langue inchangee) et `set_lang`
+    /// (memes ecrans, nouvelle langue).
+    fn rebuild_seek_items(&mut self, lang: Lang, actifs: &[usize]) {
         for item in &self.seek_items {
             let _ = self.menu.remove(item as &dyn tray_icon::menu::IsMenuItem);
         }
 
         let mut nouveaux_items: Vec<IconMenuItem> = Vec::new();
         let mut nouveaux_ids: Vec<(MenuId, usize, i64)> = Vec::new();
-        for (ecran, secs, label) in seek_specs(actifs) {
+        for (ecran, secs, label) in seek_specs(lang, actifs) {
             let item = IconMenuItem::new(label, true, Some(self.icone_seek.clone()), None);
             nouveaux_ids.push((item.id().clone(), ecran, secs));
             nouveaux_items.push(item);
@@ -402,6 +519,7 @@ impl Tray {
         *self.seek_ids.lock().unwrap() = nouveaux_ids;
         self.seek_items = nouveaux_items;
         self.ecrans_seek = actifs.to_vec();
+        self.lang_seek = lang;
     }
 }
 
@@ -513,15 +631,17 @@ fn theme_apps_sombre() -> bool {
 #[cfg(test)]
 mod seek_specs_tests {
     use super::seek_specs;
+    use crate::i18n::Lang;
 
     #[test]
     fn liste_vide_renvoie_vec_vide() {
-        assert!(seek_specs(&[]).is_empty());
+        assert!(seek_specs(Lang::Fr, &[]).is_empty());
+        assert!(seek_specs(Lang::En, &[]).is_empty());
     }
 
     #[test]
-    fn deux_ecrans_contigus() {
-        let specs = seek_specs(&[0, 1]);
+    fn deux_ecrans_contigus_fr() {
+        let specs = seek_specs(Lang::Fr, &[0, 1]);
         assert_eq!(
             specs,
             vec![
@@ -534,13 +654,39 @@ mod seek_specs_tests {
     }
 
     #[test]
-    fn indices_non_contigus() {
-        let specs = seek_specs(&[2]);
+    fn deux_ecrans_contigus_en() {
+        let specs = seek_specs(Lang::En, &[0, 1]);
+        assert_eq!(
+            specs,
+            vec![
+                (0, 60, "Screen 1: +1 min".to_owned()),
+                (0, 600, "Screen 1: +10 min".to_owned()),
+                (1, 60, "Screen 2: +1 min".to_owned()),
+                (1, 600, "Screen 2: +10 min".to_owned()),
+            ]
+        );
+    }
+
+    #[test]
+    fn indices_non_contigus_fr() {
+        let specs = seek_specs(Lang::Fr, &[2]);
         assert_eq!(
             specs,
             vec![
                 (2, 60, "Écran 3 : +1 min".to_owned()),
                 (2, 600, "Écran 3 : +10 min".to_owned()),
+            ]
+        );
+    }
+
+    #[test]
+    fn indices_non_contigus_en() {
+        let specs = seek_specs(Lang::En, &[2]);
+        assert_eq!(
+            specs,
+            vec![
+                (2, 60, "Screen 3: +1 min".to_owned()),
+                (2, 600, "Screen 3: +10 min".to_owned()),
             ]
         );
     }

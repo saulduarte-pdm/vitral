@@ -35,6 +35,7 @@ use windows::Win32::UI::Shell::IDesktopWallpaper;
 
 use crate::ds::*;
 use crate::folders::FolderInfo;
+use crate::i18n::{tr, TrKey};
 
 use paths::{black_image_path, config_path, state_path};
 use rotation::{
@@ -171,9 +172,12 @@ struct App {
     stitch_tex: Option<ui::StitchTextures>,
     /// Langue effective de l'interface : config.language si deja choisie,
     /// sinon locale systeme detectee au demarrage. Source unique pour l'UI et
-    /// le tray, mise a jour par le selecteur de langue (lots i18n suivants).
-    #[allow(dead_code)] // consomme par les lots i18n suivants (selecteur, migration des chaines)
+    /// le tray, mise a jour par le selecteur de langue.
     lang: i18n::Lang,
+    /// Derniere langue envoyee au tray (via `Tray::set_lang`). Meme cache que
+    /// `tray_ecrans_envoyes` : evite de reconstruire le menu tray a chaque
+    /// frame quand la langue n'a pas change.
+    tray_lang_envoyee: Option<i18n::Lang>,
 }
 
 /// Position hors ecran (valeur utilisee par Windows pour les fenetres masquees).
@@ -361,12 +365,13 @@ impl App {
             Ok(pair) => pair,
             Err(e) => {
                 rfd::MessageDialog::new()
-                    .set_title("Wallpaper Rotator - erreur fatale")
+                    .set_title(format!(
+                        "Wallpaper Rotator - {}",
+                        tr(lang, TrKey::ErreurFataleTitreSuffixe)
+                    ))
                     .set_description(format!(
-                        "Impossible d'initialiser le gestionnaire de fonds d'ecran \
-                         Windows (IDesktopWallpaper). Verifiez que la session est \
-                         interactive et que les pilotes graphiques fonctionnent \
-                         correctement.\n\nDetail : {e}"
+                        "{}{e}",
+                        tr(lang, TrKey::ErreurFataleDescriptionPrefixe)
                     ))
                     .set_buttons(rfd::MessageButtons::Ok)
                     .show();
@@ -396,7 +401,10 @@ impl App {
             folder_infos_dirty: true,
             running: false,
             next_tick: Instant::now(),
-            status: format!("{monitor_count} écran(s) détecté(s)"),
+            status: format!(
+                "{monitor_count}{}",
+                tr(lang, TrKey::StatutEcransDetectesSuffixe)
+            ),
             interval_input,
             launch_at_startup,
             current_batch: Vec::new(),
@@ -418,7 +426,7 @@ impl App {
             show_filter: false,
             show_settings: false,
             wants_autoplay,
-            tray: tray::Tray::new(monitor_count as usize),
+            tray: tray::Tray::new(monitor_count as usize, lang),
             quitting: false,
             hidden: start_hidden,
             // Lancement normal (fenetre visible) : ancrer en bas a droite,
@@ -436,6 +444,7 @@ impl App {
             tray_ecrans_envoyes: None,
             stitch_tex: None,
             lang,
+            tray_lang_envoyee: None,
         }
     }
 
@@ -516,14 +525,14 @@ impl App {
         unreadable.sort();
         self.state.unreadable = unreadable;
         if let Err(e) = self.state.save(&self.state_path) {
-            self.status = format!("Erreur sauvegarde état : {e}");
+            self.status = format!("{}{e}", tr(self.lang, TrKey::PrefixeErreurSauvegardeEtat));
         }
     }
 
     /// Sauvegarde la config et signale tout echec dans la barre de statut.
     fn persist(&mut self) {
         if let Err(e) = self.config.save(&self.config_path) {
-            self.status = format!("Erreur sauvegarde config : {e}");
+            self.status = format!("{}{e}", tr(self.lang, TrKey::PrefixeErreurSauvegardeConfig));
         }
     }
 
@@ -652,9 +661,11 @@ impl App {
         self.folder_infos_dirty = true;
 
         self.status = match rotation_status(total, remaining) {
-            RotationStatus::NoImages => "Aucune image. Clique sur Rafraîchir.".into(),
-            RotationStatus::AllSeen => "Toutes les images ont été vues. Recommencer ?".into(),
-            RotationStatus::Remaining(n) => format!("{n} image(s) à voir"),
+            RotationStatus::NoImages => tr(self.lang, TrKey::StatutAucuneImage).to_owned(),
+            RotationStatus::AllSeen => tr(self.lang, TrKey::StatutToutesVues).to_owned(),
+            RotationStatus::Remaining(n) => {
+                format!("{n}{}", tr(self.lang, TrKey::StatutImagesAVoirSuffixe))
+            }
         };
     }
 
@@ -873,26 +884,29 @@ impl App {
                             }
                             Err(e) => {
                                 workerw::destroy_host(host);
-                                let msg = format!("Lancement mpv echoue : {e}");
+                                let msg = format!(
+                                    "{}{e}",
+                                    tr(self.lang, TrKey::PrefixeLancementMpvEchoue)
+                                );
                                 diag::log(&format!("video echec ecran {ecran}: {msg}"));
                                 Some(msg)
                             }
                         }
                     }
                     Err(e) => {
-                        let msg = format!("WorkerW create_host echoue : {e}");
+                        let msg = format!("{}{e}", tr(self.lang, TrKey::PrefixeWorkerWEchoue));
                         diag::log(&format!("video echec ecran {ecran}: {msg}"));
                         Some(msg)
                     }
                 },
                 (None, _) => {
                     self.unreadable.insert(chemin.to_path_buf());
-                    let msg = "mpv.exe introuvable a cote de l'executable";
+                    let msg = tr(self.lang, TrKey::ErreurMpvIntrouvable);
                     diag::log(&format!("video echec ecran {ecran}: {msg}"));
                     Some(msg.into())
                 }
                 (_, Err(e)) => {
-                    let msg = format!("monitor_rect echoue : {e}");
+                    let msg = format!("{}{e}", tr(self.lang, TrKey::PrefixeMonitorRectEchoue));
                     diag::log(&format!("video echec ecran {ecran}: {msg}"));
                     Some(msg)
                 }
@@ -983,7 +997,10 @@ impl App {
                     .file_name()
                     .map(|n| n.to_string_lossy().into_owned())
                     .unwrap_or_else(|| v.path.display().to_string());
-                video_illisible = Some(format!("Vidéo illisible, exclue : {nom}"));
+                video_illisible = Some(format!(
+                    "{}{nom}",
+                    tr(self.lang, TrKey::PrefixeVideoIllisible)
+                ));
             }
         }
 
@@ -1067,18 +1084,16 @@ impl App {
                 self.blacken_all_screens();
                 self.running = false;
                 diag::log("running=false cause=epuisement");
-                self.status = "Stock épuisé : écran noir. Recharger ou recommencer.".into();
+                self.status = tr(self.lang, TrKey::StatutStockEpuise).to_owned();
             } else if !self.videos.is_empty() && !screens.is_empty() {
                 // Des ecrans attendaient un media mais aucun n'a pu etre tire.
                 // NB : si tous les ecrans portent deja une video, `screens` est
                 // vide et on ne touche pas au statut (rien n'a ete demande).
                 self.blacken_screens(&screens);
                 self.status = if epuisee {
-                    "Plus d'images en stock : écran(s) libre(s) au noir jusqu'à la fin de la vidéo."
-                        .into()
+                    tr(self.lang, TrKey::StatutPlusImagesStock).to_owned()
                 } else {
-                    "Seules des vidéos restent : écran(s) libre(s) au noir jusqu'à la fin de la vidéo en cours."
-                        .into()
+                    tr(self.lang, TrKey::StatutSeulesVideosRestent).to_owned()
                 };
             }
             return;
@@ -1097,7 +1112,11 @@ impl App {
                     .file_name()
                     .map(|n| n.to_string_lossy().into_owned())
                     .unwrap_or_else(|| chemin.display().to_string());
-                last_err = Some(format!("écran {} ({nom}) : {err}", ecran + 1));
+                last_err = Some(format!(
+                    "{}{} ({nom}) : {err}",
+                    tr(self.lang, TrKey::ErreurEcranPrefixe),
+                    ecran + 1
+                ));
             }
         }
 
@@ -1134,7 +1153,7 @@ impl App {
         ));
 
         self.status = if let Some(dernier) = last_err {
-            format_erreurs_lot(nb_echecs, &dernier)
+            format_erreurs_lot(nb_echecs, &dernier, self.lang)
         } else if let Some(msg) = video_illisible {
             msg
         } else if self
@@ -1144,9 +1163,9 @@ impl App {
             .unwrap_or(true)
             && self.videos.is_empty()
         {
-            "Dernières images affichées.".into()
+            tr(self.lang, TrKey::StatutDernieresImages).to_owned()
         } else {
-            "Fond(s) appliqué(s)".into()
+            tr(self.lang, TrKey::StatutFondsAppliques).to_owned()
         };
     }
 
@@ -1269,7 +1288,7 @@ impl App {
         } else {
             self.persist_state();
         }
-        self.status = "Image bannie".into();
+        self.status = tr(self.lang, TrKey::StatutImageBannie).to_owned();
     }
 
     /// Réenregistre les raccourcis depuis la config et sauvegarde.
@@ -1353,7 +1372,7 @@ impl App {
         // ecran exclu manuellement est saute sans message d'erreur.
         lot.retain(|(ecran, _)| self.ecran_utilisable(*ecran));
         if lot.is_empty() {
-            self.status = "Aucun fond précédent.".into();
+            self.status = tr(self.lang, TrKey::StatutAucunFondPrecedent).to_owned();
             return;
         }
         self.kill_all_videos();
@@ -1368,7 +1387,11 @@ impl App {
                     .file_name()
                     .map(|n| n.to_string_lossy().into_owned())
                     .unwrap_or_else(|| chemin.display().to_string());
-                last_err = Some(format!("écran {} ({nom}) : {err}", ecran + 1));
+                last_err = Some(format!(
+                    "{}{} ({nom}) : {err}",
+                    tr(self.lang, TrKey::ErreurEcranPrefixe),
+                    ecran + 1
+                ));
             }
         }
         // Re-affirmer le z-order des fenetres video.
@@ -1379,9 +1402,9 @@ impl App {
             self.persist_state();
         }
         self.status = if let Some(dernier) = last_err {
-            format_erreurs_lot(nb_echecs, &dernier)
+            format_erreurs_lot(nb_echecs, &dernier, self.lang)
         } else {
-            "Fond(s) précédent(s) réappliqué(s)".into()
+            tr(self.lang, TrKey::StatutFondsPrecedentsReappliques).to_owned()
         };
     }
 
@@ -1404,9 +1427,11 @@ impl App {
                 } else {
                     self.persist_state();
                 }
-                self.status = "Image envoyée à la Corbeille".into();
+                self.status = tr(self.lang, TrKey::StatutImageEnvoyeeCorbeille).to_owned();
             }
-            Err(e) => self.status = format!("Erreur Corbeille: {e}"),
+            Err(e) => {
+                self.status = format!("{}{e}", tr(self.lang, TrKey::PrefixeErreurCorbeille))
+            }
         }
     }
 }
@@ -1602,18 +1627,32 @@ impl eframe::App for App {
             self.tray_ecrans_envoyes = Some(actifs);
         }
 
+        // Mise a jour de la langue du menu tray si elle a change (selecteur de
+        // langue) : retexte tous les items conserves et reconstruit les items
+        // de seek dans la nouvelle langue (Tray::set_lang). Le cache ne
+        // connait pas le prochain fond exact (donnee qui vit dans App, pas
+        // dans Tray) : on invalide tray_state_envoye pour forcer le
+        // set_state qui suit a rafraichir le tooltip avec la bonne heure.
+        if self.tray_lang_envoyee != Some(self.lang) {
+            if let Some(t) = self.tray.as_mut() {
+                t.set_lang(self.lang);
+            }
+            self.tray_lang_envoyee = Some(self.lang);
+            self.tray_state_envoye = None;
+        }
+
         // Mise a jour de l'icone et du tooltip tray si l'etat a change.
         // On compare (running, next_tick) : tout changement de bascule ou de
         // rearmement du timer est couvert sans toucher aux blocs individuels.
         if self.tray_state_envoye != Some((self.running, self.next_tick)) {
-            if let Some(t) = self.tray.as_ref() {
+            if let Some(t) = self.tray.as_mut() {
                 let prochain = if self.running {
                     let remaining = self.next_tick.saturating_duration_since(Instant::now());
                     Some(heure_locale_dans(remaining.as_secs()))
                 } else {
                     None
                 };
-                t.set_state(self.running, prochain);
+                t.set_state(self.running, prochain, self.lang);
             }
             self.tray_state_envoye = Some((self.running, self.next_tick));
         }
