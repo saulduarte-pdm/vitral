@@ -7,6 +7,13 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Modifié
+
+- Les ajustements automatiques de la fenêtre (dépli/repli de section, revue,
+  retour depuis le tray) se font en un seul mouvement : le repositionnement
+  est envoyé dans la même frame que le redimensionnement au lieu d'attendre la
+  frame suivante.
+
 ## [0.15.1] - 2026-07-18
 
 ### Corrigé
