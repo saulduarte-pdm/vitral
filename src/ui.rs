@@ -155,6 +155,42 @@ impl App {
         });
     }
 
+    /// Largeur du champ d'edition de l'intervalle, ajustee au nombre de
+    /// chiffres saisis (mesure galley), avec un minimum pour rester cliquable
+    /// a 1-2 chiffres. Partagee entre la carte de statut (vue etendue) et la
+    /// ligne compacte Parametres / intervalle / demarrage.
+    fn largeur_champ_intervalle(&self, ui: &egui::Ui) -> f32 {
+        let g = ui.fonts(|f| {
+            f.layout_no_wrap(
+                self.interval_input.clone(),
+                egui::FontId::proportional(STAT_TEXT_SIZE),
+                egui::Color32::WHITE,
+            )
+        });
+        (g.size().x + 10.0).max(28.0)
+    }
+
+    /// Champ d'edition de l'intervalle (largeur `field_w`), valide et persiste
+    /// a la perte de focus. Marge verticale nulle : la boite colle au texte,
+    /// donc le bas de l'ecriture s'aligne sur les textes voisins.
+    fn ui_champ_intervalle(&mut self, ui: &mut egui::Ui, field_w: f32) {
+        let resp = ui.add(
+            egui::TextEdit::singleline(&mut self.interval_input)
+                .desired_width(field_w)
+                .font(egui::FontId::proportional(STAT_TEXT_SIZE))
+                .margin(egui::Margin::symmetric(5.0, 0.0))
+                .horizontal_align(egui::Align::Center),
+        );
+        if resp.lost_focus() {
+            if let Ok(v) = self.interval_input.parse::<u64>() {
+                self.config.interval_secs = v.max(MIN_INTERVAL_SECS);
+            }
+            // Resynchronise toujours le champ sur la valeur reelle.
+            self.interval_input = self.config.interval_secs.to_string();
+            self.persist();
+        }
+    }
+
     /// Affiche le panneau du bas (commandes, revue, prolonger, statut, raccourcis,
     /// bannissements, options, theme). Capture la hauteur dans `self.bottom_used_h`.
     pub(crate) fn ui_panneau_bas(&mut self, ctx: &egui::Context) {
@@ -638,173 +674,188 @@ impl App {
             }
 
             // 7. Carte de statut : quatre colonnes (intervalle, ecrans, dossiers,
-            // demarrage auto), icones larges comme la maquette.
-            section_separator(ui);
+            // demarrage auto), icones larges comme la maquette. Vue ETENDUE
+            // uniquement : en compact la hierarchie etait inversee (le pave le
+            // plus gros portait les infos les moins utiles) ; l'essentiel
+            // (intervalle, demarrage) migre dans la ligne Parametres ci-dessous.
             let mut toggle_startup = false;
-            card(ui, |ui| {
-                // Chaque colonne empile deux zones de hauteur FIXE (icone puis
-                // texte) pour que les quatre icones et les quatre libelles soient
-                // alignes entre eux quel que soit leur contenu.
-                let zone_icone = |ui: &mut egui::Ui, texte: egui::RichText| {
-                    ui.allocate_ui_with_layout(
-                        egui::vec2(ui.available_width(), STAT_ICON_ZONE_H),
-                        egui::Layout::centered_and_justified(egui::Direction::TopDown),
-                        |ui| {
-                            ui.label(texte);
-                        },
-                    );
-                };
-                let zone_texte = |ui: &mut egui::Ui, texte: egui::RichText| {
-                    ui.allocate_ui_with_layout(
-                        egui::vec2(ui.available_width(), STAT_TEXT_ZONE_H),
-                        egui::Layout::centered_and_justified(egui::Direction::TopDown),
-                        |ui| {
-                            // extend() : jamais de retour a la ligne, quitte a
-                            // deborder de quelques pixels dans l'inter-colonne.
-                            ui.add(egui::Label::new(texte).extend());
-                        },
-                    );
-                };
-                ui.columns(4, |cols| {
-                    // Colonne (a) : icone Clock + champ d'edition de l'intervalle + " s".
-                    cols[0].vertical_centered(|ui| {
-                        zone_icone(
-                            ui,
-                            egui::RichText::new(char::from(Icon::Clock).to_string())
-                                .size(STAT_ICON_SIZE),
-                        );
+            if !self.config.compact {
+                section_separator(ui);
+                card(ui, |ui| {
+                    // Chaque colonne empile deux zones de hauteur FIXE (icone puis
+                    // texte) pour que les quatre icones et les quatre libelles soient
+                    // alignes entre eux quel que soit leur contenu.
+                    let zone_icone = |ui: &mut egui::Ui, texte: egui::RichText| {
                         ui.allocate_ui_with_layout(
-                            egui::vec2(ui.available_width(), STAT_TEXT_ZONE_H),
-                            egui::Layout::left_to_right(egui::Align::Center),
+                            egui::vec2(ui.available_width(), STAT_ICON_ZONE_H),
+                            egui::Layout::centered_and_justified(egui::Direction::TopDown),
                             |ui| {
-                                // Centre le duo champ + "s" dans la colonne (l'horizontal
-                                // d'egui est aligne a gauche par defaut). La case est
-                                // ajustee au nombre de chiffres saisis (mesure galley),
-                                // avec un minimum pour rester cliquable a 1-2 chiffres.
-                                // Champ et "s" en STAT_TEXT_SIZE comme les autres
-                                // colonnes, pour que tous les bas de texte tombent sur
-                                // la meme ligne (zones centrees de meme hauteur).
-                                let stat_font = egui::FontId::proportional(STAT_TEXT_SIZE);
-                                let field_w = {
-                                    let g = ui.fonts(|f| {
-                                        f.layout_no_wrap(
-                                            self.interval_input.clone(),
-                                            stat_font.clone(),
-                                            egui::Color32::WHITE,
-                                        )
-                                    });
-                                    (g.size().x + 10.0).max(28.0)
-                                };
-                                // Centre le CHAMP seul sur l'axe de la colonne (donc
-                                // sous le centre de l'horloge) ; le "s" s'accroche a
-                                // sa droite, hors du calcul de centrage.
-                                ui.add_space(((ui.available_width() - field_w) / 2.0).max(0.0));
-                                // Marge verticale nulle : la boite colle au texte, donc
-                                // le bas de l'ecriture (et non de la case) s'aligne sur
-                                // le bas des textes voisins une fois centre dans la zone.
-                                let resp = ui.add(
-                                    egui::TextEdit::singleline(&mut self.interval_input)
-                                        .desired_width(field_w)
-                                        .font(stat_font)
-                                        .margin(egui::Margin::symmetric(5.0, 0.0))
-                                        .horizontal_align(egui::Align::Center),
-                                );
-                                if resp.lost_focus() {
-                                    if let Ok(v) = self.interval_input.parse::<u64>() {
-                                        self.config.interval_secs = v.max(MIN_INTERVAL_SECS);
-                                    }
-                                    // Resynchronise toujours le champ sur la valeur reelle.
-                                    self.interval_input = self.config.interval_secs.to_string();
-                                    self.persist();
-                                }
-                                ui.label(egui::RichText::new("s").size(STAT_TEXT_SIZE));
+                                ui.label(texte);
                             },
                         );
+                    };
+                    let zone_texte = |ui: &mut egui::Ui, texte: egui::RichText| {
+                        ui.allocate_ui_with_layout(
+                            egui::vec2(ui.available_width(), STAT_TEXT_ZONE_H),
+                            egui::Layout::centered_and_justified(egui::Direction::TopDown),
+                            |ui| {
+                                // extend() : jamais de retour a la ligne, quitte a
+                                // deborder de quelques pixels dans l'inter-colonne.
+                                ui.add(egui::Label::new(texte).extend());
+                            },
+                        );
+                    };
+                    ui.columns(4, |cols| {
+                        // Colonne (a) : icone Clock + champ d'edition de l'intervalle + " s".
+                        cols[0].vertical_centered(|ui| {
+                            zone_icone(
+                                ui,
+                                egui::RichText::new(char::from(Icon::Clock).to_string())
+                                    .size(STAT_ICON_SIZE),
+                            );
+                            ui.allocate_ui_with_layout(
+                                egui::vec2(ui.available_width(), STAT_TEXT_ZONE_H),
+                                egui::Layout::left_to_right(egui::Align::Center),
+                                |ui| {
+                                    // Centre le duo champ + "s" dans la colonne (l'horizontal
+                                    // d'egui est aligne a gauche par defaut). Champ et "s"
+                                    // en STAT_TEXT_SIZE comme les autres colonnes, pour que
+                                    // tous les bas de texte tombent sur la meme ligne (zones
+                                    // centrees de meme hauteur).
+                                    let field_w = self.largeur_champ_intervalle(ui);
+                                    // Centre le CHAMP seul sur l'axe de la colonne (donc
+                                    // sous le centre de l'horloge) ; le "s" s'accroche a
+                                    // sa droite, hors du calcul de centrage.
+                                    ui.add_space(((ui.available_width() - field_w) / 2.0).max(0.0));
+                                    self.ui_champ_intervalle(ui, field_w);
+                                    ui.label(egui::RichText::new("s").size(STAT_TEXT_SIZE));
+                                },
+                            );
+                        });
+                        // Colonne (b) : icone Monitor + "N ecran(s)". Compte les ecrans
+                        // ACTIFS uniquement (ecrans_actifs), pas monitor_count qui
+                        // inclut les moniteurs debranches/eteints encore comptes par
+                        // le shell.
+                        let n_ecrans_actifs = ecrans_actifs.len();
+                        cols[1].vertical_centered(|ui| {
+                            zone_icone(
+                                ui,
+                                egui::RichText::new(char::from(Icon::Monitor).to_string())
+                                    .size(STAT_ICON_SIZE),
+                            );
+                            zone_texte(
+                                ui,
+                                egui::RichText::new(format!(
+                                    "{n_ecrans_actifs} écran{}",
+                                    if n_ecrans_actifs > 1 { "s" } else { "" }
+                                ))
+                                .size(STAT_TEXT_SIZE),
+                            );
+                        });
+                        // Colonne (c) : icone Folder + "N dossier(s)".
+                        let n_dossiers_stat = self.config.folders.len();
+                        cols[2].vertical_centered(|ui| {
+                            zone_icone(
+                                ui,
+                                egui::RichText::new(char::from(Icon::Folder).to_string())
+                                    .size(STAT_ICON_SIZE),
+                            );
+                            zone_texte(
+                                ui,
+                                egui::RichText::new(format!(
+                                    "{n_dossiers_stat} dossier{}",
+                                    if n_dossiers_stat > 1 { "s" } else { "" }
+                                ))
+                                .size(STAT_TEXT_SIZE),
+                            );
+                        });
+                        // Colonne (d) : demarrage automatique (maquette "Launch at
+                        // startup") ; l'icone Power EST le bouton (violette si actif),
+                        // libelle simple en dessous sans fond de selection.
+                        cols[3].vertical_centered(|ui| {
+                            let couleur = if self.launch_at_startup {
+                                ACCENT
+                            } else {
+                                ui.visuals().weak_text_color()
+                            };
+                            let bouton_power = egui::Button::new(
+                                egui::RichText::new(char::from(Icon::Power).to_string())
+                                    .size(STAT_ICON_SIZE)
+                                    .color(couleur),
+                            )
+                            .fill(egui::Color32::TRANSPARENT)
+                            .stroke(egui::Stroke::NONE);
+                            ui.allocate_ui_with_layout(
+                                egui::vec2(ui.available_width(), STAT_ICON_ZONE_H),
+                                egui::Layout::centered_and_justified(egui::Direction::TopDown),
+                                |ui| {
+                                    // Padding nul : l'icone occupe la meme zone que les
+                                    // labels des autres colonnes (alignement vertical).
+                                    ui.spacing_mut().button_padding = egui::vec2(0.0, 0.0);
+                                    if ui
+                                        .add(bouton_power)
+                                        .on_hover_text("Lancer au démarrage de Windows")
+                                        .clicked()
+                                    {
+                                        toggle_startup = true;
+                                    }
+                                },
+                            );
+                            zone_texte(ui, egui::RichText::new("Démarrage").size(STAT_TEXT_SIZE));
+                        });
                     });
-                    // Colonne (b) : icone Monitor + "N ecran(s)". Compte les ecrans
-                    // ACTIFS uniquement (ecrans_actifs), pas monitor_count qui
-                    // inclut les moniteurs debranches/eteints encore comptes par
-                    // le shell.
-                    let n_ecrans_actifs = ecrans_actifs.len();
-                    cols[1].vertical_centered(|ui| {
-                        zone_icone(
-                            ui,
-                            egui::RichText::new(char::from(Icon::Monitor).to_string())
-                                .size(STAT_ICON_SIZE),
-                        );
-                        zone_texte(
-                            ui,
-                            egui::RichText::new(format!(
-                                "{n_ecrans_actifs} écran{}",
-                                if n_ecrans_actifs > 1 { "s" } else { "" }
-                            ))
-                            .size(STAT_TEXT_SIZE),
-                        );
-                    });
-                    // Colonne (c) : icone Folder + "N dossier(s)".
-                    let n_dossiers_stat = self.config.folders.len();
-                    cols[2].vertical_centered(|ui| {
-                        zone_icone(
-                            ui,
-                            egui::RichText::new(char::from(Icon::Folder).to_string())
-                                .size(STAT_ICON_SIZE),
-                        );
-                        zone_texte(
-                            ui,
-                            egui::RichText::new(format!(
-                                "{n_dossiers_stat} dossier{}",
-                                if n_dossiers_stat > 1 { "s" } else { "" }
-                            ))
-                            .size(STAT_TEXT_SIZE),
-                        );
-                    });
-                    // Colonne (d) : demarrage automatique (maquette "Launch at
-                    // startup") ; l'icone Power EST le bouton (violette si actif),
-                    // libelle simple en dessous sans fond de selection.
-                    cols[3].vertical_centered(|ui| {
+                });
+            }
+
+            // 8. Bouton Parametres : visible dans les DEUX modes. Remplace les
+            // anciens accordeons Raccourcis/Bannissements, les cases a cocher
+            // et la carte Theme, deplaces dans la page Parametres (voir
+            // ui_page_parametres). En vue etendue : pleine largeur. En compact
+            // (point 12) : la ligne regroupe Parametres + champ intervalle +
+            // bouton demarrage, sur le modele de la paire Historique / Revoir,
+            // et la carte de statut disparait (hierarchie d'importance).
+            section_separator(ui);
+            if self.config.compact {
+                // Construite de DROITE a GAUCHE : bouton demarrage, puis "s",
+                // puis champ intervalle ; Parametres absorbe la largeur restante.
+                ui.allocate_ui_with_layout(
+                    egui::vec2(ui.available_width(), BTN_H_MD),
+                    egui::Layout::right_to_left(egui::Align::Center),
+                    |ui| {
                         let couleur = if self.launch_at_startup {
                             ACCENT
                         } else {
                             ui.visuals().weak_text_color()
                         };
-                        let bouton_power = egui::Button::new(
+                        if button_neutral_sized(
+                            ui,
                             egui::RichText::new(char::from(Icon::Power).to_string())
-                                .size(STAT_ICON_SIZE)
+                                .size(STAT_POWER_COMPACT_SIZE)
                                 .color(couleur),
+                            BTN_H_MD,
+                            BTN_H_MD,
                         )
-                        .fill(egui::Color32::TRANSPARENT)
-                        .stroke(egui::Stroke::NONE);
-                        ui.allocate_ui_with_layout(
-                            egui::vec2(ui.available_width(), STAT_ICON_ZONE_H),
-                            egui::Layout::centered_and_justified(egui::Direction::TopDown),
-                            |ui| {
-                                // Padding nul : l'icone occupe la meme zone que les
-                                // labels des autres colonnes (alignement vertical).
-                                ui.spacing_mut().button_padding = egui::vec2(0.0, 0.0);
-                                if ui
-                                    .add(bouton_power)
-                                    .on_hover_text("Lancer au démarrage de Windows")
-                                    .clicked()
-                                {
-                                    toggle_startup = true;
-                                }
-                            },
-                        );
-                        zone_texte(ui, egui::RichText::new("Démarrage").size(STAT_TEXT_SIZE));
-                    });
-                });
-            });
-            if toggle_startup {
-                self.launch_at_startup = !self.launch_at_startup;
-                self.apply_startup_setting();
-            }
-
-            // 8. Bouton Parametres : pleine largeur, visible dans les DEUX modes.
-            // Remplace les anciens accordeons Raccourcis/Bannissements, les cases
-            // a cocher et la carte Theme, deplaces dans la page Parametres
-            // (voir ui_page_parametres).
-            section_separator(ui);
-            if button_neutral_sized(
+                        .on_hover_text("Lancer au démarrage de Windows")
+                        .clicked()
+                        {
+                            toggle_startup = true;
+                        }
+                        ui.label(egui::RichText::new("s").size(STAT_TEXT_SIZE));
+                        let field_w = self.largeur_champ_intervalle(ui);
+                        self.ui_champ_intervalle(ui, field_w);
+                        if button_neutral_sized(
+                            ui,
+                            icon_label(Icon::Settings, "Paramètres"),
+                            ui.available_width(),
+                            BTN_H_MD,
+                        )
+                        .clicked()
+                        {
+                            self.show_settings = true;
+                        }
+                    },
+                );
+            } else if button_neutral_sized(
                 ui,
                 icon_label(Icon::Settings, "Paramètres"),
                 ui.available_width(),
@@ -813,6 +864,10 @@ impl App {
             .clicked()
             {
                 self.show_settings = true;
+            }
+            if toggle_startup {
+                self.launch_at_startup = !self.launch_at_startup;
+                self.apply_startup_setting();
             }
 
             // 8bis. Vue etendue uniquement : bouton Quitter pleine largeur rouge

@@ -107,6 +107,9 @@ pub const LABEL_SLOT_W: f32 = 96.0;
 // Texte des colonnes de la carte de statut (ecrans, dossiers, demarrage),
 // entre Small et Body pour rester lisible sans deborder des colonnes.
 pub const STAT_TEXT_SIZE: f32 = 16.0;
+// Glyphe Power de la ligne compacte Parametres / intervalle / demarrage :
+// bien plus petit que STAT_ICON_SIZE pour tenir dans un bouton BTN_H_MD.
+pub const STAT_POWER_COMPACT_SIZE: f32 = 22.0;
 
 // Window sizing
 pub const WINDOW_MIN_W: f32 = 520.0;
