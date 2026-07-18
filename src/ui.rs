@@ -673,149 +673,20 @@ impl App {
                 });
             }
 
-            // 7. Carte de statut : quatre colonnes (intervalle, ecrans, dossiers,
-            // demarrage auto), icones larges comme la maquette. Vue ETENDUE
-            // uniquement : en compact la hierarchie etait inversee (le pave le
-            // plus gros portait les infos les moins utiles) ; l'essentiel
-            // (intervalle, demarrage) migre dans la ligne Parametres ci-dessous.
+            // 7. (supprime, point 14b) L'ancienne carte de statut quatre
+            // colonnes (intervalle, ecrans, dossiers, demarrage) de la vue
+            // etendue est remplacee par la meme ligne Demarrage | Parametres
+            // | Intervalle que le mode compact (ci-dessous) : la place
+            // liberee revient a la liste des dossiers.
             let mut toggle_startup = false;
-            if !self.config.compact {
-                section_separator(ui);
-                card(ui, |ui| {
-                    // Chaque colonne empile deux zones de hauteur FIXE (icone puis
-                    // texte) pour que les quatre icones et les quatre libelles soient
-                    // alignes entre eux quel que soit leur contenu.
-                    let zone_icone = |ui: &mut egui::Ui, texte: egui::RichText| {
-                        ui.allocate_ui_with_layout(
-                            egui::vec2(ui.available_width(), STAT_ICON_ZONE_H),
-                            egui::Layout::centered_and_justified(egui::Direction::TopDown),
-                            |ui| {
-                                ui.label(texte);
-                            },
-                        );
-                    };
-                    let zone_texte = |ui: &mut egui::Ui, texte: egui::RichText| {
-                        ui.allocate_ui_with_layout(
-                            egui::vec2(ui.available_width(), STAT_TEXT_ZONE_H),
-                            egui::Layout::centered_and_justified(egui::Direction::TopDown),
-                            |ui| {
-                                // extend() : jamais de retour a la ligne, quitte a
-                                // deborder de quelques pixels dans l'inter-colonne.
-                                ui.add(egui::Label::new(texte).extend());
-                            },
-                        );
-                    };
-                    ui.columns(4, |cols| {
-                        // Colonne (a) : icone Clock + champ d'edition de l'intervalle + " s".
-                        cols[0].vertical_centered(|ui| {
-                            zone_icone(
-                                ui,
-                                egui::RichText::new(char::from(Icon::Clock).to_string())
-                                    .size(STAT_ICON_SIZE),
-                            );
-                            ui.allocate_ui_with_layout(
-                                egui::vec2(ui.available_width(), STAT_TEXT_ZONE_H),
-                                egui::Layout::left_to_right(egui::Align::Center),
-                                |ui| {
-                                    // Centre le duo champ + "s" dans la colonne (l'horizontal
-                                    // d'egui est aligne a gauche par defaut). Champ et "s"
-                                    // en STAT_TEXT_SIZE comme les autres colonnes, pour que
-                                    // tous les bas de texte tombent sur la meme ligne (zones
-                                    // centrees de meme hauteur).
-                                    let field_w = self.largeur_champ_intervalle(ui);
-                                    // Centre le CHAMP seul sur l'axe de la colonne (donc
-                                    // sous le centre de l'horloge) ; le "s" s'accroche a
-                                    // sa droite, hors du calcul de centrage.
-                                    ui.add_space(((ui.available_width() - field_w) / 2.0).max(0.0));
-                                    self.ui_champ_intervalle(ui, field_w);
-                                    ui.label(egui::RichText::new("s").size(STAT_TEXT_SIZE));
-                                },
-                            );
-                        });
-                        // Colonne (b) : icone Monitor + "N ecran(s)". Compte les ecrans
-                        // ACTIFS uniquement (ecrans_actifs), pas monitor_count qui
-                        // inclut les moniteurs debranches/eteints encore comptes par
-                        // le shell.
-                        let n_ecrans_actifs = ecrans_actifs.len();
-                        cols[1].vertical_centered(|ui| {
-                            zone_icone(
-                                ui,
-                                egui::RichText::new(char::from(Icon::Monitor).to_string())
-                                    .size(STAT_ICON_SIZE),
-                            );
-                            zone_texte(
-                                ui,
-                                egui::RichText::new(format!(
-                                    "{n_ecrans_actifs} écran{}",
-                                    if n_ecrans_actifs > 1 { "s" } else { "" }
-                                ))
-                                .size(STAT_TEXT_SIZE),
-                            );
-                        });
-                        // Colonne (c) : icone Folder + "N dossier(s)".
-                        let n_dossiers_stat = self.config.folders.len();
-                        cols[2].vertical_centered(|ui| {
-                            zone_icone(
-                                ui,
-                                egui::RichText::new(char::from(Icon::Folder).to_string())
-                                    .size(STAT_ICON_SIZE),
-                            );
-                            zone_texte(
-                                ui,
-                                egui::RichText::new(format!(
-                                    "{n_dossiers_stat} dossier{}",
-                                    if n_dossiers_stat > 1 { "s" } else { "" }
-                                ))
-                                .size(STAT_TEXT_SIZE),
-                            );
-                        });
-                        // Colonne (d) : demarrage automatique (maquette "Launch at
-                        // startup") ; l'icone Power EST le bouton (violette si actif),
-                        // libelle simple en dessous sans fond de selection.
-                        cols[3].vertical_centered(|ui| {
-                            let couleur = if self.launch_at_startup {
-                                ACCENT
-                            } else {
-                                ui.visuals().weak_text_color()
-                            };
-                            let bouton_power = egui::Button::new(
-                                egui::RichText::new(char::from(Icon::Power).to_string())
-                                    .size(STAT_ICON_SIZE)
-                                    .color(couleur),
-                            )
-                            .fill(egui::Color32::TRANSPARENT)
-                            .stroke(egui::Stroke::NONE);
-                            ui.allocate_ui_with_layout(
-                                egui::vec2(ui.available_width(), STAT_ICON_ZONE_H),
-                                egui::Layout::centered_and_justified(egui::Direction::TopDown),
-                                |ui| {
-                                    // Padding nul : l'icone occupe la meme zone que les
-                                    // labels des autres colonnes (alignement vertical).
-                                    ui.spacing_mut().button_padding = egui::vec2(0.0, 0.0);
-                                    if ui
-                                        .add(bouton_power)
-                                        .on_hover_text("Lancer au démarrage de Windows")
-                                        .clicked()
-                                    {
-                                        toggle_startup = true;
-                                    }
-                                },
-                            );
-                            zone_texte(ui, egui::RichText::new("Démarrage").size(STAT_TEXT_SIZE));
-                        });
-                    });
-                });
-            }
 
-            // 8. Bouton Parametres : visible dans les DEUX modes. Remplace les
-            // anciens accordeons Raccourcis/Bannissements, les cases a cocher
-            // et la carte Theme, deplaces dans la page Parametres (voir
-            // ui_page_parametres). En vue etendue : pleine largeur. En compact
-            // (point 12) : la ligne regroupe Parametres + champ intervalle +
-            // bouton demarrage, sur le modele de la paire Historique / Revoir,
-            // et la carte de statut disparait (hierarchie d'importance).
+            // 8. Ligne Demarrage | Parametres | Intervalle : COMMUNE aux deux
+            // modes (point 14b ; nee en compact au point 12). Le bouton
+            // Parametres ouvre la page dediee (accordeons Raccourcis/
+            // Bannissements, cases a cocher, carte Theme, voir
+            // ui_page_parametres).
             section_separator(ui);
-            if self.config.compact {
+            {
                 // Trois blocs separes, ordre visuel Demarrage | Parametres |
                 // Intervalle : chaque titre vit dans SA pilule grise (meme fond
                 // que les boutons neutres), l'oeil ne compare plus deux mots
@@ -907,7 +778,8 @@ impl App {
                             .max(0.0);
                         if button_neutral_sized(
                             ui,
-                            icon_label(Icon::Settings, "Paramètres"),
+                            egui::RichText::new(icon_label(Icon::Settings, "Paramètres"))
+                                .size(TEXT_BTN_FULL),
                             w_params,
                             BTN_H_MD,
                         )
@@ -960,15 +832,6 @@ impl App {
                         });
                     },
                 );
-            } else if button_neutral_sized(
-                ui,
-                icon_label(Icon::Settings, "Paramètres"),
-                ui.available_width(),
-                BTN_H_MD,
-            )
-            .clicked()
-            {
-                self.show_settings = true;
             }
             if toggle_startup {
                 self.launch_at_startup = !self.launch_at_startup;
@@ -1025,10 +888,45 @@ impl App {
             egui::ScrollArea::vertical()
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
-                    // Bouton Retour : pleine largeur, meme gabarit que Parametres.
-                    if button_neutral_sized(
+                    // Bouton Retour : meme gabarit que Parametres, texte agrandi
+                    // comme les autres boutons pleine largeur. En mode COMPACT il
+                    // partage la ligne avec un bouton "Vue étendue" (point 14c) :
+                    // raccourci direct vers la vue etendue sans repasser par le
+                    // compact (meme bascule que "Afficher les dossiers").
+                    if self.config.compact {
+                        let w = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
+                        ui.horizontal(|ui| {
+                            if button_neutral_sized(
+                                ui,
+                                egui::RichText::new(icon_label(Icon::ArrowLeft, "Retour"))
+                                    .size(TEXT_BTN_FULL),
+                                w,
+                                BTN_H_MD,
+                            )
+                            .clicked()
+                            {
+                                self.show_settings = false;
+                            }
+                            if button_neutral_sized(
+                                ui,
+                                egui::RichText::new(icon_label(Icon::Maximize2, "Vue étendue"))
+                                    .size(TEXT_BTN_FULL),
+                                w,
+                                BTN_H_MD,
+                            )
+                            .clicked()
+                            {
+                                self.show_settings = false;
+                                self.config.compact = false;
+                                self.persist();
+                                self.last_auto_size = None;
+                                self.wants_tray_anchor = true;
+                            }
+                        });
+                    } else if button_neutral_sized(
                         ui,
-                        icon_label(Icon::ArrowLeft, "Retour"),
+                        egui::RichText::new(icon_label(Icon::ArrowLeft, "Retour"))
+                            .size(TEXT_BTN_FULL),
                         ui.available_width(),
                         BTN_H_MD,
                     )
@@ -1352,12 +1250,11 @@ impl App {
         self.ensure_stitch_textures(ctx);
         egui::CentralPanel::default().show(ctx, |ui| {
             if self.config.compact {
-                // 1. Titre centre horizontalement en heading.
-                ui.vertical_centered(|ui| {
-                    ui.heading("Wallpaper Rotator");
-                });
+                // Pas de titre en compact : la barre de titre de la fenetre
+                // porte deja "Wallpaper Rotator" (seule la vue etendue garde
+                // son en-tete decoratif).
 
-                // 2. Vignette icone applicative + bouton "Afficher les dossiers (N)".
+                // Vignette icone applicative + bouton "Afficher les dossiers (N)".
                 // La vignette (carree violette ~56 px) est placee a gauche ; le bouton
                 // violet prend toute la largeur restante avec la meme hauteur minimale.
                 let n_dossiers = self.config.folders.len();
@@ -1380,7 +1277,9 @@ impl App {
                         n_dossiers
                     );
                     let bouton = egui::Button::new(
-                        egui::RichText::new(&libelle_dossiers).color(egui::Color32::WHITE),
+                        egui::RichText::new(&libelle_dossiers)
+                            .size(TEXT_BTN_FULL)
+                            .color(egui::Color32::WHITE),
                     )
                     .fill(ACCENT)
                     .min_size(egui::vec2(w, h_btn))

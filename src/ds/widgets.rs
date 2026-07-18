@@ -2,7 +2,7 @@ use egui::{Color32, Response, RichText, Ui};
 
 use crate::ds::tokens::{
     accent_font, ACCENT, BTN_H_LG, BTN_H_MD, COLOR_EMPTY, COLOR_ERROR, COLOR_WARNING, LABEL_SLOT_W,
-    PRIMARY, RADIUS_LG, TEXT_BODY,
+    PRIMARY, RADIUS_LG, TEXT_BODY, TEXT_BTN_FULL,
 };
 
 /// Libelle fort (famille accent) dans un slot de largeur fixe `LABEL_SLOT_W`,
@@ -299,13 +299,18 @@ pub fn button_utility_sized(ui: &mut Ui, text: impl Into<egui::WidgetText>, w: f
 }
 
 /// Bouton taille explicite (w, BTN_H_MD) en couleur d'erreur (rouge), texte
-/// blanc centre. Coins arrondis RADIUS_LG. Modelise sur button_primary_sized ;
-/// reserve aux actions de sortie (Quitter en vue etendue).
+/// blanc centre agrandi (TEXT_BTN_FULL : utilise pleine largeur). Coins
+/// arrondis RADIUS_LG. Modelise sur button_primary_sized ; reserve aux
+/// actions de sortie (Quitter en vue etendue).
 pub fn button_danger_sized(ui: &mut Ui, text: &str, w: f32) -> Response {
-    let bouton = egui::Button::new(RichText::new(text).color(egui::Color32::WHITE))
-        .fill(COLOR_ERROR)
-        .min_size(egui::vec2(w, BTN_H_MD))
-        .rounding(egui::Rounding::same(RADIUS_LG));
+    let bouton = egui::Button::new(
+        RichText::new(text)
+            .size(TEXT_BTN_FULL)
+            .color(egui::Color32::WHITE),
+    )
+    .fill(COLOR_ERROR)
+    .min_size(egui::vec2(w, BTN_H_MD))
+    .rounding(egui::Rounding::same(RADIUS_LG));
     add_button_centered(ui, w, BTN_H_MD, bouton)
 }
 
@@ -336,14 +341,18 @@ pub fn add_button_centered(ui: &mut Ui, w: f32, h: f32, bouton: egui::Button<'_>
     .inner
 }
 
-/// Bouton pleine largeur en couleur primaire (orange), texte blanc centre.
-/// Hauteur minimale BTN_H_LG, coins arrondis RADIUS_LG.
+/// Bouton pleine largeur en couleur primaire (orange), texte blanc centre
+/// agrandi (TEXT_BTN_FULL). Hauteur minimale BTN_H_LG, coins arrondis RADIUS_LG.
 pub fn button_primary_full(ui: &mut Ui, text: &str) -> Response {
     let w = ui.available_width();
-    let bouton = egui::Button::new(RichText::new(text).color(egui::Color32::WHITE))
-        .fill(PRIMARY)
-        .min_size(egui::vec2(w, BTN_H_LG))
-        .rounding(egui::Rounding::same(RADIUS_LG));
+    let bouton = egui::Button::new(
+        RichText::new(text)
+            .size(TEXT_BTN_FULL)
+            .color(egui::Color32::WHITE),
+    )
+    .fill(PRIMARY)
+    .min_size(egui::vec2(w, BTN_H_LG))
+    .rounding(egui::Rounding::same(RADIUS_LG));
     add_button_centered(ui, w, BTN_H_LG, bouton)
 }
 

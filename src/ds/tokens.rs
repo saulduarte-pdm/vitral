@@ -89,12 +89,9 @@ pub const BG_DARK: Color32 = Color32::from_rgb(10, 10, 10);
 pub const TEXT_HEADING: f32 = 32.0;
 pub const TEXT_BODY: f32 = 18.0;
 pub const TEXT_SMALL: f32 = 13.0;
-// Taille des icones de la carte de statut (horloge, ecrans, dossiers).
-pub const STAT_ICON_SIZE: f32 = 40.0;
-// Hauteurs fixes des deux rangees (icone puis texte) de la carte de statut,
-// identiques pour les quatre colonnes afin d'aligner icones et libelles.
-pub const STAT_ICON_ZONE_H: f32 = 48.0;
-pub const STAT_TEXT_ZONE_H: f32 = 28.0;
+// Texte des boutons pleine largeur (Demarrer/Arreter, Parametres, Quitter,
+// Retour, Afficher les dossiers) : plus grand que le corps pour la lisibilite.
+pub const TEXT_BTN_FULL: f32 = 22.0;
 // Libelles forts des cartes compactes (Ecran N, Theme), plus grands que le corps.
 pub const TEXT_LABEL_LG: f32 = 20.0;
 // Libelle "Theme" seul sur sa ligne : encore plus grand pour meubler l'espace.
@@ -107,8 +104,8 @@ pub const LABEL_SLOT_W: f32 = 96.0;
 // Texte des colonnes de la carte de statut (ecrans, dossiers, demarrage),
 // entre Small et Body pour rester lisible sans deborder des colonnes.
 pub const STAT_TEXT_SIZE: f32 = 16.0;
-// Glyphe Power de la ligne compacte Parametres / intervalle / demarrage :
-// bien plus petit que STAT_ICON_SIZE pour tenir dans un bouton BTN_H_MD.
+// Glyphe Power de la ligne Parametres / intervalle / demarrage :
+// assez petit pour tenir dans un bouton BTN_H_MD.
 pub const STAT_POWER_COMPACT_SIZE: f32 = 22.0;
 
 // Window sizing
@@ -220,6 +217,13 @@ mod tests {
     fn scroll_heights_positive() {
         assert!(SCROLL_REVIEW_H > 0.0);
         assert!(SCROLL_BAN_H > 0.0);
+    }
+
+    #[test]
+    fn texte_boutons_pleine_largeur_ordonne() {
+        // Le texte des boutons pleine largeur est entre le corps et le titre.
+        assert!(TEXT_BODY < TEXT_BTN_FULL);
+        assert!(TEXT_BTN_FULL < TEXT_HEADING);
     }
 
     #[test]
