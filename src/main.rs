@@ -356,11 +356,17 @@ impl App {
 
     /// Logique commune de fermeture demandee par l'utilisateur (bouton Quitter
     /// dans la fenetre ou menu tray) : coupe la rotation avant tout tick
-    /// supplementaire, tue les videos, puis ferme la fenetre. `cause` alimente
-    /// le log de diagnostic pour distinguer l'origine du clic.
+    /// supplementaire, passe tous les ecrans au noir, tue les videos, puis
+    /// ferme la fenetre. `cause` alimente le log de diagnostic pour distinguer
+    /// l'origine du clic.
     pub(crate) fn action_quitter(&mut self, ctx: &egui::Context, cause: &str) {
         self.running = false;
         diag::log(&format!("running=false cause={cause}"));
+        // Noircir AVANT de tuer les videos (meme ordre que Blackout) : le noir
+        // se pose sous les hotes mpv encore vivants, leur destruction revele
+        // alors du noir sur chaque ecran au lieu de laisser un etat depareille
+        // (noir.png sur les ecrans video, derniere image sur les autres).
+        self.blacken_all_screens();
         self.kill_all_videos();
         self.quitting = true;
         ctx.send_viewport_cmd(egui::ViewportCommand::Close);
