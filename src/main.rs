@@ -354,6 +354,18 @@ impl App {
         self.wants_tray_anchor = true;
     }
 
+    /// Logique commune de fermeture demandee par l'utilisateur (bouton Quitter
+    /// dans la fenetre ou menu tray) : coupe la rotation avant tout tick
+    /// supplementaire, tue les videos, puis ferme la fenetre. `cause` alimente
+    /// le log de diagnostic pour distinguer l'origine du clic.
+    pub(crate) fn action_quitter(&mut self, ctx: &egui::Context, cause: &str) {
+        self.running = false;
+        diag::log(&format!("running=false cause={cause}"));
+        self.kill_all_videos();
+        self.quitting = true;
+        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+    }
+
     /// Ouvre le dialogue natif de selection de dossiers (multi) et ajoute les resultats.
     fn pick_folders(&mut self) {
         if let Some(folders) = rfd::FileDialog::new().pick_folders() {
@@ -1331,11 +1343,7 @@ impl eframe::App for App {
                 tray::TrayAction::Quit => {
                     // Meme protection que Blackout : plus aucun tick ne doit
                     // s'appliquer une fois la fermeture demandee.
-                    self.running = false;
-                    diag::log("running=false cause=quit");
-                    self.kill_all_videos();
-                    self.quitting = true;
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                    self.action_quitter(ctx, "quit");
                 }
             }
         }

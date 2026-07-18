@@ -13,8 +13,6 @@ pub(crate) struct StitchTextures {
     pub plus1: egui::TextureHandle,
     /// Icone "+10 min" 48x48 (bouton seek).
     pub plus10: egui::TextureHandle,
-    /// Icone corbeille coloree 32x32 (bouton Tout retirer, maquette).
-    pub trash: egui::TextureHandle,
     /// Icone fleches circulaires 32x32 (bouton Reinitialiser le cycle, maquette).
     pub reset: egui::TextureHandle,
 }
@@ -94,14 +92,6 @@ impl App {
             ),
             egui::TextureOptions::LINEAR,
         );
-        let trash = ctx.load_texture(
-            "stitch-trash",
-            egui::ColorImage::from_rgba_unmultiplied(
-                [32, 32],
-                include_bytes!("../assets/stitch/trash-32.rgba"),
-            ),
-            egui::TextureOptions::LINEAR,
-        );
         let reset = ctx.load_texture(
             "stitch-reset",
             egui::ColorImage::from_rgba_unmultiplied(
@@ -114,75 +104,51 @@ impl App {
             app_icon,
             plus1,
             plus10,
-            trash,
             reset,
         });
     }
 
-    /// Actions destructives mode compact : deux boutons neutres sombres cote a cote
-    /// pleine largeur. Icone Trash2 rendue en COLOR_ERROR via LayoutJob ; logique
-    /// de confirmation deux clics conservee.
+    /// Actions mode compact : deux boutons neutres sombres cote a cote pleine
+    /// largeur (Quitter / Reinitialiser le cycle). Le bouton Quitter remplace
+    /// l'ancien "Tout retirer" (demande utilisateur) : action immediate, sans
+    /// confirmation, meme logique que le menu tray (App::action_quitter).
     fn ui_actions_destructives_compact(&mut self, ui: &mut egui::Ui) {
         let w = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
-        if self.confirm_remove_all {
-            // Etat de confirmation : deux boutons (Confirmer / Annuler) pleine ligne.
-            ui.horizontal(|ui| {
-                if button_neutral_sized(
-                    ui,
-                    egui::RichText::new("Confirmer le retrait de tout")
-                        .color(egui::Color32::LIGHT_RED),
-                    w,
-                    BTN_H_MD,
-                )
-                .clicked()
-                {
-                    self.action_tout_retirer();
-                }
-                if button_neutral_sized(
-                    ui,
-                    egui::RichText::new(icon_label(Icon::X, "Annuler")).color(COLOR_ERROR),
-                    w,
-                    BTN_H_MD,
-                )
-                .clicked()
-                {
-                    self.confirm_remove_all = false;
-                }
-            });
-        } else {
-            // Icones bitmap de la maquette (corbeille coloree, fleches circulaires),
-            // avec repli sur les glyphes Lucide si les textures ne sont pas chargees.
-            let icons = self.stitch_tex.as_ref().map(|t| {
-                (
-                    egui::load::SizedTexture::new(t.trash.id(), egui::vec2(18.0, 18.0)),
-                    egui::load::SizedTexture::new(t.reset.id(), egui::vec2(18.0, 18.0)),
-                )
-            });
-            ui.horizontal(|ui| {
-                // Boutons a contenu centre peint a la main (image_and_text d'egui
-                // peint toujours a gauche, cf. button_icon_text_centered).
-                let actif = !self.config.folders.is_empty();
-                let tex_trash = icons.map(|(t, _)| t);
-                if button_icon_text_centered(ui, w, BTN_H_MD, tex_trash, "Tout retirer", actif)
-                    .clicked()
-                {
-                    self.confirm_remove_all = true;
-                }
-                let tex_reset = icons.map(|(_, t)| t);
-                if button_icon_text_centered(
-                    ui,
-                    w,
-                    BTN_H_MD,
-                    tex_reset,
-                    "Réinitialiser le cycle",
-                    true,
-                )
-                .clicked()
-                {
-                    self.action_reset_cycle();
-                }
-            });
-        }
+        // Icone bitmap de la maquette (fleches circulaires), avec repli sur le
+        // glyphe Lucide si la texture n'est pas chargee.
+        let tex_reset = self
+            .stitch_tex
+            .as_ref()
+            .map(|t| egui::load::SizedTexture::new(t.reset.id(), egui::vec2(18.0, 18.0)));
+        ui.horizontal(|ui| {
+            // Bouton a contenu centre peint a la main (image_and_text d'egui
+            // peint toujours a gauche, cf. button_icon_text_centered).
+            let ctx = ui.ctx().clone();
+            if button_icon_text_centered(
+                ui,
+                w,
+                BTN_H_MD,
+                None,
+                &icon_label(Icon::LogOut, "Quitter"),
+                true,
+            )
+            .clicked()
+            {
+                self.action_quitter(&ctx, "quit-bouton");
+            }
+            if button_icon_text_centered(
+                ui,
+                w,
+                BTN_H_MD,
+                tex_reset,
+                "Réinitialiser le cycle",
+                true,
+            )
+            .clicked()
+            {
+                self.action_reset_cycle();
+            }
+        });
     }
 
     /// Affiche le panneau du bas (commandes, revue, prolonger, statut, raccourcis,
@@ -846,7 +812,7 @@ impl App {
                 self.show_settings = true;
             }
 
-            // 11. Mode compact uniquement : actions destructives (Tout retirer / Reinitialiser).
+            // 11. Mode compact uniquement : Quitter / Reinitialiser le cycle.
             if self.config.compact {
                 section_separator(ui);
                 self.ui_actions_destructives_compact(ui);
