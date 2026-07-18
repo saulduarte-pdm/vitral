@@ -103,6 +103,36 @@ pub fn seek_possible(elapsed_secs: u64, jump_secs: i64, duration_secs: Option<u6
     )
 }
 
+/// Indique si un recul (-1 m) a du sens a la position de lecture donnee.
+///
+/// Vrai si `position_secs > 0`. Sert a griser le bouton "-1 m" de l'UI quand
+/// la lecture est (approximativement) au debut du fichier. mpv bornerait de
+/// toute facon la position a 0 : ce grisage est purement informatif.
+///
+/// Fonction pure testable independamment de VideoSession.
+pub fn recul_possible(position_secs: u64) -> bool {
+    position_secs > 0
+}
+
+/// Calcule le nouveau decalage cumule apres un seek relatif, borne pour
+/// suivre le clamp a zero applique par mpv sur la position de lecture.
+///
+/// `decalage` est le decalage cumule actuel, `saut` le seek relatif demande
+/// (positif = avancer, negatif = reculer), `elapsed_secs` le temps ecoule
+/// depuis le lancement de mpv.
+///
+/// mpv borne toujours la position de lecture a 0 : un seek arriere au-dela du
+/// debut du fichier ne fait que ramener la lecture a 0, sans la rendre
+/// negative. Sans ce clamp cote decalage, marteler "-1 m" en debut de lecture
+/// rendrait le decalage cumule tres negatif alors que la position reelle
+/// resterait a 0, faussant ensuite `position_approx` (et donc le grisage des
+/// boutons) pour les sauts suivants.
+///
+/// Fonction pure testable independamment de VideoSession.
+pub fn decalage_apres_seek(decalage: i64, saut: i64, elapsed_secs: u64) -> i64 {
+    (decalage + saut).max(-(elapsed_secs as i64))
+}
+
 /// Construit la liste d'arguments a passer a mpv.
 ///
 /// Fonction pure separee pour permettre les tests unitaires sans fenetre reelle.
@@ -394,7 +424,10 @@ impl VideoSession {
     pub fn seek(&self, jump_secs: i64) {
         let (cmd, nouveau_decalage) =
             match seek_target(self.position_secs(), jump_secs, self.duration_secs) {
-                SeekCmd::Relative(s) => (seek_command_json(s), self.seek_offset_secs.get() + s),
+                SeekCmd::Relative(s) => (
+                    seek_command_json(s),
+                    decalage_apres_seek(self.seek_offset_secs.get(), s, self.elapsed().as_secs()),
+                ),
                 SeekCmd::Absolute(p) => (
                     seek_absolute_command_json(p),
                     p as i64 - self.elapsed().as_secs() as i64,
@@ -693,5 +726,39 @@ mod tests {
     #[test]
     fn position_approx_bornee_a_zero() {
         assert_eq!(position_approx(5, -60), 0);
+    }
+
+    // --- Tests de la fonction pure recul_possible (grisage du bouton -1 m) ---
+
+    #[test]
+    fn recul_possible_faux_au_debut() {
+        assert!(!recul_possible(0));
+    }
+
+    #[test]
+    fn recul_possible_vrai_hors_debut() {
+        assert!(recul_possible(1));
+    }
+
+    // --- Tests de la fonction pure decalage_apres_seek (clamp du decalage cumule) ---
+
+    #[test]
+    fn decalage_apres_seek_addition_simple() {
+        // Loin de 0 : simple addition, pas de clamp.
+        assert_eq!(decalage_apres_seek(-60, -60, 300), -120);
+    }
+
+    #[test]
+    fn decalage_apres_seek_clampe_en_debut_de_lecture() {
+        // elapsed = 30 s, decalage deja tres negatif (-25), un nouveau recul de
+        // -60 s emmenerait le decalage brut a -85 (position -55, impossible
+        // puisque mpv borne a 0) : le resultat doit etre clampe a -elapsed.
+        assert_eq!(decalage_apres_seek(-25, -60, 30), -30);
+    }
+
+    #[test]
+    fn decalage_apres_seek_saut_positif_non_affecte_par_le_clamp() {
+        // Saut positif : jamais clampe, le resultat est l'addition brute.
+        assert_eq!(decalage_apres_seek(-10, 600, 5), 590);
     }
 }

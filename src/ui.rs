@@ -291,26 +291,32 @@ impl App {
                 // changer revue ouverte) : max-accumulee ligne par ligne
                 // ci-dessous, lue par le dimensionnement dans App::update.
                 self.review_needed_w = None;
-                // Chemins video en cours de lecture -> (saut +1 min permis,
-                // saut +10 min permis), collecte avant la boucle pour eviter un
-                // conflit d'emprunt avec &mut self dans le closure egui. Le
-                // seek est applique apres la boucle. Un saut qui depasserait
-                // la borne de fin (seek_target) grise le bouton correspondant.
-                let video_seek_ok: std::collections::HashMap<std::path::PathBuf, (bool, bool)> =
-                    self.videos
-                        .iter()
-                        .map(|v| {
-                            let pos = v.position_secs();
-                            let duree = v.duration_secs();
+                // Chemins video en cours de lecture -> (recul -1 m permis,
+                // saut +1 min permis, saut +10 min permis), collecte avant la
+                // boucle pour eviter un conflit d'emprunt avec &mut self dans
+                // le closure egui. Le seek est applique apres la boucle. Un
+                // saut qui depasserait la borne de fin (seek_target) grise le
+                // bouton correspondant ; le recul se grise en debut de lecture
+                // (recul_possible).
+                let video_seek_ok: std::collections::HashMap<
+                    std::path::PathBuf,
+                    (bool, bool, bool),
+                > = self
+                    .videos
+                    .iter()
+                    .map(|v| {
+                        let pos = v.position_secs();
+                        let duree = v.duration_secs();
+                        (
+                            v.path.clone(),
                             (
-                                v.path.clone(),
-                                (
-                                    crate::video::seek_possible(pos, 60, duree),
-                                    crate::video::seek_possible(pos, 600, duree),
-                                ),
-                            )
-                        })
-                        .collect();
+                                crate::video::recul_possible(pos),
+                                crate::video::seek_possible(pos, 60, duree),
+                                crate::video::seek_possible(pos, 600, duree),
+                            ),
+                        )
+                    })
+                    .collect();
                 section_separator(ui);
                 ui.label(match kind {
                     ReviewKind::Current => "Images en cours :",
@@ -346,26 +352,35 @@ impl App {
                                     if !is_black {
                                         // Boutons de seek relatif : uniquement pour les
                                         // videos du lot en cours effectivement en lecture,
-                                        // grises si le saut depasserait la fin du fichier.
-                                        // Ordre RTL inverse l'ordre visuel voulu.
-                                        if let Some((ok1, ok10)) = seek_ok {
+                                        // grises si le saut depasserait la fin du fichier
+                                        // (ou si le recul est au debut de la video).
+                                        // Ordre RTL inverse l'ordre visuel voulu : les
+                                        // boutons sont ajoutes dans l'ordre +10 m, +1 m,
+                                        // -1 m pour obtenir visuellement -1 m, +1 m, +10 m.
+                                        if let Some((okrecul, ok1, ok10)) = seek_ok {
                                             if ui
                                                 .add_enabled(
                                                     ok10,
-                                                    egui::Button::new("+10 min").small(),
+                                                    egui::Button::new("+10 m").small(),
                                                 )
                                                 .clicked()
                                             {
                                                 seek_pending = Some((path.clone(), 600));
                                             }
                                             if ui
-                                                .add_enabled(
-                                                    ok1,
-                                                    egui::Button::new("+1 min").small(),
-                                                )
+                                                .add_enabled(ok1, egui::Button::new("+1 m").small())
                                                 .clicked()
                                             {
                                                 seek_pending = Some((path.clone(), 60));
+                                            }
+                                            if ui
+                                                .add_enabled(
+                                                    okrecul,
+                                                    egui::Button::new("-1 m").small(),
+                                                )
+                                                .clicked()
+                                            {
+                                                seek_pending = Some((path.clone(), -60));
                                             }
                                         }
                                         if small_button_danger(
@@ -467,10 +482,12 @@ impl App {
                     .into_iter()
                     .map(|p| p.map(|p| self.review_duration(&p)).unwrap_or_default())
                     .collect();
-                // Par ecran : (saut +1 min permis, saut +10 min permis). Un
-                // saut qui depasserait la borne de fin (seek_target) grise le
-                // bouton ; pas de video sur l'ecran = les deux grises.
-                let seek_ok: Vec<(bool, bool)> = (0..n_ecrans)
+                // Par ecran : (recul -1 m permis, saut +1 min permis, saut
+                // +10 min permis). Un saut qui depasserait la borne de fin
+                // (seek_target) grise le bouton ; le recul se grise en debut
+                // de lecture (recul_possible) ; pas de video sur l'ecran =
+                // les trois grises.
+                let seek_ok: Vec<(bool, bool, bool)> = (0..n_ecrans)
                     .map(|i| {
                         self.videos
                             .iter()
@@ -479,11 +496,12 @@ impl App {
                                 let pos = v.position_secs();
                                 let duree = v.duration_secs();
                                 (
+                                    crate::video::recul_possible(pos),
                                     crate::video::seek_possible(pos, 60, duree),
                                     crate::video::seek_possible(pos, 600, duree),
                                 )
                             })
-                            .unwrap_or((false, false))
+                            .unwrap_or((false, false, false))
                     })
                     .collect();
                 // Capture les ids de texture avant le borrow mutable du closure card.
@@ -496,7 +514,8 @@ impl App {
                 card(ui, |ui| {
                     // Pas de titre : les lignes "Ecran N" se suffisent (choix utilisateur).
                     for i in 0..n_ecrans {
-                        let (ok1, ok10) = seek_ok.get(i).copied().unwrap_or((false, false));
+                        let (okrecul, ok1, ok10) =
+                            seek_ok.get(i).copied().unwrap_or((false, false, false));
                         ui.horizontal(|ui| {
                             // Hauteur REELLE des boutons +1/+10 (texte Button +
                             // padding vertical) : les slots libelle et duree se
@@ -530,6 +549,9 @@ impl App {
                                     // desactive est estompe par egui vers le fond
                                     // (rendu violet grise, prefere par
                                     // l'utilisateur a un gris explicite).
+                                    // Ordre d'ajout +10 m, +1 m, -1 m : le layout
+                                    // RTL inverse l'ordre visuel voulu (-1 m, +1 m,
+                                    // +10 m de gauche a droite).
                                     if let Some((tex_plus1, tex_plus10)) = tex_ids {
                                         // Boutons image+texte avec icones bitmap.
                                         if ui
@@ -537,7 +559,7 @@ impl App {
                                                 ok10,
                                                 egui::Button::image_and_text(
                                                     tex_plus10,
-                                                    egui::RichText::new("+10 min")
+                                                    egui::RichText::new("+10 m")
                                                         .color(egui::Color32::WHITE),
                                                 )
                                                 .fill(ACCENT),
@@ -551,7 +573,7 @@ impl App {
                                                 ok1,
                                                 egui::Button::image_and_text(
                                                     tex_plus1,
-                                                    egui::RichText::new("+1 min")
+                                                    egui::RichText::new("+1 m")
                                                         .color(egui::Color32::WHITE),
                                                 )
                                                 .fill(ACCENT),
@@ -560,16 +582,37 @@ impl App {
                                         {
                                             self.seek_video_on(i, 60);
                                         }
+                                        // Pas d'icone bitmap dediee au recul : bouton
+                                        // texte seul, meme remplissage ACCENT que les
+                                        // deux autres pour rester coherent visuellement.
+                                        if ui
+                                            .add_enabled(
+                                                okrecul,
+                                                egui::Button::new(
+                                                    egui::RichText::new("-1 m")
+                                                        .color(egui::Color32::WHITE),
+                                                )
+                                                .fill(ACCENT),
+                                            )
+                                            .clicked()
+                                        {
+                                            self.seek_video_on(i, -60);
+                                        }
                                     } else {
                                         // Repli texte si textures non encore chargees.
                                         ui.add_enabled_ui(ok10, |ui| {
-                                            if small_button_utility(ui, "+10 min").clicked() {
+                                            if small_button_utility(ui, "+10 m").clicked() {
                                                 self.seek_video_on(i, 600);
                                             }
                                         });
                                         ui.add_enabled_ui(ok1, |ui| {
-                                            if small_button_utility(ui, "+1 min").clicked() {
+                                            if small_button_utility(ui, "+1 m").clicked() {
                                                 self.seek_video_on(i, 60);
+                                            }
+                                        });
+                                        ui.add_enabled_ui(okrecul, |ui| {
+                                            if small_button_utility(ui, "-1 m").clicked() {
+                                                self.seek_video_on(i, -60);
                                             }
                                         });
                                     }
