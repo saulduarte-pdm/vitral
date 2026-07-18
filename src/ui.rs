@@ -3,7 +3,7 @@ use crate::ds::*;
 use crate::folders::{ordre_bans, ordre_dossiers};
 use crate::hotkeys;
 use crate::rotation::{indices_ecrans_actifs, review_label};
-use crate::{shellops, startup, wallpaper, App, ReviewKind};
+use crate::{shellops, startup, App, ReviewKind};
 
 /// Textures bitmap stitch chargees une seule fois au premier rendu.
 pub(crate) struct StitchTextures {
@@ -159,9 +159,8 @@ impl App {
         // par le shell : calcule UNE FOIS par frame, avant les sections qui en
         // dependent (revue, carte Prolonger, carte de statut), pour eviter un
         // appel COM par ligne et par frame.
-        let ecrans_actifs: Vec<usize> = indices_ecrans_actifs(self.monitor_count as usize, |i| {
-            wallpaper::monitor_connected(&self.dw, i as u32)
-        });
+        let ecrans_actifs: Vec<usize> =
+            indices_ecrans_actifs(self.monitor_count as usize, |i| self.ecran_utilisable(i));
         // REGLE EGUI : TopBottomPanel doit etre declare AVANT le CentralPanel.
         egui::TopBottomPanel::bottom("panneau_bas").show(ctx, |ui| {
             section_separator(ui);
@@ -944,6 +943,52 @@ impl App {
                                 self.config.autoplay = autoplay;
                                 self.persist();
                             }
+                        }
+                    });
+
+                    // Ecrans : une case a cocher par ecran compte par le shell,
+                    // pour exclure manuellement un ecran allume mais eteint
+                    // physiquement (non detectable par les API Windows).
+                    section_separator(ui);
+                    card(ui, |ui| {
+                        ui.label(egui::RichText::new("Écrans").strong());
+                        ui.add_space(SPACING_XS);
+                        let n = self.monitor_count as usize;
+                        let mut a_persister = false;
+                        let mut ecran_desactive: Option<usize> = None;
+                        for i in 0..n {
+                            let actuellement_utilise = !self.config.disabled_screens.contains(&i);
+                            // Nombre d'ecrans actuellement actifs : recalcule a chaque
+                            // ligne (une case peut avoir ete decochee juste avant, dans
+                            // la meme frame, si on itere apres un changement).
+                            let nb_actifs = (0..n)
+                                .filter(|j| !self.config.disabled_screens.contains(j))
+                                .count();
+                            let derniere_case = actuellement_utilise && nb_actifs <= 1;
+                            let mut utilise = actuellement_utilise;
+                            ui.add_enabled_ui(!derniere_case, |ui| {
+                                if setting_checkbox(
+                                    ui,
+                                    &mut utilise,
+                                    &format!("Utiliser l'écran {}", i + 1),
+                                ) {
+                                    if utilise {
+                                        self.config.disabled_screens.retain(|&x| x != i);
+                                    } else {
+                                        self.config.disabled_screens.push(i);
+                                        ecran_desactive = Some(i);
+                                    }
+                                    a_persister = true;
+                                }
+                            });
+                        }
+                        if a_persister {
+                            self.persist();
+                        }
+                        if let Some(i) = ecran_desactive {
+                            // Coupe immediatement la video en cours sur l'ecran
+                            // exclu, sans attendre le prochain lot de rotation.
+                            self.kill_video_on_screen(i);
                         }
                     });
 

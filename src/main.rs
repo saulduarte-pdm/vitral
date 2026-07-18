@@ -556,6 +556,13 @@ impl App {
         }
     }
 
+    /// Un ecran est utilisable pour la rotation s'il est connecte/allume
+    /// (verification COM du shell) ET non exclu manuellement par
+    /// l'utilisateur via `config.disabled_screens`.
+    fn ecran_utilisable(&self, i: usize) -> bool {
+        wallpaper::monitor_connected(&self.dw, i as u32) && !self.config.disabled_screens.contains(&i)
+    }
+
     /// Tue la session video sur l'ecran `screen` si elle existe.
     /// Utilisee pour : ban et recyclage d'une video sur un ecran precis.
     /// Note : swap_remove est utilise pour l'efficacite ; l'ordre du Vec n'est
@@ -831,8 +838,9 @@ impl App {
             self.videos.iter().map(|v| v.screen).collect();
         let mut screens = ecrans_du_lot(n, &ecrans_video, restrict);
         // Les moniteurs debranches/eteints restent comptes par le shell mais
-        // n'ont plus de rectangle : les sauter sans message d'erreur.
-        screens.retain(|&e| wallpaper::monitor_connected(&self.dw, e as u32));
+        // n'ont plus de rectangle : les sauter sans message d'erreur. Les
+        // ecrans exclus manuellement (disabled_screens) sont ecartes de meme.
+        screens.retain(|&e| self.ecran_utilisable(e));
 
         if self.playlist.is_none() {
             return;
@@ -1177,9 +1185,9 @@ impl App {
     /// affiche avant le premier appui, revenant ainsi au lot d'origine.
     fn apply_previous(&mut self) {
         let mut lot = lot_precedent(&self.previous_batch);
-        // Meme filtre que la rotation : un moniteur debranche/eteint est
-        // saute sans message d'erreur.
-        lot.retain(|(ecran, _)| wallpaper::monitor_connected(&self.dw, *ecran as u32));
+        // Meme filtre que la rotation : un moniteur debranche/eteint ou un
+        // ecran exclu manuellement est saute sans message d'erreur.
+        lot.retain(|(ecran, _)| self.ecran_utilisable(*ecran));
         if lot.is_empty() {
             self.status = "Aucun fond précédent.".into();
             return;

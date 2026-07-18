@@ -93,6 +93,9 @@ pub struct Config {
     /// Demarre la rotation automatiquement au lancement de l'application.
     #[serde(default)]
     pub autoplay: bool,
+    /// Indices des ecrans exclus manuellement de la rotation (0-based).
+    #[serde(default)]
+    pub disabled_screens: Vec<usize>,
 }
 
 /// Valeur par defaut du champ `recursive` (vrai) pour les configs anciennes
@@ -114,6 +117,7 @@ impl Default for Config {
             multi_videos: false,
             compact: false,
             autoplay: false,
+            disabled_screens: Vec::new(),
         }
     }
 }
@@ -166,6 +170,7 @@ mod tests {
             multi_videos: false,
             compact: false,
             autoplay: false,
+            disabled_screens: Vec::new(),
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -289,6 +294,7 @@ mod tests {
             multi_videos: false,
             compact: false,
             autoplay: false,
+            disabled_screens: Vec::new(),
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -319,6 +325,7 @@ mod tests {
             multi_videos: true,
             compact: false,
             autoplay: false,
+            disabled_screens: Vec::new(),
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -351,6 +358,7 @@ mod tests {
             multi_videos: false,
             compact: true,
             autoplay: false,
+            disabled_screens: Vec::new(),
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -381,10 +389,42 @@ mod tests {
             multi_videos: false,
             compact: false,
             autoplay: true,
+            disabled_screens: Vec::new(),
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
         assert!(loaded.autoplay);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn config_sans_disabled_screens_migre_vers_vide() {
+        let path = temp_path("disabled_screens_migr");
+        std::fs::write(&path, r#"{"folders":[],"interval_secs":300}"#).unwrap();
+        let loaded = Config::load(&path);
+        assert!(loaded.disabled_screens.is_empty());
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn round_trip_preserve_disabled_screens() {
+        let path = temp_path("disabled_screens_rt");
+        let config = Config {
+            folders: vec![],
+            interval_secs: 300,
+            banned: vec![],
+            hotkeys: Hotkeys::default(),
+            recursive: true,
+            theme: ThemeMode::Auto,
+            folder_sort: FolderSort::Ajout,
+            multi_videos: false,
+            compact: false,
+            autoplay: false,
+            disabled_screens: vec![0, 2],
+        };
+        config.save(&path).unwrap();
+        let loaded = Config::load(&path);
+        assert_eq!(loaded.disabled_screens, vec![0, 2]);
         let _ = std::fs::remove_file(&path);
     }
 }
