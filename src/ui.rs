@@ -527,13 +527,17 @@ impl App {
                             // Libelle dans une colonne de largeur FIXE alignee a
                             // gauche : "Ecran 1", "Ecran 2" et "Theme" partagent le
                             // meme bord gauche (demande utilisateur).
+                            // Icone TV Lucide + numero au lieu de "Ecran N" :
+                            // libelle plus court (la duree ne chevauche plus) et
+                            // neutre pour la future version anglaise. Le ":" est
+                            // inline : a 70 px fixes il flotterait loin du numero.
                             label_slot_accent(
                                 ui,
-                                &format!("Écran {} :", i + 1),
+                                &format!("{} {} :", char::from(Icon::Tv), i + 1),
                                 TEXT_LABEL_LG,
                                 row_h,
                                 0.2,
-                                true,
+                                false,
                             );
                             // Duree : placee DANS le layout RTL, apres les boutons
                             // (donc a leur gauche), avec un espace fixe. Impossible
