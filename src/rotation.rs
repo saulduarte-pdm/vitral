@@ -91,6 +91,16 @@ pub(crate) fn format_erreurs_lot(nb_echecs: usize, dernier: &str) -> String {
     }
 }
 
+/// Indices des ecrans actifs parmi `0..n`, selon le predicat `connecte`.
+///
+/// Sert a l'UI pour ne plus afficher les lignes des ecrans debranches ou
+/// eteints (le shell continue de les compter dans `n`, mais ils n'ont plus
+/// de rectangle valide). Fonction pure (testable) : le predicat encapsule
+/// l'appel COM reel (`wallpaper::monitor_connected`), non disponible en test.
+pub(crate) fn indices_ecrans_actifs(n: usize, connecte: impl Fn(usize) -> bool) -> Vec<usize> {
+    (0..n).filter(|&i| connecte(i)).collect()
+}
+
 /// Formate une duree en secondes en chaine lisible.
 ///
 /// Moins d'une heure : "m:ss" (ex. "0:00", "0:59", "12:34").
@@ -761,6 +771,34 @@ mod lot_precedent_tests {
     fn slice_vide_renvoie_vec_vide() {
         let lot = lot_precedent(&[]);
         assert!(lot.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod indices_ecrans_actifs_tests {
+    use super::indices_ecrans_actifs;
+
+    #[test]
+    fn tous_connectes() {
+        assert_eq!(indices_ecrans_actifs(3, |_| true), vec![0, 1, 2]);
+    }
+
+    #[test]
+    fn aucun_connecte() {
+        assert_eq!(
+            indices_ecrans_actifs(3, |_| false),
+            Vec::<usize>::new()
+        );
+    }
+
+    #[test]
+    fn seul_le_second_connecte() {
+        assert_eq!(indices_ecrans_actifs(2, |i| i == 1), vec![1]);
+    }
+
+    #[test]
+    fn n_zero_renvoie_vec_vide() {
+        assert_eq!(indices_ecrans_actifs(0, |_| true), Vec::<usize>::new());
     }
 }
 

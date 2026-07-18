@@ -2,8 +2,8 @@ use crate::config::{FolderSort, Hotkeys, ThemeMode, MIN_INTERVAL_SECS};
 use crate::ds::*;
 use crate::folders::{ordre_bans, ordre_dossiers};
 use crate::hotkeys;
-use crate::rotation::review_label;
-use crate::{shellops, startup, App, ReviewKind};
+use crate::rotation::{indices_ecrans_actifs, review_label};
+use crate::{shellops, startup, wallpaper, App, ReviewKind};
 
 /// Textures bitmap stitch chargees une seule fois au premier rendu.
 pub(crate) struct StitchTextures {
@@ -189,6 +189,13 @@ impl App {
     /// bannissements, options, theme). Capture la hauteur dans `self.bottom_used_h`.
     pub(crate) fn ui_panneau_bas(&mut self, ctx: &egui::Context) {
         self.ensure_stitch_textures(ctx);
+        // Ecrans reellement actifs (connectes) parmi les monitor_count comptes
+        // par le shell : calcule UNE FOIS par frame, avant les sections qui en
+        // dependent (revue, carte Prolonger, carte de statut), pour eviter un
+        // appel COM par ligne et par frame.
+        let ecrans_actifs: Vec<usize> = indices_ecrans_actifs(self.monitor_count as usize, |i| {
+            wallpaper::monitor_connected(&self.dw, i as u32)
+        });
         // REGLE EGUI : TopBottomPanel doit etre declare AVANT le CentralPanel.
         egui::TopBottomPanel::bottom("panneau_bas").show(ctx, |ui| {
             section_separator(ui);
@@ -326,6 +333,12 @@ impl App {
                 let mut seek_pending: Option<(std::path::PathBuf, i64)> = None;
                 bounded_scroll(ui, "revue_scroll", SCROLL_REVIEW_H, |ui| {
                     for (i, path) in batch.iter().enumerate() {
+                        // Ecran debranche/eteint depuis l'ouverture de la revue :
+                        // plus de ligne a afficher (le shell le compte encore mais
+                        // n'a plus de rectangle valide).
+                        if !ecrans_actifs.contains(&i) {
+                            continue;
+                        }
                         // Convention : un chemin vide marque un ecran au noir. Pas
                         // de media reel derriere -> aucune action ne fait sens
                         // (Ouvrir/Bannir/Corbeille sur un chemin vide serait un bug).
@@ -464,14 +477,18 @@ impl App {
                 }
             }
 
-            // 6. Carte "Prolonger" : une ligne par ecran avec boutons violets +1/+10 min.
-            let n_ecrans = self.monitor_count as usize;
-            if n_ecrans > 0 {
+            // 6. Carte "Prolonger" : une ligne par ecran ACTIF avec boutons violets
+            // +1/+10 min. Un ecran debranche/eteint n'a plus de ligne (indices
+            // filtres via ecrans_actifs, calcule en tete de fonction).
+            if !ecrans_actifs.is_empty() {
                 section_separator(ui);
                 // Duree de la video en cours par ecran (cache review_durations),
                 // calculee AVANT le closure card pour eviter un double emprunt de self.
-                let chemins: Vec<Option<std::path::PathBuf>> = (0..n_ecrans)
-                    .map(|i| {
+                // Indexe par la MEME liste que ecrans_actifs (j-ieme entree <->
+                // ecrans_actifs[j]), pas par l'indice reel de l'ecran.
+                let chemins: Vec<Option<std::path::PathBuf>> = ecrans_actifs
+                    .iter()
+                    .map(|&i| {
                         self.videos
                             .iter()
                             .find(|v| v.screen == i)
@@ -482,13 +499,14 @@ impl App {
                     .into_iter()
                     .map(|p| p.map(|p| self.review_duration(&p)).unwrap_or_default())
                     .collect();
-                // Par ecran : (recul -1 m permis, saut +1 min permis, saut
+                // Par ecran actif : (recul -1 m permis, saut +1 min permis, saut
                 // +10 min permis). Un saut qui depasserait la borne de fin
                 // (seek_target) grise le bouton ; le recul se grise en debut
                 // de lecture (recul_possible) ; pas de video sur l'ecran =
                 // les trois grises.
-                let seek_ok: Vec<(bool, bool, bool)> = (0..n_ecrans)
-                    .map(|i| {
+                let seek_ok: Vec<(bool, bool, bool)> = ecrans_actifs
+                    .iter()
+                    .map(|&i| {
                         self.videos
                             .iter()
                             .find(|v| v.screen == i)
@@ -513,9 +531,11 @@ impl App {
                 });
                 card(ui, |ui| {
                     // Pas de titre : les lignes "Ecran N" se suffisent (choix utilisateur).
-                    for i in 0..n_ecrans {
+                    // i = indice reel de l'ecran (numero affiche = i + 1) ; j = position
+                    // dans les vecteurs chemins/durees/seek_ok, alignes sur ecrans_actifs.
+                    for (j, &i) in ecrans_actifs.iter().enumerate() {
                         let (okrecul, ok1, ok10) =
-                            seek_ok.get(i).copied().unwrap_or((false, false, false));
+                            seek_ok.get(j).copied().unwrap_or((false, false, false));
                         ui.horizontal(|ui| {
                             // Hauteur REELLE des boutons +1/+10 (texte Button +
                             // padding vertical) : les slots libelle et duree se
@@ -551,7 +571,7 @@ impl App {
                             // identiques sur toutes les lignes, les durees restent
                             // alignees entre elles. Placeholder "durée" grise sans
                             // video, vraie duree en violet sinon.
-                            let dur = durees.get(i).map(String::as_str).unwrap_or("");
+                            let dur = durees.get(j).map(String::as_str).unwrap_or("");
                             ui.with_layout(
                                 egui::Layout::right_to_left(egui::Align::Center),
                                 |ui| {
@@ -732,7 +752,11 @@ impl App {
                             },
                         );
                     });
-                    // Colonne (b) : icone Monitor + "N ecran(s)".
+                    // Colonne (b) : icone Monitor + "N ecran(s)". Compte les ecrans
+                    // ACTIFS uniquement (ecrans_actifs), pas monitor_count qui
+                    // inclut les moniteurs debranches/eteints encore comptes par
+                    // le shell.
+                    let n_ecrans_actifs = ecrans_actifs.len();
                     cols[1].vertical_centered(|ui| {
                         zone_icone(
                             ui,
@@ -742,8 +766,8 @@ impl App {
                         zone_texte(
                             ui,
                             egui::RichText::new(format!(
-                                "{n_ecrans} écran{}",
-                                if n_ecrans > 1 { "s" } else { "" }
+                                "{n_ecrans_actifs} écran{}",
+                                if n_ecrans_actifs > 1 { "s" } else { "" }
                             ))
                             .size(STAT_TEXT_SIZE),
                         );
