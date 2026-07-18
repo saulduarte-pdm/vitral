@@ -391,6 +391,17 @@ impl VideoSession {
         fenetre_manquante(self.elapsed(), a_enfant)
     }
 
+    /// Envoie TerminateProcess a mpv sans attendre sa sortie.
+    ///
+    /// Permet de terminer plusieurs sessions en parallele : appeler
+    /// `terminate()` sur chacune puis `kill()` sur chacune fait se recouvrir
+    /// les arrets mpv, la ou des `kill()` en sequence attendent la sortie
+    /// complete d'un mpv avant de terminer le suivant (ecrans repasses au
+    /// fond statique l'un apres l'autre au lieu d'ensemble).
+    pub fn terminate(&mut self) {
+        let _ = self.child.kill();
+    }
+
     /// Tue mpv et detruit la fenetre hote.
     ///
     /// `kill()` envoie TerminateProcess sur Windows. `wait()` est obligatoire

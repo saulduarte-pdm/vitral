@@ -72,6 +72,21 @@ pub fn set_wallpaper(
     Ok(())
 }
 
+/// Pose `path` sur TOUS les moniteurs en un seul appel shell.
+///
+/// `SetWallpaper` avec un identifiant de moniteur NULL applique l'image a
+/// tous les ecrans d'un coup : les fondus DWM demarrent simultanement, la
+/// ou une boucle d'appels par moniteur les echelonne visiblement (utilise
+/// par le passage au noir global : Arreter, Quitter, epuisement).
+pub fn set_wallpaper_all(dw: &IDesktopWallpaper, path: &Path) -> Result<(), SetError> {
+    unsafe {
+        let wide = HSTRING::from(path.as_os_str());
+        dw.SetWallpaper(PCWSTR::null(), &wide)
+            .map_err(SetError::Image)?;
+    }
+    Ok(())
+}
+
 /// Réactive l'affichage des fonds d'écran (`Enable(true)`).
 ///
 /// L'écran noir de l'app est désormais une image noire posée par écran

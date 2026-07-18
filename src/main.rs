@@ -556,7 +556,15 @@ impl App {
 
     /// Tue toutes les sessions video actives (mpv + fenetre hote).
     /// Utilisee pour : pause, quit, Fond suivant global, ecran noir global.
+    ///
+    /// Deux phases pour que les ecrans basculent ensemble : TerminateProcess
+    /// est d'abord envoye a TOUS les mpv (sans attendre), puis chaque session
+    /// est attendue et son hote detruit. Les arrets mpv se recouvrent au lieu
+    /// de s'enchainer, les hotes tombent quasi simultanement.
     fn kill_all_videos(&mut self) {
+        for v in self.videos.iter_mut() {
+            v.terminate();
+        }
         for mut v in self.videos.drain(..) {
             v.kill();
         }
@@ -668,10 +676,41 @@ impl App {
         if self.previous_batch.len() < n {
             self.previous_batch.resize(n, PathBuf::new());
         }
-        for ecran in 0..n {
-            if self.poser_fond(ecran as u32, &noir).is_ok() {
+        // Pose GLOBALE (identifiant de moniteur NULL) : tous les ecrans
+        // recoivent le noir en un seul appel shell, fondus DWM simultanes,
+        // au lieu d'une boucle par ecran qui les echelonne visiblement.
+        // Meme garde-fou que poser_fond : si le shell n'a pas applique la
+        // pose (instance IDesktopWallpaper orpheline, verifiee sur l'ecran
+        // 0), l'instance est recreee et la pose rejouee une seule fois.
+        if wallpaper::set_wallpaper_all(&self.dw, &noir).is_err() {
+            return;
+        }
+        let noir_str = noir.to_string_lossy().into_owned();
+        let verifie = match wallpaper::get_wallpaper(&self.dw, 0) {
+            Ok(relu) => wallpaper::meme_chemin(&relu, &noir_str),
+            Err(_) => false,
+        };
+        if !verifie {
+            diag::log("set_wallpaper_all sans effet: recreation de l'instance IDesktopWallpaper");
+            match wallpaper::create_desktop_wallpaper() {
+                Ok((dw, monitor_count)) => {
+                    self.dw = dw;
+                    self.monitor_count = monitor_count;
+                    if wallpaper::set_wallpaper_all(&self.dw, &noir).is_err() {
+                        return;
+                    }
+                }
+                Err(e) => {
+                    diag::log(&format!("recreation IDesktopWallpaper echouee: {e}"));
+                }
+            }
+        }
+        for ecran in 0..self.monitor_count as usize {
+            if ecran < self.current_batch.len() {
                 let old = std::mem::replace(&mut self.current_batch[ecran], PathBuf::new());
-                self.previous_batch[ecran] = old;
+                if ecran < self.previous_batch.len() {
+                    self.previous_batch[ecran] = old;
+                }
             }
         }
     }
