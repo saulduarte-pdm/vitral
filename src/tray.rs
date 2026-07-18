@@ -36,6 +36,21 @@ pub enum TrayAction {
     Quit,
 }
 
+/// Calcule les items de seek attendus pour les ecrans actifs donnes.
+///
+/// Fonction pure (testable) : pour chaque ecran actif i (indice 0-based, dans
+/// l'ordre de `actifs`), produit deux entrees (ecran, secondes, libelle) :
+/// +1 min (60 s) puis +10 min (600 s). Utilisee a la fois par `Tray::new` et
+/// par `Tray::set_ecrans_actifs` pour ne jamais dupliquer la regle de nommage.
+pub(crate) fn seek_specs(actifs: &[usize]) -> Vec<(usize, i64, String)> {
+    let mut specs = Vec::with_capacity(actifs.len() * 2);
+    for &i in actifs {
+        specs.push((i, 60, format!("Écran {} : +1 min", i + 1)));
+        specs.push((i, 600, format!("Écran {} : +10 min", i + 1)));
+    }
+    specs
+}
+
 /// Donnees protegees partagees entre le handler tray, le thread waker et `poll()`.
 struct Inner {
     /// Actions recues, en attente de drainage par `poll()`.
@@ -50,9 +65,17 @@ struct SharedState {
     cv: Condvar,
 }
 
+/// Position d'insertion du premier item de seek dans le menu : entete,
+/// separateur, startstop, next, previous, pause, separateur = 7 items avant
+/// (voir l'ordre construit dans `Tray::new`).
+const SEEK_INSERT_POS: usize = 7;
+
 /// Icone tray et son menu.
 pub struct Tray {
     icon: TrayIcon,
+    /// Menu racine (clone partageant le meme objet natif que celui transmis a
+    /// `TrayIconBuilder`), conserve pour inserer/retirer les items de seek.
+    menu: Menu,
     /// Item Demarrer/Arreter conserve pour mettre a jour son libelle selon l'etat.
     startstop_item: IconMenuItem,
     /// Identifiants des elements de menu (copies a la creation, avant transfert).
@@ -61,8 +84,18 @@ pub struct Tray {
     startstop_id: MenuId,
     next_id: MenuId,
     previous_id: MenuId,
-    /// Items de seek par ecran : (id, index ecran 0-based, secondes).
-    seek_ids: Vec<(MenuId, usize, i64)>,
+    /// Items de seek actuellement dans le menu, dans l'ordre d'insertion
+    /// (positions SEEK_INSERT_POS, SEEK_INSERT_POS+1, ...).
+    seek_items: Vec<IconMenuItem>,
+    /// Icone des items de seek, reutilisee a chaque reconstruction.
+    icone_seek: tray_icon::menu::Icon,
+    /// Ecrans actuellement representes par `seek_items` (indices 0-based).
+    ecrans_seek: Vec<usize>,
+    /// Identifiants des items de seek : (id, index ecran 0-based, secondes).
+    /// Partage avec le handler de `install_handler` ; mis a jour par
+    /// `set_ecrans_actifs`. Le verrou est tres court et les deux cotes
+    /// tournent sur le fil principal : aucun blocage possible.
+    seek_ids: Arc<Mutex<Vec<(MenuId, usize, i64)>>>,
     pause_id: MenuId,
     review_id: MenuId,
     blackout_id: MenuId,
@@ -115,28 +148,17 @@ impl Tray {
             None,
         );
 
-        // Construction dynamique des items de seek par ecran.
-        // Chaque ecran i genere deux items : +1 min (60 s) et +10 min (600 s).
+        // Construction dynamique des items de seek pour les ecrans actifs au
+        // demarrage (tous, faute d'information sur l'exclusion utilisateur a
+        // ce stade ; corrige des la premiere frame par set_ecrans_actifs).
         let icone_seek = charger_icone_menu("seek", sombre);
+        let ecrans_seek: Vec<usize> = (0..n_ecrans).collect();
         let mut seek_items: Vec<IconMenuItem> = Vec::new();
         let mut seek_ids: Vec<(MenuId, usize, i64)> = Vec::new();
-        for i in 0..n_ecrans {
-            let item1 = IconMenuItem::new(
-                format!("Écran {} : +1 min", i + 1),
-                true,
-                Some(icone_seek.clone()),
-                None,
-            );
-            let item10 = IconMenuItem::new(
-                format!("Écran {} : +10 min", i + 1),
-                true,
-                Some(icone_seek.clone()),
-                None,
-            );
-            seek_ids.push((item1.id().clone(), i, 60));
-            seek_ids.push((item10.id().clone(), i, 600));
-            seek_items.push(item1);
-            seek_items.push(item10);
+        for (ecran, secs, label) in seek_specs(&ecrans_seek) {
+            let item = IconMenuItem::new(label, true, Some(icone_seek.clone()), None);
+            seek_ids.push((item.id().clone(), ecran, secs));
+            seek_items.push(item);
         }
 
         let pause = IconMenuItem::new(
@@ -208,6 +230,10 @@ impl Tray {
         ])
         .ok()?;
 
+        // Clone conserve avant transfert : partage le meme objet natif (Rc
+        // interne a muda), permet d'inserer/retirer des items apres coup.
+        let menu_conserve = menu.clone();
+
         let tray = TrayIconBuilder::new()
             .with_menu(Box::new(menu))
             .with_tooltip("Wallpaper Rotator - rotation en pause")
@@ -217,12 +243,16 @@ impl Tray {
 
         Some(Self {
             icon: tray,
+            menu: menu_conserve,
             startstop_item: startstop,
             entete_id,
             startstop_id,
             next_id,
             previous_id,
-            seek_ids,
+            seek_items,
+            icone_seek,
+            ecrans_seek,
+            seek_ids: Arc::new(Mutex::new(seek_ids)),
             pause_id,
             review_id,
             blackout_id,
@@ -273,8 +303,16 @@ impl Tray {
                 Some(TrayAction::Next)
             } else if ev.id == previous_id {
                 Some(TrayAction::Previous)
-            } else if let Some(&(_, screen, secs)) = seek_ids.iter().find(|(id, _, _)| *id == ev.id)
-            {
+            } else if let Some((screen, secs)) = {
+                // Verrou tres court : recherche lineaire dans une poignee d'items,
+                // relache avant tout traitement. Voir set_ecrans_actifs qui ecrit
+                // ce meme mutex, egalement sur le fil principal.
+                let guard = seek_ids.lock().unwrap();
+                guard
+                    .iter()
+                    .find(|(id, _, _)| *id == ev.id)
+                    .map(|&(_, screen, secs)| (screen, secs))
+            } {
                 Some(TrayAction::Seek { screen, secs })
             } else if ev.id == pause_id {
                 Some(TrayAction::Pause)
@@ -326,6 +364,44 @@ impl Tray {
             "Wallpaper Rotator - rotation en pause".to_owned()
         };
         let _ = self.icon.set_tooltip(Some(tooltip));
+    }
+
+    /// Reconstruit les items de seek du menu pour qu'ils ne listent que les
+    /// ecrans actifs donnes (connectes et non exclus par l'utilisateur).
+    ///
+    /// Sans effet si `actifs` est identique a la liste deja representee.
+    /// Sinon : retire les anciens items du menu, recree les items depuis
+    /// `seek_specs`, les insere aux memes positions (SEEK_INSERT_POS et
+    /// suivantes) et met a jour la table partagee avec le handler de menu.
+    /// Les erreurs de retrait/insertion sont ignorees silencieusement, comme
+    /// le reste du code de ce module.
+    pub fn set_ecrans_actifs(&mut self, actifs: &[usize]) {
+        if actifs == self.ecrans_seek.as_slice() {
+            return;
+        }
+
+        for item in &self.seek_items {
+            let _ = self.menu.remove(item as &dyn tray_icon::menu::IsMenuItem);
+        }
+
+        let mut nouveaux_items: Vec<IconMenuItem> = Vec::new();
+        let mut nouveaux_ids: Vec<(MenuId, usize, i64)> = Vec::new();
+        for (ecran, secs, label) in seek_specs(actifs) {
+            let item = IconMenuItem::new(label, true, Some(self.icone_seek.clone()), None);
+            nouveaux_ids.push((item.id().clone(), ecran, secs));
+            nouveaux_items.push(item);
+        }
+
+        for (offset, item) in nouveaux_items.iter().enumerate() {
+            let _ = self.menu.insert(
+                item as &dyn tray_icon::menu::IsMenuItem,
+                SEEK_INSERT_POS + offset,
+            );
+        }
+
+        *self.seek_ids.lock().unwrap() = nouveaux_ids;
+        self.seek_items = nouveaux_items;
+        self.ecrans_seek = actifs.to_vec();
     }
 }
 
@@ -432,4 +508,40 @@ fn theme_apps_sombre() -> bool {
 
     // AppsUseLightTheme == 0 signifie theme sombre
     ok.is_ok() && data == 0
+}
+
+#[cfg(test)]
+mod seek_specs_tests {
+    use super::seek_specs;
+
+    #[test]
+    fn liste_vide_renvoie_vec_vide() {
+        assert!(seek_specs(&[]).is_empty());
+    }
+
+    #[test]
+    fn deux_ecrans_contigus() {
+        let specs = seek_specs(&[0, 1]);
+        assert_eq!(
+            specs,
+            vec![
+                (0, 60, "Écran 1 : +1 min".to_owned()),
+                (0, 600, "Écran 1 : +10 min".to_owned()),
+                (1, 60, "Écran 2 : +1 min".to_owned()),
+                (1, 600, "Écran 2 : +10 min".to_owned()),
+            ]
+        );
+    }
+
+    #[test]
+    fn indices_non_contigus() {
+        let specs = seek_specs(&[2]);
+        assert_eq!(
+            specs,
+            vec![
+                (2, 60, "Écran 3 : +1 min".to_owned()),
+                (2, 600, "Écran 3 : +10 min".to_owned()),
+            ]
+        );
+    }
 }

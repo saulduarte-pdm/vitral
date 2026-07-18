@@ -37,8 +37,8 @@ use crate::folders::FolderInfo;
 
 use paths::{black_image_path, config_path, state_path};
 use rotation::{
-    ecrans_du_lot, format_erreurs_lot, lot_precedent, plan_batch, rotation_status, tirer_existant,
-    RotationStatus, MAX_TENTATIVES_TIRAGE,
+    ecrans_du_lot, format_erreurs_lot, indices_ecrans_actifs, lot_precedent, plan_batch,
+    rotation_status, tirer_existant, RotationStatus, MAX_TENTATIVES_TIRAGE,
 };
 
 /// Quel lot le panneau de revue affiche.
@@ -157,6 +157,9 @@ struct App {
     /// Dernier etat envoye au tray (running, next_tick). Evite les appels
     /// set_icon/set_tooltip a chaque frame quand rien n'a change.
     tray_state_envoye: Option<(bool, Instant)>,
+    /// Derniers ecrans actifs envoyes au tray pour les items de seek. Evite de
+    /// reconstruire le menu a chaque frame quand rien n'a change.
+    tray_ecrans_envoyes: Option<Vec<usize>>,
     /// Textures bitmap stitch (icone appli + icones +1/+10 min). None avant le premier
     /// rendu (egui::Context requis pour creer les textures).
     stitch_tex: Option<ui::StitchTextures>,
@@ -350,6 +353,7 @@ impl App {
             instance,
             videos: Vec::new(),
             tray_state_envoye: None,
+            tray_ecrans_envoyes: None,
             stitch_tex: None,
         }
     }
@@ -1485,6 +1489,19 @@ impl eframe::App for App {
         if self.running && !self.quitting && Instant::now() >= self.next_tick {
             self.apply_next();
             self.rearm_timer();
+        }
+
+        // Mise a jour des items de seek du menu tray : ne doivent lister que
+        // les ecrans actifs (connectes ET non exclus par l'utilisateur), et
+        // se mettre a jour quand cette liste change (case "Utiliser l'ecran N"
+        // dans les Parametres, branchement/debranchement d'ecran).
+        let actifs =
+            indices_ecrans_actifs(self.monitor_count as usize, |i| self.ecran_utilisable(i));
+        if self.tray_ecrans_envoyes.as_deref() != Some(actifs.as_slice()) {
+            if let Some(t) = self.tray.as_mut() {
+                t.set_ecrans_actifs(&actifs);
+            }
+            self.tray_ecrans_envoyes = Some(actifs);
         }
 
         // Mise a jour de l'icone et du tooltip tray si l'etat a change.
