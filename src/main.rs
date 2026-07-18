@@ -135,6 +135,11 @@ struct App {
     /// continuent de fonctionner en arriere-plan.
     hidden: bool,
     wants_tray_anchor: bool,
+    /// Frames passees a attendre que l'ancrage tray soit effectivement
+    /// observe (voir `ancrage_atteint`). Garde-fou : au-dela de
+    /// TRAY_ANCHOR_MAX_FRAMES, on rend la main meme si l'OS n'a pas applique
+    /// la position demandee.
+    tray_anchor_frames: u8,
     /// Vrai apres un auto-resize : une fois la taille stabilisee, replace la
     /// fenetre dans la zone de travail (une section depliee en mode compact
     /// agrandit la fenetre vers le bas, qui sortirait sinon sous la barre des
@@ -167,6 +172,28 @@ struct App {
 
 /// Position hors ecran (valeur utilisee par Windows pour les fenetres masquees).
 const OFFSCREEN_POS: egui::Pos2 = egui::pos2(-32000.0, -32000.0);
+
+/// Tolerance (points logiques) entre la position observee et la cible
+/// d'ancrage : absorbe l'arrondi physique -> logique aux echelles DPI
+/// fractionnaires.
+const ANCRAGE_TOLERANCE: f32 = 1.5;
+
+/// Nombre maximal de frames a insister sur l'ancrage tray avant de rendre la
+/// main (l'OS peut refuser ou ajuster la position demandee).
+const TRAY_ANCHOR_MAX_FRAMES: u8 = 30;
+
+/// Vrai quand la position observee de la fenetre (`outer_min`) a atteint la
+/// cible d'ancrage, a la tolerance DPI pres. Tant que ce n'est pas le cas, le
+/// flag `wants_tray_anchor` doit rester arme : les commandes viewport ne
+/// s'appliquent qu'apres la frame, et rendre la main sur la seule
+/// comptabilite interne laisse une course ou un changement tardif de taille
+/// memorise un `outer_rect` perime (la position d'AVANT l'ancrage) et la
+/// restaure.
+fn ancrage_atteint(outer_min: Option<egui::Pos2>, cible: egui::Pos2) -> bool {
+    outer_min.is_some_and(|m| {
+        (m.x - cible.x).abs() <= ANCRAGE_TOLERANCE && (m.y - cible.y).abs() <= ANCRAGE_TOLERANCE
+    })
+}
 
 fn tray_anchor_pos_from_rect(
     work_right: i32,
@@ -345,6 +372,7 @@ impl App {
             // Lancement normal (fenetre visible) : ancrer en bas a droite,
             // comme une ouverture depuis le tray (choix utilisateur 2026-07-10).
             wants_tray_anchor: !start_hidden,
+            tray_anchor_frames: 0,
             wants_clamp: false,
             clamp_anchor_br: None,
             last_auto_size: None,
@@ -374,6 +402,7 @@ impl App {
         // (wants_tray_anchor = true). Si on positionnait ici, la taille courante
         // (hors-ecran) pourrait ne pas correspondre a la taille finale.
         self.wants_tray_anchor = true;
+        self.tray_anchor_frames = 0;
     }
 
     /// Logique commune de fermeture demandee par l'utilisateur (bouton Quitter
@@ -1720,12 +1749,30 @@ impl eframe::App for App {
                 self.last_auto_size = Some(desired);
             } else if self.wants_tray_anchor {
                 // Taille stabilisee : outer_rect reflete la vraie hauteur finale.
-                // On peut maintenant placer la fenetre avec precision.
+                // On peut maintenant placer la fenetre avec precision. Le flag
+                // n'est rendu que lorsque la position OBSERVEE atteint la cible
+                // (voir `ancrage_atteint`) : le consommer des le premier envoi
+                // laissait une course ou un changement tardif de `desired`
+                // (mesure reelle de la barre de titre remplacant le fallback,
+                // hauteurs compactes ou logo stabilises apres coup) re-entrait
+                // dans la branche clamp avec un outer_rect encore a la position
+                // d'avant l'ancrage, et la restaurait -- la fenetre repartait
+                // la ou l'utilisateur l'avait laissee au lieu du coin bas-droit.
                 let pos = tray_anchor_pos(ctx);
-                ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos));
-                self.wants_tray_anchor = false;
-                self.wants_clamp = false;
-                self.clamp_anchor_br = None;
+                let outer_min = ctx.input(|i| i.viewport().outer_rect).map(|r| r.min);
+                if ancrage_atteint(outer_min, pos)
+                    || self.tray_anchor_frames >= TRAY_ANCHOR_MAX_FRAMES
+                {
+                    self.wants_tray_anchor = false;
+                    self.wants_clamp = false;
+                    self.clamp_anchor_br = None;
+                    self.tray_anchor_frames = 0;
+                } else {
+                    self.tray_anchor_frames = self.tray_anchor_frames.saturating_add(1);
+                    ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos));
+                    // Une frame supplementaire pour verifier que la position a pris.
+                    ctx.request_repaint();
+                }
             } else if self.wants_clamp {
                 // Auto-resize stabilise (ex : section depliee ou repliee en
                 // mode compact, revue ouverte ou fermee) : restitue le coin
@@ -1853,9 +1900,36 @@ mod hotkey_ui_tests {
 #[cfg(test)]
 mod tray_tests {
     use super::{
-        clamp_pos_to_work_area, pos_preserving_bottom_right, predicted_outer_size,
-        tray_anchor_pos_from_rect,
+        ancrage_atteint, clamp_pos_to_work_area, pos_preserving_bottom_right,
+        predicted_outer_size, tray_anchor_pos_from_rect,
     };
+
+    #[test]
+    fn ancrage_atteint_position_exacte() {
+        let cible = egui::pos2(1392.0, 732.0);
+        assert!(ancrage_atteint(Some(cible), cible));
+    }
+
+    #[test]
+    fn ancrage_atteint_tolere_l_arrondi_dpi() {
+        // Un point d'ecart (arrondi physique -> logique a 125% d'echelle) ne
+        // doit pas relancer indefiniment la campagne d'ancrage.
+        let cible = egui::pos2(1392.0, 732.0);
+        assert!(ancrage_atteint(Some(egui::pos2(1393.0, 731.0)), cible));
+    }
+
+    #[test]
+    fn ancrage_pas_atteint_a_distance() {
+        // Fenetre encore a la position d'avant l'ancrage : le flag doit rester
+        // arme, sinon un changement tardif de taille restaure cette position.
+        let cible = egui::pos2(1392.0, 732.0);
+        assert!(!ancrage_atteint(Some(egui::pos2(200.0, 150.0)), cible));
+    }
+
+    #[test]
+    fn ancrage_pas_atteint_sans_viewport() {
+        assert!(!ancrage_atteint(None, egui::pos2(1392.0, 732.0)));
+    }
 
     #[test]
     fn predicted_outer_size_ajoute_les_decorations_mesurees() {
