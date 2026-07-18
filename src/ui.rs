@@ -869,69 +869,88 @@ impl App {
                             .rounding(egui::Rounding::same(RADIUS_LG))
                             .inner_margin(egui::Margin::symmetric(8.0, 0.0))
                             .show(ui, |ui| {
-                                ui.set_height(BTN_H_MD);
-                                // Colonne demarrage : titre + glyphe Power
-                                // cliquable (bouton transparent, comme dans la
-                                // carte de statut).
+                                // Ancre les DEUX colonnes au bord HAUT de la
+                                // pilule (Align::Min) : avec un centrage
+                                // vertical, un debordement d'un cote decale
+                                // les deux titres de quelques pixels.
                                 ui.allocate_ui_with_layout(
-                                    egui::vec2(w_demarrage, BTN_H_MD),
-                                    egui::Layout::top_down(egui::Align::Center),
+                                    egui::vec2(
+                                        w_demarrage + ui.spacing().item_spacing.x + w_intervalle,
+                                        BTN_H_MD,
+                                    ),
+                                    egui::Layout::right_to_left(egui::Align::Min),
                                     |ui| {
-                                        ui.spacing_mut().item_spacing.y = 0.0;
-                                        zone_titre(ui, w_demarrage, titre("Démarrage"));
+                                        // Colonne demarrage : titre + glyphe Power
+                                        // cliquable (bouton transparent, comme dans la
+                                        // carte de statut).
                                         ui.allocate_ui_with_layout(
-                                            egui::vec2(w_demarrage, BTN_H_MD - titre_h),
-                                            egui::Layout::centered_and_justified(
-                                                egui::Direction::TopDown,
-                                            ),
+                                            egui::vec2(w_demarrage, BTN_H_MD),
+                                            egui::Layout::top_down(egui::Align::Center),
                                             |ui| {
-                                                let couleur = if self.launch_at_startup {
-                                                    ACCENT
-                                                } else {
-                                                    ui.visuals().weak_text_color()
-                                                };
-                                                ui.spacing_mut().button_padding =
-                                                    egui::vec2(0.0, 0.0);
-                                                let bouton_power = egui::Button::new(
-                                                    egui::RichText::new(
-                                                        char::from(Icon::Power).to_string(),
-                                                    )
-                                                    .size(STAT_POWER_COMPACT_SIZE)
-                                                    .color(couleur),
-                                                )
-                                                .fill(egui::Color32::TRANSPARENT)
-                                                .stroke(egui::Stroke::NONE);
-                                                if ui
-                                                    .add(bouton_power)
-                                                    .on_hover_text("Lancer au démarrage de Windows")
-                                                    .clicked()
-                                                {
-                                                    toggle_startup = true;
-                                                }
+                                                ui.spacing_mut().item_spacing.y = 0.0;
+                                                zone_titre(ui, w_demarrage, titre("Démarrage"));
+                                                ui.allocate_ui_with_layout(
+                                                    egui::vec2(w_demarrage, BTN_H_MD - titre_h),
+                                                    egui::Layout::centered_and_justified(
+                                                        egui::Direction::TopDown,
+                                                    ),
+                                                    |ui| {
+                                                        let couleur = if self.launch_at_startup {
+                                                            ACCENT
+                                                        } else {
+                                                            ui.visuals().weak_text_color()
+                                                        };
+                                                        ui.spacing_mut().button_padding =
+                                                            egui::vec2(0.0, 0.0);
+                                                        let bouton_power = egui::Button::new(
+                                                            egui::RichText::new(
+                                                                char::from(Icon::Power).to_string(),
+                                                            )
+                                                            .size(STAT_POWER_COMPACT_SIZE)
+                                                            .color(couleur),
+                                                        )
+                                                        .fill(egui::Color32::TRANSPARENT)
+                                                        .stroke(egui::Stroke::NONE);
+                                                        if ui
+                                                            .add(bouton_power)
+                                                            .on_hover_text(
+                                                                "Lancer au démarrage de Windows",
+                                                            )
+                                                            .clicked()
+                                                        {
+                                                            toggle_startup = true;
+                                                        }
+                                                    },
+                                                );
                                             },
                                         );
-                                    },
-                                );
-                                // Colonne intervalle : titre + champ "N" + "s",
-                                // duo centre manuellement dans la rangee basse.
-                                ui.allocate_ui_with_layout(
-                                    egui::vec2(w_intervalle, BTN_H_MD),
-                                    egui::Layout::top_down(egui::Align::Center),
-                                    |ui| {
-                                        ui.spacing_mut().item_spacing.y = 0.0;
-                                        zone_titre(ui, w_intervalle, titre("Intervalle"));
+                                        // Colonne intervalle : titre + champ "N" + "s",
+                                        // duo centre manuellement dans la rangee basse.
                                         ui.allocate_ui_with_layout(
-                                            egui::vec2(w_intervalle, BTN_H_MD - titre_h),
-                                            egui::Layout::left_to_right(egui::Align::Center),
+                                            egui::vec2(w_intervalle, BTN_H_MD),
+                                            egui::Layout::top_down(egui::Align::Center),
                                             |ui| {
-                                                let contenu_w =
-                                                    field_w + ui.spacing().item_spacing.x + s_w;
-                                                ui.add_space(
-                                                    ((w_intervalle - contenu_w) / 2.0).max(0.0),
-                                                );
-                                                self.ui_champ_intervalle(ui, field_w);
-                                                ui.label(
-                                                    egui::RichText::new("s").size(STAT_TEXT_SIZE),
+                                                ui.spacing_mut().item_spacing.y = 0.0;
+                                                zone_titre(ui, w_intervalle, titre("Intervalle"));
+                                                ui.allocate_ui_with_layout(
+                                                    egui::vec2(w_intervalle, BTN_H_MD - titre_h),
+                                                    egui::Layout::left_to_right(
+                                                        egui::Align::Center,
+                                                    ),
+                                                    |ui| {
+                                                        let contenu_w = field_w
+                                                            + ui.spacing().item_spacing.x
+                                                            + s_w;
+                                                        ui.add_space(
+                                                            ((w_intervalle - contenu_w) / 2.0)
+                                                                .max(0.0),
+                                                        );
+                                                        self.ui_champ_intervalle(ui, field_w);
+                                                        ui.label(
+                                                            egui::RichText::new("s")
+                                                                .size(STAT_TEXT_SIZE),
+                                                        );
+                                                    },
                                                 );
                                             },
                                         );
