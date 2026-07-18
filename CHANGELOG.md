@@ -7,6 +7,19 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [0.15.1] - 2026-07-18
+
+### Corrigé
+
+- Quitter remet tous les écrans au noir avant de couper les vidéos, comme
+  Écran noir (auparavant certains écrans pouvaient garder leur dernier fond).
+- Le passage au noir est désormais simultané sur tous les écrans : le fond noir
+  est posé en un seul appel système et les vidéos sont toutes coupées avant
+  d'attendre leur fermeture. Bénéficie aussi à Arrêter, Écran noir et à la fin
+  de collection.
+- La vérification de pose du fond commun lisait l'ancien chemin et forçait une
+  re-pose à chaque fois, d'où une latence visible sur les écrans en image.
+
 ## [0.15.0] - 2026-07-18
 
 ### Ajouté
@@ -451,7 +464,8 @@ Première version.
 - Tests unitaires : playlist, scan/filtre d'extensions, round-trip et clamp de
   la configuration.
 
-[Non publié]: https://github.com/Sauldu/iwallpaper/compare/v0.15.0...HEAD
+[Non publié]: https://github.com/Sauldu/iwallpaper/compare/v0.15.1...HEAD
+[0.15.1]: https://github.com/Sauldu/iwallpaper/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/Sauldu/iwallpaper/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/Sauldu/iwallpaper/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/Sauldu/iwallpaper/compare/v0.12.0...v0.13.0
