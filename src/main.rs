@@ -225,6 +225,25 @@ fn bordure_invisible(ppp: f32) -> f32 {
     px as f32 / ppp
 }
 
+/// Retrait (points logiques) applique a la compensation de bordure : la
+/// metrique Windows (8) depasse la bordure reelle (7) d'un pixel, et
+/// l'utilisateur veut voir le bord gris de la fenetre 1-2 px en dedans du
+/// coin plutot qu'affleurant (choix 2026-07-18).
+const ANCRAGE_RETRAIT: f32 = 3.0;
+
+/// Compensation effective d'ancrage pour une bordure invisible donnee :
+/// bordure moins le retrait, jamais negative (une compensation negative
+/// eloignerait la fenetre du coin au lieu de l'y coller).
+fn compensation_ancrage_from_bordure(bordure: f32) -> f32 {
+    (bordure - ANCRAGE_RETRAIT).max(0.0)
+}
+
+/// Compensation d'ancrage mesuree sur le systeme (voir `bordure_invisible`
+/// et `compensation_ancrage_from_bordure`).
+fn compensation_ancrage(ppp: f32) -> f32 {
+    compensation_ancrage_from_bordure(bordure_invisible(ppp))
+}
+
 /// Ramene le coin haut-gauche `pos` d'une fenetre de taille `win_size` (outer,
 /// points logiques) dans la zone de travail logique. Cote bas-droit, l'outer
 /// peut deborder de `bordure` (bordure invisible : le bord VISIBLE affleure
@@ -304,7 +323,7 @@ fn tray_anchor_pos(ctx: &egui::Context) -> egui::Pos2 {
         (work.right as f32 / ppp).round() as i32,
         (work.bottom as f32 / ppp).round() as i32,
         win_size,
-        bordure_invisible(ppp),
+        compensation_ancrage(ppp),
     )
 }
 
@@ -1692,7 +1711,7 @@ impl eframe::App for App {
         if !self.hidden && !is_maximized {
             let work = work_area;
             let ppp = ctx.pixels_per_point();
-            let bordure = bordure_invisible(ppp);
+            let bordure = compensation_ancrage(ppp);
             let work_h = (work.bottom - work.top) as f32 / ppp;
             // max_h = zone de travail - barre de titre - marges : garantit que la
             // fenetre (inner + title_bar) tient dans la zone et que l'ancrage tray
@@ -1928,9 +1947,23 @@ mod hotkey_ui_tests {
 #[cfg(test)]
 mod tray_tests {
     use super::{
-        ancrage_atteint, clamp_pos_to_work_area, pos_preserving_bottom_right,
-        predicted_outer_size, tray_anchor_pos_from_rect,
+        ancrage_atteint, clamp_pos_to_work_area, compensation_ancrage_from_bordure,
+        pos_preserving_bottom_right, predicted_outer_size, tray_anchor_pos_from_rect,
     };
+
+    #[test]
+    fn compensation_retire_le_retrait_du_bord_visible() {
+        // Metrique Windows 8 pt, retrait 3 : compensation 5, le bord visible
+        // s'affiche 2 px en dedans du coin (la bordure reelle fait 7).
+        assert_eq!(compensation_ancrage_from_bordure(8.0), 5.0);
+    }
+
+    #[test]
+    fn compensation_jamais_negative() {
+        // Bordure plus petite que le retrait (theme sans bordure invisible) :
+        // on ne pousse pas la fenetre en dehors du coin.
+        assert_eq!(compensation_ancrage_from_bordure(2.0), 0.0);
+    }
 
     #[test]
     fn ancrage_atteint_position_exacte() {
