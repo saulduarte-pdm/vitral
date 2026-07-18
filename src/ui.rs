@@ -15,6 +15,10 @@ pub(crate) struct StitchTextures {
     pub plus10: egui::TextureHandle,
     /// Icone fleches circulaires 32x32 (bouton Reinitialiser le cycle, maquette).
     pub reset: egui::TextureHandle,
+    /// Drapeau France 24x16 (selecteur de langue).
+    pub flag_fr: egui::TextureHandle,
+    /// Drapeau Royaume-Uni 24x16 (selecteur de langue).
+    pub flag_en: egui::TextureHandle,
 }
 
 impl App {
@@ -100,12 +104,71 @@ impl App {
             ),
             egui::TextureOptions::LINEAR,
         );
+        let flag_fr = ctx.load_texture(
+            "stitch-flag-fr",
+            egui::ColorImage::from_rgba_unmultiplied(
+                [24, 16],
+                include_bytes!("../assets/stitch/flag-fr-24.rgba"),
+            ),
+            egui::TextureOptions::LINEAR,
+        );
+        let flag_en = ctx.load_texture(
+            "stitch-flag-en",
+            egui::ColorImage::from_rgba_unmultiplied(
+                [24, 16],
+                include_bytes!("../assets/stitch/flag-en-24.rgba"),
+            ),
+            egui::TextureOptions::LINEAR,
+        );
         self.stitch_tex = Some(StitchTextures {
             app_icon,
             plus1,
             plus10,
             reset,
+            flag_fr,
+            flag_en,
         });
+    }
+
+    /// Selecteur de langue : ComboBox dont chaque entree montre le drapeau puis le
+    /// code (FR / EN), sans nom complet. Au changement : langue effective mise a
+    /// jour, config.language = Some(..), sauvegarde immediate ; egui se redessine
+    /// a la frame suivante et le tray est resynchronise par update() (lot 5).
+    fn ui_selecteur_langue(&mut self, ui: &mut egui::Ui) {
+        let code = match self.lang {
+            crate::i18n::Lang::Fr => "FR",
+            crate::i18n::Lang::En => "EN",
+        };
+        let avant = self.lang;
+        egui::ComboBox::from_id_salt("selecteur-langue")
+            .selected_text(code)
+            .width(64.0)
+            .show_ui(ui, |ui| {
+                for (lang, code, tex) in [
+                    (
+                        crate::i18n::Lang::Fr,
+                        "FR",
+                        self.stitch_tex.as_ref().map(|t| t.flag_fr.id()),
+                    ),
+                    (
+                        crate::i18n::Lang::En,
+                        "EN",
+                        self.stitch_tex.as_ref().map(|t| t.flag_en.id()),
+                    ),
+                ] {
+                    ui.horizontal(|ui| {
+                        if let Some(id) = tex {
+                            let img = egui::load::SizedTexture::new(id, egui::vec2(24.0, 16.0));
+                            ui.add(egui::Image::new(img));
+                        }
+                        ui.selectable_value(&mut self.lang, lang, code);
+                    });
+                }
+            });
+        if self.lang != avant {
+            self.config.language = Some(self.lang);
+            self.persist();
+        }
     }
 
     /// Actions mode compact : deux boutons neutres sombres cote a cote pleine
@@ -1267,8 +1330,8 @@ impl App {
                 // "Afficher les dossiers (N)", renomme sur retour utilisateur :
                 // meme vocabulaire que le bouton de la page Parametres). La
                 // vignette (carree violette ~56 px) est placee a gauche ; le
-                // bouton violet prend la largeur restante — le futur selecteur
-                // de langues (point 4, i18n) viendra se poser a sa droite.
+                // bouton violet prend la largeur restante moins la place du
+                // selecteur de langues, qui se pose a sa droite (point 4, i18n).
                 let h_btn: f32 = 56.0_f32.max(BTN_H_LG);
                 let mut clicked = false;
                 ui.horizontal(|ui| {
@@ -1280,8 +1343,10 @@ impl App {
                         );
                         ui.add(egui::Image::new(icon_tex));
                     }
-                    // Bouton violet occupant toute la largeur restante.
-                    let w = ui.available_width();
+                    // Bouton violet occupant la largeur restante, moins la
+                    // place reservee au selecteur de langues.
+                    let w_selecteur = 64.0_f32 + ui.spacing().item_spacing.x;
+                    let w = (ui.available_width() - w_selecteur).max(0.0);
                     let libelle_dossiers = icon_label(Icon::Maximize2, "Vue étendue");
                     let bouton = egui::Button::new(
                         egui::RichText::new(&libelle_dossiers)
@@ -1294,6 +1359,11 @@ impl App {
                     if add_button_centered(ui, w, h_btn, bouton).clicked() {
                         clicked = true;
                     }
+                    // Selecteur de langues, centre verticalement sur h_btn.
+                    ui.vertical(|ui| {
+                        ui.add_space((h_btn - ui.spacing().interact_size.y) / 2.0);
+                        self.ui_selecteur_langue(ui);
+                    });
                 });
                 if clicked {
                     self.config.compact = false;
@@ -1318,7 +1388,7 @@ impl App {
                         ui.visuals().text_color(),
                     );
                     let total_w = icon_s + ui.spacing().item_spacing.x + galley.size().x;
-                    ui.allocate_ui_with_layout(
+                    let row = ui.allocate_ui_with_layout(
                         egui::vec2(ui.available_width(), icon_s),
                         egui::Layout::left_to_right(egui::Align::Center),
                         |ui| {
@@ -1333,6 +1403,20 @@ impl App {
                             ui.label(egui::RichText::new("Wallpaper Rotator").font(title_font));
                         },
                     );
+                    // Selecteur de langues en haut a droite de la rangee, colle
+                    // au bord droit : peint dans un rectangle dedie sans toucher
+                    // au calcul de centrage manuel du groupe icone + titre.
+                    let sel_w = 64.0_f32;
+                    let row_rect = row.response.rect;
+                    let sel_rect = egui::Rect::from_min_size(
+                        egui::pos2(row_rect.right() - sel_w, row_rect.top()),
+                        egui::vec2(sel_w, icon_s),
+                    );
+                    ui.allocate_new_ui(egui::UiBuilder::new().max_rect(sel_rect), |ui| {
+                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                            self.ui_selecteur_langue(ui);
+                        });
+                    });
                 }
 
                 section_separator(ui);
