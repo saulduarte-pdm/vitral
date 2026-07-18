@@ -816,11 +816,13 @@ impl App {
             // et la carte de statut disparait (hierarchie d'importance).
             section_separator(ui);
             if self.config.compact {
-                // Construite de DROITE a GAUCHE : pilule grise (meme fond que
-                // les boutons neutres) regroupant les colonnes demarrage et
-                // intervalle, chacune avec son petit titre au-dessus (sinon
-                // "10 s" et le Power ne se devinent pas) ; Parametres absorbe
-                // la largeur restante.
+                // Trois blocs separes, ordre visuel Demarrage | Parametres |
+                // Intervalle : chaque titre vit dans SA pilule grise (meme fond
+                // que les boutons neutres), l'oeil ne compare plus deux mots
+                // cote a cote (ascendantes/descendantes differentes donnaient
+                // une impression de decalage). Construit de DROITE a GAUCHE,
+                // ancre au bord HAUT (Align::Min) pour des tops identiques ;
+                // Parametres absorbe la largeur restante au centre.
                 let field_w = self.largeur_champ_intervalle(ui);
                 let mesure = |ui: &egui::Ui, t: &str, taille: f32| {
                     ui.fonts(|f| {
@@ -842,19 +844,21 @@ impl App {
                 let w_intervalle = mesure(ui, "Intervalle", TEXT_SMALL)
                     .max(field_w + ui.spacing().item_spacing.x + s_w)
                     + 6.0;
+                // Marge horizontale interne des pilules (largeur totale d'une
+                // pilule = colonne + 2 * marge).
+                let marge_pilule = 8.0;
                 // Hauteur de la rangee de titre ; le controle occupe le reste
-                // de BTN_H_MD pour que la pilule s'aligne sur Parametres.
+                // de BTN_H_MD pour que les pilules s'alignent sur Parametres.
                 let titre_h = TEXT_SMALL + 5.0;
                 ui.allocate_ui_with_layout(
                     egui::vec2(ui.available_width(), BTN_H_MD),
-                    egui::Layout::right_to_left(egui::Align::Center),
+                    egui::Layout::right_to_left(egui::Align::Min),
                     |ui| {
                         // Titres a l'intensite des libelles de boutons (couleur
                         // de texte normale), taille reduite.
                         let titre = |t: &str| egui::RichText::new(t).size(TEXT_SMALL);
-                        // Colonne a deux rangees de hauteur FIXE (titre puis
-                        // controle), meme principe que la carte de statut, pour
-                        // que titres et controles soient alignes entre colonnes.
+                        // Rangee de titre de hauteur FIXE (meme principe que la
+                        // carte de statut) : titres alignes entre pilules.
                         let zone_titre = |ui: &mut egui::Ui, w: f32, t: egui::RichText| {
                             ui.allocate_ui_with_layout(
                                 egui::vec2(w, titre_h),
@@ -864,109 +868,96 @@ impl App {
                                 },
                             );
                         };
-                        egui::Frame::none()
-                            .fill(ui.visuals().widgets.inactive.weak_bg_fill)
-                            .rounding(egui::Rounding::same(RADIUS_LG))
-                            .inner_margin(egui::Margin::symmetric(8.0, 0.0))
-                            .show(ui, |ui| {
-                                // Ancre les DEUX colonnes au bord HAUT de la
-                                // pilule (Align::Min) : avec un centrage
-                                // vertical, un debordement d'un cote decale
-                                // les deux titres de quelques pixels.
-                                ui.allocate_ui_with_layout(
-                                    egui::vec2(
-                                        w_demarrage + ui.spacing().item_spacing.x + w_intervalle,
-                                        BTN_H_MD,
-                                    ),
-                                    egui::Layout::right_to_left(egui::Align::Min),
-                                    |ui| {
-                                        // Colonne demarrage : titre + glyphe Power
-                                        // cliquable (bouton transparent, comme dans la
-                                        // carte de statut).
-                                        ui.allocate_ui_with_layout(
-                                            egui::vec2(w_demarrage, BTN_H_MD),
-                                            egui::Layout::top_down(egui::Align::Center),
-                                            |ui| {
-                                                ui.spacing_mut().item_spacing.y = 0.0;
-                                                zone_titre(ui, w_demarrage, titre("Démarrage"));
-                                                ui.allocate_ui_with_layout(
-                                                    egui::vec2(w_demarrage, BTN_H_MD - titre_h),
-                                                    egui::Layout::centered_and_justified(
-                                                        egui::Direction::TopDown,
-                                                    ),
-                                                    |ui| {
-                                                        let couleur = if self.launch_at_startup {
-                                                            ACCENT
-                                                        } else {
-                                                            ui.visuals().weak_text_color()
-                                                        };
-                                                        ui.spacing_mut().button_padding =
-                                                            egui::vec2(0.0, 0.0);
-                                                        let bouton_power = egui::Button::new(
-                                                            egui::RichText::new(
-                                                                char::from(Icon::Power).to_string(),
-                                                            )
-                                                            .size(STAT_POWER_COMPACT_SIZE)
-                                                            .color(couleur),
-                                                        )
-                                                        .fill(egui::Color32::TRANSPARENT)
-                                                        .stroke(egui::Stroke::NONE);
-                                                        if ui
-                                                            .add(bouton_power)
-                                                            .on_hover_text(
-                                                                "Lancer au démarrage de Windows",
-                                                            )
-                                                            .clicked()
-                                                        {
-                                                            toggle_startup = true;
-                                                        }
-                                                    },
-                                                );
-                                            },
-                                        );
-                                        // Colonne intervalle : titre + champ "N" + "s",
-                                        // duo centre manuellement dans la rangee basse.
-                                        ui.allocate_ui_with_layout(
-                                            egui::vec2(w_intervalle, BTN_H_MD),
-                                            egui::Layout::top_down(egui::Align::Center),
-                                            |ui| {
-                                                ui.spacing_mut().item_spacing.y = 0.0;
-                                                zone_titre(ui, w_intervalle, titre("Intervalle"));
-                                                ui.allocate_ui_with_layout(
-                                                    egui::vec2(w_intervalle, BTN_H_MD - titre_h),
-                                                    egui::Layout::left_to_right(
-                                                        egui::Align::Center,
-                                                    ),
-                                                    |ui| {
-                                                        let contenu_w = field_w
-                                                            + ui.spacing().item_spacing.x
-                                                            + s_w;
-                                                        ui.add_space(
-                                                            ((w_intervalle - contenu_w) / 2.0)
-                                                                .max(0.0),
-                                                        );
-                                                        self.ui_champ_intervalle(ui, field_w);
-                                                        ui.label(
-                                                            egui::RichText::new("s")
-                                                                .size(STAT_TEXT_SIZE),
-                                                        );
-                                                    },
-                                                );
-                                            },
-                                        );
-                                    },
-                                );
-                            });
+                        let pilule = |ui: &mut egui::Ui, contenu: &mut dyn FnMut(&mut egui::Ui)| {
+                            egui::Frame::none()
+                                .fill(ui.visuals().widgets.inactive.weak_bg_fill)
+                                .rounding(egui::Rounding::same(RADIUS_LG))
+                                .inner_margin(egui::Margin::symmetric(marge_pilule, 0.0))
+                                .show(ui, contenu);
+                        };
+                        // Pilule intervalle (bord droit) : titre + champ + "s".
+                        pilule(ui, &mut |ui| {
+                            ui.allocate_ui_with_layout(
+                                egui::vec2(w_intervalle, BTN_H_MD),
+                                egui::Layout::top_down(egui::Align::Center),
+                                |ui| {
+                                    ui.spacing_mut().item_spacing.y = 0.0;
+                                    zone_titre(ui, w_intervalle, titre("Intervalle"));
+                                    ui.allocate_ui_with_layout(
+                                        egui::vec2(w_intervalle, BTN_H_MD - titre_h),
+                                        egui::Layout::left_to_right(egui::Align::Center),
+                                        |ui| {
+                                            let contenu_w =
+                                                field_w + ui.spacing().item_spacing.x + s_w;
+                                            ui.add_space(
+                                                ((w_intervalle - contenu_w) / 2.0).max(0.0),
+                                            );
+                                            self.ui_champ_intervalle(ui, field_w);
+                                            ui.label(egui::RichText::new("s").size(STAT_TEXT_SIZE));
+                                        },
+                                    );
+                                },
+                            );
+                        });
+                        // Parametres au centre : largeur restante moins la
+                        // pilule demarrage encore a poser a sa gauche.
+                        let w_params = (ui.available_width()
+                            - (w_demarrage + 2.0 * marge_pilule)
+                            - ui.spacing().item_spacing.x)
+                            .max(0.0);
                         if button_neutral_sized(
                             ui,
                             icon_label(Icon::Settings, "Paramètres"),
-                            ui.available_width(),
+                            w_params,
                             BTN_H_MD,
                         )
                         .clicked()
                         {
                             self.show_settings = true;
                         }
+                        // Pilule demarrage (bord gauche) : titre + glyphe Power
+                        // cliquable (bouton transparent, comme dans la carte de
+                        // statut).
+                        pilule(ui, &mut |ui| {
+                            ui.allocate_ui_with_layout(
+                                egui::vec2(w_demarrage, BTN_H_MD),
+                                egui::Layout::top_down(egui::Align::Center),
+                                |ui| {
+                                    ui.spacing_mut().item_spacing.y = 0.0;
+                                    zone_titre(ui, w_demarrage, titre("Démarrage"));
+                                    ui.allocate_ui_with_layout(
+                                        egui::vec2(w_demarrage, BTN_H_MD - titre_h),
+                                        egui::Layout::centered_and_justified(
+                                            egui::Direction::TopDown,
+                                        ),
+                                        |ui| {
+                                            let couleur = if self.launch_at_startup {
+                                                ACCENT
+                                            } else {
+                                                ui.visuals().weak_text_color()
+                                            };
+                                            ui.spacing_mut().button_padding = egui::vec2(0.0, 0.0);
+                                            let bouton_power = egui::Button::new(
+                                                egui::RichText::new(
+                                                    char::from(Icon::Power).to_string(),
+                                                )
+                                                .size(STAT_POWER_COMPACT_SIZE)
+                                                .color(couleur),
+                                            )
+                                            .fill(egui::Color32::TRANSPARENT)
+                                            .stroke(egui::Stroke::NONE);
+                                            if ui
+                                                .add(bouton_power)
+                                                .on_hover_text("Lancer au démarrage de Windows")
+                                                .clicked()
+                                            {
+                                                toggle_startup = true;
+                                            }
+                                        },
+                                    );
+                                },
+                            );
+                        });
                     },
                 );
             } else if button_neutral_sized(
