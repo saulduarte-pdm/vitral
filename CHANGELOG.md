@@ -7,6 +7,33 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [0.14.0] - 2026-07-18
+
+### Ajouté
+
+- Bouton « -1 m » pour reculer d'une minute dans la vidéo en cours, dans la
+  revue et dans la carte Prolonger (grisé en tout début de lecture) ; les
+  libellés de saut sont raccourcis (« +1 min / +10 min » deviennent
+  « +1 m / +10 m ») pour tenir à trois boutons par ligne.
+
+### Modifié
+
+- Carte Prolonger : le libellé « Écran N : » est remplacé par une icône
+  moniteur suivie du numéro (la même icône que la carte de statut) ; la durée
+  de la vidéo ne chevauche plus le libellé.
+
+### Corrigé
+
+- Écran noir au réveil ou après un changement d'écrans : la pose du fond est
+  vérifiée après coup et l'instance système périmée est recréée puis la pose
+  retentée.
+- Un processus vidéo resté sans fenêtre de rendu est détecté par un garde-fou,
+  arrêté et son fichier exclu de la rotation, au lieu de laisser un écran noir.
+- Un fichier disparu (dossier supprimé ou renommé) est écarté du tirage sans
+  être compté comme banni.
+- Les chemins disparus sont purgés de l'état (bannissements, vues, illisibles)
+  lors de l'actualisation des dossiers.
+
 ## [0.13.0] - 2026-07-17
 
 ### Ajouté
@@ -405,7 +432,8 @@ Première version.
 - Tests unitaires : playlist, scan/filtre d'extensions, round-trip et clamp de
   la configuration.
 
-[Non publié]: https://github.com/Sauldu/iwallpaper/compare/v0.13.0...HEAD
+[Non publié]: https://github.com/Sauldu/iwallpaper/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/Sauldu/iwallpaper/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/Sauldu/iwallpaper/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/Sauldu/iwallpaper/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/Sauldu/iwallpaper/compare/v0.10.0...v0.11.0

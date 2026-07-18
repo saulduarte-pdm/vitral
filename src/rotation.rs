@@ -554,7 +554,7 @@ mod tirer_existant_tests {
 
     #[test]
     fn chemin_existant_renvoye_au_premier_tirage() {
-        let chemins = vec![p("a.jpg")];
+        let chemins = [p("a.jpg")];
         let mut idx = 0usize;
         let mut draw = || {
             let r = chemins.get(idx).cloned();
@@ -572,7 +572,7 @@ mod tirer_existant_tests {
 
     #[test]
     fn chemins_inexistants_sautes_puis_premier_existant_renvoye() {
-        let chemins = vec![p("morte1.jpg"), p("morte2.jpg"), p("vivante.jpg")];
+        let chemins = [p("morte1.jpg"), p("morte2.jpg"), p("vivante.jpg")];
         let mut idx = 0usize;
         let mut draw = || {
             let r = chemins.get(idx).cloned();
@@ -590,7 +590,7 @@ mod tirer_existant_tests {
 
     #[test]
     fn tous_inexistants_renvoie_none_et_draw_epuise() {
-        let chemins = vec![p("morte1.jpg"), p("morte2.jpg")];
+        let chemins = [p("morte1.jpg"), p("morte2.jpg")];
         let mut idx = 0usize;
         let mut draw = || {
             let r = chemins.get(idx).cloned();
