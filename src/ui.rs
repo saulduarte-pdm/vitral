@@ -124,12 +124,15 @@ impl App {
             // Bouton a contenu centre peint a la main (image_and_text d'egui
             // peint toujours a gauche, cf. button_icon_text_centered).
             let ctx = ui.ctx().clone();
+            // Glyphe LogOut en rouge (COLOR_ERROR), texte dans la couleur du
+            // theme : signale l'action de sortie sans en faire un bouton danger.
             if button_icon_text_centered(
                 ui,
                 w,
                 BTN_H_MD,
                 None,
-                &icon_label(Icon::LogOut, "Quitter"),
+                Some((char::from(Icon::LogOut), COLOR_ERROR)),
+                "Quitter",
                 true,
             )
             .clicked()
@@ -141,6 +144,7 @@ impl App {
                 w,
                 BTN_H_MD,
                 tex_reset,
+                None,
                 "Réinitialiser le cycle",
                 true,
             )

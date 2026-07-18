@@ -366,12 +366,15 @@ pub fn button_neutral_sized(
 /// Bouton neutre a contenu (icone bitmap optionnelle + texte) CENTRE, peint a la
 /// main. PIEGE EGUI : `Button::image_and_text` peint toujours son contenu a gauche
 /// quel que soit le layout parent ; ce widget centre reellement icone + texte.
+/// `glyph` : glyphe Lucide optionnel peint avant le texte dans sa propre couleur
+/// (le texte du bouton reste dans la couleur du theme).
 /// `enabled = false` : rendu attenue, aucun clic.
 pub fn button_icon_text_centered(
     ui: &mut Ui,
     w: f32,
     h: f32,
     icon: Option<egui::load::SizedTexture>,
+    glyph: Option<(char, Color32)>,
     text: &str,
     enabled: bool,
 ) -> Response {
@@ -400,10 +403,24 @@ pub fn button_icon_text_centered(
         let font_id = egui::TextStyle::Button.resolve(ui.style());
         let galley = ui
             .painter()
-            .layout_no_wrap(text.to_owned(), font_id, txt_color);
+            .layout_no_wrap(text.to_owned(), font_id.clone(), txt_color);
         let gap = 6.0;
+        // Glyphe colore : galley separee pour garder le texte dans la couleur
+        // du theme. Desactive = meme attenuation que le texte.
+        let glyph_galley = glyph.map(|(c, color)| {
+            let color = if enabled {
+                color
+            } else {
+                ui.style().visuals.weak_text_color()
+            };
+            ui.painter().layout_no_wrap(c.to_string(), font_id, color)
+        });
         let icon_total = icon.map(|t| t.size.x + gap).unwrap_or(0.0);
-        let total_w = icon_total + galley.size().x;
+        let glyph_total = glyph_galley
+            .as_ref()
+            .map(|g| g.size().x + gap)
+            .unwrap_or(0.0);
+        let total_w = icon_total + glyph_total + galley.size().x;
         let mut x = rect.center().x - total_w / 2.0;
         if let Some(t) = icon {
             let img_rect = egui::Rect::from_center_size(
@@ -412,6 +429,15 @@ pub fn button_icon_text_centered(
             );
             egui::Image::new(t).paint_at(ui, img_rect);
             x += t.size.x + gap;
+        }
+        if let Some(g) = glyph_galley {
+            let g_pos = egui::pos2(x, rect.center().y - g.size().y / 2.0);
+            let g_w = g.size().x;
+            // La couleur est deja portee par la galley : le parametre couleur
+            // du painter ne sert que de secours.
+            let couleur = g.job.sections[0].format.color;
+            ui.painter().galley(g_pos, g, couleur);
+            x += g_w + gap;
         }
         let text_pos = egui::pos2(x, rect.center().y - galley.size().y / 2.0);
         ui.painter().galley(text_pos, galley, txt_color);
