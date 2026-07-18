@@ -103,6 +103,9 @@ pub struct Config {
     /// Indices des ecrans exclus manuellement de la rotation (0-based).
     #[serde(default)]
     pub disabled_screens: Vec<usize>,
+    /// Langue de l'interface. None = jamais choisie, suivre la locale systeme.
+    #[serde(default)]
+    pub language: Option<crate::i18n::Lang>,
 }
 
 /// Valeur par defaut du champ `recursive` (vrai) pour les configs anciennes
@@ -125,6 +128,7 @@ impl Default for Config {
             compact: false,
             autoplay: false,
             disabled_screens: Vec::new(),
+            language: None,
         }
     }
 }
@@ -178,6 +182,7 @@ mod tests {
             compact: false,
             autoplay: false,
             disabled_screens: Vec::new(),
+            language: None,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -333,6 +338,7 @@ mod tests {
             compact: false,
             autoplay: false,
             disabled_screens: Vec::new(),
+            language: None,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -364,6 +370,7 @@ mod tests {
             compact: false,
             autoplay: false,
             disabled_screens: Vec::new(),
+            language: None,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -397,6 +404,7 @@ mod tests {
             compact: true,
             autoplay: false,
             disabled_screens: Vec::new(),
+            language: None,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -428,6 +436,7 @@ mod tests {
             compact: false,
             autoplay: true,
             disabled_screens: Vec::new(),
+            language: None,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -459,10 +468,33 @@ mod tests {
             compact: false,
             autoplay: false,
             disabled_screens: vec![0, 2],
+            language: None,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
         assert_eq!(loaded.disabled_screens, vec![0, 2]);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn config_sans_language_migre_vers_none() {
+        let path = temp_path("language_migr");
+        std::fs::write(&path, r#"{"folders":[],"interval_secs":300}"#).unwrap();
+        let loaded = Config::load(&path);
+        assert_eq!(loaded.language, None);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn round_trip_preserve_language_en() {
+        let path = temp_path("language_rt");
+        let config = Config {
+            language: Some(crate::i18n::Lang::En),
+            ..Config::default()
+        };
+        config.save(&path).unwrap();
+        let loaded = Config::load(&path);
+        assert_eq!(loaded.language, Some(crate::i18n::Lang::En));
         let _ = std::fs::remove_file(&path);
     }
 }

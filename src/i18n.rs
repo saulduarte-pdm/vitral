@@ -31,6 +31,7 @@ pub fn detect_system_lang() -> Lang {
 }
 
 /// Une variante par chaine visible de l'interface.
+#[allow(dead_code)] // consomme par la migration des chaines (lots i18n suivants)
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TrKey {
     // Amorce ; les lots suivants ajoutent leurs variantes ICI et dans ALL.
@@ -43,11 +44,13 @@ impl TrKey {
     /// A maintenir a la main : le test `aucune_traduction_vide` echoue si une
     /// variante oubliee rend une chaine vide, et clippy signale les variantes
     /// jamais construites.
+    #[allow(dead_code)] // consomme par le test aucune_traduction_vide et la migration des chaines
     pub const ALL: &'static [TrKey] = &[TrKey::BtnVueEtendue, TrKey::BtnVueCompacte];
 }
 
 /// Traduction d'une cle dans la langue donnee. Match exhaustif : ajouter une
 /// langue ou une cle force a completer toutes les traductions.
+#[allow(dead_code)] // consomme par la migration des chaines (lots i18n suivants)
 pub fn tr(lang: Lang, key: TrKey) -> &'static str {
     match lang {
         Lang::Fr => match key {

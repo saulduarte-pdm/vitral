@@ -169,6 +169,11 @@ struct App {
     /// Textures bitmap stitch (icone appli + icones +1/+10 min). None avant le premier
     /// rendu (egui::Context requis pour creer les textures).
     stitch_tex: Option<ui::StitchTextures>,
+    /// Langue effective de l'interface : config.language si deja choisie,
+    /// sinon locale systeme detectee au demarrage. Source unique pour l'UI et
+    /// le tray, mise a jour par le selecteur de langue (lots i18n suivants).
+    #[allow(dead_code)] // consomme par les lots i18n suivants (selecteur, migration des chaines)
+    lang: i18n::Lang,
 }
 
 /// Position hors ecran (valeur utilisee par Windows pour les fenetres masquees).
@@ -347,6 +352,7 @@ impl App {
         diag::init();
         let config_path = config_path();
         let config = Config::load(&config_path);
+        let lang = config.language.unwrap_or_else(i18n::detect_system_lang);
         let state_path = state_path();
         let state = state::State::load(&state_path);
         let seen: HashSet<PathBuf> = state.seen.iter().cloned().collect();
@@ -429,6 +435,7 @@ impl App {
             tray_state_envoye: None,
             tray_ecrans_envoyes: None,
             stitch_tex: None,
+            lang,
         }
     }
 
