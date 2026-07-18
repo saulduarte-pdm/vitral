@@ -821,6 +821,9 @@ impl App {
             // (App::action_quitter). Le mode compact garde son propre Quitter
             // (voir ui_actions_destructives_compact).
             if !self.config.compact {
+                // Meme respiration qu'entre Demarrer/Arreter et la ligne
+                // Fond precedent/suivant (harmonisation demandee).
+                ui.add_space(SPACING_XS);
                 let ctx_quit = ui.ctx().clone();
                 if button_danger_sized(
                     ui,
