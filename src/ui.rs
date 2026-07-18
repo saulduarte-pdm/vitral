@@ -816,33 +816,74 @@ impl App {
             // et la carte de statut disparait (hierarchie d'importance).
             section_separator(ui);
             if self.config.compact {
-                // Construite de DROITE a GAUCHE : bouton demarrage, puis "s",
-                // puis champ intervalle ; Parametres absorbe la largeur restante.
+                // Construite de DROITE a GAUCHE : colonne demarrage, puis
+                // colonne intervalle (chacune avec son petit titre au-dessus,
+                // sinon "10 s" et le Power ne se devinent pas), Parametres
+                // absorbe la largeur restante.
+                let field_w = self.largeur_champ_intervalle(ui);
+                let titre_w = |ui: &egui::Ui, t: &str| {
+                    ui.fonts(|f| {
+                        f.layout_no_wrap(
+                            t.to_owned(),
+                            egui::FontId::proportional(TEXT_SMALL),
+                            egui::Color32::WHITE,
+                        )
+                        .size()
+                        .x
+                    })
+                };
+                // Largeur de chaque colonne = max(titre, controle) pour que le
+                // titre centre ne rogne jamais le controle en dessous.
+                let w_demarrage = titre_w(ui, "Démarrage").max(STAT_POWER_COMPACT_SIZE);
+                let w_intervalle =
+                    titre_w(ui, "Intervalle").max(field_w + ui.spacing().item_spacing.x + 10.0);
                 ui.allocate_ui_with_layout(
                     egui::vec2(ui.available_width(), BTN_H_MD),
                     egui::Layout::right_to_left(egui::Align::Center),
                     |ui| {
-                        let couleur = if self.launch_at_startup {
-                            ACCENT
-                        } else {
-                            ui.visuals().weak_text_color()
-                        };
-                        if button_neutral_sized(
-                            ui,
-                            egui::RichText::new(char::from(Icon::Power).to_string())
-                                .size(STAT_POWER_COMPACT_SIZE)
-                                .color(couleur),
-                            BTN_H_MD,
-                            BTN_H_MD,
-                        )
-                        .on_hover_text("Lancer au démarrage de Windows")
-                        .clicked()
-                        {
-                            toggle_startup = true;
-                        }
-                        ui.label(egui::RichText::new("s").size(STAT_TEXT_SIZE));
-                        let field_w = self.largeur_champ_intervalle(ui);
-                        self.ui_champ_intervalle(ui, field_w);
+                        let faible = ui.visuals().weak_text_color();
+                        let titre = |t: &str| egui::RichText::new(t).size(TEXT_SMALL).color(faible);
+                        // Colonne demarrage : titre + glyphe Power cliquable
+                        // (bouton transparent, comme dans la carte de statut).
+                        ui.allocate_ui_with_layout(
+                            egui::vec2(w_demarrage, BTN_H_MD),
+                            egui::Layout::top_down(egui::Align::Center),
+                            |ui| {
+                                ui.label(titre("Démarrage"));
+                                let couleur = if self.launch_at_startup {
+                                    ACCENT
+                                } else {
+                                    faible
+                                };
+                                ui.spacing_mut().button_padding = egui::vec2(0.0, 0.0);
+                                let bouton_power = egui::Button::new(
+                                    egui::RichText::new(char::from(Icon::Power).to_string())
+                                        .size(STAT_POWER_COMPACT_SIZE)
+                                        .color(couleur),
+                                )
+                                .fill(egui::Color32::TRANSPARENT)
+                                .stroke(egui::Stroke::NONE);
+                                if ui
+                                    .add(bouton_power)
+                                    .on_hover_text("Lancer au démarrage de Windows")
+                                    .clicked()
+                                {
+                                    toggle_startup = true;
+                                }
+                            },
+                        );
+                        // Colonne intervalle : titre + champ "N" + "s".
+                        ui.allocate_ui_with_layout(
+                            egui::vec2(w_intervalle, BTN_H_MD),
+                            egui::Layout::top_down(egui::Align::Center),
+                            |ui| {
+                                ui.label(titre("Intervalle"));
+                                ui.horizontal(|ui| {
+                                    self.ui_champ_intervalle(ui, field_w);
+                                    ui.label(egui::RichText::new("s").size(STAT_TEXT_SIZE));
+                                });
+                            },
+                        );
                         if button_neutral_sized(
                             ui,
                             icon_label(Icon::Settings, "Paramètres"),
