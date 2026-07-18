@@ -11,6 +11,7 @@ mod diag;
 mod ds;
 mod folders;
 mod hotkeys;
+mod i18n;
 mod instance;
 mod paths;
 mod rotation;
