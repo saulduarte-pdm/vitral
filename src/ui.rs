@@ -532,15 +532,17 @@ impl App {
                             // statut) : libelle plus court (la duree ne chevauche
                             // plus) et neutre pour la future version anglaise. Le
                             // ":" est inline : a 70 px fixes il flotterait loin du
-                            // numero. Tweak 0.0 : la compensation 0.2 calibree pour
-                            // Bahnschrift sans jambages descend trop le glyphe
-                            // Lucide, qui occupe deja toute la hauteur.
+                            // numero. Tweak 0.1 calibre visuellement avec
+                            // l'utilisateur : 0.2 (Bahnschrift sans jambages)
+                            // descendait trop le glyphe Lucide, 0.0 le remontait
+                            // trop ; cible = les ":" encadrent le rond du "d" de
+                            // "duree".
                             label_slot_accent(
                                 ui,
                                 &format!("{} {} :", char::from(Icon::Monitor), i + 1),
                                 TEXT_LABEL_LG,
                                 row_h,
-                                0.0,
+                                0.1,
                                 false,
                             );
                             // Duree : placee DANS le layout RTL, apres les boutons
