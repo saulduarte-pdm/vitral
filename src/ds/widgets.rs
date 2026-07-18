@@ -298,6 +298,17 @@ pub fn button_utility_sized(ui: &mut Ui, text: impl Into<egui::WidgetText>, w: f
     add_button_centered(ui, w, BTN_H_MD, bouton)
 }
 
+/// Bouton taille explicite (w, BTN_H_MD) en couleur d'erreur (rouge), texte
+/// blanc centre. Coins arrondis RADIUS_LG. Modelise sur button_primary_sized ;
+/// reserve aux actions de sortie (Quitter en vue etendue).
+pub fn button_danger_sized(ui: &mut Ui, text: &str, w: f32) -> Response {
+    let bouton = egui::Button::new(RichText::new(text).color(egui::Color32::WHITE))
+        .fill(COLOR_ERROR)
+        .min_size(egui::vec2(w, BTN_H_MD))
+        .rounding(egui::Rounding::same(RADIUS_LG));
+    add_button_centered(ui, w, BTN_H_MD, bouton)
+}
+
 /// Conteneur carte a fond legerement plus clair que le fond de fenetre,
 /// coins arrondis RADIUS_LG, marge interne 12 px, occupant toute la largeur
 /// disponible. Suit le theme (clair ou sombre) via faint_bg_color.

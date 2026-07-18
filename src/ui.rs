@@ -815,6 +815,24 @@ impl App {
                 self.show_settings = true;
             }
 
+            // 8bis. Vue etendue uniquement : bouton Quitter pleine largeur rouge
+            // sous Parametres (meme gabarit), echo visuel du bouton plein
+            // Demarrer/Arreter en couleur d'erreur. Meme logique que le tray
+            // (App::action_quitter). Le mode compact garde son propre Quitter
+            // (voir ui_actions_destructives_compact).
+            if !self.config.compact {
+                let ctx_quit = ui.ctx().clone();
+                if button_danger_sized(
+                    ui,
+                    &icon_label(Icon::LogOut, "Quitter"),
+                    ui.available_width(),
+                )
+                .clicked()
+                {
+                    self.action_quitter(&ctx_quit, "quit-bouton-etendu");
+                }
+            }
+
             // 11. Mode compact uniquement : Quitter / Reinitialiser le cycle.
             if self.config.compact {
                 section_separator(ui);
