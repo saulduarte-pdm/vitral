@@ -166,15 +166,8 @@ impl App {
         } else {
             code_courant
         };
-        let bouton = button_icon_text_centered(
-            ui,
-            largeur,
-            hauteur,
-            icon_courant,
-            None,
-            texte_bouton,
-            true,
-        );
+        let bouton =
+            button_icon_text_centered(ui, largeur, hauteur, icon_courant, None, texte_bouton, true);
         let popup_id = ui.make_persistent_id("selecteur-langue-popup");
         if bouton.clicked() {
             ui.memory_mut(|mem| mem.toggle_popup(popup_id));
@@ -838,7 +831,7 @@ impl App {
                                             TrKey::LabelDureePlaceholder,
                                         ))
                                         .size(16.0)
-                                            .color(ui.visuals().weak_text_color())
+                                        .color(ui.visuals().weak_text_color())
                                     } else {
                                         egui::RichText::new(dur)
                                             .size(16.0)
@@ -1321,7 +1314,9 @@ impl App {
                     // delimiter la zone.
                     section_separator(ui);
                     card(ui, |ui| {
-                        ui.label(egui::RichText::new(tr(self.lang, TrKey::TitreRaccourcis)).strong());
+                        ui.label(
+                            egui::RichText::new(tr(self.lang, TrKey::TitreRaccourcis)).strong(),
+                        );
                         ui.add_space(SPACING_XS);
                         // Modificateurs communs aux cases de la capture.
                         ui.horizontal(|ui| {
@@ -1598,12 +1593,7 @@ impl App {
                         egui::vec2(ui.available_width(), icon_s),
                         egui::Layout::right_to_left(egui::Align::Center),
                         |ui| {
-                            self.ui_selecteur_langue(
-                                ui,
-                                icon_s,
-                                icon_s,
-                                egui::vec2(36.0, 24.0),
-                            );
+                            self.ui_selecteur_langue(ui, icon_s, icon_s, egui::vec2(36.0, 24.0));
                             let zone_titre = ui.available_width();
                             ui.allocate_ui_with_layout(
                                 egui::vec2(zone_titre, icon_s),
@@ -1619,10 +1609,9 @@ impl App {
                                         title_font.clone(),
                                         ui.visuals().text_color(),
                                     );
-                                    let espace_texte = (zone_titre
-                                        - icon_s
-                                        - ui.spacing().item_spacing.x)
-                                        .max(1.0);
+                                    let espace_texte =
+                                        (zone_titre - icon_s - ui.spacing().item_spacing.x)
+                                            .max(1.0);
                                     if galley.size().x > espace_texte {
                                         let taille =
                                             (44.0 * espace_texte / galley.size().x).max(20.0);
@@ -1633,9 +1622,8 @@ impl App {
                                             ui.visuals().text_color(),
                                         );
                                     }
-                                    let total_w = icon_s
-                                        + ui.spacing().item_spacing.x
-                                        + galley.size().x;
+                                    let total_w =
+                                        icon_s + ui.spacing().item_spacing.x + galley.size().x;
                                     ui.add_space(((zone_titre - total_w) / 2.0).max(0.0));
                                     if let Some(tex) = self.stitch_tex.as_ref() {
                                         let icon_tex = egui::load::SizedTexture::new(
@@ -1645,8 +1633,7 @@ impl App {
                                         ui.add(egui::Image::new(icon_tex));
                                     }
                                     ui.label(
-                                        egui::RichText::new("Wallpaper Rotator")
-                                            .font(title_font),
+                                        egui::RichText::new("Wallpaper Rotator").font(title_font),
                                     );
                                 },
                             );
@@ -1692,7 +1679,11 @@ impl App {
                         None
                     };
                     let mut chips: Vec<(String, &str, Option<egui::Color32>)> = vec![
-                        (n_dossiers.to_string(), tr(self.lang, TrKey::ChipDossiers), None),
+                        (
+                            n_dossiers.to_string(),
+                            tr(self.lang, TrKey::ChipDossiers),
+                            None,
+                        ),
                         (
                             n_epuises.to_string(),
                             tr(self.lang, TrKey::ChipEpuises),
@@ -1823,7 +1814,10 @@ impl App {
                     ui.horizontal(|ui| {
                         if button_neutral_sized(
                             ui,
-                            icon_label(Icon::RotateCcw, tr(self.lang, TrKey::BtnReinitialiserCycle)),
+                            icon_label(
+                                Icon::RotateCcw,
+                                tr(self.lang, TrKey::BtnReinitialiserCycle),
+                            ),
                             w,
                             BTN_H_MD,
                         )

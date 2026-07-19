@@ -53,12 +53,20 @@ pub(crate) fn seek_specs(lang: Lang, actifs: &[usize]) -> Vec<(usize, i64, Strin
         specs.push((
             i,
             60,
-            format!("{prefixe} {}{}", i + 1, tr(lang, TrKey::TraySeekPlus1Suffixe)),
+            format!(
+                "{prefixe} {}{}",
+                i + 1,
+                tr(lang, TrKey::TraySeekPlus1Suffixe)
+            ),
         ));
         specs.push((
             i,
             600,
-            format!("{prefixe} {}{}", i + 1, tr(lang, TrKey::TraySeekPlus10Suffixe)),
+            format!(
+                "{prefixe} {}{}",
+                i + 1,
+                tr(lang, TrKey::TraySeekPlus10Suffixe)
+            ),
         ));
     }
     specs
@@ -270,7 +278,10 @@ impl Tray {
         // interne a muda), permet d'inserer/retirer des items apres coup.
         let menu_conserve = menu.clone();
 
-        let tooltip_initial = format!("Wallpaper Rotator - {}", tr(lang, TrKey::TrayTooltipRotationPause));
+        let tooltip_initial = format!(
+            "Wallpaper Rotator - {}",
+            tr(lang, TrKey::TrayTooltipRotationPause)
+        );
         let tray = TrayIconBuilder::new()
             .with_menu(Box::new(menu))
             .with_tooltip(tooltip_initial)
@@ -475,7 +486,8 @@ impl Tray {
         self.next_item.set_text(tr(lang, TrKey::BtnFondSuivant));
         self.previous_item
             .set_text(tr(lang, TrKey::BtnFondPrecedent));
-        self.pause_item.set_text(tr(lang, TrKey::ActionPauseReprise));
+        self.pause_item
+            .set_text(tr(lang, TrKey::ActionPauseReprise));
         self.review_item.set_text(tr(lang, TrKey::BtnRevoirEnCours));
         self.blackout_item
             .set_text(tr(lang, TrKey::TrayEcranNoirQuitter));

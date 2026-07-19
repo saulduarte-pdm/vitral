@@ -1433,9 +1433,7 @@ impl App {
                 }
                 self.status = tr(self.lang, TrKey::StatutImageEnvoyeeCorbeille).to_owned();
             }
-            Err(e) => {
-                self.status = format!("{}{e}", tr(self.lang, TrKey::PrefixeErreurCorbeille))
-            }
+            Err(e) => self.status = format!("{}{e}", tr(self.lang, TrKey::PrefixeErreurCorbeille)),
         }
     }
 }
