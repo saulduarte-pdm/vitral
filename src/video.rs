@@ -138,7 +138,7 @@ pub fn decalage_apres_seek(decalage: i64, saut: i64, elapsed_secs: u64) -> i64 {
 /// Fonction pure separee pour permettre les tests unitaires sans fenetre reelle.
 /// Arguments : `--no-config`, `--loop-file=no`, `--player-operation-mode=cplayer`,
 /// `--wid=<hwnd_raw>`, `--no-audio`, `--no-osc`, `--keep-open=no`,
-/// `--d3d11-flip=no`, `--input-ipc-server=<ipc_pipe>`, puis le chemin de la video.
+/// `--input-ipc-server=<ipc_pipe>`, puis le chemin de la video.
 ///
 /// `--no-config` : isole l'application de toute configuration mpv utilisateur
 /// (fichier mpv.conf, scripts Lua, etc.) qui pourrait activer une boucle ou
@@ -160,11 +160,11 @@ pub fn decalage_apres_seek(decalage: i64, saut: i64, elapsed_secs: u64) -> i64 {
 /// l'ecran resterait reserve pour toujours. En cplayer, mpv quitte en fin de
 /// lecture comme en cas d'erreur.
 ///
-/// `--d3d11-flip=no` : force le modele de presentation BLT (bitblt) au lieu du
-/// flip model D3D11. Le flip model est soumis au throttling d'occlusion de DWM :
-/// quand des fenetres recouvrent le bureau, DWM bloque les Present() de mpv, la
-/// video se fige puis rattrape en accelere au changement de focus. Le modele BLT
-/// n'est pas throttle ; sa latence superieure est sans effet pour un wallpaper.
+/// ATTENTION : ne jamais ajouter `--d3d11-flip=no`. Le modele BLT rend la video
+/// invisible dans la fenetre enfant du WorkerW (mpv lit, time-pos avance, mais
+/// rien ne s'affiche -- regression constatee le 2026-07-19). Le flip model est
+/// donc obligatoire, meme s'il est soumis au throttling d'occlusion de DWM
+/// (video figee sous des fenetres puis rattrapage accelere au focus).
 pub fn build_args(hwnd_raw: isize, ipc_pipe: &str, video: &Path) -> Vec<OsString> {
     vec![
         OsString::from("--no-config"),
@@ -174,7 +174,6 @@ pub fn build_args(hwnd_raw: isize, ipc_pipe: &str, video: &Path) -> Vec<OsString
         OsString::from("--no-audio"),
         OsString::from("--no-osc"),
         OsString::from("--keep-open=no"),
-        OsString::from("--d3d11-flip=no"),
         OsString::from(format!("--input-ipc-server={ipc_pipe}")),
         video.as_os_str().to_owned(),
     ]
@@ -504,10 +503,10 @@ mod tests {
     use std::time::Duration;
 
     #[test]
-    fn build_args_contient_les_neuf_flags_et_le_chemin() {
+    fn build_args_contient_les_huit_flags_et_le_chemin() {
         let pipe = r"\\.\pipe\iwallpaper-mpv-1234-0";
         let args = build_args(12345, pipe, Path::new("C:/fond/video.mp4"));
-        assert_eq!(args.len(), 10);
+        assert_eq!(args.len(), 9);
         assert_eq!(args[0], OsString::from("--no-config"));
         assert_eq!(args[1], OsString::from("--loop-file=no"));
         assert_eq!(args[2], OsString::from("--player-operation-mode=cplayer"));
@@ -515,12 +514,11 @@ mod tests {
         assert_eq!(args[4], OsString::from("--no-audio"));
         assert_eq!(args[5], OsString::from("--no-osc"));
         assert_eq!(args[6], OsString::from("--keep-open=no"));
-        assert_eq!(args[7], OsString::from("--d3d11-flip=no"));
         assert_eq!(
-            args[8],
+            args[7],
             OsString::from(format!("--input-ipc-server={pipe}"))
         );
-        assert_eq!(args[9], OsString::from("C:/fond/video.mp4"));
+        assert_eq!(args[8], OsString::from("C:/fond/video.mp4"));
     }
 
     #[test]
@@ -548,14 +546,14 @@ mod tests {
     }
 
     #[test]
-    fn build_args_d3d11_flip_no_present() {
-        // --d3d11-flip=no force le modele de presentation BLT : le flip model
-        // est etrangle par DWM quand le bureau est recouvert (video figee puis
-        // rattrapage accelere au changement de focus).
+    fn build_args_sans_d3d11_flip_no() {
+        // Garde-fou : --d3d11-flip=no rend la video invisible dans la fenetre
+        // enfant du WorkerW (regression 2026-07-19, mpv lisait en aveugle).
+        // Le flip model D3D11 par defaut est obligatoire pour l'affichage.
         let args = build_args(0, r"\\.\pipe\test", Path::new("v.mp4"));
         assert!(
-            args.contains(&OsString::from("--d3d11-flip=no")),
-            "--d3d11-flip=no absent des arguments mpv"
+            !args.contains(&OsString::from("--d3d11-flip=no")),
+            "--d3d11-flip=no interdit : video invisible derriere le WorkerW"
         );
     }
 
