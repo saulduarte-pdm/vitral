@@ -102,7 +102,7 @@ pub struct Tray {
     show_item: IconMenuItem,
     quit_item: IconMenuItem,
     /// Identifiants des elements de menu (copies a la creation, avant transfert).
-    /// L'en-tete (icone + nom) ouvre la fenetre, comme "Afficher les dossiers".
+    /// L'en-tete (icone + nom) ouvre la fenetre, comme "Ouvrir la fenetre principale".
     entete_id: MenuId,
     startstop_id: MenuId,
     next_id: MenuId,
@@ -216,7 +216,7 @@ impl Tray {
             None,
         );
         let show = IconMenuItem::new(
-            tr(lang, TrKey::TrayAfficherDossiers),
+            tr(lang, TrKey::TrayOuvrirFenetre),
             true,
             Some(charger_icone_menu("fenetre", sombre)),
             None,
@@ -240,7 +240,7 @@ impl Tray {
         let quit_id = quit.id().clone();
 
         // Ordre de la maquette stitch : en-tete, actions de lecture, seeks par
-        // ecran, Afficher les dossiers + Revoir, puis sortie.
+        // ecran, Ouvrir la fenetre principale + Revoir, puis sortie.
         menu.append_items(&[
             &entete,
             &PredefinedMenuItem::separator(),
@@ -479,7 +479,7 @@ impl Tray {
         self.review_item.set_text(tr(lang, TrKey::BtnRevoirEnCours));
         self.blackout_item
             .set_text(tr(lang, TrKey::TrayEcranNoirQuitter));
-        self.show_item.set_text(tr(lang, TrKey::TrayAfficherDossiers));
+        self.show_item.set_text(tr(lang, TrKey::TrayOuvrirFenetre));
         self.quit_item.set_text(tr(lang, TrKey::BtnQuitter));
 
         // Reconstruction forcee des items de seek pour la nouvelle langue :
