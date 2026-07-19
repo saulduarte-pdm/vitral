@@ -94,10 +94,15 @@ target\release\wallpaper-rotator.exe
 
 ## Configuration
 
-La configuration est lue dans un fichier `config.json` placé **à côté de
-l'exécutable**. S'il est absent, l'application démarre avec des valeurs par
-défaut (aucun dossier, intervalle 300 s). Le fichier n'est écrit que lors d'une
-action utilisateur (ajout/suppression de dossier, modification d'intervalle).
+La configuration est lue dans `%APPDATA%\WallpaperRotator\config.json`.
+L'état de rotation (historique des images vues) est persisté au même endroit,
+dans `state.json`. Si un `config.json` ou `state.json` existe encore à côté de
+l'exécutable (ancien emplacement), il est migré automatiquement au premier
+lancement (copie non destructive : l'ancien fichier est conservé).
+
+Si le fichier est absent, l'application démarre avec des valeurs par défaut
+(aucun dossier, intervalle 300 s). Le fichier n'est écrit que lors d'une action
+utilisateur (ajout/suppression de dossier, modification d'intervalle, etc.).
 
 Structure :
 
@@ -249,11 +254,16 @@ lancement.
   l'application : la fenêtre est simplement masquée et la rotation continue en
   arrière-plan.
 - Un **clic droit** sur l'icône ouvre le menu tray :
+  - **Wallpaper Rotator** (en-tête) : ramène la fenêtre principale au premier plan.
+  - **Démarrer / Arrêter** : démarre ou arrête la rotation.
   - **Fond suivant** : change immédiatement les fonds (zappe aussi la vidéo en cours).
+  - **Fond précédent** : réapplique le lot précédent.
   - **Pause / Reprise** : suspend ou reprend la rotation automatique.
+  - **Écran N : +1 min / +10 min** : avance la vidéo en cours sur l'écran N.
+  - **Ouvrir la fenêtre principale** : ramène la fenêtre principale au premier plan.
   - **Revoir en cours** : ouvre le panneau de revue du lot actif.
-  - **Afficher la fenêtre** : ramène la fenêtre principale au premier plan.
-  - **Quitter** : seule option qui termine réellement l'application.
+  - **Écran noir / Quitter** : met tous les écrans au noir puis quitte.
+  - **Quitter** : termine l'application.
 - Lancer l'exécutable avec l'argument `--tray` démarre l'application
   directement masquée (uniquement présente dans le tray, aucune fenêtre
   affichée).
@@ -272,6 +282,30 @@ au tick suivant.
 Le lecteur mpv.exe est fourni dans le zip de release (a cote de
 wallpaper-rotator.exe). Le zip passe d'environ 2 Mo a environ 35 Mo.
 Aucun telechargement supplementaire n'est necessaire.
+
+En cas de compilation depuis les sources, placer un `mpv.exe` (build portable,
+par exemple depuis les releases officielles mpv) dans le meme dossier que
+`wallpaper-rotator.exe`. Sans lui, les videos sont ignorees et un message
+"mpv.exe introuvable" s'affiche ; les images continuent de tourner normalement.
+
+Note de confiance : l'application lance le `mpv.exe` trouve a cote d'elle sans
+verification d'integrite a l'execution. Le zip de release epingle une version
+precise de mpv avec son empreinte SHA256 (verifiable dans le workflow CI) ;
+si vous remplacez ce binaire, assurez-vous de sa provenance.
+
+### Si la video ne fonctionne pas
+
+L'affichage video en fond de bureau repose sur un mecanisme non documente de
+l'Explorateur Windows (fenetre WorkerW), avec un chemin dedie pour
+Windows 11 24H2 et ulterieur. Une future mise a jour de Windows peut degrader
+cette fonctionnalite sans prevenir. Dans ce cas :
+
+- les fonds images continuent de fonctionner (API officielle IDesktopWallpaper) ;
+- la video concernee est zappee ou remplacee par une image au tick suivant ;
+- le fichier `diagnostic.log` (a cote de l'executable) aide a diagnostiquer.
+
+Redemarrer l'Explorateur Windows (ou la session) resout la plupart des cas
+transitoires.
 
 ## Checklist de test manuel
 
@@ -329,8 +363,8 @@ Ces points ne sont pas couverts par les tests automatiques (COM / GUI / multi-
 - [ ] **Menu tray — Fond suivant** : vérifier le changement immédiat des fonds.
 - [ ] **Menu tray — Pause / Reprise** : vérifier la suspension et la reprise.
 - [ ] **Menu tray — Revoir en cours** : vérifier l'ouverture du panneau de revue.
-- [ ] **Menu tray — Afficher la fenêtre** : vérifier que la fenêtre principale
-      revient au premier plan.
+- [ ] **Menu tray — Ouvrir la fenêtre principale** : vérifier que la fenêtre
+      principale revient au premier plan.
 - [ ] **Menu tray — Quitter** : vérifier que l'application se termine
       complètement (icône disparaît, processus absent du Gestionnaire des tâches).
 - [ ] **Argument `--tray`** : lancer `wallpaper-rotator.exe --tray`, vérifier
@@ -368,6 +402,15 @@ Ces points ne sont pas couverts par les tests automatiques (COM / GUI / multi-
 - La rotation s'arrête une fois toutes les images vues : aucune image n'est
   reproposée tant que le cycle n'est pas réinitialisé (« Recommencer » ou « Tout
   réinitialiser le cycle ») ou qu'une nouvelle image n'apparaît dans un dossier.
+- La vidéo en fond de bureau repose sur un comportement non documenté de
+  l'Explorateur Windows (voir « Si la vidéo ne fonctionne pas ») : une mise à
+  jour de Windows peut la dégrader sans affecter les fonds images.
+- L'ancrage de la fenêtre (bas droite, au-dessus de la barre des tâches) est
+  calculé sur la zone de travail de l'écran principal ; sur certaines
+  topologies multi-écrans avec barre des tâches secondaire, la position peut
+  être décalée.
+- Développé et testé sur Windows 11 (y compris 24H2, qui dispose d'un chemin
+  vidéo dédié). Windows 10 non testé.
 
 ## Licence
 
