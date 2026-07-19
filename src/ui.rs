@@ -131,20 +131,62 @@ impl App {
         });
     }
 
-    /// Selecteur de langue : ComboBox dont chaque entree montre le drapeau puis le
-    /// code (FR / EN), sans nom complet. Au changement : langue effective mise a
-    /// jour, config.language = Some(..), sauvegarde immediate ; egui se redessine
-    /// a la frame suivante et le tray est resynchronise par update() (lot 5).
-    fn ui_selecteur_langue(&mut self, ui: &mut egui::Ui) {
-        let code = match self.lang {
+    /// Selecteur de langue : bouton montrant UNIQUEMENT le drapeau de la langue
+    /// courante (pas de code replie). Geometrie imposee par l'appelant (largeur,
+    /// hauteur, taille du drapeau) pour s'aligner sur la rangee qui le contient :
+    /// 40 x h_btn / drapeau 24x16 en compact, 48x48 / drapeau 36x24 en etendu
+    /// (meme encombrement visuel que l'icone applicative). Au clic, ouvre un
+    /// popup listant les drapeaux seuls (sans code) pour les deux langues.
+    /// Repli texte "FR"/"EN" (meme geometrie) si les textures stitch ne sont pas
+    /// encore chargees. Au changement : langue effective mise a jour,
+    /// config.language = Some(..), sauvegarde immediate ; egui se redessine a la
+    /// frame suivante et le tray est resynchronise par update() (lot 5).
+    fn ui_selecteur_langue(
+        &mut self,
+        ui: &mut egui::Ui,
+        largeur: f32,
+        hauteur: f32,
+        drapeau: egui::Vec2,
+    ) {
+        let icon_courant = self
+            .stitch_tex
+            .as_ref()
+            .map(|t| match self.lang {
+                crate::i18n::Lang::Fr => t.flag_fr.id(),
+                crate::i18n::Lang::En => t.flag_en.id(),
+            })
+            .map(|id| egui::load::SizedTexture::new(id, drapeau));
+        let code_courant = match self.lang {
             crate::i18n::Lang::Fr => "FR",
             crate::i18n::Lang::En => "EN",
         };
+        // Repli texte si pas de drapeau charge : sinon le bouton serait vide.
+        let texte_bouton = if icon_courant.is_some() {
+            ""
+        } else {
+            code_courant
+        };
+        let bouton = button_icon_text_centered(
+            ui,
+            largeur,
+            hauteur,
+            icon_courant,
+            None,
+            texte_bouton,
+            true,
+        );
+        let popup_id = ui.make_persistent_id("selecteur-langue-popup");
+        if bouton.clicked() {
+            ui.memory_mut(|mem| mem.toggle_popup(popup_id));
+        }
         let avant = self.lang;
-        egui::ComboBox::from_id_salt("selecteur-langue")
-            .selected_text(code)
-            .width(64.0)
-            .show_ui(ui, |ui| {
+        egui::popup::popup_below_widget(
+            ui,
+            popup_id,
+            &bouton,
+            egui::popup::PopupCloseBehavior::CloseOnClickOutside,
+            |ui| {
+                ui.set_min_width(largeur);
                 for (lang, code, tex) in [
                     (
                         crate::i18n::Lang::Fr,
@@ -157,15 +199,22 @@ impl App {
                         self.stitch_tex.as_ref().map(|t| t.flag_en.id()),
                     ),
                 ] {
-                    ui.horizontal(|ui| {
-                        if let Some(id) = tex {
+                    // Entree drapeau seul, cliquable ; repli texte (code) si la
+                    // texture n'est pas chargee.
+                    let clic = match tex {
+                        Some(id) => {
                             let img = egui::load::SizedTexture::new(id, egui::vec2(24.0, 16.0));
-                            ui.add(egui::Image::new(img));
+                            ui.add(egui::ImageButton::new(img)).clicked()
                         }
-                        ui.selectable_value(&mut self.lang, lang, code);
-                    });
+                        None => ui.selectable_value(&mut self.lang, lang, code).clicked(),
+                    };
+                    if clic {
+                        self.lang = lang;
+                        ui.memory_mut(|mem| mem.close_popup());
+                    }
                 }
-            });
+            },
+        );
         if self.lang != avant {
             self.config.language = Some(self.lang);
             self.persist();
@@ -1475,7 +1524,8 @@ impl App {
                 // meme vocabulaire que le bouton de la page Parametres). La
                 // vignette (carree violette ~56 px) est placee a gauche ; le
                 // bouton violet prend la largeur restante moins la place du
-                // selecteur de langues, qui se pose a sa droite (point 4, i18n).
+                // selecteur de langues (drapeau seul), qui se pose a sa droite
+                // sur toute la hauteur h_btn de la rangee (point 4, i18n).
                 let h_btn: f32 = 56.0_f32.max(BTN_H_LG);
                 let mut clicked = false;
                 ui.horizontal(|ui| {
@@ -1488,8 +1538,9 @@ impl App {
                         ui.add(egui::Image::new(icon_tex));
                     }
                     // Bouton violet occupant la largeur restante, moins la
-                    // place reservee au selecteur de langues.
-                    let w_selecteur = 64.0_f32 + ui.spacing().item_spacing.x;
+                    // place reservee au selecteur de langues (LARGEUR_SELECTEUR,
+                    // definie dans ui_selecteur_langue).
+                    let w_selecteur = 40.0_f32 + ui.spacing().item_spacing.x;
                     let w = (ui.available_width() - w_selecteur).max(0.0);
                     let libelle_dossiers =
                         icon_label(Icon::Maximize2, tr(self.lang, TrKey::BtnVueEtendue));
@@ -1504,11 +1555,9 @@ impl App {
                     if add_button_centered(ui, w, h_btn, bouton).clicked() {
                         clicked = true;
                     }
-                    // Selecteur de langues, centre verticalement sur h_btn.
-                    ui.vertical(|ui| {
-                        ui.add_space((h_btn - ui.spacing().interact_size.y) / 2.0);
-                        self.ui_selecteur_langue(ui);
-                    });
+                    // Selecteur de langues : meme hauteur que le bouton "Vue
+                    // etendue" (h_btn), drapeau seul, pas de centrage bricole.
+                    self.ui_selecteur_langue(ui, 40.0, h_btn, egui::vec2(24.0, 16.0));
                 });
                 if clicked {
                     self.config.compact = false;
@@ -1524,44 +1573,72 @@ impl App {
                 // vertical stable (meme piege que les chips, cf. plus bas).
                 {
                     let icon_s = 48.0;
-                    // Titre a la hauteur de l'icone : famille "accent" (Bahnschrift,
-                    // comme les libelles Ecran/Theme), condensee donc tient en largeur.
-                    let title_font = accent_font(44.0);
-                    let galley = ui.painter().layout_no_wrap(
-                        "Wallpaper Rotator".to_owned(),
-                        title_font.clone(),
-                        ui.visuals().text_color(),
-                    );
-                    let total_w = icon_s + ui.spacing().item_spacing.x + galley.size().x;
-                    let row = ui.allocate_ui_with_layout(
+                    // Rangee droite -> gauche : le selecteur de langue (drapeau
+                    // seul) est pose EN PREMIER, colle au coin droit, puis le
+                    // groupe icone + titre se centre dans la largeur restante.
+                    // Mise en page sequentielle : le titre ne peut pas passer
+                    // sous le selecteur, quelle que soit la largeur de fenetre.
+                    // Bouton carre icon_s x icon_s, drapeau 36x24 : meme
+                    // encombrement visuel que l'icone applicative, centre sur la
+                    // meme ligne que l'icone et le titre.
+                    ui.allocate_ui_with_layout(
                         egui::vec2(ui.available_width(), icon_s),
-                        egui::Layout::left_to_right(egui::Align::Center),
+                        egui::Layout::right_to_left(egui::Align::Center),
                         |ui| {
-                            ui.add_space(((ui.available_width() - total_w) / 2.0).max(0.0));
-                            if let Some(tex) = self.stitch_tex.as_ref() {
-                                let icon_tex = egui::load::SizedTexture::new(
-                                    tex.app_icon.id(),
-                                    egui::vec2(icon_s, icon_s),
-                                );
-                                ui.add(egui::Image::new(icon_tex));
-                            }
-                            ui.label(egui::RichText::new("Wallpaper Rotator").font(title_font));
+                            self.ui_selecteur_langue(
+                                ui,
+                                icon_s,
+                                icon_s,
+                                egui::vec2(36.0, 24.0),
+                            );
+                            let zone_titre = ui.available_width();
+                            ui.allocate_ui_with_layout(
+                                egui::vec2(zone_titre, icon_s),
+                                egui::Layout::left_to_right(egui::Align::Center),
+                                |ui| {
+                                    // Titre a la hauteur de l'icone : famille
+                                    // "accent" (Bahnschrift, comme les libelles
+                                    // Ecran/Theme). Fonte reduite si la place
+                                    // manque pour ne jamais tronquer le titre.
+                                    let mut title_font = accent_font(44.0);
+                                    let mut galley = ui.painter().layout_no_wrap(
+                                        "Wallpaper Rotator".to_owned(),
+                                        title_font.clone(),
+                                        ui.visuals().text_color(),
+                                    );
+                                    let espace_texte = (zone_titre
+                                        - icon_s
+                                        - ui.spacing().item_spacing.x)
+                                        .max(1.0);
+                                    if galley.size().x > espace_texte {
+                                        let taille =
+                                            (44.0 * espace_texte / galley.size().x).max(20.0);
+                                        title_font = accent_font(taille);
+                                        galley = ui.painter().layout_no_wrap(
+                                            "Wallpaper Rotator".to_owned(),
+                                            title_font.clone(),
+                                            ui.visuals().text_color(),
+                                        );
+                                    }
+                                    let total_w = icon_s
+                                        + ui.spacing().item_spacing.x
+                                        + galley.size().x;
+                                    ui.add_space(((zone_titre - total_w) / 2.0).max(0.0));
+                                    if let Some(tex) = self.stitch_tex.as_ref() {
+                                        let icon_tex = egui::load::SizedTexture::new(
+                                            tex.app_icon.id(),
+                                            egui::vec2(icon_s, icon_s),
+                                        );
+                                        ui.add(egui::Image::new(icon_tex));
+                                    }
+                                    ui.label(
+                                        egui::RichText::new("Wallpaper Rotator")
+                                            .font(title_font),
+                                    );
+                                },
+                            );
                         },
                     );
-                    // Selecteur de langues en haut a droite de la rangee, colle
-                    // au bord droit : peint dans un rectangle dedie sans toucher
-                    // au calcul de centrage manuel du groupe icone + titre.
-                    let sel_w = 64.0_f32;
-                    let row_rect = row.response.rect;
-                    let sel_rect = egui::Rect::from_min_size(
-                        egui::pos2(row_rect.right() - sel_w, row_rect.top()),
-                        egui::vec2(sel_w, icon_s),
-                    );
-                    ui.allocate_new_ui(egui::UiBuilder::new().max_rect(sel_rect), |ui| {
-                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                            self.ui_selecteur_langue(ui);
-                        });
-                    });
                 }
 
                 section_separator(ui);

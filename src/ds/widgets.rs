@@ -456,10 +456,16 @@ pub fn button_icon_text_centered(
             };
             ui.painter().layout_no_wrap(c.to_string(), font_id, color)
         });
-        let icon_total = icon.map(|t| t.size.x + gap).unwrap_or(0.0);
+        // Le gap ne compte que s'il reste du contenu a droite : sans cela un
+        // bouton icone seule (texte vide) serait decale de gap/2 a gauche du
+        // centre.
+        let suite_icon = glyph_galley.is_some() || !text.is_empty();
+        let icon_total = icon
+            .map(|t| t.size.x + if suite_icon { gap } else { 0.0 })
+            .unwrap_or(0.0);
         let glyph_total = glyph_galley
             .as_ref()
-            .map(|g| g.size().x + gap)
+            .map(|g| g.size().x + if text.is_empty() { 0.0 } else { gap })
             .unwrap_or(0.0);
         let total_w = icon_total + glyph_total + galley.size().x;
         let mut x = rect.center().x - total_w / 2.0;
