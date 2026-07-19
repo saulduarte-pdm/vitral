@@ -111,7 +111,7 @@ Structure :
 | `folders`       | liste de chemins  | Dossiers sources scannés (sous-dossiers inclus si `recursive` est vrai).                                |
 | `interval_secs` | entier (secondes) | Intervalle de rotation. Minimum 5 s (clampé).                                                         |
 | `banned`        | liste de chemins  | Images exclues durablement de la rotation (fichiers non supprimés). Absent => liste vide.             |
-| `hotkeys`       | objet (4 champs)  | Combinaisons de touches des quatre actions (`review_current`, `review_previous`, `next`, `pause`). Absent => valeurs par défaut. |
+| `hotkeys`       | objet (6 champs)  | Combinaisons de touches des six actions (`review_current`, `review_previous`, `next`, `previous`, `pause`, `window`). Absent => valeurs par défaut. |
 | `recursive`     | booléen           | Inclure les sous-dossiers lors du scan. Absent => vrai (récursif).                                      |
 
 Exemple (voir aussi `config.example.json`) :
@@ -224,17 +224,19 @@ remplacement (remplacement automatique par écran).
 ### Raccourcis clavier globaux
 
 La section **Raccourcis** (repliable) de la fenêtre permet de personnaliser
-quatre actions accessibles par raccourci clavier global, y compris lorsque la
+six actions accessibles par raccourci clavier global, y compris lorsque la
 fenêtre est masquée ou qu'une autre application est au premier plan.
 
 Raccourcis par défaut :
 
-| Action              | Raccourci par défaut |
-| ------------------- | -------------------- |
-| Revoir en cours     | Win+Maj+V            |
-| Revoir précédentes  | Win+Maj+B            |
-| Fond suivant        | Win+Maj+N            |
-| Pause / Reprise     | Win+Maj+Espace       |
+| Action                        | Raccourci par défaut |
+| ------------------------------ | -------------------- |
+| Revoir en cours                | Win+Maj+V            |
+| Revoir précédentes             | Win+Maj+B            |
+| Fond suivant                   | Win+Maj+N            |
+| Fond précédent                 | Win+Maj+P            |
+| Pause / Reprise                | Win+Maj+Espace       |
+| Afficher / masquer la fenêtre  | Win+Maj+W            |
 
 Pour modifier un raccourci : cocher les modificateurs souhaités (Ctrl, Alt, Maj,
 Win), puis cliquer sur **Définir la touche** et appuyer sur la touche principale.
@@ -244,6 +246,16 @@ Si un raccourci ne peut pas être enregistré (combinaison déjà réservée par
 Windows ou une autre application), il est signalé en rouge avec la mention
 « déjà utilisé ». Choisir une autre combinaison résout le conflit. Les raccourcis
 sont persistés dans `config.json` (champ `hotkeys`).
+
+#### Cohabitation avec les logiciels audio (MAO)
+
+Les valeurs par défaut utilisent volontairement Win+Maj : cette combinaison
+est rarement prise par les raccourcis Ctrl/Alt habituels des logiciels audio
+(DAW). Ces raccourcis sont enregistrés globalement via `RegisterHotKey`
+(Windows) : ils ont priorité sur l'application au premier plan, y compris un
+DAW en cours d'utilisation. En cas de conflit avec un logiciel audio, changer
+la combinaison dans la section Raccourcis ci-dessus ; l'échec d'enregistrement
+est signalé « déjà utilisé ».
 
 ### Arrière-plan et icône de zone de notification (tray)
 
@@ -276,8 +288,19 @@ Les videos resident dans les memes dossiers surveilles que les images.
 Extensions reconnues : mp4, webm, mkv, avi, mov.
 
 Une seule video est lue a la fois (tous ecrans confondus). La lecture est
-sans son. A la fin de la video, l'ecran repasse automatiquement a une image
-au tick suivant.
+sans son.
+
+La duree d'affichage d'une video est sa duree reelle de lecture : la rotation
+attend la fin de la video, l'intervalle configure (`interval_secs`) ne
+s'applique pas aux videos. Concretement, l'ecran portant une video est exclu
+des lots appliques par l'intervalle tant que la video n'est pas terminee ;
+des qu'elle se termine, l'ecran est remplace immediatement (sans attendre le
+tick suivant) ; le minuteur d'intervalle des autres ecrans n'est pas modifie
+(leur cadence reste inchangee).
+Une video tres longue (plus longue que l'intervalle configure) occupe donc
+son ecran jusqu'a sa fin naturelle ou jusqu'a une action manuelle : "Fond
+suivant" (raccourci, tray ou bouton) ou un seek (+1 min / +10 min depuis le
+menu tray).
 
 Le lecteur mpv.exe est fourni dans le zip de release (a cote de
 wallpaper-rotator.exe). Le zip passe d'environ 2 Mo a environ 35 Mo.
@@ -348,8 +371,11 @@ Ces points ne sont pas couverts par les tests automatiques (COM / GUI / multi-
       masquée, le panneau de revue s'ouvre dans les deux cas.
 - [ ] **Raccourci Win+Maj+B (Revoir précédentes)** : même test.
 - [ ] **Raccourci Win+Maj+N (Fond suivant)** : les fonds changent immédiatement.
+- [ ] **Raccourci Win+Maj+P (Fond précédent)** : le lot précédent est réappliqué.
 - [ ] **Raccourci Win+Maj+Espace (Pause / Reprise)** : la rotation se suspend
       puis reprend.
+- [ ] **Raccourci Win+Maj+W (Afficher / masquer la fenêtre)** : la fenêtre
+      bascule entre visible et masquée dans le tray.
 - [ ] **Changer un raccourci** : modifier les modificateurs et la touche
       principale dans la section Raccourcis, vérifier que le nouveau raccourci
       fonctionne et l'ancien non ; vérifier la persistance dans `config.json`.
