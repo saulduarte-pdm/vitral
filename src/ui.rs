@@ -1205,7 +1205,7 @@ impl App {
                         });
                     });
 
-                    // Quatre cases a cocher, en carte pour delimiter la zone
+                    // Cinq cases a cocher, en carte pour delimiter la zone
                     // (meme fond SURFACE que les cartes des deux autres vues).
                     section_separator(ui);
                     card(ui, |ui| {
@@ -1249,6 +1249,19 @@ impl App {
                                 tr(self.lang, TrKey::ChkLancerRotationDemarrage),
                             ) {
                                 self.config.autoplay = autoplay;
+                                self.persist();
+                            }
+                        }
+                        {
+                            // N'affecte que le prochain lancement (App::new) :
+                            // pas de bascule de vue en cours de session.
+                            let mut start_expanded = self.config.start_expanded;
+                            if setting_checkbox(
+                                ui,
+                                &mut start_expanded,
+                                tr(self.lang, TrKey::ChkDemarrerVueEtendue),
+                            ) {
+                                self.config.start_expanded = start_expanded;
                                 self.persist();
                             }
                         }

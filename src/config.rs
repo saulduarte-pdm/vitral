@@ -106,6 +106,9 @@ pub struct Config {
     /// Langue de l'interface. None = jamais choisie, suivre la locale systeme.
     #[serde(default)]
     pub language: Option<crate::i18n::Lang>,
+    /// Toujours demarrer en vue etendue (sinon la fenetre s'ouvre en compact).
+    #[serde(default)]
+    pub start_expanded: bool,
 }
 
 /// Valeur par defaut du champ `recursive` (vrai) pour les configs anciennes
@@ -129,11 +132,19 @@ impl Default for Config {
             autoplay: false,
             disabled_screens: Vec::new(),
             language: None,
+            start_expanded: false,
         }
     }
 }
 
 impl Config {
+    /// Mode d'affichage au lancement : compact sauf si l'utilisateur a coche
+    /// "Toujours demarrer en vue etendue". Le mode persiste (`compact`) ne
+    /// compte pas au demarrage, seulement pour les bascules en cours de session.
+    pub fn compact_au_demarrage(&self) -> bool {
+        !self.start_expanded
+    }
+
     /// Charge la config depuis `path`, ou renvoie une config par défaut
     /// si le fichier est absent ou invalide. L'intervalle lu est toujours
     /// ramené au minimum autorisé (`MIN_INTERVAL_SECS`).
@@ -183,6 +194,7 @@ mod tests {
             autoplay: false,
             disabled_screens: Vec::new(),
             language: None,
+            start_expanded: false,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -339,6 +351,7 @@ mod tests {
             autoplay: false,
             disabled_screens: Vec::new(),
             language: None,
+            start_expanded: false,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -371,6 +384,7 @@ mod tests {
             autoplay: false,
             disabled_screens: Vec::new(),
             language: None,
+            start_expanded: false,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -405,6 +419,7 @@ mod tests {
             autoplay: false,
             disabled_screens: Vec::new(),
             language: None,
+            start_expanded: false,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -437,6 +452,7 @@ mod tests {
             autoplay: true,
             disabled_screens: Vec::new(),
             language: None,
+            start_expanded: false,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -469,6 +485,7 @@ mod tests {
             autoplay: false,
             disabled_screens: vec![0, 2],
             language: None,
+            start_expanded: false,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -496,5 +513,41 @@ mod tests {
         let loaded = Config::load(&path);
         assert_eq!(loaded.language, Some(crate::i18n::Lang::En));
         let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn config_sans_start_expanded_migre_vers_false() {
+        let path = temp_path("start_expanded_migr");
+        std::fs::write(&path, r#"{"folders":[],"interval_secs":300}"#).unwrap();
+        let loaded = Config::load(&path);
+        assert!(!loaded.start_expanded);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn round_trip_preserve_start_expanded_true() {
+        let path = temp_path("start_expanded_rt");
+        let config = Config {
+            start_expanded: true,
+            ..Config::default()
+        };
+        config.save(&path).unwrap();
+        let loaded = Config::load(&path);
+        assert!(loaded.start_expanded);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn compact_au_demarrage_suit_start_expanded() {
+        // Demarrage deterministe : compact sauf si l'option vue etendue est cochee,
+        // quel que soit le mode persiste a la fermeture precedente.
+        let mut config = Config {
+            start_expanded: false,
+            compact: false, // ferme en vue etendue...
+            ..Config::default()
+        };
+        assert!(config.compact_au_demarrage()); // ...mais rouvre en compact
+        config.start_expanded = true;
+        assert!(!config.compact_au_demarrage());
     }
 }

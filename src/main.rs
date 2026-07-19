@@ -355,7 +355,11 @@ impl App {
     fn new(start_hidden: bool, instance: instance::Primary) -> Self {
         diag::init();
         let config_path = config_path();
-        let config = Config::load(&config_path);
+        let mut config = Config::load(&config_path);
+        // Mode d'ouverture deterministe (point 15) : compact au lancement, sauf
+        // option "Toujours demarrer en vue etendue". Pas de persist ici : la
+        // config n'est ecrite que sur action utilisateur.
+        config.compact = config.compact_au_demarrage();
         let lang = config.language.unwrap_or_else(i18n::detect_system_lang);
         let state_path = state_path();
         let state = state::State::load(&state_path);
