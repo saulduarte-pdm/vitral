@@ -225,13 +225,22 @@ pub fn overdue(elapsed: Duration, duration_secs: Option<u64>) -> bool {
 /// detection d'erreur rapide.
 const FENETRE_MANQUANTE_SECS: u64 = 15;
 
-/// Indique si mpv est bloque sans avoir jamais cree sa fenetre dans l'hote.
+/// Indique si mpv est bloque sans avoir JAMAIS cree sa fenetre dans l'hote.
 ///
-/// Vrai uniquement si l'hote n'a aucune fenetre enfant (`!a_enfant`) ET que
-/// `elapsed` depasse `FENETRE_MANQUANTE_SECS`. Fonction pure testable
-/// independamment de VideoSession.
-pub fn fenetre_manquante(elapsed: Duration, a_enfant: bool) -> bool {
-    !a_enfant && elapsed > Duration::from_secs(FENETRE_MANQUANTE_SECS)
+/// Vrai uniquement si l'hote n'a aucune fenetre enfant MAINTENANT
+/// (`!a_enfant`) ET qu'aucune fenetre enfant n'a jamais ete vue au cours de
+/// la session (`!enfant_deja_vu`) ET que `elapsed` depasse
+/// `FENETRE_MANQUANTE_SECS`.
+///
+/// `enfant_deja_vu` desarme definitivement ce watchdog des qu'une fenetre a
+/// ete observee une seule fois : sans lui, la destruction normale de la
+/// fenetre enfant en fin de lecture (mpv quitte proprement) serait confondue
+/// avec un mpv jamais demarre, et une video jouee jusqu'au bout serait a tort
+/// marquee unreadable.
+///
+/// Fonction pure testable independamment de VideoSession.
+pub fn fenetre_manquante(elapsed: Duration, a_enfant: bool, enfant_deja_vu: bool) -> bool {
+    !a_enfant && !enfant_deja_vu && elapsed > Duration::from_secs(FENETRE_MANQUANTE_SECS)
 }
 
 /// Cherche mpv.exe a cote de l'executable courant.
@@ -276,6 +285,12 @@ pub struct VideoSession {
     /// lecture approximee est elapsed + ce decalage : sans lui, marteler +1 min
     /// resterait permis puisque elapsed ignore les sauts deja effectues.
     seek_offset_secs: std::cell::Cell<i64>,
+    /// Vrai des qu'une fenetre enfant a ete observee au moins une fois dans
+    /// l'hote au cours de la session. Desarme definitivement le watchdog de
+    /// fenetre (voir is_fenetre_manquante) : sa disparition ulterieure (fin de
+    /// lecture normale, mpv tue en cours de route) ne doit plus etre confondue
+    /// avec un mpv qui n'a jamais demarre.
+    enfant_vu: std::cell::Cell<bool>,
 }
 
 impl VideoSession {
@@ -321,6 +336,7 @@ impl VideoSession {
             ipc_pipe: ipc,
             duration_secs,
             seek_offset_secs: std::cell::Cell::new(0),
+            enfant_vu: std::cell::Cell::new(false),
         })
     }
 
@@ -379,16 +395,23 @@ impl VideoSession {
         self.duration_secs
     }
 
-    /// Watchdog de fenetre : vrai si mpv n'a jamais cree de fenetre enfant
+    /// Watchdog de fenetre : vrai si mpv n'a JAMAIS cree de fenetre enfant
     /// dans l'hote apres FENETRE_MANQUANTE_SECS.
     ///
     /// Si l'hote a deja ete detruit (host == None), la session est en fin de
     /// vie : on considere par prudence qu'il y a un enfant pour ne pas la
-    /// tuer par ce chemin. Deleguee a la fonction pure `fenetre_manquante`
-    /// pour la testabilite.
+    /// tuer par ce chemin. Des qu'une fenetre enfant est observee, enfant_vu
+    /// est arme et desarme definitivement ce watchdog pour le reste de la
+    /// session (voir doc de `fenetre_manquante`) : sa disparition ulterieure
+    /// (fin de lecture normale, mpv tue en cours de route) n'est plus prise
+    /// pour un mpv jamais demarre. Deleguee a la fonction pure
+    /// `fenetre_manquante` pour la testabilite.
     pub fn is_fenetre_manquante(&self) -> bool {
         let a_enfant = self.host.map(workerw::hote_a_enfant).unwrap_or(true);
-        fenetre_manquante(self.elapsed(), a_enfant)
+        if a_enfant {
+            self.enfant_vu.set(true);
+        }
+        fenetre_manquante(self.elapsed(), a_enfant, self.enfant_vu.get())
     }
 
     /// Envoie TerminateProcess a mpv sans attendre sa sortie.
@@ -634,26 +657,43 @@ mod tests {
     #[test]
     fn fenetre_manquante_false_si_enfant_present() {
         // Enfant present : jamais fenetre_manquante, peu importe le temps ecoule.
-        assert!(!fenetre_manquante(Duration::from_secs(9999), true));
+        assert!(!fenetre_manquante(Duration::from_secs(9999), true, false));
     }
 
     #[test]
     fn fenetre_manquante_false_si_elapsed_sous_le_seuil() {
         let elapsed = Duration::from_secs(FENETRE_MANQUANTE_SECS - 1);
-        assert!(!fenetre_manquante(elapsed, false));
+        assert!(!fenetre_manquante(elapsed, false, false));
     }
 
     #[test]
     fn fenetre_manquante_false_si_elapsed_egal_au_seuil() {
         // Seuil strict (>) : elapsed == FENETRE_MANQUANTE_SECS renvoie false.
         let elapsed = Duration::from_secs(FENETRE_MANQUANTE_SECS);
-        assert!(!fenetre_manquante(elapsed, false));
+        assert!(!fenetre_manquante(elapsed, false, false));
     }
 
     #[test]
     fn fenetre_manquante_true_si_elapsed_depasse_le_seuil() {
         let elapsed = Duration::from_secs(FENETRE_MANQUANTE_SECS + 1);
-        assert!(fenetre_manquante(elapsed, false));
+        assert!(fenetre_manquante(elapsed, false, false));
+    }
+
+    #[test]
+    fn fenetre_manquante_false_si_enfant_deja_vu() {
+        // Une fenetre a deja ete vue une fois (fin de lecture normale, mpv
+        // qui detruit sa fenetre en sortant) : le watchdog ne doit plus se
+        // declencher, meme largement au-dela du seuil et sans enfant present.
+        let elapsed = Duration::from_secs(FENETRE_MANQUANTE_SECS * 10);
+        assert!(!fenetre_manquante(elapsed, false, true));
+    }
+
+    #[test]
+    fn fenetre_manquante_true_si_jamais_vue() {
+        // Aucune fenetre jamais observee (mpv bloque avant tout rendu) et
+        // seuil depasse : le watchdog doit se declencher.
+        let elapsed = Duration::from_secs(FENETRE_MANQUANTE_SECS + 1);
+        assert!(fenetre_manquante(elapsed, false, false));
     }
 
     // --- Tests de la fonction pure seek_target (borne de fin de video) ---
