@@ -1,5 +1,5 @@
 [package]
-name = "wallpaper-rotator"
+name = "vitral"
 version = "0.15.1"
 edition = "2021"
 description = "Rotation discrète de fonds d'écran multiécran pour Windows 11 (contexte MAO)"

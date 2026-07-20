@@ -1,6 +1,6 @@
 //! Session mpv pour la lecture d'une video en fond d'ecran.
 //!
-//! mpv.exe est un executable portable place a cote de wallpaper-rotator.exe.
+//! mpv.exe est un executable portable place a cote de vitral.exe.
 //! Aucun decodage video n'est effectue dans l'application : tout est delegue
 //! a mpv qui dessine dans la fenetre hote creee par workerw::create_host.
 
@@ -18,7 +18,7 @@ use crate::workerw;
 static SESSION_SEQ: AtomicU64 = AtomicU64::new(0);
 
 /// Renvoie le nom du named pipe Windows pour la session mpv identifiee par
-/// `pid` (PID du processus wallpaper-rotator) et `seq` (compteur monotone).
+/// `pid` (PID du processus vitral) et `seq` (compteur monotone).
 ///
 /// Format : `\\.\pipe\iwallpaper-mpv-{pid}-{seq}`.
 pub fn pipe_name(pid: u32, seq: u64) -> String {

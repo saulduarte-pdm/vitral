@@ -16,7 +16,12 @@ use windows::Win32::System::Registry::{
 /// Sous-clé `Run` de l'utilisateur courant.
 const RUN_SUBKEY: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
 /// Nom de la valeur identifiant cette application dans la clé `Run`.
-const VALUE_NAME: PCWSTR = w!("WallpaperRotator");
+const VALUE_NAME: PCWSTR = w!("Vitral");
+/// Ancien nom de valeur (avant renommage en "Vitral"). Conserve uniquement pour
+/// nettoyer l'entree orpheline laissee par les installations existantes : sans
+/// ce nettoyage, une entree pointant vers un executable qui n'existe plus
+/// resterait dans la clé `Run` (lancement en double ou echec silencieux).
+const LEGACY_VALUE_NAME: PCWSTR = w!("WallpaperRotator");
 
 /// Indique si le lancement au démarrage est actuellement actif, c'est-à-dire
 /// si la valeur de l'application est présente dans la clé `Run`.
@@ -73,6 +78,13 @@ pub fn set_enabled(enable: bool) -> windows::core::Result<()> {
                 }
             }
         };
+
+        // Nettoyage systematique de l'ancienne valeur (LEGACY_VALUE_NAME), dans
+        // les deux branches : sinon un utilisateur ayant deja active le
+        // demarrage automatique avant le renommage garderait une entree
+        // orpheline pointant vers un executable qui n'existe plus. Best-effort
+        // et tolerant a l'absence : le resultat n'affecte pas `outcome`.
+        let _ = RegDeleteValueW(hkey, LEGACY_VALUE_NAME);
 
         let _ = RegCloseKey(hkey);
         outcome.ok()

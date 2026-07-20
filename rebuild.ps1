@@ -1,15 +1,15 @@
 # Reconstruit l'app en release et la relance.
 #
-# Le raccourci bureau pointe sur target\release\wallpaper-rotator.exe. Ce binaire
+# Le raccourci bureau pointe sur target\release\vitral.exe. Ce binaire
 # ne change QUE si on fait "cargo build --release", et ce build echoue tant que
 # l'app tourne (exe verrouille). Ce script arrete l'instance en cours, recompile,
 # puis relance le bon binaire. A lancer apres chaque modification a tester.
 
 $ErrorActionPreference = 'Stop'
-$exe = Join-Path $PSScriptRoot 'target\release\wallpaper-rotator.exe'
+$exe = Join-Path $PSScriptRoot 'target\release\vitral.exe'
 
 # 1. Arreter toute instance en cours (sinon l'exe est verrouille -> erreur 5).
-$procs = Get-CimInstance Win32_Process -Filter "Name='wallpaper-rotator.exe'"
+$procs = Get-CimInstance Win32_Process -Filter "Name='vitral.exe'"
 foreach ($p in $procs) {
     Write-Host "Arret de l'instance PID $($p.ProcessId)..."
     Stop-Process -Id $p.ProcessId -Force

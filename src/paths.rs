@@ -1,22 +1,45 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-/// Dossier de donnees utilisateur : %APPDATA%\WallpaperRotator\.
-/// Cree le dossier s'il n'existe pas encore. Fallback sur le dossier courant
-/// si APPDATA est absent (environnement tres degrade).
-pub(crate) fn appdata_dir() -> PathBuf {
-    let base = std::env::var_os("APPDATA")
+/// Nom du dossier de donnees courant, sous %APPDATA%.
+const DATA_DIR_NAME: &str = "Vitral";
+/// Nom de l'ancien dossier de donnees (avant renommage en "Vitral"), conserve
+/// uniquement pour la migration transparente des installations existantes.
+const LEGACY_DATA_DIR_NAME: &str = "WallpaperRotator";
+
+/// Dossier parent des donnees utilisateur (%APPDATA%). Fallback sur le dossier
+/// courant si APPDATA est absent (environnement tres degrade).
+fn appdata_base() -> PathBuf {
+    std::env::var_os("APPDATA")
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("."));
-    let dir = base.join("WallpaperRotator");
-    let _ = std::fs::create_dir_all(&dir);
-    dir
+        .unwrap_or_else(|| PathBuf::from("."))
+}
+
+/// Coeur testable de la resolution de chemin, `base` etant le dossier parent
+/// (typiquement %APPDATA%, injecte en parametre pour les tests).
+///
+/// Garantit l'existence de `base/Vitral/`. Si `base/Vitral/<filename>` n'existe
+/// pas et que le fichier existe dans l'ancien dossier de donnees (LEGACY_DATA_DIR_NAME),
+/// migre par copie non-destructive : l'ancien fichier est conserve, pour ne pas
+/// casser les installations existantes tant que la migration n'est pas confirmee.
+fn appdata_path_in(base: &Path, filename: &str) -> PathBuf {
+    let new_dir = base.join(DATA_DIR_NAME);
+    let _ = std::fs::create_dir_all(&new_dir);
+    let new = new_dir.join(filename);
+    if !new.exists() {
+        let old = base.join(LEGACY_DATA_DIR_NAME).join(filename);
+        if old.exists() {
+            let _ = std::fs::copy(&old, &new);
+        }
+    }
+    new
 }
 
 /// Chemin canonique dans %APPDATA%, avec migration transparente depuis
-/// l'ancien emplacement (a cote de l'exe). La copie est non-destructive :
-/// l'ancien fichier est conserve pour ne pas casser les installations existantes.
+/// l'ancien dossier de donnees (voir LEGACY_DATA_DIR_NAME), puis, si toujours
+/// absent, repli sur l'ancien emplacement a cote de l'exe (installations
+/// pre-APPDATA).
 pub(crate) fn appdata_path(filename: &str) -> PathBuf {
-    let new = appdata_dir().join(filename);
+    let new = appdata_path_in(&appdata_base(), filename);
     if !new.exists() {
         if let Some(old) = std::env::current_exe()
             .ok()
@@ -30,12 +53,12 @@ pub(crate) fn appdata_path(filename: &str) -> PathBuf {
     new
 }
 
-/// Chemin du fichier de config (%APPDATA%\WallpaperRotator\config.json).
+/// Chemin du fichier de config (%APPDATA%\Vitral\config.json).
 pub(crate) fn config_path() -> PathBuf {
     appdata_path("config.json")
 }
 
-/// Chemin du fichier d'etat (%APPDATA%\WallpaperRotator\state.json).
+/// Chemin du fichier d'etat (%APPDATA%\Vitral\state.json).
 pub(crate) fn state_path() -> PathBuf {
     appdata_path("state.json")
 }
@@ -62,4 +85,75 @@ pub(crate) fn black_image_path() -> Option<PathBuf> {
         std::fs::write(&path, BLACK_PNG).ok()?;
     }
     Some(path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    /// Genere un dossier de base temporaire unique (sans dependance externe),
+    /// pour simuler %APPDATA% sans toucher au vrai profil utilisateur.
+    fn temp_base(tag: &str) -> PathBuf {
+        static COUNTER: AtomicU32 = AtomicU32::new(0);
+        let n = COUNTER.fetch_add(1, Ordering::Relaxed);
+        std::env::temp_dir().join(format!("wr_paths_{tag}_{}_{n}", std::process::id()))
+    }
+
+    #[test]
+    fn migre_depuis_l_ancien_dossier_en_conservant_l_original() {
+        let base = temp_base("migre");
+        let old_dir = base.join(LEGACY_DATA_DIR_NAME);
+        std::fs::create_dir_all(&old_dir).unwrap();
+        let old_file = old_dir.join("config.json");
+        std::fs::write(&old_file, b"contenu-ancien").unwrap();
+
+        let new = appdata_path_in(&base, "config.json");
+
+        assert_eq!(new, base.join(DATA_DIR_NAME).join("config.json"));
+        assert!(new.exists(), "le fichier doit avoir ete migre");
+        assert_eq!(std::fs::read(&new).unwrap(), b"contenu-ancien");
+        assert!(old_file.exists(), "l'ancien fichier doit etre conserve");
+        assert_eq!(std::fs::read(&old_file).unwrap(), b"contenu-ancien");
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn ne_migre_pas_si_le_nouveau_fichier_existe_deja() {
+        let base = temp_base("no_overwrite");
+        let old_dir = base.join(LEGACY_DATA_DIR_NAME);
+        std::fs::create_dir_all(&old_dir).unwrap();
+        std::fs::write(old_dir.join("config.json"), b"contenu-ancien").unwrap();
+
+        let new_dir = base.join(DATA_DIR_NAME);
+        std::fs::create_dir_all(&new_dir).unwrap();
+        std::fs::write(new_dir.join("config.json"), b"contenu-nouveau").unwrap();
+
+        let new = appdata_path_in(&base, "config.json");
+
+        assert_eq!(
+            std::fs::read(&new).unwrap(),
+            b"contenu-nouveau",
+            "le nouveau fichier ne doit pas etre ecrase"
+        );
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn cree_le_dossier_vitral_sans_erreur_quand_rien_n_existe() {
+        let base = temp_base("aucun");
+
+        let new = appdata_path_in(&base, "config.json");
+
+        assert_eq!(new, base.join(DATA_DIR_NAME).join("config.json"));
+        assert!(!new.exists(), "aucun fichier ne doit avoir ete cree");
+        assert!(
+            base.join(DATA_DIR_NAME).is_dir(),
+            "le dossier Vitral doit avoir ete cree"
+        );
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
 }

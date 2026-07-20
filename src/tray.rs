@@ -100,7 +100,7 @@ pub struct Tray {
     /// Item Demarrer/Arreter conserve pour mettre a jour son libelle selon l'etat.
     startstop_item: IconMenuItem,
     /// Items retextables au changement de langue (voir `set_lang`). L'entete
-    /// ("Wallpaper Rotator") est un nom propre non traduit : elle n'a pas
+    /// (le nom du produit) est un nom propre non traduit : elle n'a pas
     /// besoin d'etre conservee ici.
     next_item: IconMenuItem,
     previous_item: IconMenuItem,
@@ -168,7 +168,7 @@ impl Tray {
         // (ouvre la fenetre) car un item desactive serait grise par Windows,
         // icone comprise. Nom propre : jamais traduit, jamais retexte.
         let entete = IconMenuItem::new(
-            "Wallpaper Rotator",
+            crate::APP_NAME,
             true,
             Some(charger_icone_menu("app", sombre)),
             None,
@@ -279,7 +279,8 @@ impl Tray {
         let menu_conserve = menu.clone();
 
         let tooltip_initial = format!(
-            "Wallpaper Rotator - {}",
+            "{} - {}",
+            crate::APP_NAME,
             tr(lang, TrKey::TrayTooltipRotationPause)
         );
         let tray = TrayIconBuilder::new()
@@ -432,27 +433,22 @@ impl Tray {
         self.last_running = running;
     }
 
-    /// Construit le texte du tooltip a partir de l'etat de rotation. "Wallpaper
-    /// Rotator" est un nom propre : jamais traduit, y compris dans le tooltip.
+    /// Construit le texte du tooltip a partir de l'etat de rotation. Le nom du
+    /// produit est un nom propre : jamais traduit, y compris dans le tooltip.
     fn tooltip_texte(running: bool, prochain: Option<(u32, u32)>, lang: Lang) -> String {
+        let nom = crate::APP_NAME;
         if running {
             match prochain {
                 Some((h, m)) => format!(
-                    "Wallpaper Rotator - {}{:02}:{:02}",
+                    "{nom} - {}{:02}:{:02}",
                     tr(lang, TrKey::TrayTooltipProchainFondPrefixe),
                     h,
                     m
                 ),
-                None => format!(
-                    "Wallpaper Rotator - {}",
-                    tr(lang, TrKey::TrayTooltipRotationActive)
-                ),
+                None => format!("{nom} - {}", tr(lang, TrKey::TrayTooltipRotationActive)),
             }
         } else {
-            format!(
-                "Wallpaper Rotator - {}",
-                tr(lang, TrKey::TrayTooltipRotationPause)
-            )
+            format!("{nom} - {}", tr(lang, TrKey::TrayTooltipRotationPause))
         }
     }
 

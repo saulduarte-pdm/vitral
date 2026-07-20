@@ -1,10 +1,15 @@
-//! Wallpaper Rotator — rotation discrète de fonds d'écran multiécran.
+//! Vitral — rotation discrète de fonds d'écran multiécran.
 //!
 //! Conçu pour une machine de MAO : aucune boucle CPU active pendant l'attente
 //! (egui dort via `request_repaint_after`), aucune activité disque entre deux
 //! ticks, aucune image chargée en RAM (décodage délégué au shell Windows).
 
 #![windows_subsystem = "windows"] // pas de console au lancement
+
+/// Nom affiche du produit (titre de fenetre, en-tete tray, titres de dialogues).
+/// Nom propre : jamais traduit, jamais compose par template, d'ou une constante
+/// unique plutot que des litteraux disperses.
+pub(crate) const APP_NAME: &str = "Vitral";
 
 mod app_media;
 mod app_update;
@@ -215,7 +220,7 @@ impl App {
             Err(e) => {
                 rfd::MessageDialog::new()
                     .set_title(format!(
-                        "Wallpaper Rotator - {}",
+                        "{APP_NAME} - {}",
                         tr(lang, TrKey::ErreurFataleTitreSuffixe)
                     ))
                     .set_description(format!(
@@ -653,7 +658,7 @@ fn main() -> eframe::Result<()> {
     };
 
     let result = eframe::run_native(
-        "Wallpaper Rotator",
+        APP_NAME,
         options,
         Box::new(move |cc| {
             // Fontes installees AVANT la premiere frame : ctx.set_fonts ne prend

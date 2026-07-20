@@ -1,7 +1,7 @@
-# Systeme de design - Wallpaper Rotator (iwallpaper)
+# Systeme de design - Vitral
 
 Document autoportant : centralise le systeme de design du projet Rust
-"wallpaper-rotator" (crate `iwallpaper`, Cargo.toml) pour pouvoir le
+"Vitral" (crate `vitral`, Cargo.toml) pour pouvoir le
 reappliquer tel quel a une prochaine application. Toutes les valeurs citees
 sont recopiees depuis le code source (aucune valeur inventee) ; les fichiers
 sources sont indiques a chaque section.

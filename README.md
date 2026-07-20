@@ -1,4 +1,4 @@
-# Wallpaper Rotator
+# Vitral
 
 Rotateur de fonds d'écran multiécran discret pour Windows 11, conçu pour une
 machine de MAO (production audio temps réel) : empreinte minimale, disque
@@ -46,8 +46,8 @@ L'application est pensée pour ne jamais perturber un traitement audio temps ré
 ## Téléchargement
 
 Un binaire Windows précompilé est attaché à chaque version sur la page
-[Releases](https://github.com/Sauldu/iwallpaper/releases) (fichier
-`wallpaper-rotator.exe`). Aucune installation : l'exécutable est autonome.
+[Releases](https://github.com/Sauldu/vitral/releases) (fichier
+`vitral.exe`). Aucune installation : l'exécutable est autonome.
 
 > Note : l'exécutable n'est pas signé numériquement. Au premier lancement,
 > Windows SmartScreen peut afficher un avertissement « Windows a protégé votre
@@ -57,10 +57,10 @@ Un binaire Windows précompilé est attaché à chaque version sur la page
 
 Pour vérifier l'intégrité du binaire après téléchargement, comparer l'empreinte
 SHA256 affichée par la commande suivante avec la valeur du fichier
-`wallpaper-rotator.exe.sha256` joint à la release :
+`vitral.exe.sha256` joint à la release :
 
 ```powershell
-(Get-FileHash wallpaper-rotator.exe -Algorithm SHA256).Hash
+(Get-FileHash vitral.exe -Algorithm SHA256).Hash
 ```
 
 Les deux valeurs doivent être identiques (casse non significative).
@@ -89,16 +89,27 @@ cargo build --release
 Le binaire est produit ici :
 
 ```
-target\release\wallpaper-rotator.exe
+target\release\vitral.exe
 ```
 
 ## Configuration
 
-La configuration est lue dans `%APPDATA%\WallpaperRotator\config.json`.
+La configuration est lue dans `%APPDATA%\Vitral\config.json`.
 L'état de rotation (historique des images vues) est persisté au même endroit,
 dans `state.json`. Si un `config.json` ou `state.json` existe encore à côté de
 l'exécutable (ancien emplacement), il est migré automatiquement au premier
 lancement (copie non destructive : l'ancien fichier est conservé).
+
+Si vous mettez à jour depuis une version antérieure au renommage en
+« Vitral » : l'exécutable s'appelle désormais `vitral.exe` (au lieu de
+`wallpaper-rotator.exe`) ; votre configuration est migrée automatiquement au
+premier lancement depuis `%APPDATA%\WallpaperRotator\` vers
+`%APPDATA%\Vitral\` (copie non destructive : l'ancien dossier est conservé et
+peut être supprimé manuellement une fois la migration vérifiée) ; si le
+lancement au démarrage de Windows était activé, l'ancienne entrée de registre
+(qui pointait vers un exécutable qui n'existe plus) est nettoyée
+automatiquement, mais il faut recocher la case « Lancer au démarrage de
+Windows » depuis l'application pour le réactiver.
 
 Si le fichier est absent, l'application démarre avec des valeurs par défaut
 (aucun dossier, intervalle 300 s). Le fichier n'est écrit que lors d'une action
@@ -132,13 +143,13 @@ Au chargement, un `interval_secs` inférieur à 5 est automatiquement ramené à
 
 Plusieurs options, de la plus simple à la plus automatique :
 
-- **Double-clic** sur `target\release\wallpaper-rotator.exe`.
+- **Double-clic** sur `target\release\vitral.exe`.
 - **Raccourci** : créer un raccourci vers cet exécutable (Bureau, menu Démarrer
   ou barre des tâches). Exemple PowerShell créant un raccourci sur le Bureau :
 
   ```powershell
-  $exe = (Resolve-Path "target\release\wallpaper-rotator.exe").Path
-  $lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Wallpaper Rotator.lnk'
+  $exe = (Resolve-Path "target\release\vitral.exe").Path
+  $lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Vitral.lnk'
   $sc = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
   $sc.TargetPath = $exe; $sc.WorkingDirectory = (Split-Path $exe); $sc.Save()
   ```
@@ -149,8 +160,8 @@ Plusieurs options, de la plus simple à la plus automatique :
   directement en arrière-plan, sans afficher la fenêtre.
 
 Note : le raccourci et l'option « démarrage » pointent vers le chemin exact de
-l'exécutable. Pour une installation pérenne, copier `wallpaper-rotator.exe` dans
-un dossier stable (par exemple `%LOCALAPPDATA%\WallpaperRotator\`) avant de créer
+l'exécutable. Pour une installation pérenne, copier `vitral.exe` dans
+un dossier stable (par exemple `%LOCALAPPDATA%\Vitral\`) avant de créer
 le raccourci ou d'activer le lancement au démarrage ; sinon un `cargo clean` ou
 un déplacement du projet invalide ces deux mécanismes.
 
@@ -161,7 +172,7 @@ un déplacement du projet invalide ces deux mécanismes.
 
 ## Utilisation
 
-Lancer `wallpaper-rotator.exe`. La fenêtre expose :
+Lancer `vitral.exe`. La fenêtre expose :
 
 - **Ajouter un dossier** : ouvre le sélecteur natif et ajoute le dossier choisi
   (les doublons sont ignorés). Sauvegarde immédiate de `config.json`.
@@ -266,7 +277,7 @@ lancement.
   l'application : la fenêtre est simplement masquée et la rotation continue en
   arrière-plan.
 - Un **clic droit** sur l'icône ouvre le menu tray :
-  - **Wallpaper Rotator** (en-tête) : ramène la fenêtre principale au premier plan.
+  - **Vitral** (en-tête) : ramène la fenêtre principale au premier plan.
   - **Démarrer / Arrêter** : démarre ou arrête la rotation.
   - **Fond suivant** : change immédiatement les fonds (zappe aussi la vidéo en cours).
   - **Fond précédent** : réapplique le lot précédent.
@@ -303,12 +314,12 @@ suivant" (raccourci, tray ou bouton) ou un seek (+1 min / +10 min depuis le
 menu tray).
 
 Le lecteur mpv.exe est fourni dans le zip de release (a cote de
-wallpaper-rotator.exe). Le zip passe d'environ 2 Mo a environ 35 Mo.
+vitral.exe). Le zip passe d'environ 2 Mo a environ 35 Mo.
 Aucun telechargement supplementaire n'est necessaire.
 
 En cas de compilation depuis les sources, placer un `mpv.exe` (build portable,
 par exemple depuis les releases officielles mpv) dans le meme dossier que
-`wallpaper-rotator.exe`. Sans lui, les videos sont ignorees et un message
+`vitral.exe`. Sans lui, les videos sont ignorees et un message
 "mpv.exe introuvable" s'affiche ; les images continuent de tourner normalement.
 
 Note de confiance : l'application lance le `mpv.exe` trouve a cote d'elle sans
@@ -393,7 +404,7 @@ Ces points ne sont pas couverts par les tests automatiques (COM / GUI / multi-
       principale revient au premier plan.
 - [ ] **Menu tray — Quitter** : vérifier que l'application se termine
       complètement (icône disparaît, processus absent du Gestionnaire des tâches).
-- [ ] **Argument `--tray`** : lancer `wallpaper-rotator.exe --tray`, vérifier
+- [ ] **Argument `--tray`** : lancer `vitral.exe --tray`, vérifier
       qu'aucune fenêtre n'apparaît et que l'icône tray est présente.
 - [ ] **Démarrage Windows masqué** : activer « Lancer au démarrage de Windows »,
       redémarrer la session, vérifier que l'application démarre uniquement dans

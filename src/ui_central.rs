@@ -29,7 +29,7 @@ impl App {
         egui::CentralPanel::default().show(ctx, |ui| {
             if self.config.compact {
                 // Pas de titre en compact : la barre de titre de la fenetre
-                // porte deja "Wallpaper Rotator" (seule la vue etendue garde
+                // porte deja le nom du produit (seule la vue etendue garde
                 // son en-tete decoratif).
 
                 // Vignette icone applicative + bouton "Vue étendue" (ex
@@ -104,29 +104,33 @@ impl App {
                                 egui::vec2(zone_titre, icon_s),
                                 egui::Layout::left_to_right(egui::Align::Center),
                                 |ui| {
-                                    // Titre a la hauteur de l'icone : famille
+                                    // Titre cale optiquement sur l'icone : famille
                                     // "accent" (Bahnschrift, comme les libelles
-                                    // Ecran/Theme). Fonte reduite si la place
-                                    // manque pour ne jamais tronquer le titre.
-                                    let mut title_font = accent_font(44.0);
-                                    let mut galley = ui.painter().layout_no_wrap(
-                                        "Wallpaper Rotator".to_owned(),
-                                        title_font.clone(),
-                                        ui.visuals().text_color(),
-                                    );
+                                    // Ecran/Theme). C'est l'ENCRE des glyphes
+                                    // (`mesh_bounds`) qui doit faire la hauteur de
+                                    // l'icone, pas la hauteur de ligne : celle-ci
+                                    // inclut ascendante et descendante inutilisees
+                                    // et donnerait un titre visuellement trop petit.
+                                    const TITRE_BASE: f32 = 44.0;
+                                    let couleur = ui.visuals().text_color();
+                                    let poser = |ui: &egui::Ui, taille: f32| {
+                                        ui.painter().layout_no_wrap(
+                                            crate::APP_NAME.to_owned(),
+                                            accent_font(taille),
+                                            couleur,
+                                        )
+                                    };
+                                    let base = poser(ui, TITRE_BASE);
                                     let espace_texte =
                                         (zone_titre - icon_s - ui.spacing().item_spacing.x)
                                             .max(1.0);
-                                    if galley.size().x > espace_texte {
-                                        let taille =
-                                            (44.0 * espace_texte / galley.size().x).max(20.0);
-                                        title_font = accent_font(taille);
-                                        galley = ui.painter().layout_no_wrap(
-                                            "Wallpaper Rotator".to_owned(),
-                                            title_font.clone(),
-                                            ui.visuals().text_color(),
-                                        );
-                                    }
+                                    // Hauteur visee = celle de l'icone ; largeur
+                                    // bornee pour ne jamais tronquer un nom long.
+                                    let taille = (TITRE_BASE * icon_s
+                                        / base.mesh_bounds.height().max(1.0))
+                                    .min(TITRE_BASE * espace_texte / base.size().x.max(1.0))
+                                    .clamp(20.0, 96.0);
+                                    let galley = poser(ui, taille);
                                     let total_w =
                                         icon_s + ui.spacing().item_spacing.x + galley.size().x;
                                     ui.add_space(((zone_titre - total_w) / 2.0).max(0.0));
@@ -137,8 +141,19 @@ impl App {
                                         );
                                         ui.add(egui::Image::new(icon_tex));
                                     }
-                                    ui.label(
-                                        egui::RichText::new("Wallpaper Rotator").font(title_font),
+                                    // Rangee allouee a icon_s exactement, glyphes
+                                    // peints centres dessus : la hauteur de ligne,
+                                    // superieure a l'encre, ne doit pas gonfler la
+                                    // mise en page (espace mort sous l'en-tete).
+                                    let encre = galley.mesh_bounds;
+                                    let (rect, _) = ui.allocate_exact_size(
+                                        egui::vec2(galley.size().x, icon_s),
+                                        egui::Sense::hover(),
+                                    );
+                                    ui.painter().galley(
+                                        egui::pos2(rect.min.x, rect.center().y - encre.center().y),
+                                        galley,
+                                        couleur,
                                     );
                                 },
                             );

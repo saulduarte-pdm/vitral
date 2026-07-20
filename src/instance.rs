@@ -21,9 +21,9 @@ use windows::Win32::System::Threading::{
 };
 
 /// Mutex nomme : portee `Local\` = session/utilisateur (app HKCU, sans privilege).
-const MUTEX_NAME: PCWSTR = w!("Local\\WallpaperRotator_SingleInstance");
+const MUTEX_NAME: PCWSTR = w!("Local\\Vitral_SingleInstance");
 /// Event nomme de reveil (auto-reset).
-const EVENT_NAME: PCWSTR = w!("Local\\WallpaperRotator_Show");
+const EVENT_NAME: PCWSTR = w!("Local\\Vitral_Show");
 
 /// Resultat de la tentative d'acquisition de l'unicite.
 pub enum InstanceState {

@@ -9,6 +9,28 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ### Modifié
 
+- **Rupture — renommage du projet en « Vitral »** :
+  - Le binaire s'appelle désormais `vitral.exe` (au lieu de
+    `wallpaper-rotator.exe`).
+  - Le nom affiché devient « Vitral » partout dans l'interface : titre de la
+    fenêtre, en-tête de la vue étendue, en-tête et infobulle du menu tray,
+    titres des dialogues d'erreur. Ce nom est désormais centralisé dans une
+    constante unique (`APP_NAME`) au lieu d'être répété en dur.
+  - Le dossier de données utilisateur devient `%APPDATA%\Vitral\` (au lieu de
+    `%APPDATA%\WallpaperRotator\`) ; la configuration et l'état existants sont
+    migrés automatiquement au premier lancement (copie non destructive : l'ancien
+    dossier `%APPDATA%\WallpaperRotator\` est conservé et peut être supprimé
+    manuellement une fois la migration vérifiée).
+  - Le mutex et l'event de garde mono-instance passent de `Local\WallpaperRotator_*`
+    à `Local\Vitral_*`. Conséquence : pendant la transition, une ancienne version
+    et une nouvelle version de l'application peuvent tourner **simultanément**,
+    la garde mono-instance ne les reconnaissant plus comme la même application.
+  - La valeur de la clé de registre de démarrage automatique (`HKCU\...\Run`)
+    passe de `WallpaperRotator` à `Vitral` ; l'ancienne entrée orpheline (qui
+    pointait vers un exécutable qui n'existe plus) est nettoyée automatiquement.
+    Si le démarrage automatique était activé, il doit être réactivé depuis
+    l'application après la mise à jour.
+  - Le dépôt GitHub est renommé de `Sauldu/iwallpaper` à `Sauldu/vitral`.
 - Les ajustements automatiques de la fenêtre (dépli/repli de section, revue,
   retour depuis le tray) se font en un seul mouvement : le repositionnement
   est envoyé dans la même frame que le redimensionnement au lieu d'attendre la
@@ -471,7 +493,7 @@ Première version.
 - Tests unitaires : playlist, scan/filtre d'extensions, round-trip et clamp de
   la configuration.
 
-[Non publié]: https://github.com/Sauldu/iwallpaper/compare/v0.15.1...HEAD
+[Non publié]: https://github.com/Sauldu/vitral/compare/v0.15.1...HEAD
 [0.15.1]: https://github.com/Sauldu/iwallpaper/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/Sauldu/iwallpaper/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/Sauldu/iwallpaper/compare/v0.13.0...v0.14.0
