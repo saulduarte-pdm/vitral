@@ -418,6 +418,12 @@ impl Tray {
                 TrKey::BtnDemarrer
             },
         ));
+        // ... et l'icone avec : carre "arreter" quand la rotation tourne,
+        // triangle "demarrer" quand elle est arretee.
+        self.startstop_item.set_icon(Some(charger_icone_menu(
+            if running { "arreter" } else { "demarrer" },
+            false,
+        )));
         let _ = self
             .icon
             .set_tooltip(Some(Self::tooltip_texte(running, prochain, lang)));
@@ -563,6 +569,7 @@ fn charger_icone_menu(nom: &str, sombre: bool) -> tray_icon::menu::Icon {
     let rgba: Vec<u8> = match nom {
         "app" => include_bytes!("../assets/menu/app-16.rgba").to_vec(),
         "demarrer" => include_bytes!("../assets/menu/demarrer-color-16.rgba").to_vec(),
+        "arreter" => include_bytes!("../assets/menu/arreter-color-16.rgba").to_vec(),
         "suivant" => include_bytes!("../assets/menu/suivant-color-16.rgba").to_vec(),
         "precedent" => include_bytes!("../assets/menu/precedent-color-16.rgba").to_vec(),
         "seek" => include_bytes!("../assets/menu/seek-color-16.rgba").to_vec(),
