@@ -1910,7 +1910,7 @@ impl App {
                     // titre + compensation de bordure, plus de marges TRAY_MARGIN
                     // depuis le passage pleine hauteur) : soustrait panneau bas
                     // et contenu au-dessus de la liste.
-                    (work_h - title_bar_h + crate::compensation_ancrage(ppp)
+                    (work_h - title_bar_h + crate::window::compensation_ancrage(ppp)
                         - self.bottom_used_h
                         - above_list_h)
                         .max(100.0)

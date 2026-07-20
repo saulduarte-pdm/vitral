@@ -7,6 +7,7 @@
 #![windows_subsystem = "windows"] // pas de console au lancement
 
 mod app_media;
+mod app_update;
 mod config;
 mod diag;
 mod ds;
@@ -31,7 +32,7 @@ use config::{Config, ThemeMode};
 use scanner::{scan_folders, Playlist};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
 use windows::Win32::UI::Shell::IDesktopWallpaper;
 
@@ -40,12 +41,8 @@ use crate::folders::FolderInfo;
 use crate::i18n::{tr, TrKey};
 
 use paths::{config_path, state_path};
-use rotation::{indices_ecrans_actifs, rotation_status, RotationStatus};
-use window::{
-    ancrage_atteint, clamp_pos_to_work_area, compensation_ancrage, pos_preserving_bottom_right,
-    predicted_outer_size, tray_anchor_pos, tray_anchor_pos_from_rect, work_area_rect,
-    OFFSCREEN_POS, TRAY_ANCHOR_MAX_FRAMES,
-};
+use rotation::{rotation_status, RotationStatus};
+use window::OFFSCREEN_POS;
 
 /// Quel lot le panneau de revue affiche.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -299,13 +296,13 @@ impl App {
 
     /// Masque la fenetre en la deplacant hors ecran (la boucle continue de tourner,
     /// contrairement a un vrai masquage qui figerait rotation et menu tray).
-    fn hide_to_tray(&mut self, ctx: &egui::Context) {
+    pub(crate) fn hide_to_tray(&mut self, ctx: &egui::Context) {
         ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(OFFSCREEN_POS));
         self.hidden = true;
     }
 
     /// Ramene la fenetre a l'ecran (position memorisee) et lui donne le focus.
-    fn show_from_tray(&mut self, ctx: &egui::Context) {
+    pub(crate) fn show_from_tray(&mut self, ctx: &egui::Context) {
         ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
         self.hidden = false;
         self.last_auto_size = None;
@@ -366,7 +363,7 @@ impl App {
 
     /// Synchronise `state.seen` depuis l'ensemble en memoire et sauvegarde
     /// l'etat. Tout echec d'ecriture est signale dans la barre de statut.
-    fn persist_state(&mut self) {
+    pub(crate) fn persist_state(&mut self) {
         let mut seen: Vec<PathBuf> = self.seen.iter().cloned().collect();
         seen.sort();
         self.state.seen = seen;
@@ -387,7 +384,7 @@ impl App {
 
     /// Reconstruit le cache folder_infos depuis folder_images et seen.
     /// Appelee au debut d'update() quand folder_infos_dirty est vrai.
-    fn rebuild_folder_infos(&mut self) {
+    pub(crate) fn rebuild_folder_infos(&mut self) {
         self.folder_infos = self
             .config
             .folders
@@ -412,7 +409,7 @@ impl App {
     /// (Re)scanne les dossiers et reconstruit la playlist avec les seules images
     /// non bannies et non vues. Met a jour le cache par dossier, purge de
     /// l'historique les images qui ont disparu, puis fixe le statut.
-    fn refresh(&mut self) {
+    pub(crate) fn refresh(&mut self) {
         let banned = &self.config.banned;
         let unreadable = &self.unreadable;
         let recursive = self.config.recursive;
@@ -521,7 +518,7 @@ impl App {
     /// Calcule les dimensions de chaque ecran (appel COM), retourne un Vec<String>
     /// de la forme "WxH" pour les n premiers ecrans. Appele une seule fois a
     /// l'ouverture de la revue ; le resultat est cache dans review_dims.
-    fn compute_review_dims(&self, n: usize) -> Vec<String> {
+    pub(crate) fn compute_review_dims(&self, n: usize) -> Vec<String> {
         (0..n)
             .map(|i| {
                 wallpaper::monitor_rect(&self.dw, i as u32)
@@ -552,7 +549,7 @@ impl App {
     }
 
     /// Réenregistre les raccourcis depuis la config et sauvegarde.
-    fn reapply_hotkeys(&mut self) {
+    pub(crate) fn reapply_hotkeys(&mut self) {
         if let Some(mgr) = self.hotkeys.as_mut() {
             self.hotkey_conflicts = mgr.apply(&self.config.hotkeys);
         }
@@ -560,7 +557,7 @@ impl App {
     }
 
     /// Traite une action issue d'un raccourci global.
-    fn handle_hotkey(&mut self, action: hotkeys::HotkeyAction, ctx: &egui::Context) {
+    pub(crate) fn handle_hotkey(&mut self, action: hotkeys::HotkeyAction, ctx: &egui::Context) {
         use hotkeys::HotkeyAction::*;
         match action {
             ReviewCurrent => {
@@ -604,497 +601,6 @@ impl App {
             }
         }
     }
-}
-
-impl eframe::App for App {
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        // Auto-play au lancement : consomme le drapeau une seule fois, a la
-        // premiere frame, en repliquant exactement l'action du bouton
-        // Demarrer/Arreter (voir ui_panneau_bas).
-        if self.wants_autoplay {
-            self.wants_autoplay = false;
-            self.running = true;
-            diag::log("running=true cause=autoplay");
-            if self.playlist.is_none() {
-                self.refresh();
-            }
-            self.apply_next();
-            self.rearm_timer();
-        }
-
-        // Applique la préférence de thème (clair / sombre / suivi système).
-        ctx.set_theme(egui::ThemePreference::from(self.config.theme));
-
-        // Installe les handlers une seule fois (OnceCell interne).
-        // NB : fontes et style sont installes dans la closure de run_native,
-        // avant la premiere frame (voir main).
-        if !self.hotkey_handler_set {
-            if let Some(mgr) = self.hotkeys.as_ref() {
-                mgr.install_handler(ctx.clone());
-            }
-            if let Some(t) = self.tray.as_ref() {
-                t.install_handler(ctx.clone());
-            }
-            self.instance.install_waker(ctx.clone());
-            self.hotkey_handler_set = true;
-        }
-
-        // Draine les raccourcis en attente et dispatch.
-        let actions: Vec<hotkeys::HotkeyAction> =
-            self.hotkeys.as_ref().map(|m| m.poll()).unwrap_or_default();
-        for action in actions {
-            self.handle_hotkey(action, ctx);
-        }
-
-        // Draine et dispatch les actions du menu tray.
-        let tray_actions: Vec<tray::TrayAction> =
-            self.tray.as_ref().map(|t| t.poll()).unwrap_or_default();
-        for action in tray_actions {
-            match action {
-                tray::TrayAction::Next => {
-                    self.action_next();
-                }
-                tray::TrayAction::Previous => {
-                    self.action_previous();
-                }
-                tray::TrayAction::Seek { screen, secs } => {
-                    self.seek_video_on(screen, secs);
-                }
-                tray::TrayAction::StartStop => {
-                    self.running = !self.running;
-                    diag::log(&format!("running={} cause=tray startstop", self.running));
-                    if self.running {
-                        if self.playlist.is_none() {
-                            self.refresh();
-                        }
-                        self.apply_next();
-                        self.rearm_timer();
-                    } else {
-                        // On passe a l'arret : ecrans au noir, images statiques
-                        // comprises, puis tuer la video active (meme ordre que
-                        // Blackout : la destruction des hotes revele du noir).
-                        self.blacken_all_screens();
-                        self.kill_all_videos();
-                    }
-                }
-                tray::TrayAction::Pause => {
-                    self.running = !self.running;
-                    diag::log(&format!("running={} cause=tray pause", self.running));
-                    if !self.running {
-                        self.kill_all_videos();
-                    }
-                }
-                tray::TrayAction::ReviewCurrent => {
-                    self.review_dims = self.compute_review_dims(self.current_batch.len());
-                    self.review = Some(ReviewKind::Current);
-                    self.show_from_tray(ctx);
-                }
-                tray::TrayAction::Show => {
-                    self.show_from_tray(ctx);
-                }
-                tray::TrayAction::Blackout => {
-                    // Arreter la rotation AVANT la mise au noir : sinon un
-                    // tick du au meme moment re-applique un lot dans cette
-                    // meme frame (le bloc timer tourne apres ce dispatch) et
-                    // annule l'ecran noir juste avant de quitter.
-                    self.running = false;
-                    diag::log("running=false cause=blackout");
-                    // Noircir AVANT de tuer les videos : le noir se pose
-                    // derriere les fenetres hotes encore visibles, leur
-                    // destruction revele alors du noir (pas l'ancienne image).
-                    self.blacken_all_screens();
-                    self.kill_all_videos();
-                    self.quitting = true;
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-                }
-                tray::TrayAction::Quit => {
-                    // Meme protection que Blackout : plus aucun tick ne doit
-                    // s'appliquer une fois la fermeture demandee.
-                    self.action_quitter(ctx, "quit");
-                }
-            }
-        }
-
-        // Reveil demande par une seconde instance : ramener la fenetre.
-        if self.instance.take_show_request() {
-            self.show_from_tray(ctx);
-        }
-
-        // Fermeture (X) ou minimisation -> masquer dans le tray (sauf si on quitte).
-        if ctx.input(|i| i.viewport().close_requested()) && !self.quitting {
-            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            self.hide_to_tray(ctx);
-        }
-        if !self.hidden && ctx.input(|i| i.viewport().minimized == Some(true)) {
-            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
-            self.hide_to_tray(ctx);
-        }
-
-        // Capture de touche pour redéfinir un raccourci : lit la prochaine
-        // Event::Key pressée et construit la chaîne combo.
-        if self.capturing.is_some() {
-            let pressed_code: Option<&'static str> = ctx.input(|i| {
-                i.events.iter().find_map(|e| match e {
-                    egui::Event::Key {
-                        key, pressed: true, ..
-                    } => hotkeys::egui_key_to_code(*key),
-                    _ => None,
-                })
-            });
-            if let Some(code) = pressed_code {
-                let combo = hotkeys::build_combo_str(
-                    self.capture_ctrl,
-                    self.capture_alt,
-                    self.capture_shift,
-                    self.capture_win,
-                    code,
-                );
-                if let Some(action) = self.capturing.take() {
-                    match action {
-                        hotkeys::HotkeyAction::ReviewCurrent => {
-                            self.config.hotkeys.review_current = combo;
-                        }
-                        hotkeys::HotkeyAction::ReviewPrevious => {
-                            self.config.hotkeys.review_previous = combo;
-                        }
-                        hotkeys::HotkeyAction::Next => {
-                            self.config.hotkeys.next = combo;
-                        }
-                        hotkeys::HotkeyAction::Previous => {
-                            self.config.hotkeys.previous = combo;
-                        }
-                        hotkeys::HotkeyAction::Pause => {
-                            self.config.hotkeys.pause = combo;
-                        }
-                        hotkeys::HotkeyAction::ToggleWindow => {
-                            self.config.hotkeys.window = combo;
-                        }
-                    }
-                    self.reapply_hotkeys();
-                }
-            }
-        }
-
-        // Timer : on n'agit que si l'instant prévu est dépassé. Jamais quand
-        // la fermeture est engagée (ceinture : running est deja remis a false
-        // par Blackout/Quit, mais aucun lot ne doit partir apres un ecran noir
-        // de sortie).
-        if self.running && !self.quitting && Instant::now() >= self.next_tick {
-            self.apply_next();
-            self.rearm_timer();
-        }
-
-        // Mise a jour des items de seek du menu tray : ne doivent lister que
-        // les ecrans actifs (connectes ET non exclus par l'utilisateur), et
-        // se mettre a jour quand cette liste change (case "Utiliser l'ecran N"
-        // dans les Parametres, branchement/debranchement d'ecran).
-        let actifs =
-            indices_ecrans_actifs(self.monitor_count as usize, |i| self.ecran_utilisable(i));
-        if self.tray_ecrans_envoyes.as_deref() != Some(actifs.as_slice()) {
-            if let Some(t) = self.tray.as_mut() {
-                t.set_ecrans_actifs(&actifs);
-            }
-            self.tray_ecrans_envoyes = Some(actifs);
-        }
-
-        // Mise a jour de la langue du menu tray si elle a change (selecteur de
-        // langue) : retexte tous les items conserves et reconstruit les items
-        // de seek dans la nouvelle langue (Tray::set_lang). Le cache ne
-        // connait pas le prochain fond exact (donnee qui vit dans App, pas
-        // dans Tray) : on invalide tray_state_envoye pour forcer le
-        // set_state qui suit a rafraichir le tooltip avec la bonne heure.
-        if self.tray_lang_envoyee != Some(self.lang) {
-            if let Some(t) = self.tray.as_mut() {
-                t.set_lang(self.lang);
-            }
-            self.tray_lang_envoyee = Some(self.lang);
-            self.tray_state_envoye = None;
-        }
-
-        // Mise a jour de l'icone et du tooltip tray si l'etat a change.
-        // On compare (running, next_tick) : tout changement de bascule ou de
-        // rearmement du timer est couvert sans toucher aux blocs individuels.
-        if self.tray_state_envoye != Some((self.running, self.next_tick)) {
-            if let Some(t) = self.tray.as_mut() {
-                let prochain = if self.running {
-                    let remaining = self.next_tick.saturating_duration_since(Instant::now());
-                    Some(heure_locale_dans(remaining.as_secs()))
-                } else {
-                    None
-                };
-                t.set_state(self.running, prochain, self.lang);
-            }
-            self.tray_state_envoye = Some((self.running, self.next_tick));
-        }
-
-        // Sommeil réel : egui est event-driven. En rotation, on programme un
-        // unique réveil a l'instant exact du prochain tick (et non un réveil par
-        // seconde) : la boucle dort entièrement entre deux changements de fond.
-        // Les raccourcis et le menu tray réveillent la boucle en cross-thread,
-        // donc la réactivité reste intacte malgré l'absence de réveil périodique.
-        if self.running {
-            let remaining = self.next_tick.saturating_duration_since(Instant::now());
-            ctx.request_repaint_after(remaining);
-        }
-
-        // Fin de video detectee entre deux ticks : remplacer immediatement
-        // les seuls ecrans liberes, sans attendre le prochain tick ni faire
-        // tourner les autres ecrans en avance (leur cadence est inchangee).
-        // MEME rotation arretee : un "Fond suivant" manuel peut lancer des
-        // videos avec running=false ; sans ce nettoyage, la session terminee
-        // resterait dans self.videos et son hote (pinceau noir, mpv sorti)
-        // couvrirait l'ecran en noir indefiniment.
-        if !self.videos.is_empty() {
-            let mut liberes: Vec<usize> = Vec::new();
-            let mut unreadable_ajoute = false;
-            for v in self.videos.iter_mut() {
-                // Watchdog de fenetre : mpv reste vivant sans jamais creer sa
-                // fenetre enfant dans l'hote (I/O bloquee sur un fichier
-                // devenu illisible, dossier supprime pendant la lecture). Le
-                // watchdog de duree (is_overdue ci-dessous) ne peut pas tirer
-                // dans ce cas car la duree Shell est inconnue (None). Le
-                // fichier n'a jamais rien affiche : il est exclu de la
-                // rotation.
-                if v.is_fenetre_manquante() {
-                    let nom = v
-                        .path
-                        .file_name()
-                        .map(|n| n.to_string_lossy().into_owned())
-                        .unwrap_or_default();
-                    diag::log(&format!(
-                        "watchdog fenetre: kill {nom} ecran {} elapsed={}s (aucune fenetre mpv dans l'hote)",
-                        v.screen,
-                        v.elapsed().as_secs()
-                    ));
-                    self.unreadable.insert(v.path.clone());
-                    unreadable_ajoute = true;
-                    v.kill();
-                }
-                // Watchdog : mpv depassant la duree connue du fichier + marge est
-                // repute bloque (fichier aux metadonnees cassees, demuxer qui ne
-                // sort jamais) : on le tue, ce qui rend finished_success Some et
-                // libere l'ecran ci-dessous. elapsed > marge (30 s) > seuil
-                // failed_fast (10 s) : la video n'est PAS marquee unreadable.
-                if v.is_overdue() {
-                    let nom = v
-                        .path
-                        .file_name()
-                        .map(|n| n.to_string_lossy().into_owned())
-                        .unwrap_or_default();
-                    diag::log(&format!(
-                        "watchdog: kill {nom} ecran {} elapsed={}s duree={:?}s",
-                        v.screen,
-                        v.elapsed().as_secs(),
-                        v.duration_secs()
-                    ));
-                    v.kill();
-                }
-                if v.finished_success().is_some() {
-                    diag::log(&format!("video terminee ecran {}", v.screen));
-                    liberes.push(v.screen);
-                }
-            }
-            if !liberes.is_empty() {
-                self.apply_batch_on(Some(&liberes));
-            }
-            if unreadable_ajoute {
-                self.persist_state();
-            }
-        }
-
-        // Pendant une video : filet de securite du z-order de la fenetre hote.
-        // Le mecanisme principal est le hook WinEvent installe par VideoSession
-        // (re-raise en quelques ms des que explorer recree le WorkerW du fond,
-        // Windows 11 24H2+). Ce reveil a 250 ms couvre les cas ou le hook n'a
-        // pas pu s'installer ou raterait un evenement ; raise() est desormais
-        // no-op si l'hote est deja bien place, le cout est marginal. Il sert
-        // aussi de scrutation des fins de video pour le bloc ci-dessus.
-        if !self.videos.is_empty() {
-            for v in &self.videos {
-                v.raise();
-            }
-            ctx.request_repaint_after(Duration::from_millis(250));
-        }
-
-        // Barre de titre : outer - inner. Fallback 32 px si viewports pas encore remplis.
-        let title_bar_h = ctx.input(|i| {
-            i.viewport()
-                .outer_rect
-                .zip(i.viewport().inner_rect)
-                .map(|(o, r)| (o.height() - r.height()).max(0.0))
-                .unwrap_or(32.0)
-        });
-
-        // Mise a jour du cache des compteurs vues/total si necessaire.
-        // Fait avant les panneaux pour eviter un emprunt mutable pendant les closures UI.
-        if self.folder_infos_dirty {
-            self.rebuild_folder_infos();
-        }
-
-        // Appel systeme unique par frame : RECT est Copy, reutilise aux deux
-        // endroits qui en ont besoin (list_max_h et auto-sizing fenetre).
-        let work_area = work_area_rect();
-
-        if self.show_settings {
-            self.ui_page_parametres(ctx);
-        } else {
-            self.ui_panneau_bas(ctx);
-            self.ui_panneau_central(ctx, work_area, title_bar_h);
-        }
-
-        let is_maximized = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
-        if !self.hidden && !is_maximized {
-            let work = work_area;
-            let ppp = ctx.pixels_per_point();
-            let bordure = compensation_ancrage(ppp);
-            let work_h = (work.bottom - work.top) as f32 / ppp;
-            // max_h = zone de travail - barre de titre - marges : garantit que la
-            // fenetre (inner + title_bar) tient dans la zone et que l'ancrage tray
-            // ne produit pas de position negative.
-            let max_h = (work_h - title_bar_h - TRAY_MARGIN * 2.0).max(WINDOW_MIN_H);
-            // Revue ouverte : la fenetre s'ajuste a la ligne la plus longue de
-            // la revue (review_needed_w, mesuree au rendu), entre la largeur du
-            // mode et REVIEW_W bornee a la zone de travail -- lisible sans
-            // redimensionnement manuel ni espace vide superflu.
-            let work_w = (work.right - work.left) as f32 / ppp;
-            let largeur = |base: f32| {
-                if self.review.is_some() {
-                    let cap = REVIEW_W.min(work_w - TRAY_MARGIN * 2.0).max(base);
-                    self.review_needed_w.map_or(cap, |w| w.clamp(base, cap))
-                } else {
-                    base
-                }
-            };
-            let desired = if self.config.compact {
-                // Mode compact : la fenetre se retracte a la hauteur reellement
-                // occupee par les deux panels (central + bas) plus les marges.
-                let compact_h = (self.central_used_h + self.bottom_used_h + COMPACT_PADDING_H)
-                    .min(max_h)
-                    .max(WINDOW_MIN_H);
-                egui::vec2(largeur(COMPACT_W), compact_h)
-            } else {
-                // Mode etendu : du HAUT au BAS de la zone de travail (retour
-                // utilisateur 2026-07-19), quel que soit le nombre de dossiers.
-                // inner = zone - barre de titre + compensation de bordure :
-                // l'ancrage bas-droite (bas visible 2-3 px en dedans, valide au
-                // point 11) remonte alors la barre de titre exactement au bord
-                // haut. `desired` etant constant d'une frame a l'autre, un
-                // redimensionnement manuel n'est pas combattu.
-                let etendu_h = (work_h - title_bar_h + bordure).max(WINDOW_MIN_H);
-                egui::vec2(largeur(WINDOW_MIN_W), etendu_h)
-            };
-            let size_stable = Some(desired) == self.last_auto_size;
-            if !size_stable {
-                let (outer, inner) =
-                    ctx.input(|i| (i.viewport().outer_rect, i.viewport().inner_rect));
-                if !self.wants_clamp {
-                    // Debut d'une sequence de resize : memorise le coin
-                    // bas-droit actuel, il sera restitue une fois la taille
-                    // stabilisee.
-                    self.clamp_anchor_br = outer.map(|r| r.max);
-                    self.wants_clamp = true;
-                }
-                // Position PREDITE envoyee dans la MEME frame que le resize
-                // (taille outer estimee = inner desiree + decorations
-                // mesurees) : la fenetre bouge en un seul mouvement au lieu
-                // de deux (resize a la frame N, repositionnement a la frame
-                // N+1, visiblement saccade). Les branches de stabilisation
-                // ci-dessous restent comme correctif si la prediction differe
-                // du resultat reel (arrondi DPI, contraintes de l'OS).
-                let predicted = predicted_outer_size(desired, outer, inner, title_bar_h);
-                let pos = if self.wants_tray_anchor {
-                    Some(tray_anchor_pos_from_rect(
-                        (work.right as f32 / ppp).round() as i32,
-                        (work.bottom as f32 / ppp).round() as i32,
-                        predicted,
-                        bordure,
-                    ))
-                } else {
-                    outer.map(|o| {
-                        clamp_pos_to_work_area(
-                            (work.left as f32 / ppp).round() as i32,
-                            (work.top as f32 / ppp).round() as i32,
-                            (work.right as f32 / ppp).round() as i32,
-                            (work.bottom as f32 / ppp).round() as i32,
-                            predicted,
-                            pos_preserving_bottom_right(
-                                egui::Rect::from_min_size(o.min, predicted),
-                                self.clamp_anchor_br,
-                            ),
-                            bordure,
-                        )
-                    })
-                };
-                if let Some(pos) = pos {
-                    if outer.is_none_or(|o| pos != o.min) {
-                        ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos));
-                    }
-                }
-                ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(desired));
-                self.last_auto_size = Some(desired);
-            } else if self.wants_tray_anchor {
-                // Taille stabilisee : outer_rect reflete la vraie hauteur finale.
-                // On peut maintenant placer la fenetre avec precision. Le flag
-                // n'est rendu que lorsque la position OBSERVEE atteint la cible
-                // (voir `ancrage_atteint`) : le consommer des le premier envoi
-                // laissait une course ou un changement tardif de `desired`
-                // (mesure reelle de la barre de titre remplacant le fallback,
-                // hauteurs compactes ou logo stabilises apres coup) re-entrait
-                // dans la branche clamp avec un outer_rect encore a la position
-                // d'avant l'ancrage, et la restaurait -- la fenetre repartait
-                // la ou l'utilisateur l'avait laissee au lieu du coin bas-droit.
-                let pos = tray_anchor_pos(ctx);
-                let outer_min = ctx.input(|i| i.viewport().outer_rect).map(|r| r.min);
-                if ancrage_atteint(outer_min, pos)
-                    || self.tray_anchor_frames >= TRAY_ANCHOR_MAX_FRAMES
-                {
-                    self.wants_tray_anchor = false;
-                    self.wants_clamp = false;
-                    self.clamp_anchor_br = None;
-                    self.tray_anchor_frames = 0;
-                } else {
-                    self.tray_anchor_frames = self.tray_anchor_frames.saturating_add(1);
-                    ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos));
-                    // Une frame supplementaire pour verifier que la position a pris.
-                    ctx.request_repaint();
-                }
-            } else if self.wants_clamp {
-                // Auto-resize stabilise (ex : section depliee ou repliee en
-                // mode compact, revue ouverte ou fermee) : restitue le coin
-                // bas-droit memorise (la fenetre grandit et retrecit par le
-                // haut et par la gauche) puis clampe dans la zone de travail.
-                self.wants_clamp = false;
-                if let Some(outer) = ctx.input(|i| i.viewport().outer_rect) {
-                    let pos = clamp_pos_to_work_area(
-                        (work.left as f32 / ppp).round() as i32,
-                        (work.top as f32 / ppp).round() as i32,
-                        (work.right as f32 / ppp).round() as i32,
-                        (work.bottom as f32 / ppp).round() as i32,
-                        outer.size(),
-                        pos_preserving_bottom_right(outer, self.clamp_anchor_br),
-                        bordure,
-                    );
-                    if pos != outer.min {
-                        ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos));
-                    }
-                }
-                self.clamp_anchor_br = None;
-            }
-        }
-    }
-}
-
-/// Calcule l'heure locale dans `secs` secondes a partir de maintenant.
-///
-/// Utilise GetLocalTime (Win32) pour obtenir l'heure locale courante, ajoute
-/// `secs` secondes, et renvoie (heures, minutes) modulo 24h.
-fn heure_locale_dans(secs: u64) -> (u32, u32) {
-    use windows::Win32::System::SystemInformation::GetLocalTime;
-    // SAFETY : GetLocalTime n'a aucune precondition et renvoie la valeur directement.
-    let st = unsafe { GetLocalTime() };
-    let secondes_jour = (st.wHour as u64) * 3600 + (st.wMinute as u64) * 60 + (st.wSecond as u64);
-    let total = (secondes_jour + secs) % 86400;
-    ((total / 3600) as u32, ((total % 3600) / 60) as u32)
 }
 
 fn main() -> eframe::Result<()> {
