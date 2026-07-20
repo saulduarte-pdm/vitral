@@ -31,6 +31,12 @@ Sources lues : `src/ds/tokens.rs`, `src/ds/widgets.rs`, `src/ds/icons.rs`,
   - Aucun emoji nulle part : ni dans le code, ni dans la documentation, ni
     dans l'UI. Les drapeaux de langue sont des IMAGES embarquees (RGBA),
     jamais des emoji (egui ne les rend pas correctement de toute facon).
+- Le nom du produit est un nom propre : jamais traduit, jamais compose par
+  template, et jamais ecrit en dur dans l'UI. Il vit dans une constante
+  unique `APP_NAME` (`src/main.rs`), consommee par le titre de fenetre,
+  l'en-tete de la vue etendue, l'en-tete et l'infobulle du tray et les
+  titres de dialogues. Un renommage de produit ne doit toucher que cette
+  constante, pas une dizaine de litteraux disperses.
 
 ---
 
@@ -99,7 +105,7 @@ a `eframe::run_native`, AVANT la creation de `App` :
 
 ```rust
 let result = eframe::run_native(
-    "Wallpaper Rotator",
+    APP_NAME,
     options,
     Box::new(move |cc| {
         // Fontes installees AVANT la premiere frame : ctx.set_fonts ne prend
@@ -347,7 +353,7 @@ Voir section 7.
   (`tray-pause-32.rgba`). Reflete donc l'etat de rotation en un coup
   d'oeil.
 - Structure du menu (ordre de la maquette stitch) : en-tete cliquable
-  (icone appli + nom "Wallpaper Rotator", ouvre la fenetre) -> separateur
+  (icone appli + nom du produit `APP_NAME`, ouvre la fenetre) -> separateur
   -> Demarrer/Arreter, Suivant, Precedent, Pause -> separateur -> items de
   seek par ecran actif (+1 min / +10 min) -> separateur -> Ouvrir la
   fenetre principale, Revoir -> separateur -> Ecran noir, Quitter.

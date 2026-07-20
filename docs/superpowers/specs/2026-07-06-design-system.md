@@ -1,4 +1,4 @@
-# Design System — vitral / wallpaper-rotator
+# Design System — Vitral
 
 **Date :** 2026-07-06
 **Scope :** refactoring complet du code UI de `main.rs` vers une bibliothèque `ds` réutilisable
