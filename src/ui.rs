@@ -820,11 +820,14 @@ impl App {
                                             }
                                         });
                                     }
-                                    // Espace fixe puis duree, collees aux boutons.
-                                    // Taille 16 : degage un espace apres le ":" du
-                                    // libelle (demande utilisateur), le budget est
-                                    // serre entre libelle et boutons.
-                                    ui.add_space(6.0);
+                                    // Duree collee aux boutons (seul l'espacement
+                                    // standard les separe) : en layout RTL, tout
+                                    // espace ajoute ici pousserait la duree vers la
+                                    // GAUCHE, contre le ":" du libelle. Espace nul
+                                    // = duree decalee au maximum vers la droite,
+                                    // ce qui degage le ":" (demande utilisateur,
+                                    // le placeholder anglais "duration" etant plus
+                                    // long que le francais "duree").
                                     let texte = if dur.is_empty() {
                                         egui::RichText::new(tr(
                                             self.lang,
