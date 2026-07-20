@@ -1,4 +1,4 @@
-# Design System — iwallpaper / wallpaper-rotator
+# Design System — vitral / wallpaper-rotator
 
 **Date :** 2026-07-06
 **Scope :** refactoring complet du code UI de `main.rs` vers une bibliothèque `ds` réutilisable

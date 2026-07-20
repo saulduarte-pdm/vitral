@@ -8,7 +8,7 @@
 
 **Tech Stack:** Rust, serde / serde_json, eframe / egui, windows (IDesktopWallpaper).
 
-**Contraintes transverses (toutes les taches) :** pas d'emoji (code et doc) ; un test qui echoue avant / passe apres chaque point ; suite complete verte en fin de tache (`cargo test`) ; pas de warning clippy (`cargo clippy`). Avant de coder, verifier le depot : dossier `iwallpaper`, branche `main`, remote `github.com/Sauldu/iwallpaper`.
+**Contraintes transverses (toutes les taches) :** pas d'emoji (code et doc) ; un test qui echoue avant / passe apres chaque point ; suite complete verte en fin de tache (`cargo test`) ; pas de warning clippy (`cargo clippy`). Avant de coder, verifier le depot : dossier `vitral`, branche `main`, remote `github.com/Sauldu/vitral`.
 
 ---
 

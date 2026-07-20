@@ -146,7 +146,7 @@ est :
 ## Prompt Sonnet autosuffisant — S3
 
 ```
-Role : developpeur Rust pour le projet iwallpaper.
+Role : developpeur Rust pour le projet vitral.
 
 Objectif de session : corriger deux points de fragilite dans src/main.rs :
 (1) remplacer le panic sur l'init COM par un dialogue d'erreur natif et un
@@ -156,7 +156,7 @@ Aucun changement de comportement observable, zero regression.
 Verification du depot avant de commencer :
 - Dossier de travail : <session>
 - Verifier avec `git remote -v` que le remote pointe vers
-  github.com/Sauldu/iwallpaper. Si ce n'est pas le cas, ARRETE et signale-le.
+  github.com/Sauldu/vitral. Si ce n'est pas le cas, ARRETE et signale-le.
 - Verifier avec `git status` qu'il n'y a pas de modifications non commitees
   qui pourraient entrer en conflit.
 

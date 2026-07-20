@@ -64,7 +64,7 @@ fournit pas d'instruction de verification.
 ## Prompt Sonnet autosuffisant — S1
 
 ```
-Role : developpeur Rust/GitHub Actions pour le projet iwallpaper.
+Role : developpeur Rust/GitHub Actions pour le projet vitral.
 
 Objectif de session : ajouter un fichier de checksum SHA256 a chaque release
 GitHub et documenter la verification dans le README.
@@ -72,7 +72,7 @@ GitHub et documenter la verification dans le README.
 Verification du depot avant de commencer :
 - Dossier de travail : <session>
 - Verifier avec `git remote -v` que le remote pointe vers
-  github.com/Sauldu/iwallpaper. Si ce n'est pas le cas, ARRETE et signale-le.
+  github.com/Sauldu/vitral. Si ce n'est pas le cas, ARRETE et signale-le.
 - Verifier avec `git status` qu'il n'y a pas de modifications non commitees
   qui pourraient entrer en conflit.
 

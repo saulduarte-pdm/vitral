@@ -15,7 +15,7 @@ Conditions verifiees :
 - Projet activement maintenu. Condition remplie.
 - Releases deja publiees : v0.1.0 et v0.2.0. Condition remplie.
 - Fonctionnalite decrite sur la page de telechargement : rempli via le README.
-- Depot publiquement accessible : **non rempli**. Le depot `github.com/Sauldu/iwallpaper`
+- Depot publiquement accessible : **non rempli**. Le depot `github.com/Sauldu/vitral`
   est actuellement prive. L'offre SignPath Foundation exige un depot public.
 
 Cout : 0 EUR.

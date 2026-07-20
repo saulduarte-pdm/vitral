@@ -25,7 +25,7 @@ Adapter le code au resolu, jamais l'inverse.
 ## Contexte
 
 Le projet (wallpaper-rotator, eframe/egui 0.29 + COM Win32) est publie en prive sur
-`github.com/Sauldu/iwallpaper`. Le coeur fonctionnel (rotation multiecran, revue,
+`github.com/Sauldu/vitral`. Le coeur fonctionnel (rotation multiecran, revue,
 raccourcis globaux, tray/arriere-plan) est livre et la perf est saine (idle 0 % CPU
 apres suppression d'un repaint storm). Cette spec ajoute trois durcissements
 identifies par audit, sans nouvelle fonctionnalite utilisateur majeure.

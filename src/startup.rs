@@ -23,6 +23,28 @@ const VALUE_NAME: PCWSTR = w!("Vitral");
 /// resterait dans la clé `Run` (lancement en double ou echec silencieux).
 const LEGACY_VALUE_NAME: PCWSTR = w!("WallpaperRotator");
 
+/// Supprime l'ancienne entree `Run` laissee par les versions anterieures au
+/// renommage, si elle existe encore.
+///
+/// Appele inconditionnellement au demarrage : se contenter de nettoyer dans
+/// `set_enabled` laisserait l'entree morte indefiniment chez un utilisateur qui
+/// avait active le lancement automatique et qui ne retouche jamais la case.
+///
+/// Best-effort et silencieux : l'absence de la valeur, comme l'echec
+/// d'ouverture de la clé, sont des situations normales sans consequence.
+pub fn nettoyer_ancienne_entree() {
+    unsafe {
+        let mut hkey = HKEY::default();
+        if RegOpenKeyExW(HKEY_CURRENT_USER, RUN_SUBKEY, 0, KEY_SET_VALUE, &mut hkey)
+            != ERROR_SUCCESS
+        {
+            return;
+        }
+        let _ = RegDeleteValueW(hkey, LEGACY_VALUE_NAME);
+        let _ = RegCloseKey(hkey);
+    }
+}
+
 /// Indique si le lancement au démarrage est actuellement actif, c'est-à-dire
 /// si la valeur de l'application est présente dans la clé `Run`.
 ///

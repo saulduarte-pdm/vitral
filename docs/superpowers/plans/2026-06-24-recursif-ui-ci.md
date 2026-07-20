@@ -36,7 +36,7 @@ git -C <session> remote -v
 git -C <session> status --short
 git -C <session> switch -c feature/recursif-ui-ci
 ```
-Attendu : remote `origin` = `https://github.com/Sauldu/iwallpaper.git`, statut vide, nouvelle branche creee.
+Attendu : remote `origin` = `https://github.com/Sauldu/vitral.git`, statut vide, nouvelle branche creee.
 
 ---
 

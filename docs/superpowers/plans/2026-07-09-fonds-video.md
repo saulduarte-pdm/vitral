@@ -625,7 +625,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 /// Nom de classe unique pour la fenetre hote.
-const HOST_CLASS: PCWSTR = w!("iwallpaper_video_host");
+const HOST_CLASS: PCWSTR = w!("vitral_video_host");
 
 /// Contexte passe a la callback EnumWindows pour trouver le WorkerW cible.
 struct FindWorkerW {

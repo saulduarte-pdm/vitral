@@ -44,7 +44,7 @@ unsafe extern "system" fn default_wnd_proc(
 }
 
 /// Nom de classe unique pour la fenetre hote.
-const HOST_CLASS: PCWSTR = w!("iwallpaper_video_host");
+const HOST_CLASS: PCWSTR = w!("vitral_video_host");
 
 /// Contexte passe a la callback EnumWindows pour trouver le WorkerW cible.
 struct FindWorkerW {

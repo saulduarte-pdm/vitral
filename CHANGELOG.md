@@ -27,9 +27,15 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
     la garde mono-instance ne les reconnaissant plus comme la même application.
   - La valeur de la clé de registre de démarrage automatique (`HKCU\...\Run`)
     passe de `WallpaperRotator` à `Vitral` ; l'ancienne entrée orpheline (qui
-    pointait vers un exécutable qui n'existe plus) est nettoyée automatiquement.
+    pointait vers un exécutable qui n'existe plus) est supprimée à chaque
+    démarrage de l'application, sans attendre que la case soit décochée.
     Si le démarrage automatique était activé, il doit être réactivé depuis
     l'application après la mise à jour.
+  - Les identifiants internes portent le nouveau nom : le named pipe de
+    contrôle mpv devient `\\.\pipe\vitral-mpv-{pid}-{seq}` et la classe de la
+    fenêtre hôte vidéo devient `vitral_video_host`. Sans effet visible ; une
+    ancienne et une nouvelle version qui tourneraient en parallèle utilisent
+    donc des canaux distincts.
   - Le dépôt GitHub est renommé de `Sauldu/iwallpaper` à `Sauldu/vitral`.
 - Les ajustements automatiques de la fenêtre (dépli/repli de section, revue,
   retour depuis le tray) se font en un seul mouvement : le repositionnement
@@ -494,20 +500,20 @@ Première version.
   la configuration.
 
 [Non publié]: https://github.com/Sauldu/vitral/compare/v0.15.1...HEAD
-[0.15.1]: https://github.com/Sauldu/iwallpaper/compare/v0.15.0...v0.15.1
-[0.15.0]: https://github.com/Sauldu/iwallpaper/compare/v0.14.0...v0.15.0
-[0.14.0]: https://github.com/Sauldu/iwallpaper/compare/v0.13.0...v0.14.0
-[0.13.0]: https://github.com/Sauldu/iwallpaper/compare/v0.12.0...v0.13.0
-[0.12.0]: https://github.com/Sauldu/iwallpaper/compare/v0.11.0...v0.12.0
-[0.11.0]: https://github.com/Sauldu/iwallpaper/compare/v0.10.0...v0.11.0
-[0.10.0]: https://github.com/Sauldu/iwallpaper/compare/v0.9.0...v0.10.0
-[0.9.0]: https://github.com/Sauldu/iwallpaper/compare/v0.8.0...v0.9.0
-[0.8.0]: https://github.com/Sauldu/iwallpaper/compare/v0.7.1...v0.8.0
-[0.7.1]: https://github.com/Sauldu/iwallpaper/compare/v0.7.0...v0.7.1
-[0.7.0]: https://github.com/Sauldu/iwallpaper/compare/v0.6.0...v0.7.0
-[0.6.0]: https://github.com/Sauldu/iwallpaper/compare/v0.5.0...v0.6.0
-[0.5.0]: https://github.com/Sauldu/iwallpaper/compare/v0.4.0...v0.5.0
-[0.4.0]: https://github.com/Sauldu/iwallpaper/compare/v0.3.0...v0.4.0
-[0.3.0]: https://github.com/Sauldu/iwallpaper/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/Sauldu/iwallpaper/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/Sauldu/iwallpaper/releases/tag/v0.1.0
+[0.15.1]: https://github.com/Sauldu/vitral/compare/v0.15.0...v0.15.1
+[0.15.0]: https://github.com/Sauldu/vitral/compare/v0.14.0...v0.15.0
+[0.14.0]: https://github.com/Sauldu/vitral/compare/v0.13.0...v0.14.0
+[0.13.0]: https://github.com/Sauldu/vitral/compare/v0.12.0...v0.13.0
+[0.12.0]: https://github.com/Sauldu/vitral/compare/v0.11.0...v0.12.0
+[0.11.0]: https://github.com/Sauldu/vitral/compare/v0.10.0...v0.11.0
+[0.10.0]: https://github.com/Sauldu/vitral/compare/v0.9.0...v0.10.0
+[0.9.0]: https://github.com/Sauldu/vitral/compare/v0.8.0...v0.9.0
+[0.8.0]: https://github.com/Sauldu/vitral/compare/v0.7.1...v0.8.0
+[0.7.1]: https://github.com/Sauldu/vitral/compare/v0.7.0...v0.7.1
+[0.7.0]: https://github.com/Sauldu/vitral/compare/v0.6.0...v0.7.0
+[0.6.0]: https://github.com/Sauldu/vitral/compare/v0.5.0...v0.6.0
+[0.5.0]: https://github.com/Sauldu/vitral/compare/v0.4.0...v0.5.0
+[0.4.0]: https://github.com/Sauldu/vitral/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/Sauldu/vitral/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/Sauldu/vitral/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/Sauldu/vitral/releases/tag/v0.1.0

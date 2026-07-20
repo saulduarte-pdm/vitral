@@ -20,9 +20,9 @@ static SESSION_SEQ: AtomicU64 = AtomicU64::new(0);
 /// Renvoie le nom du named pipe Windows pour la session mpv identifiee par
 /// `pid` (PID du processus vitral) et `seq` (compteur monotone).
 ///
-/// Format : `\\.\pipe\iwallpaper-mpv-{pid}-{seq}`.
+/// Format : `\\.\pipe\vitral-mpv-{pid}-{seq}`.
 pub fn pipe_name(pid: u32, seq: u64) -> String {
-    format!(r"\\.\pipe\iwallpaper-mpv-{pid}-{seq}")
+    format!(r"\\.\pipe\vitral-mpv-{pid}-{seq}")
 }
 
 /// Renvoie la commande JSON IPC mpv de seek relatif, terminee par un saut de
@@ -504,7 +504,7 @@ mod tests {
 
     #[test]
     fn build_args_contient_les_huit_flags_et_le_chemin() {
-        let pipe = r"\\.\pipe\iwallpaper-mpv-1234-0";
+        let pipe = r"\\.\pipe\vitral-mpv-1234-0";
         let args = build_args(12345, pipe, Path::new("C:/fond/video.mp4"));
         assert_eq!(args.len(), 9);
         assert_eq!(args[0], OsString::from("--no-config"));
@@ -560,7 +560,7 @@ mod tests {
     #[test]
     fn build_args_ipc_server_presente_avant_chemin_video() {
         // Verifie que --input-ipc-server precede bien le chemin de la video.
-        let pipe = r"\\.\pipe\iwallpaper-mpv-999-7";
+        let pipe = r"\\.\pipe\vitral-mpv-999-7";
         let args = build_args(0, pipe, Path::new("video.mp4"));
         let ipc_idx = args
             .iter()
@@ -580,7 +580,7 @@ mod tests {
     #[test]
     fn pipe_name_format_exact() {
         let nom = pipe_name(1234, 5);
-        assert_eq!(nom, r"\\.\pipe\iwallpaper-mpv-1234-5");
+        assert_eq!(nom, r"\\.\pipe\vitral-mpv-1234-5");
     }
 
     #[test]

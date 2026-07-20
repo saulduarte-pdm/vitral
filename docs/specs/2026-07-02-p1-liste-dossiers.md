@@ -152,7 +152,7 @@ Definitions :
 ## Prompt Sonnet autosuffisant — P1
 
 ```
-Role : developpeur Rust/egui pour le projet iwallpaper.
+Role : developpeur Rust/egui pour le projet vitral.
 
 Objectif de session : refonte de la liste des dossiers dans src/main.rs et
 ajout de l'enum FolderSort dans src/config.rs, avec tri, filtre et ligne de
@@ -162,7 +162,7 @@ hauteur disponible.
 Verification du depot avant de commencer :
 - Dossier de travail : <session>
 - Verifier avec `git remote -v` que le remote pointe vers
-  github.com/Sauldu/iwallpaper. Si ce n'est pas le cas, ARRETE et signale-le.
+  github.com/Sauldu/vitral. Si ce n'est pas le cas, ARRETE et signale-le.
 - Verifier avec `git status` qu'il n'y a pas de modifications non commitees
   qui pourraient entrer en conflit.
 

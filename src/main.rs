@@ -625,6 +625,12 @@ fn main() -> eframe::Result<()> {
         instance::InstanceState::Primary(p) => p,
     };
 
+    // Nettoyage de l'entree Run laissee par les versions d'avant le renommage.
+    // Place apres la garde d'unicite (inutile de le faire depuis une instance
+    // secondaire qui va rendre la main immediatement) et avant COM, dont il ne
+    // depend pas.
+    startup::nettoyer_ancienne_entree();
+
     // COM en STA pour IDesktopWallpaper (compatible avec l'init STA de rfd).
     unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
