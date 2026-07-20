@@ -14,8 +14,9 @@ use crate::hotkeys;
 use crate::rotation::indices_ecrans_actifs;
 use crate::tray;
 use crate::window::{
-    ancrage_atteint, clamp_pos_to_work_area, compensation_ancrage, pos_preserving_bottom_right,
-    predicted_outer_size, tray_anchor_pos, tray_anchor_pos_from_rect, work_area_rect,
+    ancrage_atteint, centre_physique, clamp_pos_to_work_area, compensation_ancrage,
+    pos_preserving_bottom_right, predicted_outer_size, rect_en_logique, tray_anchor_pos,
+    tray_anchor_pos_from_rect, work_area_rect, work_area_rect_pour_point, work_area_rect_tray,
     TRAY_ANCHOR_MAX_FRAMES,
 };
 use crate::{App, ReviewKind};
@@ -345,9 +346,19 @@ impl eframe::App for App {
             self.rebuild_folder_infos();
         }
 
-        // Appel systeme unique par frame : RECT est Copy, reutilise aux deux
-        // endroits qui en ont besoin (list_max_h et auto-sizing fenetre).
-        let work_area = work_area_rect();
+        // Zone de travail de l'ecran qui porte la FENETRE (pas forcement le
+        // primaire) : recherchee via le centre physique du rectangle outer
+        // courant, pour que la fenetre deplacee par l'utilisateur sur un
+        // ecran secondaire y reste lors des auto-resize (list_max_h et
+        // clamp). Sans outer_rect mesure (viewport pas encore rempli), on
+        // retombe sur la zone de travail primaire.
+        let ppp_courant = ctx.pixels_per_point();
+        let work_area =
+            ctx.input(|i| i.viewport().outer_rect)
+                .map_or_else(work_area_rect, |outer| {
+                    let (x, y) = centre_physique(outer, ppp_courant);
+                    work_area_rect_pour_point(x, y)
+                });
 
         if self.show_settings {
             self.ui_page_parametres(ctx);
@@ -358,10 +369,10 @@ impl eframe::App for App {
 
         let is_maximized = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
         if !self.hidden && !is_maximized {
-            let work = work_area;
             let ppp = ctx.pixels_per_point();
             let bordure = compensation_ancrage(ppp);
-            let work_h = (work.bottom - work.top) as f32 / ppp;
+            let (work_left, work_top, work_right, work_bottom) = rect_en_logique(work_area, ppp);
+            let work_h = (work_bottom - work_top) as f32;
             // max_h = zone de travail - barre de titre - marges : garantit que la
             // fenetre (inner + title_bar) tient dans la zone et que l'ancrage tray
             // ne produit pas de position negative.
@@ -370,7 +381,7 @@ impl eframe::App for App {
             // la revue (review_needed_w, mesuree au rendu), entre la largeur du
             // mode et REVIEW_W bornee a la zone de travail -- lisible sans
             // redimensionnement manuel ni espace vide superflu.
-            let work_w = (work.right - work.left) as f32 / ppp;
+            let work_w = (work_right - work_left) as f32;
             let largeur = |base: f32| {
                 if self.review.is_some() {
                     let cap = REVIEW_W.min(work_w - TRAY_MARGIN * 2.0).max(base);
@@ -417,19 +428,25 @@ impl eframe::App for App {
                 // du resultat reel (arrondi DPI, contraintes de l'OS).
                 let predicted = predicted_outer_size(desired, outer, inner, title_bar_h);
                 let pos = if self.wants_tray_anchor {
+                    // Rectangle d'ancrage tray calcule seulement ici : c'est le
+                    // seul chemin (avec `tray_anchor_pos` plus bas) qui en a
+                    // besoin, pas question de faire cet appel systeme a
+                    // chaque frame de la boucle idle.
+                    let (_, _, tray_right, tray_bottom) =
+                        rect_en_logique(work_area_rect_tray(), ppp);
                     Some(tray_anchor_pos_from_rect(
-                        (work.right as f32 / ppp).round() as i32,
-                        (work.bottom as f32 / ppp).round() as i32,
+                        tray_right,
+                        tray_bottom,
                         predicted,
                         bordure,
                     ))
                 } else {
                     outer.map(|o| {
                         clamp_pos_to_work_area(
-                            (work.left as f32 / ppp).round() as i32,
-                            (work.top as f32 / ppp).round() as i32,
-                            (work.right as f32 / ppp).round() as i32,
-                            (work.bottom as f32 / ppp).round() as i32,
+                            work_left,
+                            work_top,
+                            work_right,
+                            work_bottom,
                             predicted,
                             pos_preserving_bottom_right(
                                 egui::Rect::from_min_size(o.min, predicted),
@@ -480,10 +497,10 @@ impl eframe::App for App {
                 self.wants_clamp = false;
                 if let Some(outer) = ctx.input(|i| i.viewport().outer_rect) {
                     let pos = clamp_pos_to_work_area(
-                        (work.left as f32 / ppp).round() as i32,
-                        (work.top as f32 / ppp).round() as i32,
-                        (work.right as f32 / ppp).round() as i32,
-                        (work.bottom as f32 / ppp).round() as i32,
+                        work_left,
+                        work_top,
+                        work_right,
+                        work_bottom,
                         outer.size(),
                         pos_preserving_bottom_right(outer, self.clamp_anchor_br),
                         bordure,

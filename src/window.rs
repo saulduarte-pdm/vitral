@@ -156,26 +156,155 @@ pub(crate) fn work_area_rect() -> windows::Win32::Foundation::RECT {
     rect
 }
 
+/// Convertit un rectangle physique (tel que renvoye par les API Win32) en
+/// points logiques, composante par composante. Factorise les quatre
+/// divisions/arrondis repetes a la main a chaque consommateur de rectangle
+/// d'ecran (`app_update.rs`).
+pub(crate) fn rect_en_logique(
+    rect: windows::Win32::Foundation::RECT,
+    ppp: f32,
+) -> (i32, i32, i32, i32) {
+    (
+        (rect.left as f32 / ppp).round() as i32,
+        (rect.top as f32 / ppp).round() as i32,
+        (rect.right as f32 / ppp).round() as i32,
+        (rect.bottom as f32 / ppp).round() as i32,
+    )
+}
+
+/// Centre (points physiques) d'une fenetre dont le rectangle outer logique est
+/// `outer`. Sert a interroger `MonitorFromPoint` : le centre plutot que le
+/// coin haut-gauche evite qu'une fenetre a cheval sur deux ecrans bascule
+/// selon un pixel de bordure pres de la limite.
+pub(crate) fn centre_physique(outer: egui::Rect, ppp: f32) -> (i32, i32) {
+    let centre = outer.center();
+    (
+        (centre.x * ppp).round() as i32,
+        (centre.y * ppp).round() as i32,
+    )
+}
+
+/// Zone de travail de l'ecran qui porte la zone de notification (le tray).
+///
+/// On cherche explicitement la fenetre `Shell_TrayWnd` plutot que de supposer
+/// l'ecran primaire : une fenetre ouverte depuis l'icone du tray doit
+/// apparaitre au coin de l'ecran ou l'utilisateur vient de cliquer, et sur
+/// certaines topologies le shell place la barre des taches (et sa zone de
+/// notification) sur un ecran secondaire. En cas d'echec a n'importe quelle
+/// etape (fenetre introuvable, moniteur introuvable, `GetMonitorInfoW` en
+/// echec), on retombe sur `work_area_rect()` (comportement mono-ecran actuel).
+pub(crate) fn work_area_rect_tray() -> windows::Win32::Foundation::RECT {
+    use windows::core::PCWSTR;
+    use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITORINFO, MONITOR_DEFAULTTOPRIMARY};
+    use windows::Win32::UI::WindowsAndMessaging::FindWindowW;
+
+    unsafe {
+        let Ok(tray) = FindWindowW(windows::core::w!("Shell_TrayWnd"), PCWSTR::null()) else {
+            return work_area_rect();
+        };
+        let monitor =
+            windows::Win32::Graphics::Gdi::MonitorFromWindow(tray, MONITOR_DEFAULTTOPRIMARY);
+        if monitor.is_invalid() {
+            return work_area_rect();
+        }
+        let mut info = MONITORINFO {
+            cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+            ..Default::default()
+        };
+        if GetMonitorInfoW(monitor, &mut info as *mut _).as_bool() {
+            info.rcWork
+        } else {
+            work_area_rect()
+        }
+    }
+}
+
+/// Zone de travail de l'ecran qui contient le point physique donne (typiquement
+/// le centre de la fenetre principale). Permet a la fenetre deplacee par
+/// l'utilisateur sur un ecran secondaire d'y rester lors des auto-resize, au
+/// lieu d'etre clampee dans la zone de travail de l'ecran primaire. En cas
+/// d'echec, retombe sur `work_area_rect()`.
+pub(crate) fn work_area_rect_pour_point(
+    x_physique: i32,
+    y_physique: i32,
+) -> windows::Win32::Foundation::RECT {
+    use windows::Win32::Foundation::POINT;
+    use windows::Win32::Graphics::Gdi::{
+        GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+    };
+
+    unsafe {
+        let monitor = MonitorFromPoint(
+            POINT {
+                x: x_physique,
+                y: y_physique,
+            },
+            MONITOR_DEFAULTTONEAREST,
+        );
+        if monitor.is_invalid() {
+            return work_area_rect();
+        }
+        let mut info = MONITORINFO {
+            cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+            ..Default::default()
+        };
+        if GetMonitorInfoW(monitor, &mut info as *mut _).as_bool() {
+            info.rcWork
+        } else {
+            work_area_rect()
+        }
+    }
+}
+
 pub(crate) fn tray_anchor_pos(ctx: &egui::Context) -> egui::Pos2 {
-    let work = work_area_rect();
+    let work = work_area_rect_tray();
     let ppp = ctx.pixels_per_point();
     let win_size = ctx
         .input(|i| i.viewport().outer_rect.map(|r| r.size()))
         .unwrap_or(egui::vec2(crate::ds::WINDOW_MIN_W, crate::ds::WINDOW_MIN_H));
-    tray_anchor_pos_from_rect(
-        (work.right as f32 / ppp).round() as i32,
-        (work.bottom as f32 / ppp).round() as i32,
-        win_size,
-        compensation_ancrage(ppp),
-    )
+    let (_, _, right, bottom) = rect_en_logique(work, ppp);
+    tray_anchor_pos_from_rect(right, bottom, win_size, compensation_ancrage(ppp))
 }
 
 #[cfg(test)]
 mod tray_tests {
     use super::{
-        ancrage_atteint, clamp_pos_to_work_area, compensation_ancrage_from_bordure,
-        pos_preserving_bottom_right, predicted_outer_size, tray_anchor_pos_from_rect,
+        ancrage_atteint, centre_physique, clamp_pos_to_work_area,
+        compensation_ancrage_from_bordure, pos_preserving_bottom_right, predicted_outer_size,
+        rect_en_logique, tray_anchor_pos_from_rect,
     };
+
+    #[test]
+    fn rect_en_logique_echelle_100_pourcent() {
+        // ppp = 1.0 : conversion identite.
+        let rect = windows::Win32::Foundation::RECT {
+            left: 1920,
+            top: 0,
+            right: 3840,
+            bottom: 1040,
+        };
+        assert_eq!(rect_en_logique(rect, 1.0), (1920, 0, 3840, 1040));
+    }
+
+    #[test]
+    fn rect_en_logique_echelle_125_pourcent() {
+        // ppp = 1.25 : chaque composante physique divisee par 1.25 et arrondie.
+        let rect = windows::Win32::Foundation::RECT {
+            left: 1920,
+            top: 0,
+            right: 3840,
+            bottom: 1040,
+        };
+        assert_eq!(rect_en_logique(rect, 1.25), (1536, 0, 3072, 832));
+    }
+
+    #[test]
+    fn centre_physique_ppp_1() {
+        // Fenetre outer 520 x 300 posee a (100, 200) : centre logique (360, 350),
+        // confondu avec le centre physique a ppp = 1.0.
+        let outer = egui::Rect::from_min_size(egui::pos2(100.0, 200.0), egui::vec2(520.0, 300.0));
+        assert_eq!(centre_physique(outer, 1.0), (360, 350));
+    }
 
     #[test]
     fn compensation_retire_le_retrait_du_bord_visible() {
@@ -355,5 +484,41 @@ mod tray_tests {
             8.0,
         );
         assert_eq!(pos, egui::pos2(1392.0, 0.0));
+    }
+
+    #[test]
+    fn clamp_reste_sur_ecran_secondaire() {
+        // Ecran secondaire a droite du primaire (1920 x 1040) : zone de travail
+        // left = 1920, right = 3840. Fenetre 520 x 300 posee a (3300, 900), donc
+        // en debordement bas (900 + 300 = 1200 > 1040) : le clamp doit la
+        // remonter (y = 1040 - 300 + 8 = 748) SANS toucher x, qui reste sur
+        // l'ecran secondaire (3300). Avec le rectangle de l'ecran PRIMAIRE
+        // (right = 1920) a la place, x serait ramene a 1920 - 520 + 8 = 1408 :
+        // c'est exactement le bug que ce chantier corrige.
+        let pos = clamp_pos_to_work_area(
+            1920,
+            0,
+            3840,
+            1040,
+            egui::vec2(520.0, 300.0),
+            egui::pos2(3300.0, 900.0),
+            8.0,
+        );
+        assert_eq!(pos, egui::pos2(3300.0, 748.0));
+        assert!(
+            pos.x >= 1920.0,
+            "la fenetre ne doit pas repasser sous x = 1920"
+        );
+    }
+
+    #[test]
+    fn ancrage_tray_sur_ecran_secondaire() {
+        // Ecran secondaire a droite : right = 3840, bottom = 1040. L'ancrage
+        // doit viser le coin bas-droit de CET ecran, pas celui du primaire
+        // (qui donnerait x = 1408).
+        // x = 3840 - 520 + 8 = 3328
+        // y = 1040 - 300 + 8 = 748
+        let pos = tray_anchor_pos_from_rect(3840, 1040, egui::vec2(520.0, 300.0), 8.0);
+        assert_eq!(pos, egui::pos2(3328.0, 748.0));
     }
 }

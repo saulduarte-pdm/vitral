@@ -42,6 +42,17 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
   est envoyé dans la même frame que le redimensionnement au lieu d'attendre la
   frame suivante.
 
+### Corrigé
+
+- La fenêtre posée par l'utilisateur sur un écran secondaire ne saute plus sur
+  l'écran primaire lors d'un auto-resize (dépli/repli d'une section, ouverture
+  ou fermeture de la revue, bascule compact/étendu) : la zone de travail
+  consultée pour le clamp est désormais celle de l'écran qui porte
+  effectivement la fenêtre, et non plus toujours celle de l'écran primaire.
+- L'ancrage depuis le tray vise désormais le coin bas-droit de l'écran qui
+  porte la zone de notification (recherché via la fenêtre du tray), et non
+  plus systématiquement celui de l'écran primaire.
+
 ## [0.15.1] - 2026-07-18
 
 ### Corrigé
