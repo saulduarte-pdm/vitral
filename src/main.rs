@@ -23,6 +23,7 @@ mod startup;
 mod state;
 mod tray;
 mod ui;
+mod ui_bas;
 mod ui_central;
 mod ui_parametres;
 mod video;
