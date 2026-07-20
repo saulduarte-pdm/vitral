@@ -1,0 +1,359 @@
+//! Geometrie de fenetre et ancrage au tray.
+//!
+//! Regroupe les calculs purs (sans effet de bord, testables) de positionnement
+//! de la fenetre principale : ancrage au coin bas-droit de la zone de travail
+//! (comme une ouverture depuis le tray), clamp dans la zone de travail lors
+//! d'un auto-resize, et compensation de la bordure de redimensionnement
+//! invisible de Windows 10/11.
+
+use crate::ds::TRAY_MARGIN;
+
+/// Position hors ecran (valeur utilisee par Windows pour les fenetres masquees).
+pub(crate) const OFFSCREEN_POS: egui::Pos2 = egui::pos2(-32000.0, -32000.0);
+
+/// Tolerance (points logiques) entre la position observee et la cible
+/// d'ancrage : absorbe l'arrondi physique -> logique aux echelles DPI
+/// fractionnaires.
+pub(crate) const ANCRAGE_TOLERANCE: f32 = 1.5;
+
+/// Nombre maximal de frames a insister sur l'ancrage tray avant de rendre la
+/// main (l'OS peut refuser ou ajuster la position demandee).
+pub(crate) const TRAY_ANCHOR_MAX_FRAMES: u8 = 30;
+
+/// Vrai quand la position observee de la fenetre (`outer_min`) a atteint la
+/// cible d'ancrage, a la tolerance DPI pres. Tant que ce n'est pas le cas, le
+/// flag `wants_tray_anchor` doit rester arme : les commandes viewport ne
+/// s'appliquent qu'apres la frame, et rendre la main sur la seule
+/// comptabilite interne laisse une course ou un changement tardif de taille
+/// memorise un `outer_rect` perime (la position d'AVANT l'ancrage) et la
+/// restaure.
+pub(crate) fn ancrage_atteint(outer_min: Option<egui::Pos2>, cible: egui::Pos2) -> bool {
+    outer_min.is_some_and(|m| {
+        (m.x - cible.x).abs() <= ANCRAGE_TOLERANCE && (m.y - cible.y).abs() <= ANCRAGE_TOLERANCE
+    })
+}
+
+/// Position d'ancrage bas-droite : le coin bas-droit VISIBLE de la fenetre
+/// touche exactement le coin de la zone de travail. `bordure` est la largeur
+/// de la bordure de redimensionnement invisible de Windows 10/11 : le rect
+/// outer (celui que winit positionne) deborde du bord visible de cette
+/// valeur a gauche, a droite et en bas, l'ancrage la compense donc en
+/// poussant l'outer au-dela du coin.
+pub(crate) fn tray_anchor_pos_from_rect(
+    work_right: i32,
+    work_bottom: i32,
+    win_size: egui::Vec2,
+    bordure: f32,
+) -> egui::Pos2 {
+    egui::pos2(
+        work_right as f32 - win_size.x + bordure,
+        work_bottom as f32 - win_size.y + bordure,
+    )
+}
+
+/// Largeur (points logiques) de la bordure de redimensionnement invisible
+/// de Windows 10/11 (GetWindowRect deborde du bord visible de cette valeur
+/// a gauche, a droite et en bas). Metriques en pixels physiques du moniteur
+/// principal, converties en points logiques via `ppp`.
+pub(crate) fn bordure_invisible(ppp: f32) -> f32 {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetSystemMetrics, SM_CXPADDEDBORDER, SM_CXSIZEFRAME,
+    };
+    let px = unsafe { GetSystemMetrics(SM_CXSIZEFRAME) + GetSystemMetrics(SM_CXPADDEDBORDER) };
+    px as f32 / ppp
+}
+
+/// Retrait (points logiques) applique a la compensation de bordure : la
+/// metrique Windows (8) depasse la bordure reelle (7) d'un pixel, et
+/// l'utilisateur veut voir le bord gris de la fenetre 1-2 px en dedans du
+/// coin plutot qu'affleurant (choix 2026-07-18).
+pub(crate) const ANCRAGE_RETRAIT: f32 = 3.0;
+
+/// Compensation effective d'ancrage pour une bordure invisible donnee :
+/// bordure moins le retrait, jamais negative (une compensation negative
+/// eloignerait la fenetre du coin au lieu de l'y coller).
+pub(crate) fn compensation_ancrage_from_bordure(bordure: f32) -> f32 {
+    (bordure - ANCRAGE_RETRAIT).max(0.0)
+}
+
+/// Compensation d'ancrage mesuree sur le systeme (voir `bordure_invisible`
+/// et `compensation_ancrage_from_bordure`).
+pub(crate) fn compensation_ancrage(ppp: f32) -> f32 {
+    compensation_ancrage_from_bordure(bordure_invisible(ppp))
+}
+
+/// Ramene le coin haut-gauche `pos` d'une fenetre de taille `win_size` (outer,
+/// points logiques) dans la zone de travail logique. Cote bas-droit, l'outer
+/// peut deborder de `bordure` (bordure invisible : le bord VISIBLE affleure
+/// alors le coin, meme tolerance que l'ancrage tray -- sans quoi un depli
+/// deplacerait une fenetre ancree). Cote gauche, TRAY_MARGIN de marge ; en
+/// haut, le bord exact de la zone (la vue etendue pleine hauteur pose sa
+/// barre de titre au ras du haut, retour utilisateur 2026-07-19). Si la
+/// fenetre est plus grande que la zone, priorite au bord haut/gauche (barre
+/// de titre toujours accessible).
+pub(crate) fn clamp_pos_to_work_area(
+    work_left: i32,
+    work_top: i32,
+    work_right: i32,
+    work_bottom: i32,
+    win_size: egui::Vec2,
+    pos: egui::Pos2,
+    bordure: f32,
+) -> egui::Pos2 {
+    let max_x = work_right as f32 - win_size.x + bordure;
+    let max_y = work_bottom as f32 - win_size.y + bordure;
+    egui::pos2(
+        pos.x.min(max_x).max(work_left as f32 + TRAY_MARGIN),
+        pos.y.min(max_y).max(work_top as f32),
+    )
+}
+
+/// Taille outer predite pour une taille inner desiree : ajoute les decorations
+/// mesurees sur la fenetre courante (outer - inner). Sans mesures (viewport pas
+/// encore rempli), retombe sur une largeur inchangee et `fallback_title_h` de
+/// barre de titre.
+pub(crate) fn predicted_outer_size(
+    desired: egui::Vec2,
+    outer: Option<egui::Rect>,
+    inner: Option<egui::Rect>,
+    fallback_title_h: f32,
+) -> egui::Vec2 {
+    let deco = outer
+        .zip(inner)
+        .map_or(egui::vec2(0.0, fallback_title_h), |(o, i)| {
+            o.size() - i.size()
+        });
+    desired + deco
+}
+
+/// Position cible apres un auto-resize : restitue le coin bas-droit memorise
+/// avant le resize (`anchor_br`), pour que la fenetre grandisse et retrecisse
+/// par le haut et par la gauche en restant posee au meme endroit (au-dessus de
+/// la barre des taches, pres du tray). Sans coin memorise, la position
+/// actuelle est conservee.
+pub(crate) fn pos_preserving_bottom_right(
+    outer: egui::Rect,
+    anchor_br: Option<egui::Pos2>,
+) -> egui::Pos2 {
+    anchor_br.map_or(outer.min, |br| {
+        egui::pos2(br.x - outer.width(), br.y - outer.height())
+    })
+}
+
+pub(crate) fn work_area_rect() -> windows::Win32::Foundation::RECT {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        SystemParametersInfoW, SPI_GETWORKAREA, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
+    };
+    let mut rect = windows::Win32::Foundation::RECT::default();
+    unsafe {
+        let _ = SystemParametersInfoW(
+            SPI_GETWORKAREA,
+            0,
+            Some(std::ptr::addr_of_mut!(rect) as *mut core::ffi::c_void),
+            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+        );
+    }
+    rect
+}
+
+pub(crate) fn tray_anchor_pos(ctx: &egui::Context) -> egui::Pos2 {
+    let work = work_area_rect();
+    let ppp = ctx.pixels_per_point();
+    let win_size = ctx
+        .input(|i| i.viewport().outer_rect.map(|r| r.size()))
+        .unwrap_or(egui::vec2(crate::ds::WINDOW_MIN_W, crate::ds::WINDOW_MIN_H));
+    tray_anchor_pos_from_rect(
+        (work.right as f32 / ppp).round() as i32,
+        (work.bottom as f32 / ppp).round() as i32,
+        win_size,
+        compensation_ancrage(ppp),
+    )
+}
+
+#[cfg(test)]
+mod tray_tests {
+    use super::{
+        ancrage_atteint, clamp_pos_to_work_area, compensation_ancrage_from_bordure,
+        pos_preserving_bottom_right, predicted_outer_size, tray_anchor_pos_from_rect,
+    };
+
+    #[test]
+    fn compensation_retire_le_retrait_du_bord_visible() {
+        // Metrique Windows 8 pt, retrait 3 : compensation 5, le bord visible
+        // s'affiche 2 px en dedans du coin (la bordure reelle fait 7).
+        assert_eq!(compensation_ancrage_from_bordure(8.0), 5.0);
+    }
+
+    #[test]
+    fn compensation_jamais_negative() {
+        // Bordure plus petite que le retrait (theme sans bordure invisible) :
+        // on ne pousse pas la fenetre en dehors du coin.
+        assert_eq!(compensation_ancrage_from_bordure(2.0), 0.0);
+    }
+
+    #[test]
+    fn ancrage_atteint_position_exacte() {
+        let cible = egui::pos2(1392.0, 732.0);
+        assert!(ancrage_atteint(Some(cible), cible));
+    }
+
+    #[test]
+    fn ancrage_atteint_tolere_l_arrondi_dpi() {
+        // Un point d'ecart (arrondi physique -> logique a 125% d'echelle) ne
+        // doit pas relancer indefiniment la campagne d'ancrage.
+        let cible = egui::pos2(1392.0, 732.0);
+        assert!(ancrage_atteint(Some(egui::pos2(1393.0, 731.0)), cible));
+    }
+
+    #[test]
+    fn ancrage_pas_atteint_a_distance() {
+        // Fenetre encore a la position d'avant l'ancrage : le flag doit rester
+        // arme, sinon un changement tardif de taille restaure cette position.
+        let cible = egui::pos2(1392.0, 732.0);
+        assert!(!ancrage_atteint(Some(egui::pos2(200.0, 150.0)), cible));
+    }
+
+    #[test]
+    fn ancrage_pas_atteint_sans_viewport() {
+        assert!(!ancrage_atteint(None, egui::pos2(1392.0, 732.0)));
+    }
+
+    #[test]
+    fn predicted_outer_size_ajoute_les_decorations_mesurees() {
+        // Fenetre courante : outer 528 x 340, inner 520 x 300 -> decorations
+        // 8 x 40. Pour une inner desiree 520 x 500, outer predite 528 x 540.
+        let outer = egui::Rect::from_min_size(egui::pos2(100.0, 100.0), egui::vec2(528.0, 340.0));
+        let inner = egui::Rect::from_min_size(egui::pos2(104.0, 132.0), egui::vec2(520.0, 300.0));
+        let predicted =
+            predicted_outer_size(egui::vec2(520.0, 500.0), Some(outer), Some(inner), 32.0);
+        assert_eq!(predicted, egui::vec2(528.0, 540.0));
+    }
+
+    #[test]
+    fn predicted_outer_size_fallback_sans_viewport() {
+        // Sans rects mesures : largeur inchangee, hauteur + barre de titre.
+        let predicted = predicted_outer_size(egui::vec2(520.0, 500.0), None, None, 32.0);
+        assert_eq!(predicted, egui::vec2(520.0, 532.0));
+    }
+
+    #[test]
+    fn tray_anchor_pos_coin_bas_droit() {
+        // Zone de travail 1920 x 1040 (barre des taches 40px en bas),
+        // fenetre outer 520 x 300, bordure invisible 8 : l'outer depasse le
+        // coin de la bordure pour que le bord VISIBLE le touche exactement.
+        // x attendu = 1920 - 520 + 8 = 1408
+        // y attendu = 1040 - 300 + 8 = 748
+        let pos = tray_anchor_pos_from_rect(1920, 1040, egui::vec2(520.0, 300.0), 8.0);
+        assert_eq!(pos, egui::pos2(1408.0, 748.0));
+    }
+
+    #[test]
+    fn tray_anchor_pos_barre_gauche() {
+        // right = 1920, bottom = 1080, fenetre 520 x 300, bordure 8
+        // x = 1920 - 520 + 8 = 1408
+        // y = 1080 - 300 + 8 = 788
+        let pos = tray_anchor_pos_from_rect(1920, 1080, egui::vec2(520.0, 300.0), 8.0);
+        assert_eq!(pos, egui::pos2(1408.0, 788.0));
+    }
+
+    #[test]
+    fn tray_anchor_pos_sans_bordure_coin_exact() {
+        // Bordure invisible nulle : l'outer se confond avec le visible, le
+        // coin bas-droit de la fenetre coincide avec le coin de la zone.
+        let pos = tray_anchor_pos_from_rect(1920, 1040, egui::vec2(520.0, 300.0), 0.0);
+        assert_eq!(pos, egui::pos2(1400.0, 740.0));
+    }
+
+    #[test]
+    fn clamp_remonte_fenetre_qui_deborde_en_bas() {
+        // Zone de travail 0,0 -> 1920,1040 ; fenetre 520 x 600 posee a y=700 :
+        // le bas (1300) depasse 1040 + bordure 8, la fenetre doit remonter a
+        // y = 1040 - 600 + 8 = 448 (bord VISIBLE affleurant le bas). x inchange.
+        let pos = clamp_pos_to_work_area(
+            0,
+            0,
+            1920,
+            1040,
+            egui::vec2(520.0, 600.0),
+            egui::pos2(1392.0, 700.0),
+            8.0,
+        );
+        assert_eq!(pos, egui::pos2(1392.0, 448.0));
+    }
+
+    #[test]
+    fn clamp_ne_bouge_pas_une_fenetre_dans_la_zone() {
+        let pos = clamp_pos_to_work_area(
+            0,
+            0,
+            1920,
+            1040,
+            egui::vec2(520.0, 300.0),
+            egui::pos2(1392.0, 732.0),
+            8.0,
+        );
+        assert_eq!(pos, egui::pos2(1392.0, 732.0));
+    }
+
+    #[test]
+    fn repli_redescend_la_fenetre_sur_le_coin_bas_droit_memorise() {
+        // Avant depli : fenetre 520 x 600, coin bas-droit a (1912, 1032).
+        // Apres repli la fenetre ne fait plus que 300 de haut mais son coin haut
+        // est reste a y = 432 : elle doit redescendre pour retrouver bas = 1032,
+        // soit y = 1032 - 300 = 732. Largeur inchangee : x = 1912 - 520 = 1392.
+        let outer = egui::Rect::from_min_size(egui::pos2(1392.0, 432.0), egui::vec2(520.0, 300.0));
+        let pos = pos_preserving_bottom_right(outer, Some(egui::pos2(1912.0, 1032.0)));
+        assert_eq!(pos, egui::pos2(1392.0, 732.0));
+    }
+
+    #[test]
+    fn elargissement_revue_grandit_vers_la_gauche() {
+        // Fenetre passee de 520 a 800 de large (revue ouverte), coin haut-gauche
+        // encore a x = 1392 : le bord droit memorise 1912 impose
+        // x = 1912 - 800 = 1112, la fenetre s'etend vers la gauche.
+        let outer = egui::Rect::from_min_size(egui::pos2(1392.0, 432.0), egui::vec2(800.0, 600.0));
+        let pos = pos_preserving_bottom_right(outer, Some(egui::pos2(1912.0, 1032.0)));
+        assert_eq!(pos, egui::pos2(1112.0, 432.0));
+    }
+
+    #[test]
+    fn sans_coin_memorise_la_position_reste_inchangee() {
+        let outer = egui::Rect::from_min_size(egui::pos2(1392.0, 432.0), egui::vec2(520.0, 300.0));
+        let pos = pos_preserving_bottom_right(outer, None);
+        assert_eq!(pos, egui::pos2(1392.0, 432.0));
+    }
+
+    #[test]
+    fn clamp_ne_sort_pas_par_le_haut_si_fenetre_trop_grande() {
+        // Fenetre plus haute que la zone de travail : priorite au bord haut
+        // exact (y = top), le bas peut depasser mais la barre de titre reste
+        // accessible.
+        let pos = clamp_pos_to_work_area(
+            0,
+            0,
+            1920,
+            1040,
+            egui::vec2(520.0, 1200.0),
+            egui::pos2(1392.0, 500.0),
+            8.0,
+        );
+        assert_eq!(pos, egui::pos2(1392.0, 0.0));
+    }
+
+    #[test]
+    fn clamp_vue_etendue_pleine_hauteur_touche_le_haut() {
+        // Vue etendue : outer = hauteur de zone + compensation (1040 + 8).
+        // max_y = 1040 - 1048 + 8 = 0 : la fenetre se cale exactement au bord
+        // haut, et son bas visible affleure le bas de la zone.
+        let pos = clamp_pos_to_work_area(
+            0,
+            0,
+            1920,
+            1040,
+            egui::vec2(520.0, 1048.0),
+            egui::pos2(1392.0, 200.0),
+            8.0,
+        );
+        assert_eq!(pos, egui::pos2(1392.0, 0.0));
+    }
+}
