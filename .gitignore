@@ -33,3 +33,7 @@ desktop.ini
 # Resultats de bench_idle.ps1 (chantier P2-4) : propres a une machine,
 # ne doivent pas etre committes.
 bench/
+
+# Maquettes et icones exportees depuis Stitch : brouillons de design (~4 Mo de
+# PNG), conserves en local. Ne pas versionner pour ne pas alourdir l'historique.
+stitch/
