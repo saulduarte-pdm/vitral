@@ -18,15 +18,6 @@ jobs:
       - name: Installer la toolchain Rust (MSVC)
         run: rustup update stable --no-self-update && rustup default stable
 
-      - name: Build (release)
-        run: cargo build --release
-
-      - name: Calculer le checksum SHA256 de l'exe
-        run: |
-          $hash = (Get-FileHash target/release/vitral.exe -Algorithm SHA256).Hash
-          "$hash *vitral.exe" | Out-File -Encoding ascii target/release/vitral.exe.sha256
-        shell: pwsh
-
       - name: Telecharger mpv portable (version epinglee)
         shell: pwsh
         run: |
@@ -44,11 +35,28 @@ jobs:
         shell: pwsh
         run: |
           # 7z.exe est disponible dans les runners GitHub Actions (windows-latest).
+          New-Item -ItemType Directory -Force -Path "target/release/" | Out-Null
           7z e mpv.7z mpv.exe -o"target/release/" -y
           if (-not (Test-Path "target/release/mpv.exe")) {
             Write-Error "mpv.exe introuvable apres extraction"
             exit 1
           }
+
+      - name: Calculer le checksum SHA256 de mpv.exe et l'exporter
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash target/release/mpv.exe -Algorithm SHA256).Hash
+          "$hash *mpv.exe" | Out-File -Encoding ascii target/release/mpv.exe.sha256
+          "VITRAL_MPV_SHA256=$hash" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Build (release)
+        run: cargo build --release
+
+      - name: Calculer le checksum SHA256 de l'exe
+        run: |
+          $hash = (Get-FileHash target/release/vitral.exe -Algorithm SHA256).Hash
+          "$hash *vitral.exe" | Out-File -Encoding ascii target/release/vitral.exe.sha256
+        shell: pwsh
 
       - name: Creer le zip de release (exe + mpv.exe + sha256)
         shell: pwsh
@@ -56,7 +64,8 @@ jobs:
           Compress-Archive -Path @(
             "target/release/vitral.exe",
             "target/release/mpv.exe",
-            "target/release/vitral.exe.sha256"
+            "target/release/vitral.exe.sha256",
+            "target/release/mpv.exe.sha256"
           ) -DestinationPath "target/release/vitral.zip"
 
       - name: Publier sur la release GitHub
@@ -66,4 +75,5 @@ jobs:
             target/release/vitral.zip
             target/release/vitral.exe
             target/release/vitral.exe.sha256
+            target/release/mpv.exe.sha256
           generate_release_notes: true

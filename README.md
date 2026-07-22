@@ -322,10 +322,21 @@ par exemple depuis les releases officielles mpv) dans le meme dossier que
 `vitral.exe`. Sans lui, les videos sont ignorees et un message
 "mpv.exe introuvable" s'affiche ; les images continuent de tourner normalement.
 
-Note de confiance : l'application lance le `mpv.exe` trouve a cote d'elle sans
-verification d'integrite a l'execution. Le zip de release epingle une version
-precise de mpv avec son empreinte SHA256 (verifiable dans le workflow CI) ;
-si vous remplacez ce binaire, assurez-vous de sa provenance.
+Note de confiance : au premier lancement d'une video, l'application verifie
+l'empreinte SHA256 du `mpv.exe` trouve a cote d'elle et la compare a une
+empreinte de reference compilee dans `vitral.exe` au moment de la release.
+Cette verification n'est jamais bloquante : la video se lance dans tous les
+cas, quel que soit le resultat. C'est un signal, pas un verrou.
+
+Quatre etats sont possibles : conforme (l'empreinte correspond), non
+conforme (mpv.exe a ete remplace ; un avertissement visible s'affiche, la
+video se lance quand meme), inconnu (compilation depuis les sources, aucune
+empreinte de reference disponible, aucune alerte) et indisponible (echec de
+lecture ou de calcul de l'empreinte). Cet etat se consulte dans la page
+Parametres de l'application.
+
+Le zip de release fournit aussi `mpv.exe.sha256`, au meme format que
+`vitral.exe.sha256`, pour une verification manuelle.
 
 ### Si la video ne fonctionne pas
 

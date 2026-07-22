@@ -7,6 +7,22 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+
+- **Vérification d'intégrité de `mpv.exe` au lancement vidéo** : l'empreinte
+  SHA256 du `mpv.exe` trouvé à côté de l'exécutable est calculée en tâche de
+  fond au premier lancement d'une vidéo, puis comparée à une empreinte de
+  référence compilée dans `vitral.exe` au moment de la release. La
+  vérification n'est **jamais bloquante** : la vidéo se lance dans tous les
+  cas, quel que soit le résultat. Quatre états sont possibles : conforme,
+  non conforme (bandeau d'avertissement visible en Paramètres, vidéo lancée
+  quand même), inconnu (compilation depuis les sources, aucune empreinte de
+  référence, aucune alerte) et indisponible (échec de lecture ou de calcul).
+  L'état se consulte dans la page Paramètres. Le workflow de release calcule
+  désormais l'empreinte de `mpv.exe` avant la compilation (pour l'embarquer
+  via `VITRAL_MPV_SHA256`) et publie l'asset `mpv.exe.sha256` en plus de
+  `vitral.exe.sha256`.
+
 ### Modifié
 
 - **Rupture — renommage du projet en « Vitral »** :
