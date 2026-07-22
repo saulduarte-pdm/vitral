@@ -313,6 +313,17 @@ son ecran jusqu'a sa fin naturelle ou jusqu'a une action manuelle : "Fond
 suivant" (raccourci, tray ou bouton) ou un seek (+1 min / +10 min depuis le
 menu tray).
 
+La duree d'une video est obtenue aupres de Windows (propriete Shell, la meme
+qui alimente la colonne "Duree" de l'Explorateur de fichiers). Pour certains
+conteneurs (frequent avec mkv, webm ou avi sans pack de codecs installe), ou
+sur un emplacement reseau, Windows ne connait pas cette duree. Dans ce cas,
+les boutons +1 min / +10 min restent utilisables (le saut n'est simplement
+plus borne pres de la fin, mpv s'arrete de lui-meme en fin de fichier) et la
+lecture se termine normalement ; seul le grisage de ces boutons pres de la
+fin de la video n'a pas lieu. Privilegier le format mp4, generalement reconnu
+nativement, ou installer un gestionnaire de proprietes / pack de codecs pour
+le conteneur concerne, resout ce point.
+
 Le lecteur mpv.exe est fourni dans le zip de release (a cote de
 vitral.exe). Le zip passe d'environ 2 Mo a environ 35 Mo.
 Aucun telechargement supplementaire n'est necessaire.
