@@ -1,4 +1,6 @@
+use std::os::windows::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
+use windows::Win32::UI::WindowsAndMessaging::CharUpperBuffW;
 
 /// Nom du dossier de donnees courant, sous %APPDATA%.
 const DATA_DIR_NAME: &str = "Vitral";
@@ -61,6 +63,58 @@ pub(crate) fn config_path() -> PathBuf {
 /// Chemin du fichier d'etat (%APPDATA%\Vitral\state.json).
 pub(crate) fn state_path() -> PathBuf {
     appdata_path("state.json")
+}
+
+/// Construit une cle de comparaison de chemin, insensible a la casse et
+/// sans perte, utilisable pour deduplication et tri.
+///
+/// On n'utilise volontairement PAS `to_string_lossy()` : cette methode
+/// remplace toute unite UTF-16 invalide (surrogate isolee) par U+FFFD, donc
+/// deux chemins reellement distincts peuvent produire la meme chaine et se
+/// faire ecraser au dedoublonnage. On travaille directement sur les unites
+/// UTF-16 natives (`encode_wide`), qui representent le chemin exactement
+/// comme Windows le voit, sans conversion susceptible de perdre de
+/// l'information.
+///
+/// On n'utilise pas non plus `str::to_lowercase()` : ce repli de casse suit
+/// les regles Unicode de Rust, qui ne correspondent pas forcement a celles
+/// que Windows applique pour l'insensibilite a la casse du systeme de
+/// fichiers (NTFS/ReFS). On utilise donc `CharUpperBuffW`, la fonction de
+/// l'OS elle-meme, pour rester coherent avec le comportement reel du
+/// systeme de fichiers, y compris pour des dossiers non-ASCII (accents,
+/// cyrillique, grec, CJK, etc.).
+///
+/// En plus du repli de casse, la cle normalise les separateurs (`/` devient
+/// `\`) et retire une eventuelle barre oblique finale (sauf si le chemin
+/// est une racine comme `C:\`, pour ne pas le transformer en `C:`), afin que
+/// `C:\Photos`, `C:/Photos` et `C:\Photos\` produisent la meme cle.
+pub(crate) fn cle_comparaison(path: &Path) -> Vec<u16> {
+    let mut key: Vec<u16> = path
+        .as_os_str()
+        .encode_wide()
+        .map(|u| {
+            if u == u16::from(b'/') {
+                u16::from(b'\\')
+            } else {
+                u
+            }
+        })
+        .collect();
+
+    while key.last() == Some(&u16::from(b'\\'))
+        && key.len() > 1
+        && key[key.len() - 2] != u16::from(b':')
+    {
+        key.pop();
+    }
+
+    if !key.is_empty() {
+        unsafe {
+            CharUpperBuffW(&mut key);
+        }
+    }
+
+    key
 }
 
 /// PNG noir 1x1 embarque, utilise pour noircir UN ecran via set_wallpaper.
@@ -155,5 +209,87 @@ mod tests {
         );
 
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn cle_comparaison_insensible_a_la_casse_ascii() {
+        assert_eq!(
+            cle_comparaison(Path::new(r"C:\Photos")),
+            cle_comparaison(Path::new(r"c:\photos"))
+        );
+    }
+
+    #[test]
+    fn cle_comparaison_insensible_a_la_casse_non_ascii() {
+        assert_eq!(
+            cle_comparaison(Path::new(r"C:\Été")),
+            cle_comparaison(Path::new(r"C:\été"))
+        );
+    }
+
+    #[test]
+    fn cle_comparaison_insensible_a_la_casse_cyrillique() {
+        assert_eq!(
+            cle_comparaison(Path::new(r"C:\ФОТО")),
+            cle_comparaison(Path::new(r"C:\фото"))
+        );
+    }
+
+    #[test]
+    fn cle_comparaison_normalise_les_separateurs() {
+        assert_eq!(
+            cle_comparaison(Path::new("C:/Photos")),
+            cle_comparaison(Path::new(r"C:\Photos"))
+        );
+    }
+
+    #[test]
+    fn cle_comparaison_ignore_la_barre_finale() {
+        assert_eq!(
+            cle_comparaison(Path::new(r"C:\Photos\")),
+            cle_comparaison(Path::new(r"C:\Photos"))
+        );
+    }
+
+    #[test]
+    fn cle_comparaison_ne_reduit_pas_une_racine() {
+        let racine = cle_comparaison(Path::new(r"C:\"));
+        let expected: Vec<u16> = "C:\\".encode_utf16().collect();
+        assert_eq!(racine, expected);
+    }
+
+    #[test]
+    fn cle_comparaison_distingue_des_chemins_differents() {
+        assert_ne!(
+            cle_comparaison(Path::new(r"C:\Photos")),
+            cle_comparaison(Path::new(r"C:\Videos"))
+        );
+    }
+
+    #[test]
+    fn cle_comparaison_distingue_ce_que_to_string_lossy_confond() {
+        use std::ffi::OsString;
+        use std::os::windows::ffi::OsStringExt;
+
+        // Deux surrogates isolees distinctes (0xD800 et 0xD801) sont toutes
+        // deux invalides en UTF-16 et sont donc remplacees par le meme
+        // caractere de remplacement U+FFFD par to_string_lossy : deux chemins
+        // reellement distincts deviennent alors indistinguables si on compare
+        // sur la representation lossy.
+        let a = OsString::from_wide(&[b'C' as u16, b':' as u16, b'\\' as u16, 0xD800]);
+        let b = OsString::from_wide(&[b'C' as u16, b':' as u16, b'\\' as u16, 0xD801]);
+        let path_a = PathBuf::from(a);
+        let path_b = PathBuf::from(b);
+
+        assert_eq!(
+            path_a.to_string_lossy().to_lowercase(),
+            path_b.to_string_lossy().to_lowercase(),
+            "hypothese du test : la conversion lossy doit confondre les deux chemins"
+        );
+        assert_ne!(
+            cle_comparaison(&path_a),
+            cle_comparaison(&path_b),
+            "cle_comparaison doit distinguer des chemins reellement differents"
+        );
     }
 }

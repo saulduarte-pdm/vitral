@@ -45,10 +45,10 @@ pub fn ordre_dossiers(infos: &[FolderInfo], tri: FolderSort, filtre: &str) -> Ve
 /// pour les egalites. Les actions UI doivent utiliser ces indices pour cibler
 /// le bon element dans le Vec original.
 pub fn ordre_bans(banned: &[PathBuf]) -> Vec<usize> {
-    let mut keyed: Vec<(usize, String)> = banned
+    let mut keyed: Vec<(usize, Vec<u16>)> = banned
         .iter()
         .enumerate()
-        .map(|(i, p)| (i, p.to_string_lossy().to_lowercase()))
+        .map(|(i, p)| (i, crate::paths::cle_comparaison(p)))
         .collect();
     keyed.sort_by(|(_, a), (_, b)| a.cmp(b));
     keyed.into_iter().map(|(i, _)| i).collect()

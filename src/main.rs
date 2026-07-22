@@ -377,20 +377,21 @@ impl App {
     /// Ouvre le dialogue natif de selection de dossiers (multi) et ajoute les resultats.
     fn pick_folders(&mut self) {
         if let Some(folders) = rfd::FileDialog::new().pick_folders() {
-            // HashSet des chemins deja presents (minuscules) : test O(1) au lieu
-            // d'un scan lineaire par dossier ajoute.
-            let mut existing: HashSet<String> = self
+            // HashSet des chemins deja presents (cle insensible a la casse,
+            // sans perte via cle_comparaison) : test O(1) au lieu d'un scan
+            // lineaire par dossier ajoute.
+            let mut existing: HashSet<Vec<u16>> = self
                 .config
                 .folders
                 .iter()
-                .map(|f| f.to_string_lossy().to_lowercase())
+                .map(|f| crate::paths::cle_comparaison(f))
                 .collect();
             let mut changed = false;
             for folder in folders {
-                let lower = folder.to_string_lossy().to_lowercase();
+                let cle = crate::paths::cle_comparaison(&folder);
                 // existing.insert renvoie false si la cle etait deja presente :
                 // deduplique aussi les doublons dans la selection courante.
-                if existing.insert(lower) {
+                if existing.insert(cle) {
                     self.config.folders.push(folder);
                     changed = true;
                 }
