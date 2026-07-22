@@ -454,6 +454,66 @@ impl App {
                             }
                         }
                     }
+
+                    // Integrite de mpv.exe : lecture seule, le calcul est fait
+                    // en tache de fond au premier lancement video
+                    // (app_media::apply_media_on). Verrou court : on copie le
+                    // resultat puis on relache immediatement le mutex.
+                    section_separator(ui);
+                    let resultat = self
+                        .integrite_mpv
+                        .try_lock()
+                        .ok()
+                        .and_then(|guard| guard.clone());
+                    card(ui, |ui| {
+                        ui.label(
+                            egui::RichText::new(tr(self.lang, TrKey::TitreIntegriteMpv)).strong(),
+                        );
+                        ui.add_space(SPACING_XS);
+                        match resultat {
+                            None => {
+                                ui.label(tr(self.lang, TrKey::StatutIntegritePasEncoreVerifiee));
+                            }
+                            Some((etat, calcule)) => {
+                                let (libelle_etat, key) = match etat {
+                                    crate::mpv_integrite::EtatIntegriteMpv::Conforme => {
+                                        (tr(self.lang, TrKey::StatutIntegriteConforme), None)
+                                    }
+                                    crate::mpv_integrite::EtatIntegriteMpv::NonConforme => (
+                                        tr(self.lang, TrKey::StatutIntegriteNonConforme),
+                                        Some(TrKey::AlerteIntegriteNonConforme),
+                                    ),
+                                    crate::mpv_integrite::EtatIntegriteMpv::Inconnu => {
+                                        (tr(self.lang, TrKey::StatutIntegriteInconnu), None)
+                                    }
+                                    crate::mpv_integrite::EtatIntegriteMpv::Indisponible => {
+                                        (tr(self.lang, TrKey::StatutIntegriteIndisponible), None)
+                                    }
+                                };
+                                ui.label(libelle_etat);
+                                if let Some(empreinte) = &calcule {
+                                    ui.label(format!(
+                                        "{}{empreinte}",
+                                        tr(self.lang, TrKey::LabelEmpreinteCalculee)
+                                    ));
+                                }
+                                if let Some(attendue) = crate::mpv_integrite::empreinte_attendue() {
+                                    ui.label(format!(
+                                        "{}{attendue}",
+                                        tr(self.lang, TrKey::LabelEmpreinteAttendue)
+                                    ));
+                                }
+                                if let Some(alerte_key) = key {
+                                    ui.add_space(SPACING_XS);
+                                    ui.label(
+                                        egui::RichText::new(tr(self.lang, alerte_key))
+                                            .color(COLOR_ERROR)
+                                            .strong(),
+                                    );
+                                }
+                            }
+                        }
+                    });
                 });
         });
     }

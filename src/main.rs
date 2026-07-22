@@ -20,6 +20,7 @@ mod folders;
 mod hotkeys;
 mod i18n;
 mod instance;
+mod mpv_integrite;
 mod paths;
 mod rotation;
 mod scanner;
@@ -187,6 +188,19 @@ struct App {
     /// `tray_ecrans_envoyes` : evite de reconstruire le menu tray a chaque
     /// frame quand la langue n'a pas change.
     tray_lang_envoyee: Option<i18n::Lang>,
+    /// Resultat partage de la verification d'integrite de mpv.exe (voir
+    /// `mpv_integrite`). Le hachage SHA256 de mpv.exe (~40 Mo) coute 100 a
+    /// 200 ms : contrainte de sobriete (cible MAO), il est donc calcule une
+    /// seule fois par execution, dans un thread de fond declenche au premier
+    /// lancement video (`app_media::apply_media_on`), jamais sur le chemin
+    /// chaud ni a chaque frame. `None` tant qu'aucune video n'a encore ete
+    /// lancee. La page Parametres consulte ce champ sans jamais declencher
+    /// le calcul elle-meme.
+    integrite_mpv: mpv_integrite::ResultatPartage,
+    /// Vrai des que le thread de verification d'integrite de mpv.exe a ete
+    /// lance : garde-fou pour n'en lancer qu'un seul par execution, meme si
+    /// plusieurs videos demarrent successivement (un ecran, puis un autre).
+    integrite_mpv_lancee: bool,
 }
 
 impl From<ThemeMode> for egui::ThemePreference {
@@ -299,6 +313,8 @@ impl App {
             stitch_tex: None,
             lang,
             tray_lang_envoyee: None,
+            integrite_mpv: mpv_integrite::nouveau_resultat_partage(),
+            integrite_mpv_lancee: false,
         }
     }
 

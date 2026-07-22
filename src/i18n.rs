@@ -150,6 +150,16 @@ pub enum TrKey {
     RotationVideoPrefixe,
     RotationErreurPrefixe,
     RotationEcransEnErreurSuffixe,
+    // --- Lot 2 (P4 confiance mpv) : verification d'integrite de mpv.exe ---
+    TitreIntegriteMpv,
+    StatutIntegriteConforme,
+    StatutIntegriteNonConforme,
+    StatutIntegriteInconnu,
+    StatutIntegriteIndisponible,
+    StatutIntegritePasEncoreVerifiee,
+    LabelEmpreinteCalculee,
+    LabelEmpreinteAttendue,
+    AlerteIntegriteNonConforme,
 }
 
 impl TrKey {
@@ -274,6 +284,15 @@ impl TrKey {
         TrKey::RotationVideoPrefixe,
         TrKey::RotationErreurPrefixe,
         TrKey::RotationEcransEnErreurSuffixe,
+        TrKey::TitreIntegriteMpv,
+        TrKey::StatutIntegriteConforme,
+        TrKey::StatutIntegriteNonConforme,
+        TrKey::StatutIntegriteInconnu,
+        TrKey::StatutIntegriteIndisponible,
+        TrKey::StatutIntegritePasEncoreVerifiee,
+        TrKey::LabelEmpreinteCalculee,
+        TrKey::LabelEmpreinteAttendue,
+        TrKey::AlerteIntegriteNonConforme,
     ];
 }
 
@@ -406,6 +425,15 @@ pub fn tr(lang: Lang, key: TrKey) -> &'static str {
             TrKey::RotationVideoPrefixe => "[video] ",
             TrKey::RotationErreurPrefixe => "Erreur : ",
             TrKey::RotationEcransEnErreurSuffixe => " écrans en erreur, dernier : ",
+            TrKey::TitreIntegriteMpv => "Intégrité de mpv.exe",
+            TrKey::StatutIntegriteConforme => "Conforme : le fichier mpv.exe correspond à la version fournie par Vitral.",
+            TrKey::StatutIntegriteNonConforme => "Non conforme : le fichier mpv.exe a été modifié ou remplacé. La vidéo se lance quand même.",
+            TrKey::StatutIntegriteInconnu => "Inconnu : cette version de Vitral a été compilée depuis les sources, aucune référence n'est disponible.",
+            TrKey::StatutIntegriteIndisponible => "Indisponible : la vérification n'a pas pu lire ou analyser le fichier mpv.exe.",
+            TrKey::StatutIntegritePasEncoreVerifiee => "Vérification pas encore effectuée (aucune vidéo lancée depuis le démarrage).",
+            TrKey::LabelEmpreinteCalculee => "Empreinte calculée : ",
+            TrKey::LabelEmpreinteAttendue => "Empreinte attendue : ",
+            TrKey::AlerteIntegriteNonConforme => "Attention : mpv.exe ne correspond pas à la version officielle. La vidéo continue de se lancer normalement, mais vérifiez l'origine de ce fichier si vous n'êtes pas à l'origine de ce changement.",
         },
         Lang::En => match key {
             TrKey::BtnVueEtendue => "Expanded view",
@@ -531,6 +559,15 @@ pub fn tr(lang: Lang, key: TrKey) -> &'static str {
             TrKey::RotationVideoPrefixe => "[video] ",
             TrKey::RotationErreurPrefixe => "Error: ",
             TrKey::RotationEcransEnErreurSuffixe => " screens in error, last: ",
+            TrKey::TitreIntegriteMpv => "mpv.exe integrity",
+            TrKey::StatutIntegriteConforme => "Compliant: the mpv.exe file matches the version shipped with Vitral.",
+            TrKey::StatutIntegriteNonConforme => "Not compliant: the mpv.exe file was modified or replaced. The video still plays anyway.",
+            TrKey::StatutIntegriteInconnu => "Unknown: this Vitral build was compiled from source, no reference is available.",
+            TrKey::StatutIntegriteIndisponible => "Unavailable: the check could not read or analyze the mpv.exe file.",
+            TrKey::StatutIntegritePasEncoreVerifiee => "Not checked yet (no video played since startup).",
+            TrKey::LabelEmpreinteCalculee => "Computed fingerprint: ",
+            TrKey::LabelEmpreinteAttendue => "Expected fingerprint: ",
+            TrKey::AlerteIntegriteNonConforme => "Warning: mpv.exe does not match the official version. The video still plays normally, but check where this file came from if you did not make this change yourself.",
         },
     }
 }

@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 
 use crate::diag;
 use crate::i18n::{tr, TrKey};
+use crate::mpv_integrite;
 use crate::paths::black_image_path;
 use crate::rotation::{
     ecrans_du_lot, format_erreurs_lot, lot_precedent, plan_batch, tirer_existant,
@@ -215,6 +216,44 @@ impl App {
             }
             // Lancer la video via mpv + WorkerW.
             let mpv = video::mpv_path();
+            // Verification d'integrite de mpv.exe (P4) : declenchee une seule
+            // fois par execution, au premier lancement video, dans un thread
+            // de fond. Ne bloque jamais le lancement de la video : le thread
+            // est lance puis on continue immediatement sans attendre son
+            // resultat.
+            if let Some(mpv_exe) = &mpv {
+                if !self.integrite_mpv_lancee {
+                    self.integrite_mpv_lancee = true;
+                    let partage = self.integrite_mpv.clone();
+                    let chemin_mpv = mpv_exe.clone();
+                    std::thread::spawn(move || {
+                        let calcule = mpv_integrite::calculer_sha256(&chemin_mpv);
+                        let etat = mpv_integrite::evaluer(
+                            mpv_integrite::empreinte_attendue(),
+                            calcule.as_deref(),
+                        );
+                        match etat {
+                            mpv_integrite::EtatIntegriteMpv::Conforme => {
+                                diag::log("integrite mpv.exe: conforme a l'empreinte de reference");
+                            }
+                            mpv_integrite::EtatIntegriteMpv::NonConforme => {
+                                diag::log(
+                                    "ALERTE integrite mpv.exe: empreinte differente de la reference (fichier remplace) ; video lancee quand meme",
+                                );
+                            }
+                            mpv_integrite::EtatIntegriteMpv::Inconnu => {
+                                diag::log("integrite mpv.exe: aucune empreinte de reference (build depuis les sources)");
+                            }
+                            mpv_integrite::EtatIntegriteMpv::Indisponible => {
+                                diag::log("integrite mpv.exe: verification indisponible (echec de lecture/hachage)");
+                            }
+                        }
+                        if let Ok(mut guard) = partage.lock() {
+                            *guard = Some((etat, calcule));
+                        }
+                    });
+                }
+            }
             let rect = wallpaper::monitor_rect(&self.dw, ecran as u32);
             match (mpv, rect) {
                 (Some(mpv_exe), Ok(rect)) => match workerw::create_host(rect) {
