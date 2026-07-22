@@ -256,6 +256,67 @@ pub(crate) fn work_area_rect_pour_point(
     }
 }
 
+/// Nouveau style etendu Win32 pour l'etat masque/visible de la fenetre.
+///
+/// Pose le bit `WS_EX_TOOLWINDOW` quand `masquee` est vrai (une fenetre qui le
+/// porte est exclue d'Alt+Tab et de la barre des taches), le retire sinon.
+/// Tous les autres bits du style d'entree sont preserves : cette fonction ne
+/// connait rien du reste du style de la fenetre.
+pub(crate) fn ex_style_pour_etat(ex: u32, masquee: bool) -> u32 {
+    use windows::Win32::UI::WindowsAndMessaging::WS_EX_TOOLWINDOW;
+    let bit = WS_EX_TOOLWINDOW.0;
+    if masquee {
+        ex | bit
+    } else {
+        ex & !bit
+    }
+}
+
+/// Applique le style etendu correspondant a l'etat masque/visible sur la
+/// fenetre Win32 `hwnd_raw`.
+///
+/// La piste `ViewportBuilder::with_taskbar(false)` (deja posee au demarrage,
+/// voir main.rs) ne suffit pas seule : winit l'implemente via
+/// `ITaskbarList::DeleteTab`, qui retire uniquement le bouton de la barre des
+/// taches, pas l'entree Alt+Tab, et il n'existe aucune ViewportCommand pour la
+/// faire varier a l'execution. On pose donc directement le style etendu
+/// Win32 `WS_EX_TOOLWINDOW`, qui couvre les deux.
+///
+/// Sort immediatement si `hwnd_raw` vaut 0 (HWND pas encore resolu : degrade
+/// silencieusement plutot que de paniquer). Ne touche rien si le style calcule
+/// est deja celui en place, pour eviter la danse ShowWindow a chaque frame ou
+/// rien n'a change.
+///
+/// Le changement de `WS_EX_TOOLWINDOW` sur une fenetre deja affichee n'est pas
+/// repris de facon fiable par le shell (barre des taches) sans un cycle
+/// SW_HIDE / SW_SHOWNOACTIVATE qui force sa relecture. Cette danse est sans
+/// impact visuel ici : dans les deux transitions la fenetre est hors ecran au
+/// moment de l'appel (au masquage on vient de l'y envoyer via OuterPosition ;
+/// a l'affichage la position reelle n'est reappliquee qu'apres stabilisation
+/// de la taille, voir wants_tray_anchor), donc aucun clignotement n'est visible.
+pub(crate) fn appliquer_ex_style_masquage(hwnd_raw: isize, masquee: bool) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetWindowLongPtrW, SetWindowLongPtrW, ShowWindow, GWL_EXSTYLE, SW_HIDE, SW_SHOWNOACTIVATE,
+    };
+
+    if hwnd_raw == 0 {
+        return;
+    }
+    let hwnd = HWND(hwnd_raw as *mut core::ffi::c_void);
+    unsafe {
+        let courant = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
+        let nouveau = ex_style_pour_etat(courant, masquee);
+        if nouveau == courant {
+            return;
+        }
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, nouveau as isize);
+        // Force le shell a relire le style (voir commentaire de fonction).
+        let _ = ShowWindow(hwnd, SW_HIDE);
+        let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+    }
+}
+
 pub(crate) fn tray_anchor_pos(ctx: &egui::Context) -> egui::Pos2 {
     let work = work_area_rect_tray();
     let ppp = ctx.pixels_per_point();
@@ -270,8 +331,8 @@ pub(crate) fn tray_anchor_pos(ctx: &egui::Context) -> egui::Pos2 {
 mod tray_tests {
     use super::{
         ancrage_atteint, centre_physique, clamp_pos_to_work_area,
-        compensation_ancrage_from_bordure, pos_preserving_bottom_right, predicted_outer_size,
-        rect_en_logique, tray_anchor_pos_from_rect,
+        compensation_ancrage_from_bordure, ex_style_pour_etat, pos_preserving_bottom_right,
+        predicted_outer_size, rect_en_logique, tray_anchor_pos_from_rect,
     };
 
     #[test]
@@ -509,6 +570,35 @@ mod tray_tests {
             pos.x >= 1920.0,
             "la fenetre ne doit pas repasser sous x = 1920"
         );
+    }
+
+    #[test]
+    fn ex_style_pose_le_bit_toolwindow_quand_masquee() {
+        use windows::Win32::UI::WindowsAndMessaging::{WS_EX_APPWINDOW, WS_EX_TOOLWINDOW};
+        // Autres bits (ici WS_EX_APPWINDOW) preserves.
+        let ex = WS_EX_APPWINDOW.0;
+        let nouveau = ex_style_pour_etat(ex, true);
+        assert_eq!(nouveau, ex | WS_EX_TOOLWINDOW.0);
+    }
+
+    #[test]
+    fn ex_style_retire_le_bit_toolwindow_quand_visible() {
+        use windows::Win32::UI::WindowsAndMessaging::{WS_EX_APPWINDOW, WS_EX_TOOLWINDOW};
+        let ex = WS_EX_APPWINDOW.0 | WS_EX_TOOLWINDOW.0;
+        let nouveau = ex_style_pour_etat(ex, false);
+        assert_eq!(nouveau, WS_EX_APPWINDOW.0);
+    }
+
+    #[test]
+    fn ex_style_idempotent() {
+        let ex = 0u32;
+        let une_fois = ex_style_pour_etat(ex, true);
+        let deux_fois = ex_style_pour_etat(une_fois, true);
+        assert_eq!(une_fois, deux_fois);
+
+        let visible_une_fois = ex_style_pour_etat(une_fois, false);
+        let visible_deux_fois = ex_style_pour_etat(visible_une_fois, false);
+        assert_eq!(visible_une_fois, visible_deux_fois);
     }
 
     #[test]

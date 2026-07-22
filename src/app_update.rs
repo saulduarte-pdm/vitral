@@ -22,7 +22,23 @@ use crate::window::{
 use crate::{App, ReviewKind};
 
 impl eframe::App for App {
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+    fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        // Resolution du HWND Win32, une seule fois : degrade silencieusement
+        // (reste a None) si le backend ne fournit pas de RawWindowHandle::Win32
+        // (voir App::hwnd). Des que connu, applique l'etat masque/visible
+        // courant : au demarrage --tray la fenetre nait masquee sans passer
+        // par hide_to_tray, il faut donc appliquer le style ici.
+        if self.hwnd.is_none() {
+            use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+            if let Ok(handle) = frame.window_handle() {
+                if let RawWindowHandle::Win32(h) = handle.as_raw() {
+                    let hwnd_raw = h.hwnd.get();
+                    self.hwnd = Some(hwnd_raw);
+                    crate::window::appliquer_ex_style_masquage(hwnd_raw, self.hidden);
+                }
+            }
+        }
+
         // Auto-play au lancement : consomme le drapeau une seule fois, a la
         // premiere frame, en repliquant exactement l'action du bouton
         // Demarrer/Arreter (voir ui_panneau_bas).

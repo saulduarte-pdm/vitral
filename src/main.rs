@@ -201,6 +201,12 @@ struct App {
     /// lance : garde-fou pour n'en lancer qu'un seul par execution, meme si
     /// plusieurs videos demarrent successivement (un ecran, puis un autre).
     integrite_mpv_lancee: bool,
+    /// HWND Win32 de la fenetre principale, resolu une seule fois a partir du
+    /// `raw_window_handle` fourni par eframe (voir `update`). Stocke en isize
+    /// (meme convention que `hwnd_raw` dans video.rs/workerw.rs) pour rester
+    /// Send-neutre. None tant que non resolu, ou si le backend ne fournit pas
+    /// un handle Win32 (degrade silencieusement : voir `appliquer_ex_style_masquage`).
+    hwnd: Option<isize>,
 }
 
 impl From<ThemeMode> for egui::ThemePreference {
@@ -315,6 +321,7 @@ impl App {
             tray_lang_envoyee: None,
             integrite_mpv: mpv_integrite::nouveau_resultat_partage(),
             integrite_mpv_lancee: false,
+            hwnd: None,
         }
     }
 
@@ -323,10 +330,22 @@ impl App {
     pub(crate) fn hide_to_tray(&mut self, ctx: &egui::Context) {
         ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(OFFSCREEN_POS));
         self.hidden = true;
+        // Retire la fenetre d'Alt+Tab et de la barre des taches pendant qu'elle
+        // est masquee (voir window::appliquer_ex_style_masquage). Position deja
+        // envoyee hors ecran ci-dessus : la danse ShowWindow interne n'est donc
+        // pas visible.
+        if let Some(hwnd) = self.hwnd {
+            window::appliquer_ex_style_masquage(hwnd, true);
+        }
     }
 
     /// Ramene la fenetre a l'ecran (position memorisee) et lui donne le focus.
     pub(crate) fn show_from_tray(&mut self, ctx: &egui::Context) {
+        // Redevient une fenetre normale (Alt+Tab, barre des taches) AVANT de
+        // prendre le focus : voir window::appliquer_ex_style_masquage.
+        if let Some(hwnd) = self.hwnd {
+            window::appliquer_ex_style_masquage(hwnd, false);
+        }
         ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
         self.hidden = false;
         self.last_auto_size = None;

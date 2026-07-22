@@ -3275,6 +3275,7 @@ dependencies = [
  "global-hotkey",
  "lucide-icons",
  "rand",
+ "raw-window-handle",
  "rfd",
  "serde",
  "serde_json",
