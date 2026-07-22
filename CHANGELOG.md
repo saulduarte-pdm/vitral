@@ -25,6 +25,35 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ### Modifié
 
+- **Durcissement de la chaîne CI/CD** :
+  - La version de Rust est désormais épinglée précisément via un fichier
+    `rust-toolchain.toml` à la racine (`1.96.0`, avec les composants
+    `rustfmt`/`clippy` et la cible `x86_64-pc-windows-msvc`), utilisé aussi
+    bien par la CI que par la release, pour garantir que les deux compilent
+    avec exactement la même toolchain.
+  - Toutes les actions GitHub tierces utilisées dans `ci.yml` et
+    `release.yml` (`actions/checkout`, `dtolnay/rust-toolchain`,
+    `Swatinem/rust-cache`, `softprops/action-gh-release`) sont désormais
+    épinglées sur un SHA de commit complet (au lieu d'un tag mobile), avec
+    la version correspondante en commentaire.
+  - Le workflow `ci.yml` déclare désormais des permissions minimales au
+    niveau du workflow (`contents: read`).
+  - Les compilations et tests s'appuient sur `Cargo.lock` de façon stricte :
+    `cargo build`, `cargo test` et `cargo clippy` sont désormais lancés avec
+    `--locked` dans `ci.yml` et `release.yml`.
+  - `cargo-audit` est installé sur une version précise et épinglée
+    (`0.22.2`) plutôt que la dernière version disponible.
+  - L'étape d'installation de la toolchain dans `release.yml` s'appuie
+    désormais sur `rust-toolchain.toml` (`rustup show`) au lieu de
+    `rustup update stable`, pour que la release utilise la même version de
+    Rust que la CI.
+  - Un job `licences` a été ajouté à `ci.yml` : `cargo-deny` (action épinglée
+    par SHA) vérifie que toutes les dépendances embarquées dans le binaire
+    Windows portent une licence permissive autorisée. La liste blanche,
+    l'unique exception justifiée (`epaint_default_fonts`, pour les licences
+    de police OFL-1.1 et UFL-1.0) et la restriction à la cible
+    `x86_64-pc-windows-msvc` sont décrites dans `deny.toml` à la racine.
+
 - **Rupture — renommage du projet en « Vitral »** :
   - Le binaire s'appelle désormais `vitral.exe` (au lieu de
     `wallpaper-rotator.exe`).

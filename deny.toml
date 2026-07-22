@@ -1,0 +1,43 @@
+# Controle de licences des dependances (cargo-deny).
+#
+# Objectif : garantir que le binaire distribue ne contient que des licences
+# permissives compatibles avec une redistribution binaire. Les avis de securite
+# restent traites par `cargo audit` dans le job `audit` de la CI ; ce fichier ne
+# couvre volontairement que le volet licences.
+
+[graph]
+# Seule la cible reellement distribuee est analysee. Les dependances
+# exclusivement Linux/macOS de rfd (GTK, zbus, objc2) ne sont pas embarquees
+# dans le binaire Windows et n'ont donc pas a etre auditees ici.
+targets = ["x86_64-pc-windows-msvc"]
+all-features = true
+
+[licenses]
+# Licences permissives acceptees sans reserve.
+allow = [
+    "0BSD",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "BSL-1.0",
+    "ISC",
+    "MIT",
+    "Unicode-3.0",
+    "Unlicense",
+    "Zlib",
+]
+# Le seuil de confiance des licences detectees par analyse de texte : en dessous,
+# cargo-deny exige une clarification explicite plutot que de deviner.
+confidence-threshold = 0.9
+
+# Polices embarquees par egui : licences de police (SIL OFL et Ubuntu Font
+# License), acceptables pour une redistribution binaire mais reservees a ce
+# seul crate.
+[[licenses.exceptions]]
+name = "epaint_default_fonts"
+allow = ["OFL-1.1", "LicenseRef-UFL-1.0"]
+
+# Note : option-ext (MPL-2.0), transitif de rfd via dirs-sys, n'apparait pas
+# dans le graphe Windows et n'a donc pas besoin d'exception ici. Si un jour il
+# y entre, la CI echouera explicitement plutot que de laisser passer un
+# copyleft sans decision.
