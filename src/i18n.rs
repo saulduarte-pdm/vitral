@@ -160,6 +160,8 @@ pub enum TrKey {
     LabelEmpreinteCalculee,
     LabelEmpreinteAttendue,
     AlerteIntegriteNonConforme,
+    // --- Recyclage d'images pour ecran affame (stock non-video epuise) ---
+    StatutImagesRecyclees,
 }
 
 impl TrKey {
@@ -293,6 +295,7 @@ impl TrKey {
         TrKey::LabelEmpreinteCalculee,
         TrKey::LabelEmpreinteAttendue,
         TrKey::AlerteIntegriteNonConforme,
+        TrKey::StatutImagesRecyclees,
     ];
 }
 
@@ -434,6 +437,7 @@ pub fn tr(lang: Lang, key: TrKey) -> &'static str {
             TrKey::LabelEmpreinteCalculee => "Empreinte calculée : ",
             TrKey::LabelEmpreinteAttendue => "Empreinte attendue : ",
             TrKey::AlerteIntegriteNonConforme => "Attention : mpv.exe ne correspond pas à la version officielle. La vidéo continue de se lancer normalement, mais vérifiez l'origine de ce fichier si vous n'êtes pas à l'origine de ce changement.",
+            TrKey::StatutImagesRecyclees => "Images recyclées (stock épuisé)",
         },
         Lang::En => match key {
             TrKey::BtnVueEtendue => "Expanded view",
@@ -568,6 +572,7 @@ pub fn tr(lang: Lang, key: TrKey) -> &'static str {
             TrKey::LabelEmpreinteCalculee => "Computed fingerprint: ",
             TrKey::LabelEmpreinteAttendue => "Expected fingerprint: ",
             TrKey::AlerteIntegriteNonConforme => "Warning: mpv.exe does not match the official version. The video still plays normally, but check where this file came from if you did not make this change yourself.",
+            TrKey::StatutImagesRecyclees => "Recycled images (library exhausted)",
         },
     }
 }

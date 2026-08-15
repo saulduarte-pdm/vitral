@@ -13,8 +13,8 @@ use crate::i18n::{tr, TrKey};
 use crate::mpv_integrite;
 use crate::paths::black_image_path;
 use crate::rotation::{
-    ecrans_du_lot, format_erreurs_lot, lot_precedent, plan_batch, tirer_existant,
-    MAX_TENTATIVES_TIRAGE,
+    ecrans_du_lot, format_erreurs_lot, image_recyclable, lot_precedent, plan_batch,
+    tirer_existant, MAX_TENTATIVES_TIRAGE,
 };
 use crate::scanner;
 use crate::shellops;
@@ -130,6 +130,91 @@ impl App {
                 }
             }
         }
+    }
+
+    /// Sert les ecrans affames (aucun media tirable de la playlist ce tick, par
+    /// exemple pendant une longue video qui a mis `slots_video` a zero) en
+    /// recyclant une image DEJA VUE de la bibliotheque, plutot que de les
+    /// laisser passer au noir.
+    ///
+    /// Ne touche ni au tirage ni au curseur de la playlist : ce n'est pas une
+    /// rotation, seulement un rattrapage visuel le temps que le cycle normal
+    /// reprenne. Pour chaque ecran de `ecrans`, dans l'ordre :
+    /// - les candidats sont les images de `self.folder_images` (aplati), hors
+    ///   `config.banned` et `unreadable` ;
+    /// - les exclusions sont les chemins deja affiches dans `current_batch`
+    ///   (hors entrees vides qui marquent un ecran deja noir), pour ne pas
+    ///   reposer ce qui est deja a l'ecran ni dupliquer une meme image sur
+    ///   deux ecrans dans le meme appel ;
+    /// - si une image est trouvee, elle est appliquee via `apply_media_on`
+    ///   (le succes est compte uniquement si `apply_media_on` ne renvoie pas
+    ///   d'erreur).
+    ///
+    /// Les ecrans non servis sont regroupes et passes a `blacken_screens` en
+    /// dernier recours, exactement comme avant ce correctif. Renvoie le
+    /// nombre d'ecrans effectivement servis par recyclage.
+    fn servir_ecrans_affames(&mut self, ecrans: &[usize]) -> usize {
+        // Sortie immediate sans aucun ecran a servir : c'est le cas de la
+        // TRES grande majorite des ticks (lot complet). Sans cette garde, on
+        // reconstruirait la liste des candidats -- des dizaines de milliers de
+        // chemins clones -- et on ecrirait une ligne de journal a chaque tick
+        // pour ne rien faire.
+        if ecrans.is_empty() {
+            return 0;
+        }
+        // Bannis indexes en table de hachage : la liste des candidats peut
+        // compter des dizaines de milliers d'images, et une recherche
+        // lineaire dans le Vec des bannis pour chacune d'elles couterait des
+        // millions de comparaisons de chemins a chaque tick affame, sur le
+        // thread qui peint l'interface.
+        let bannis: std::collections::HashSet<&Path> =
+            self.config.banned.iter().map(|p| p.as_path()).collect();
+        let illisibles = &self.unreadable;
+        let candidats: Vec<PathBuf> = self
+            .folder_images
+            .iter()
+            .flatten()
+            .filter(|p| !bannis.contains(p.as_path()) && !illisibles.contains(*p))
+            .cloned()
+            .collect();
+
+        let mut deja_recycles: Vec<PathBuf> = Vec::new();
+        let mut affames: Vec<usize> = Vec::new();
+        let mut servis = 0usize;
+
+        for &ecran in ecrans {
+            let mut exclues: Vec<PathBuf> = self
+                .current_batch
+                .iter()
+                .filter(|p| !p.as_os_str().is_empty())
+                .cloned()
+                .collect();
+            exclues.extend(deja_recycles.iter().cloned());
+
+            let mut choisir = |n: usize| rand::random_range(0..n);
+            let choix = image_recyclable(&candidats, &exclues, &scanner::is_video, &mut choisir);
+
+            match choix {
+                Some(image) => {
+                    if self.apply_media_on(ecran, &image).is_none() {
+                        servis += 1;
+                        deja_recycles.push(image);
+                    } else {
+                        affames.push(ecran);
+                    }
+                }
+                None => affames.push(ecran),
+            }
+        }
+
+        let noircis = affames.len();
+        if !affames.is_empty() {
+            self.blacken_screens(&affames);
+        }
+        diag::log(&format!(
+            "recyclage: {servis} ecran(s) servis, {noircis} au noir"
+        ));
+        servis
     }
 
     /// Passe TOUS les ecrans au noir en posant l'image noire sur chacun.
@@ -418,10 +503,6 @@ impl App {
             return;
         }
 
-        // Les videos differees sont remises en fin de playlist via push_back APRES
-        // l'appel a plan_batch : elles ne peuvent donc pas etre retirees dans le
-        // meme tick.
-        let mut differes: Vec<PathBuf> = Vec::new();
         let slots_video = if self.config.multi_videos {
             screens.len()
         } else if self.videos.is_empty() {
@@ -433,9 +514,14 @@ impl App {
         let lot = {
             // Emprunt mutable de la playlist limite a ce bloc.
             let playlist_ref = self.playlist.as_mut().unwrap();
-            let mut draw = || -> Option<PathBuf> {
+            let mut draw = |accepte_video: bool| -> Option<PathBuf> {
+                // Predicat bon marche : ne teste que le type de media, jamais
+                // le disque (la playlist peut contenir des dizaines de
+                // milliers d'entrees). L'existence n'est verifiee que sur le
+                // seul chemin retenu, ci-dessous via tirer_existant.
+                let predicat = |p: &Path| accepte_video || !scanner::is_video(p);
                 let mut tirage_brut =
-                    || -> Option<PathBuf> { playlist_ref.next_batch(1).map(|mut b| b.remove(0)) };
+                    || -> Option<PathBuf> { playlist_ref.next_matching(&predicat) };
                 let existe = |p: &Path| p.exists();
                 let mut disparu = |p: &Path| {
                     diag::log(&format!(
@@ -450,21 +536,8 @@ impl App {
                     MAX_TENTATIVES_TIRAGE,
                 )
             };
-            let mut defer = |p: PathBuf| differes.push(p);
-            plan_batch(
-                &mut draw,
-                &mut defer,
-                &scanner::is_video,
-                &screens,
-                slots_video,
-            )
+            plan_batch(&mut draw, &scanner::is_video, &screens, slots_video)
         };
-
-        // Remettre les videos differees en fin de playlist.
-        let playlist_ref = self.playlist.as_mut().unwrap();
-        for p in differes {
-            playlist_ref.push_back(p);
-        }
 
         // Lot vide :
         // - playlist epuisee et aucune video en cours -> ecran noir global + arret.
@@ -490,8 +563,12 @@ impl App {
                 // Des ecrans attendaient un media mais aucun n'a pu etre tire.
                 // NB : si tous les ecrans portent deja une video, `screens` est
                 // vide et on ne touche pas au statut (rien n'a ete demande).
-                self.blacken_screens(&screens);
-                self.status = if epuisee {
+                // Recyclage d'abord (rejoue une image deja vue) : le noir n'est
+                // plus que le dernier recours, gere par servir_ecrans_affames.
+                let servis = self.servir_ecrans_affames(&screens);
+                self.status = if servis > 0 {
+                    tr(self.lang, TrKey::StatutImagesRecyclees).to_owned()
+                } else if epuisee {
                     tr(self.lang, TrKey::StatutPlusImagesStock).to_owned()
                 } else {
                     tr(self.lang, TrKey::StatutSeulesVideosRestent).to_owned()
@@ -522,13 +599,14 @@ impl App {
         }
 
         // Ecrans demandes mais sans media ce tick (lot partiel a l'epuisement) :
-        // ils passent au noir plutot que de rester figes sur leur image.
+        // recyclage d'une image deja vue d'abord, noir seulement en dernier
+        // recours (voir servir_ecrans_affames).
         let sans_media: Vec<usize> = screens
             .iter()
             .copied()
             .filter(|e| !lot.iter().any(|(ecran, _)| ecran == e))
             .collect();
-        self.blacken_screens(&sans_media);
+        self.servir_ecrans_affames(&sans_media);
 
         // Ceinture de securite APRES avoir pose le lot : si le bureau a ete
         // laisse desactive (Enable(false) d'une ancienne version ou crash),
@@ -571,42 +649,31 @@ impl App {
     }
 
     /// Tire une nouvelle image (pas une video) pour l'ecran `i` et l'applique.
-    /// Les videos tirees sont differees via push_back (borne : au plus MAX_TENTATIVES_TIRAGE
-    /// tentatives). Marque l'image vue et persiste l'historique. Sans image disponible,
-    /// ne fait rien.
+    /// Les videos rencontrees sont laissees en place dans la playlist (elles
+    /// restent tirables plus tard, aucun push_back). Marque l'image vue et
+    /// persiste l'historique. Sans image disponible, ne fait rien.
     pub(crate) fn replace_on_screen(&mut self, i: usize) {
         let Some(pl) = self.playlist.as_mut() else {
             return;
         };
-        let mut differes: Vec<PathBuf> = Vec::new();
-        let mut chemin_retenu: Option<PathBuf> = None;
 
-        // Boucle bornee : si on tombe sur des videos, on les differe et on continue.
-        // Un chemin disparu du disque est simplement saute (pas de push_back).
-        for _ in 0..MAX_TENTATIVES_TIRAGE {
-            let Some(mut batch) = pl.next_batch(1) else {
-                break;
-            };
-            let p = batch.remove(0);
-            if !p.exists() {
-                diag::log(&format!(
-                    "fichier disparu retire du tirage: {}",
-                    p.display()
-                ));
-                continue;
-            }
-            if scanner::is_video(&p) {
-                differes.push(p);
-                continue;
-            }
-            chemin_retenu = Some(p);
-            break;
-        }
-
-        // Remettre les videos differees en fin de playlist.
-        for p in differes {
-            pl.push_back(p);
-        }
+        // Predicat bon marche : ne teste que le type de media, jamais le
+        // disque. L'existence n'est verifiee que sur le seul chemin retenu.
+        let predicat = |p: &Path| !scanner::is_video(p);
+        let mut tirage_brut = || -> Option<PathBuf> { pl.next_matching(&predicat) };
+        let existe = |p: &Path| p.exists();
+        let mut disparu = |p: &Path| {
+            diag::log(&format!(
+                "fichier disparu retire du tirage: {}",
+                p.display()
+            ))
+        };
+        let chemin_retenu = tirer_existant(
+            &mut tirage_brut,
+            &existe,
+            &mut disparu,
+            MAX_TENTATIVES_TIRAGE,
+        );
 
         let Some(path) = chemin_retenu else {
             return;
