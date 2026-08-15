@@ -13,8 +13,8 @@ use crate::i18n::{tr, TrKey};
 use crate::mpv_integrite;
 use crate::paths::black_image_path;
 use crate::rotation::{
-    ecrans_du_lot, format_erreurs_lot, image_recyclable, lot_precedent, plan_batch,
-    tirer_existant, MAX_TENTATIVES_TIRAGE,
+    ecrans_du_lot, format_erreurs_lot, image_recyclable, lot_precedent, plan_batch, tirer_existant,
+    MAX_TENTATIVES_TIRAGE,
 };
 use crate::scanner;
 use crate::shellops;
@@ -78,10 +78,16 @@ impl App {
         ecran: u32,
         chemin: &Path,
     ) -> Result<(), wallpaper::SetError> {
-        wallpaper::set_wallpaper(&self.dw, ecran, chemin)?;
+        let t = std::time::Instant::now();
+        let pose_res = wallpaper::set_wallpaper(&self.dw, ecran, chemin);
+        diag::compter("set_wallpaper", t);
+        pose_res?;
 
         let chemin_pose = chemin.to_string_lossy().into_owned();
-        let verifie = match wallpaper::get_wallpaper(&self.dw, ecran) {
+        let t = std::time::Instant::now();
+        let relu_res = wallpaper::get_wallpaper(&self.dw, ecran);
+        diag::compter("get_wallpaper", t);
+        let verifie = match relu_res {
             Ok(relu) => wallpaper::meme_chemin(&relu, &chemin_pose),
             Err(_) => false,
         };
@@ -339,52 +345,65 @@ impl App {
                     });
                 }
             }
+            let t = std::time::Instant::now();
             let rect = wallpaper::monitor_rect(&self.dw, ecran as u32);
+            diag::compter("monitor_rect", t);
             match (mpv, rect) {
-                (Some(mpv_exe), Ok(rect)) => match workerw::create_host(rect) {
-                    Ok(host) => {
-                        // Un appel COM par lancement de video, cout marginal.
-                        let duree = shellops::media_duration_secs(chemin);
-                        match video::VideoSession::spawn(&mpv_exe, chemin, host, ecran, duree) {
-                            Ok(session) => {
-                                let nom = chemin
-                                    .file_name()
-                                    .map(|n| n.to_string_lossy().into_owned())
-                                    .unwrap_or_default();
-                                diag::log(&format!(
-                                    "video lancee ecran {ecran}: {nom} duree={duree:?}s"
-                                ));
-                                self.videos.push(session);
-                                self.seen.insert(chemin.to_path_buf());
-                                self.folder_infos_dirty = true;
-                                if ecran < self.current_batch.len() {
-                                    let old = std::mem::replace(
-                                        &mut self.current_batch[ecran],
-                                        chemin.to_path_buf(),
-                                    );
-                                    if ecran < self.previous_batch.len() {
-                                        self.previous_batch[ecran] = old;
+                (Some(mpv_exe), Ok(rect)) => {
+                    let t = std::time::Instant::now();
+                    let host_res = workerw::create_host(rect);
+                    diag::compter("create_host", t);
+                    match host_res {
+                        Ok(host) => {
+                            // Un appel COM par lancement de video, cout marginal.
+                            let t = std::time::Instant::now();
+                            let duree = shellops::media_duration_secs(chemin);
+                            diag::compter("duree_shell", t);
+                            let t = std::time::Instant::now();
+                            let spawn_res =
+                                video::VideoSession::spawn(&mpv_exe, chemin, host, ecran, duree);
+                            diag::compter("spawn_mpv", t);
+                            match spawn_res {
+                                Ok(session) => {
+                                    let nom = chemin
+                                        .file_name()
+                                        .map(|n| n.to_string_lossy().into_owned())
+                                        .unwrap_or_default();
+                                    diag::log(&format!(
+                                        "video lancee ecran {ecran}: {nom} duree={duree:?}s"
+                                    ));
+                                    self.videos.push(session);
+                                    self.seen.insert(chemin.to_path_buf());
+                                    self.folder_infos_dirty = true;
+                                    if ecran < self.current_batch.len() {
+                                        let old = std::mem::replace(
+                                            &mut self.current_batch[ecran],
+                                            chemin.to_path_buf(),
+                                        );
+                                        if ecran < self.previous_batch.len() {
+                                            self.previous_batch[ecran] = old;
+                                        }
                                     }
+                                    None
                                 }
-                                None
-                            }
-                            Err(e) => {
-                                workerw::destroy_host(host);
-                                let msg = format!(
-                                    "{}{e}",
-                                    tr(self.lang, TrKey::PrefixeLancementMpvEchoue)
-                                );
-                                diag::log(&format!("video echec ecran {ecran}: {msg}"));
-                                Some(msg)
+                                Err(e) => {
+                                    workerw::destroy_host(host);
+                                    let msg = format!(
+                                        "{}{e}",
+                                        tr(self.lang, TrKey::PrefixeLancementMpvEchoue)
+                                    );
+                                    diag::log(&format!("video echec ecran {ecran}: {msg}"));
+                                    Some(msg)
+                                }
                             }
                         }
+                        Err(e) => {
+                            let msg = format!("{}{e}", tr(self.lang, TrKey::PrefixeWorkerWEchoue));
+                            diag::log(&format!("video echec ecran {ecran}: {msg}"));
+                            Some(msg)
+                        }
                     }
-                    Err(e) => {
-                        let msg = format!("{}{e}", tr(self.lang, TrKey::PrefixeWorkerWEchoue));
-                        diag::log(&format!("video echec ecran {ecran}: {msg}"));
-                        Some(msg)
-                    }
-                },
+                }
                 (None, _) => {
                     self.unreadable.insert(chemin.to_path_buf());
                     let msg = tr(self.lang, TrKey::ErreurMpvIntrouvable);
@@ -440,10 +459,19 @@ impl App {
     /// A la fin de la video (finished_success), l'ecran repasse a un media ;
     /// une sortie de mpv en erreur rapide marque la video unreadable.
     pub(crate) fn apply_batch_on(&mut self, restrict: Option<&[usize]>) {
+        // Instrumentation de la phase 1 du chantier
+        // docs/specs/2026-08-15-latence-demarrage-thread-ui.md : mesure la
+        // repartition du cout du gel de l'interface au clic sur "Demarrer".
+        diag::mesure_reinit();
+        let t_total = std::time::Instant::now();
+
         // La topologie d'affichage a pu changer depuis le lancement (ecran
         // rallume/rebranche) : on relit le nombre de moniteurs a chaque rotation
         // plutot que de se fier au compte fige au demarrage.
-        if let Ok(n) = wallpaper::monitor_count(&self.dw) {
+        let t = std::time::Instant::now();
+        let n_res = wallpaper::monitor_count(&self.dw);
+        diag::compter("monitor_count", t);
+        if let Ok(n) = n_res {
             self.monitor_count = n;
         }
 
@@ -500,6 +528,7 @@ impl App {
         screens.retain(|&e| self.ecran_utilisable(e));
 
         if self.playlist.is_none() {
+            diag::log_mesures(t_total.elapsed().as_micros());
             return;
         }
 
@@ -511,6 +540,7 @@ impl App {
             0
         };
 
+        let t = std::time::Instant::now();
         let lot = {
             // Emprunt mutable de la playlist limite a ce bloc.
             let playlist_ref = self.playlist.as_mut().unwrap();
@@ -538,6 +568,7 @@ impl App {
             };
             plan_batch(&mut draw, &scanner::is_video, &screens, slots_video)
         };
+        diag::compter("plan_batch", t);
 
         // Lot vide :
         // - playlist epuisee et aucune video en cours -> ecran noir global + arret.
@@ -574,6 +605,7 @@ impl App {
                     tr(self.lang, TrKey::StatutSeulesVideosRestent).to_owned()
                 };
             }
+            diag::log_mesures(t_total.elapsed().as_micros());
             return;
         }
 
@@ -606,20 +638,26 @@ impl App {
             .copied()
             .filter(|e| !lot.iter().any(|(ecran, _)| ecran == e))
             .collect();
+        let t = std::time::Instant::now();
         self.servir_ecrans_affames(&sans_media);
+        diag::compter("recyclage", t);
 
         // Ceinture de securite APRES avoir pose le lot : si le bureau a ete
         // laisse desactive (Enable(false) d'une ancienne version ou crash),
         // le reactiver revele directement les nouvelles images. Idempotent,
         // et jamais atteint par un simple Rafraichir (qui n'applique rien).
+        let t = std::time::Instant::now();
         let _ = wallpaper::restore_wallpaper(&self.dw);
+        diag::compter("restore_wallpaper", t);
 
         // Re-affirmer immediatement le z-order des fenetres video : chaque
         // set_wallpaper ci-dessus peut faire recreer le WorkerW du fond
         // au-dessus d'elles (le reveil a 250 ms de update couvre le reste).
+        let t = std::time::Instant::now();
         for v in &self.videos {
             v.raise();
         }
+        diag::compter("raise", t);
 
         if self.seen.len() != seen_before || self.unreadable.len() != unreadable_before {
             self.persist_state();
@@ -646,6 +684,8 @@ impl App {
         } else {
             tr(self.lang, TrKey::StatutFondsAppliques).to_owned()
         };
+
+        diag::log_mesures(t_total.elapsed().as_micros());
     }
 
     /// Tire une nouvelle image (pas une video) pour l'ecran `i` et l'applique.

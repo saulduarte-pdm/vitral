@@ -53,11 +53,27 @@ impl App {
     /// route, faux = arret. Partage par le bouton et par le menu tray.
     pub(crate) fn executer_bascule(&mut self, demarrer: bool) {
         if demarrer {
+            // Instrumentation de la phase 1 du chantier
+            // docs/specs/2026-08-15-latence-demarrage-thread-ui.md : refresh()
+            // precede apply_next() et n'est donc PAS couvert par le profil
+            // interne d'apply_batch_on, alors qu'au premier demarrage il scanne
+            // tous les dossiers configures. Sans cette ligne, son cout
+            // apparaitrait nulle part et le total du profil apply_batch
+            // laisserait croire que la latence vient de la pose des fonds.
+            let t_bascule = Instant::now();
+            let mut refresh_us = 0u128;
             if self.playlist.is_none() {
+                let t = Instant::now();
                 self.refresh();
+                refresh_us = t.elapsed().as_micros();
             }
             self.apply_next();
             self.rearm_timer();
+            diag::log(&format!(
+                "profil bascule total={}ms | refresh={}ms",
+                t_bascule.elapsed().as_micros() / 1000,
+                refresh_us / 1000
+            ));
         } else {
             // Arreter = ecrans au noir, images statiques comprises ; noircir
             // AVANT de tuer les videos (meme ordre que Blackout).

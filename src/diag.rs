@@ -2,8 +2,10 @@
 //! Lisible via PowerShell : [DateTimeOffset]::FromUnixTimeSeconds(secs).
 //! Best effort, jamais bloquant : toute erreur d'ecriture est ignoree silencieusement.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::path::PathBuf;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 /// Chemin du fichier journal, a cote de l'executable.
 /// Renvoie None si current_exe() echoue.
@@ -62,6 +64,62 @@ pub fn init() {
     log("demarrage app");
 }
 
+// Instrumentation de la phase 1 du chantier
+// docs/specs/2026-08-15-latence-demarrage-thread-ui.md : accumulateur de
+// mesures par etape, destine a attribuer le cout du gel de l'interface au
+// clic sur "Demarrer". Le code instrumente tourne entierement sur le thread
+// UI, d'ou le thread_local plutot qu'un etat partage synchronise.
+thread_local! {
+    static MESURES: RefCell<HashMap<&'static str, (u128, u32)>> = RefCell::new(HashMap::new());
+}
+
+/// Vide l'accumulateur de mesures courant.
+pub fn mesure_reinit() {
+    MESURES.with(|m| m.borrow_mut().clear());
+}
+
+/// Ajoute au cumul de `etiquette` le temps ecoule depuis `depuis`, en
+/// microsecondes, et incremente son compteur d'appels. Les etiquettes
+/// s'accumulent : plusieurs appels de la meme etiquette dans un lot
+/// s'additionnent.
+pub fn compter(etiquette: &'static str, depuis: Instant) {
+    let ecoule = depuis.elapsed().as_micros();
+    MESURES.with(|m| {
+        let mut m = m.borrow_mut();
+        let entree = m.entry(etiquette).or_insert((0u128, 0u32));
+        entree.0 += ecoule;
+        entree.1 += 1;
+    });
+}
+
+/// Renvoie le contenu de l'accumulateur (etiquette, microsecondes cumulees,
+/// nombre d'appels), trie par microsecondes decroissantes.
+pub fn mesures() -> Vec<(&'static str, u128, u32)> {
+    MESURES.with(|m| {
+        let m = m.borrow();
+        let mut v: Vec<(&'static str, u128, u32)> =
+            m.iter().map(|(&k, &(us, n))| (k, us, n)).collect();
+        v.sort_by_key(|&(_, us, _)| std::cmp::Reverse(us));
+        v
+    })
+}
+
+/// Formate la ligne de journal de profilage. Fonction pure : aucun acces au
+/// thread_local, aucun I/O.
+pub fn format_mesures(total_us: u128, mesures: &[(&'static str, u128, u32)]) -> String {
+    let mut s = format!("profil apply_batch total={}ms", total_us / 1000);
+    for (etiquette, us, appels) in mesures {
+        s.push_str(&format!(" | {etiquette}={}ms x{appels}", us / 1000));
+    }
+    s
+}
+
+/// Formate et journalise le contenu courant de l'accumulateur de mesures.
+pub fn log_mesures(total_us: u128) {
+    let m = mesures();
+    log(&format_mesures(total_us, &m));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -98,5 +156,61 @@ mod tests {
     fn init_ne_panique_pas() {
         // Meme garantie que log() : init() ne doit jamais paniquer.
         init();
+    }
+
+    #[test]
+    fn format_mesures_plusieurs_etiquettes() {
+        let m = vec![
+            ("create_host", 900_000u128, 2u32),
+            ("spawn", 600_000u128, 2u32),
+            ("get_wallpaper", 300_000u128, 4u32),
+        ];
+        let ligne = format_mesures(1_980_000, &m);
+        assert_eq!(
+            ligne,
+            "profil apply_batch total=1980ms | create_host=900ms x2 | spawn=600ms x2 | get_wallpaper=300ms x4"
+        );
+    }
+
+    #[test]
+    fn format_mesures_liste_vide_ne_produit_que_le_prefixe() {
+        let ligne = format_mesures(1_980_000, &[]);
+        assert_eq!(ligne, "profil apply_batch total=1980ms");
+    }
+
+    #[test]
+    fn compter_accumule_deux_appels_de_la_meme_etiquette() {
+        mesure_reinit();
+        let t = Instant::now();
+        compter("set_wallpaper", t);
+        compter("set_wallpaper", t);
+        let m = mesures();
+        assert_eq!(m.len(), 1);
+        assert_eq!(m[0].0, "set_wallpaper");
+        assert_eq!(m[0].2, 2);
+    }
+
+    #[test]
+    fn mesures_triees_du_plus_couteux_au_moins_couteux() {
+        mesure_reinit();
+        // depuis differents pour obtenir des cumuls distincts et ordonnes.
+        let ancien = Instant::now() - std::time::Duration::from_millis(30);
+        let recent = Instant::now() - std::time::Duration::from_millis(10);
+        compter("lent", ancien);
+        compter("rapide", recent);
+        let m = mesures();
+        assert_eq!(m.len(), 2);
+        assert_eq!(m[0].0, "lent");
+        assert_eq!(m[1].0, "rapide");
+        assert!(m[0].1 >= m[1].1);
+    }
+
+    #[test]
+    fn mesure_reinit_vide_l_accumulateur() {
+        mesure_reinit();
+        compter("etape", Instant::now());
+        assert!(!mesures().is_empty());
+        mesure_reinit();
+        assert!(mesures().is_empty());
     }
 }
