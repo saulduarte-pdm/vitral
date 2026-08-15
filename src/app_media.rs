@@ -528,7 +528,7 @@ impl App {
         screens.retain(|&e| self.ecran_utilisable(e));
 
         if self.playlist.is_none() {
-            diag::log_mesures(t_total.elapsed().as_micros());
+            diag::log_mesures("apply_batch", t_total.elapsed().as_micros());
             return;
         }
 
@@ -605,7 +605,7 @@ impl App {
                     tr(self.lang, TrKey::StatutSeulesVideosRestent).to_owned()
                 };
             }
-            diag::log_mesures(t_total.elapsed().as_micros());
+            diag::log_mesures("apply_batch", t_total.elapsed().as_micros());
             return;
         }
 
@@ -685,7 +685,7 @@ impl App {
             tr(self.lang, TrKey::StatutFondsAppliques).to_owned()
         };
 
-        diag::log_mesures(t_total.elapsed().as_micros());
+        diag::log_mesures("apply_batch", t_total.elapsed().as_micros());
     }
 
     /// Tire une nouvelle image (pas une video) pour l'ecran `i` et l'applique.

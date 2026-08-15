@@ -105,9 +105,15 @@ pub fn mesures() -> Vec<(&'static str, u128, u32)> {
 }
 
 /// Formate la ligne de journal de profilage. Fonction pure : aucun acces au
-/// thread_local, aucun I/O.
-pub fn format_mesures(total_us: u128, mesures: &[(&'static str, u128, u32)]) -> String {
-    let mut s = format!("profil apply_batch total={}ms", total_us / 1000);
+/// thread_local, aucun I/O. `portee` nomme la section mesuree (`apply_batch`,
+/// `refresh`) : plusieurs sections cohabitent dans le meme journal et doivent
+/// rester distinguables a la lecture.
+pub fn format_mesures(
+    portee: &str,
+    total_us: u128,
+    mesures: &[(&'static str, u128, u32)],
+) -> String {
+    let mut s = format!("profil {portee} total={}ms", total_us / 1000);
     for (etiquette, us, appels) in mesures {
         s.push_str(&format!(" | {etiquette}={}ms x{appels}", us / 1000));
     }
@@ -115,9 +121,9 @@ pub fn format_mesures(total_us: u128, mesures: &[(&'static str, u128, u32)]) -> 
 }
 
 /// Formate et journalise le contenu courant de l'accumulateur de mesures.
-pub fn log_mesures(total_us: u128) {
+pub fn log_mesures(portee: &str, total_us: u128) {
     let m = mesures();
-    log(&format_mesures(total_us, &m));
+    log(&format_mesures(portee, total_us, &m));
 }
 
 #[cfg(test)]
@@ -165,7 +171,7 @@ mod tests {
             ("spawn", 600_000u128, 2u32),
             ("get_wallpaper", 300_000u128, 4u32),
         ];
-        let ligne = format_mesures(1_980_000, &m);
+        let ligne = format_mesures("apply_batch", 1_980_000, &m);
         assert_eq!(
             ligne,
             "profil apply_batch total=1980ms | create_host=900ms x2 | spawn=600ms x2 | get_wallpaper=300ms x4"
@@ -174,8 +180,20 @@ mod tests {
 
     #[test]
     fn format_mesures_liste_vide_ne_produit_que_le_prefixe() {
-        let ligne = format_mesures(1_980_000, &[]);
+        let ligne = format_mesures("apply_batch", 1_980_000, &[]);
         assert_eq!(ligne, "profil apply_batch total=1980ms");
+    }
+
+    #[test]
+    fn format_mesures_nomme_la_portee_mesuree() {
+        // Deux sections mesurees cohabitent dans le journal : la portee doit
+        // apparaitre telle quelle pour qu'on puisse les distinguer.
+        let m = vec![("scan_dossiers", 1_900_000u128, 1u32)];
+        let ligne = format_mesures("refresh", 1_950_000, &m);
+        assert_eq!(
+            ligne,
+            "profil refresh total=1950ms | scan_dossiers=1900ms x1"
+        );
     }
 
     #[test]

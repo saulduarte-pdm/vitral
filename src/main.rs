@@ -473,6 +473,15 @@ impl App {
     /// non bannies et non vues. Met a jour le cache par dossier, purge de
     /// l'historique les images qui ont disparu, puis fixe le statut.
     pub(crate) fn refresh(&mut self) {
+        // Instrumentation phase 1 du chantier
+        // docs/specs/2026-08-15-latence-demarrage-thread-ui.md : la campagne de
+        // mesure a impute 96 pour cent du gel de mise en route a refresh(), sans
+        // dire lequel de ses deux travaux lourds coute -- le scan des dossiers,
+        // ou les purges qui font un exists() par chemin persiste. Les correctifs
+        // possibles etant opposes, on decoupe avant de choisir.
+        diag::mesure_reinit();
+        let t_refresh = std::time::Instant::now();
+
         let banned = &self.config.banned;
         let unreadable = &self.unreadable;
         let recursive = self.config.recursive;
@@ -482,6 +491,7 @@ impl App {
         // total affiche, ni dans la rotation. Un dossier dont il ne reste que des
         // illisibles atteint donc bien "epuise" au lieu de rester bloque.
         let mut all: Vec<PathBuf> = Vec::new();
+        let t = std::time::Instant::now();
         self.folder_images = self
             .config
             .folders
@@ -495,6 +505,7 @@ impl App {
                 imgs
             })
             .collect();
+        diag::compter("scan_dossiers", t);
 
         // Purge des chemins disparus dans les trois listes persistantes (bannies,
         // vues, illisibles). Garde-fou disque debranche : une entree n'est retiree
@@ -505,39 +516,47 @@ impl App {
         let racine_existe = |p: &Path| p.is_dir();
         let fichier_existe = |p: &Path| p.exists();
 
+        let t = std::time::Instant::now();
         let banned_purge = folders::chemins_a_purger(
             &self.config.banned,
             &racines,
             &racine_existe,
             &fichier_existe,
         );
+        diag::compter("purge_banned", t);
         let banned_changed = !banned_purge.is_empty();
         if banned_changed {
             self.config.banned.retain(|p| !banned_purge.contains(p));
         }
 
+        let t = std::time::Instant::now();
         let seen_vec: Vec<PathBuf> = self.seen.iter().cloned().collect();
         let seen_purge =
             folders::chemins_a_purger(&seen_vec, &racines, &racine_existe, &fichier_existe);
+        diag::compter("purge_seen", t);
         let seen_changed = !seen_purge.is_empty();
         for p in &seen_purge {
             self.seen.remove(p);
         }
 
+        let t = std::time::Instant::now();
         let unreadable_vec: Vec<PathBuf> = self.unreadable.iter().cloned().collect();
         let unreadable_purge =
             folders::chemins_a_purger(&unreadable_vec, &racines, &racine_existe, &fichier_existe);
+        diag::compter("purge_unreadable", t);
         let unreadable_changed = !unreadable_purge.is_empty();
         for p in &unreadable_purge {
             self.unreadable.remove(p);
         }
 
+        let t = std::time::Instant::now();
         if banned_changed {
             self.persist();
         }
         if seen_changed || unreadable_changed {
             self.persist_state();
         }
+        diag::compter("persist", t);
         if seen_changed {
             self.folder_infos_dirty = true;
         }
@@ -551,6 +570,7 @@ impl App {
         }
 
         // Images encore a voir = scannees, non vues.
+        let t = std::time::Instant::now();
         let unseen: Vec<PathBuf> = all
             .iter()
             .filter(|p| !self.seen.contains(*p))
@@ -559,6 +579,7 @@ impl App {
         let total = all.len();
         let remaining = unseen.len();
         self.playlist = Some(Playlist::new(unseen));
+        diag::compter("playlist", t);
         diag::log(&format!("refresh: {total} medias, {remaining} non vus"));
 
         // Ne rien poser sur les ecrans ici : un ecran noir volontaire
@@ -576,6 +597,8 @@ impl App {
                 format!("{n}{}", tr(self.lang, TrKey::StatutImagesAVoirSuffixe))
             }
         };
+
+        diag::log_mesures("refresh", t_refresh.elapsed().as_micros());
     }
 
     /// Calcule les dimensions de chaque ecran (appel COM), retourne un Vec<String>

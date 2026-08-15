@@ -51,6 +51,55 @@ sans toucher a l'architecture des threads.
 
 C'est la seule phase engagee a ce stade. Les suivantes dependent de son resultat.
 
+## Resultat de la phase 1 (mesure du 2026-08-15)
+
+Instrumentation commitee en 16ecad5, campagne de 7 demarrages a froid, journal
+`target/release/diagnostic.log`.
+
+| Poste | Mesure |
+| --- | --- |
+| `refresh()` (scan de la bibliotheque) | 1866 a 1981 ms, soit 96 pour cent du total |
+| `apply_batch_on` en entier | 77 a 124 ms |
+| `duree_shell` (`media_duration_secs`) | 8 a 34 ms, un pic isole a 87 ms |
+| `set_wallpaper` | 1 a 3 ms |
+| `get_wallpaper` (verification) | 0 ms |
+| `create_host` / `spawn_mpv` | 1 a 2 ms / 4 a 7 ms |
+
+Les deux hypotheses formulees ci-dessus sont FAUSSES : ni la verification
+`GetWallpaper` (0 ms) ni l'appel Shell de duree (quelques dizaines de ms) ne
+comptent. La pose des fonds et le lancement de mpv sont hors de cause.
+
+Preuve croisee : le seul demarrage effectue avec une playlist deja chargee
+donne `profil bascule total=124ms | refresh=0ms`. Le gel n'existe qu'au PREMIER
+demarrage, et il est entierement imputable au scan.
+
+Consequence sur la lecture du chantier : le probleme n'est pas "le travail de
+mise en route est trop lourd pour une frame", mais "la bibliotheque est scannee
+en entier, synchroniquement, au premier clic". Les pistes 1 et 3 ci-dessous
+visaient les mauvaises cibles. La piste 2 (etaler le lot) ne changerait rien :
+le lot ne coute que 80 ms.
+
+Point secondaire releve au passage : dans `apply_batch_on`, environ 75 ms sur
+les 79 ms d'un tick avec media pose ne sont attribues a aucune etape mesuree
+(la somme des postes fait environ 4 ms). Constant, et nul quand le lot est vide.
+Suspect principal : `persist_state()`. Sans consequence sur l'adoption, mais a
+garder en tete si un jour la rotation elle-meme parait lourde.
+
+## Phase 1b : departager les deux travaux de refresh()
+
+`refresh()` (`src/main.rs`) fait deux choses lourdes de natures opposees :
+
+- `scan_folders` sur chaque dossier configure : parcours du disque ;
+- `chemins_a_purger` sur `banned`, `seen` et `unreadable` : un `exists()` par
+  chemin persiste, ce qui peut faire des dizaines de milliers d'appels disque
+  independamment du nombre de dossiers.
+
+Les correctifs sont opposes (paralleliser/differer un parcours de dossiers n'a
+rien a voir avec supprimer une purge exhaustive au demarrage), donc on mesure
+avant de choisir. Postes instrumentes : `scan_dossiers`, `purge_banned`,
+`purge_seen`, `purge_unreadable`, `persist`, `playlist`, sous la portee
+`profil refresh`.
+
 ## Pistes, par cout croissant
 
 1. **Cibler le coupable identifie en phase 1.** Exemple : rendre la verification
