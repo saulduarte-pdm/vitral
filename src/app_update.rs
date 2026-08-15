@@ -21,8 +21,71 @@ use crate::window::{
 };
 use crate::{App, ReviewKind};
 
+/// Delai de grace pendant lequel le bouton Demarrer/Arreter reste inerte
+/// APRES l'execution d'une bascule.
+///
+/// Le travail lourd gele le thread UI environ deux secondes ; Windows met en
+/// file les clics emis pendant ce gel et les delivre a la reprise. Sans ce
+/// delai, ces clics d'insistance rebasculent aussitot l'etat que l'utilisateur
+/// venait d'obtenir.
+const BASCULE_GRACE: Duration = Duration::from_millis(600);
+
+/// Vrai quand l'action lourde armee doit s'executer a cette frame.
+///
+/// Faux a la frame de l'armement : celle-ci sert a peindre ET presenter le
+/// bouton dans son nouvel etat. Fonction pure (testable) qui porte le contrat
+/// "au moins une frame presentee avant le gel".
+pub(crate) fn bascule_prete(frames_depuis_armement: u8) -> bool {
+    frames_depuis_armement >= 1
+}
+
+impl App {
+    /// Vrai quand le bouton Demarrer/Arreter accepte un clic : aucune bascule
+    /// en attente et delai de grace ecoule.
+    pub(crate) fn bascule_disponible(&self) -> bool {
+        self.pending_bascule.is_none()
+            && self
+                .bascule_inerte_jusqu_a
+                .is_none_or(|fin| Instant::now() >= fin)
+    }
+
+    /// Execute le travail lourd d'une bascule. `demarrer` vrai = mise en
+    /// route, faux = arret. Partage par le bouton et par le menu tray.
+    pub(crate) fn executer_bascule(&mut self, demarrer: bool) {
+        if demarrer {
+            if self.playlist.is_none() {
+                self.refresh();
+            }
+            self.apply_next();
+            self.rearm_timer();
+        } else {
+            // Arreter = ecrans au noir, images statiques comprises ; noircir
+            // AVANT de tuer les videos (meme ordre que Blackout).
+            self.blacken_all_screens();
+            self.kill_all_videos();
+        }
+    }
+}
+
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        // Bascule Demarrer/Arreter armee par le bouton : on laisse passer une
+        // frame complete (peinte ET presentee) avec le nouveau libelle avant
+        // de lancer le travail lourd, qui gele l'interface le temps de poser
+        // les fonds et de lancer mpv.
+        if let Some(demarrer) = self.pending_bascule {
+            if bascule_prete(self.pending_frames) {
+                self.pending_bascule = None;
+                self.pending_frames = 0;
+                self.executer_bascule(demarrer);
+                self.bascule_inerte_jusqu_a = Some(Instant::now() + BASCULE_GRACE);
+                ctx.request_repaint_after(BASCULE_GRACE);
+            } else {
+                self.pending_frames = self.pending_frames.saturating_add(1);
+                ctx.request_repaint();
+            }
+        }
+
         // Resolution du HWND Win32, une seule fois : degrade silencieusement
         // (reste a None) si le backend ne fournit pas de RawWindowHandle::Win32
         // (voir App::hwnd). Des que connu, applique l'etat masque/visible
@@ -46,11 +109,7 @@ impl eframe::App for App {
             self.wants_autoplay = false;
             self.running = true;
             diag::log("running=true cause=autoplay");
-            if self.playlist.is_none() {
-                self.refresh();
-            }
-            self.apply_next();
-            self.rearm_timer();
+            self.executer_bascule(true);
         }
 
         // Applique la préférence de thème (clair / sombre / suivi système).
@@ -94,19 +153,10 @@ impl eframe::App for App {
                 tray::TrayAction::StartStop => {
                     self.running = !self.running;
                     diag::log(&format!("running={} cause=tray startstop", self.running));
-                    if self.running {
-                        if self.playlist.is_none() {
-                            self.refresh();
-                        }
-                        self.apply_next();
-                        self.rearm_timer();
-                    } else {
-                        // On passe a l'arret : ecrans au noir, images statiques
-                        // comprises, puis tuer la video active (meme ordre que
-                        // Blackout : la destruction des hotes revele du noir).
-                        self.blacken_all_screens();
-                        self.kill_all_videos();
-                    }
+                    // Execution immediate : le menu tray est un menu Win32, il
+                    // se ferme de lui-meme au clic et n'a donc pas le probleme
+                    // d'absence de retour visuel du bouton de la fenetre.
+                    self.executer_bascule(self.running);
                 }
                 tray::TrayAction::Pause => {
                     self.running = !self.running;
@@ -542,4 +592,40 @@ fn heure_locale_dans(secs: u64) -> (u32, u32) {
     let secondes_jour = (st.wHour as u64) * 3600 + (st.wMinute as u64) * 60 + (st.wSecond as u64);
     let total = (secondes_jour + secs) % 86400;
     ((total / 3600) as u32, ((total % 3600) / 60) as u32)
+}
+
+#[cfg(test)]
+mod tests_bascule {
+    use super::{bascule_prete, BASCULE_GRACE};
+
+    #[test]
+    fn pas_executee_a_la_frame_de_l_armement() {
+        // C'est tout l'objet du differe : cette frame-la sert a peindre le
+        // bouton dans son nouvel etat. Executer ici reproduirait le bug.
+        assert!(!bascule_prete(0));
+    }
+
+    #[test]
+    fn executee_des_la_frame_suivante() {
+        // Une seule frame d'attente : le retour visuel doit etre immediat, on
+        // ne s'autorise pas a retarder davantage le demarrage de la rotation.
+        assert!(bascule_prete(1));
+    }
+
+    #[test]
+    fn reste_prete_si_des_frames_supplementaires_passent() {
+        // Frames supplementaires possibles (fenetre masquee, repaint retarde) :
+        // l'action ne doit jamais rester coincee en attente.
+        assert!(bascule_prete(2));
+        assert!(bascule_prete(u8::MAX));
+    }
+
+    #[test]
+    fn delai_de_grace_couvre_le_gel_mesure() {
+        // Le gel mesure au journal est d'environ deux secondes, mais les clics
+        // d'insistance sont delivres des la reprise : la grace doit couvrir
+        // cette remise en file sans bloquer l'utilisateur longtemps.
+        assert!(BASCULE_GRACE.as_millis() >= 300);
+        assert!(BASCULE_GRACE.as_millis() <= 1000);
+    }
 }

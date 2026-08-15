@@ -29,24 +29,29 @@ impl App {
             } else {
                 (Icon::Play, tr(self.lang, TrKey::BtnDemarrer))
             };
-            if button_primary_full(ui, char::from(glyphe_toggle), texte_toggle).clicked() {
+            let bascule_active = self.bascule_disponible();
+            if button_primary_full(
+                ui,
+                char::from(glyphe_toggle),
+                texte_toggle,
+                bascule_active,
+            )
+            .clicked()
+            {
+                // L'etat bascule tout de suite : la frame suivante peint deja
+                // le nouveau libelle. Le travail lourd (pose des fonds, mpv),
+                // qui gele l'interface environ deux secondes, est seulement
+                // ARME ici et s'executera une fois cette frame presentee --
+                // sans quoi le clic ne produit aucun signal visible et parait
+                // perdu (voir App::pending_bascule).
                 self.running = !self.running;
                 crate::diag::log(&format!(
                     "running={} cause=bouton demarrer/arreter",
                     self.running
                 ));
-                if self.running {
-                    if self.playlist.is_none() {
-                        self.refresh();
-                    }
-                    self.apply_next();
-                    self.rearm_timer();
-                } else {
-                    // Arreter = ecrans au noir, images statiques comprises ;
-                    // noircir AVANT de tuer les videos (meme ordre que Blackout).
-                    self.blacken_all_screens();
-                    self.kill_all_videos();
-                }
+                self.pending_bascule = Some(self.running);
+                self.pending_frames = 0;
+                ctx.request_repaint();
             }
 
             // 4. Ligne Fond precedent / Fond suivant : deux boutons neutres demi-largeur.

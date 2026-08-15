@@ -137,6 +137,22 @@ struct App {
     /// configures : consomme au debut de la premiere frame de `update` pour
     /// demarrer la rotation (replique exactement l'action du bouton Demarrer).
     wants_autoplay: bool,
+    /// Bascule demandee par le bouton Demarrer/Arreter et pas encore executee.
+    ///
+    /// La pose des fonds (COM) et le lancement de mpv gelent le thread UI
+    /// pendant environ deux secondes (mesure au journal). Executee dans la
+    /// frame du clic, cette attente commencait AVANT que le bouton n'ait ete
+    /// repeint : l'utilisateur ne voyait rien changer, croyait son clic perdu
+    /// et recliquait, ce qui rebasculait l'etat. Le travail est donc repousse
+    /// le temps qu'une frame portant le nouveau libelle soit presentee.
+    pending_bascule: Option<bool>,
+    /// Nombre de frames peintes depuis l'armement de `pending_bascule`.
+    pending_frames: u8,
+    /// Instant jusqu'auquel le bouton Demarrer/Arreter reste inerte apres une
+    /// bascule. Couvre la remise en file par Windows des clics d'insistance
+    /// emis pendant le gel : ils sont delivres a la frame suivante, une fois
+    /// le travail fini, et rebasculeraient l'etat sans ce delai de grace.
+    bascule_inerte_jusqu_a: Option<Instant>,
     /// Icone de zone de notification (None si creation echoue).
     tray: Option<tray::Tray>,
     /// Vrai quand l'utilisateur a demande a quitter (autorise la fermeture).
@@ -300,6 +316,9 @@ impl App {
             show_filter: false,
             show_settings: false,
             wants_autoplay,
+            pending_bascule: None,
+            pending_frames: 0,
+            bascule_inerte_jusqu_a: None,
             tray: tray::Tray::new(monitor_count as usize, lang),
             quitting: false,
             hidden: start_hidden,

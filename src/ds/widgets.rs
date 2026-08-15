@@ -2,7 +2,8 @@ use egui::{Color32, Response, RichText, Ui};
 
 use crate::ds::tokens::{
     accent_font, ACCENT, BTN_H_LG, BTN_H_MD, COLOR_EMPTY, COLOR_ERROR, COLOR_WARNING, LABEL_SLOT_W,
-    PRIMARY, RADIUS_LG, TEXT_BODY, TEXT_BTN_FULL, TEXT_BTN_XL,
+    PRIMARY, PRIMARY_ACTIVE, PRIMARY_HOVER, PRIMARY_INERTE, RADIUS_LG, TEXT_BODY, TEXT_BTN_FULL,
+    TEXT_BTN_XL, TEXT_SUR_PRIMARY_INERTE,
 };
 
 /// Libelle fort (famille accent) dans un slot de largeur fixe `LABEL_SLOT_W`,
@@ -350,18 +351,62 @@ pub fn add_button_centered(ui: &mut Ui, w: f32, h: f32, bouton: egui::Button<'_>
 /// meme principe que le tweak de label_slot_accent) pour que son bas s'aligne
 /// sur celui des lettres.
 const GLYPH_PRIMARY_DY: f32 = 3.0;
-pub fn button_primary_full(ui: &mut Ui, glyph: char, text: &str) -> Response {
+
+/// Couleur de fond du bouton primaire selon son etat d'interaction.
+///
+/// Fonction pure (testable) : le bouton etant peint a la main, il ne beneficie
+/// pas de `style.interact()` et doit choisir sa nuance lui-meme. L'etat
+/// enfonce prime sur le survol (un bouton enfonce est toujours survole), et
+/// l'etat inerte prime sur tout : pendant l'action lourde le bouton ne doit
+/// donner aucun signal d'interactivite.
+pub fn couleur_bouton_primaire(actif: bool, survole: bool, enfonce: bool) -> Color32 {
+    if !actif {
+        PRIMARY_INERTE
+    } else if enfonce {
+        PRIMARY_ACTIVE
+    } else if survole {
+        PRIMARY_HOVER
+    } else {
+        PRIMARY
+    }
+}
+
+/// `actif = false` : rendu eteint, aucun clic capte (action lourde en cours).
+pub fn button_primary_full(ui: &mut Ui, glyph: char, text: &str, actif: bool) -> Response {
     let w = ui.available_width();
-    let (rect, response) = ui.allocate_exact_size(egui::vec2(w, BTN_H_LG), egui::Sense::click());
+    let sense = if actif {
+        egui::Sense::click()
+    } else {
+        egui::Sense::hover()
+    };
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(w, BTN_H_LG), sense);
+    // Main au survol : premier signal que la zone est cliquable, avant meme
+    // l'appui.
+    let response = if actif {
+        response.on_hover_cursor(egui::CursorIcon::PointingHand)
+    } else {
+        response
+    };
     if ui.is_rect_visible(rect) {
+        let fond = couleur_bouton_primaire(
+            actif,
+            response.hovered(),
+            response.is_pointer_button_down_on(),
+        );
         ui.painter()
-            .rect_filled(rect, egui::Rounding::same(RADIUS_LG), PRIMARY);
+            .rect_filled(rect, egui::Rounding::same(RADIUS_LG), fond);
         let font = egui::FontId::proportional(TEXT_BTN_XL);
-        let blanc = egui::Color32::WHITE;
+        let couleur_texte = if actif {
+            egui::Color32::WHITE
+        } else {
+            TEXT_SUR_PRIMARY_INERTE
+        };
         let g_text = ui
             .painter()
-            .layout_no_wrap(text.to_owned(), font.clone(), blanc);
-        let g_glyph = ui.painter().layout_no_wrap(glyph.to_string(), font, blanc);
+            .layout_no_wrap(text.to_owned(), font.clone(), couleur_texte);
+        let g_glyph = ui
+            .painter()
+            .layout_no_wrap(glyph.to_string(), font, couleur_texte);
         let gap = 8.0;
         let total_w = g_glyph.size().x + gap + g_text.size().x;
         let x = rect.center().x - total_w / 2.0;
@@ -370,9 +415,9 @@ pub fn button_primary_full(ui: &mut Ui, glyph: char, text: &str) -> Response {
             rect.center().y - g_glyph.size().y / 2.0 + GLYPH_PRIMARY_DY,
         );
         let glyph_w = g_glyph.size().x;
-        ui.painter().galley(glyph_pos, g_glyph, blanc);
+        ui.painter().galley(glyph_pos, g_glyph, couleur_texte);
         let text_pos = egui::pos2(x + glyph_w + gap, rect.center().y - g_text.size().y / 2.0);
-        ui.painter().galley(text_pos, g_text, blanc);
+        ui.painter().galley(text_pos, g_text, couleur_texte);
     }
     response
 }
@@ -522,6 +567,38 @@ pub fn segmented_track(ui: &mut Ui, add_contents: impl FnOnce(&mut Ui)) {
         .show(ui, |ui| {
             ui.horizontal(|ui| add_contents(ui));
         });
+}
+
+#[cfg(test)]
+mod tests_couleur_bouton_primaire {
+    use super::couleur_bouton_primaire;
+    use crate::ds::tokens::{PRIMARY, PRIMARY_ACTIVE, PRIMARY_HOVER, PRIMARY_INERTE};
+
+    #[test]
+    fn au_repos_couleur_primaire() {
+        assert_eq!(couleur_bouton_primaire(true, false, false), PRIMARY);
+    }
+
+    #[test]
+    fn survol_eclaircit() {
+        assert_eq!(couleur_bouton_primaire(true, true, false), PRIMARY_HOVER);
+    }
+
+    #[test]
+    fn enfonce_assombrit_et_prime_sur_le_survol() {
+        // Un bouton enfonce est toujours survole : l'etat enfonce doit gagner,
+        // sinon l'appui ne se voit pas.
+        assert_eq!(couleur_bouton_primaire(true, true, true), PRIMARY_ACTIVE);
+    }
+
+    #[test]
+    fn inerte_ignore_survol_et_appui() {
+        // Pendant l'action lourde le bouton ne repond plus : il ne doit donner
+        // aucun signal d'interactivite, meme sous le curseur.
+        assert_eq!(couleur_bouton_primaire(false, false, false), PRIMARY_INERTE);
+        assert_eq!(couleur_bouton_primaire(false, true, false), PRIMARY_INERTE);
+        assert_eq!(couleur_bouton_primaire(false, true, true), PRIMARY_INERTE);
+    }
 }
 
 #[cfg(test)]

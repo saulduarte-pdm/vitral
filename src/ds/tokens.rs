@@ -75,6 +75,20 @@ pub const COLOR_EMPTY: Color32 = Color32::from_rgb(234, 88, 12);
 /// Couleur primaire : orange maquette #FD723B (Demarrer, Arreter).
 pub const PRIMARY: Color32 = Color32::from_rgb(253, 114, 59);
 
+// Etats d'interaction du bouton primaire. Le bouton Demarrer/Arreter est
+// peint a la main et ne passe pas par style.interact() : sans ces trois
+// nuances il gardait PRIMARY en toute circonstance, donc aucun survol et
+// aucun etat enfonce. L'utilisateur ne percevait pas que son clic avait
+// porte et cliquait de nouveau, ce qui rebasculait l'etat.
+/// Survol du bouton primaire : orange eclairci.
+pub const PRIMARY_HOVER: Color32 = Color32::from_rgb(255, 140, 92);
+/// Bouton primaire enfonce : orange assombri.
+pub const PRIMARY_ACTIVE: Color32 = Color32::from_rgb(206, 86, 38);
+/// Bouton primaire inerte (action lourde en cours) : orange eteint.
+pub const PRIMARY_INERTE: Color32 = Color32::from_rgb(150, 78, 48);
+/// Texte du bouton primaire inerte : blanc attenue.
+pub const TEXT_SUR_PRIMARY_INERTE: Color32 = Color32::from_rgb(216, 216, 216);
+
 // Accent : violet maquette #AE72F8 (actions utilitaires : navigation, revoir, gestion dossiers).
 // Sert aussi a la selection et aux liens via apply_style.
 pub const ACCENT: Color32 = Color32::from_rgb(174, 114, 248);
