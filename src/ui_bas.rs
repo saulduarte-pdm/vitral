@@ -30,13 +30,8 @@ impl App {
                 (Icon::Play, tr(self.lang, TrKey::BtnDemarrer))
             };
             let bascule_active = self.bascule_disponible();
-            if button_primary_full(
-                ui,
-                char::from(glyphe_toggle),
-                texte_toggle,
-                bascule_active,
-            )
-            .clicked()
+            if button_primary_full(ui, char::from(glyphe_toggle), texte_toggle, bascule_active)
+                .clicked()
             {
                 // L'etat bascule tout de suite : la frame suivante peint deja
                 // le nouveau libelle. Le travail lourd (pose des fonds, mpv),

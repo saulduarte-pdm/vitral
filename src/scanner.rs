@@ -419,7 +419,9 @@ mod tests {
         // Reproduction du bug : une playlist de videos, sollicitee de nombreuses
         // fois avec un predicat qui les refuse toutes, ne doit ni grossir ni
         // finir "epuisee" (les elements restent simplement apres le curseur).
-        let paths: Vec<PathBuf> = (0..10).map(|i| PathBuf::from(format!("v{i}.mp4"))).collect();
+        let paths: Vec<PathBuf> = (0..10)
+            .map(|i| PathBuf::from(format!("v{i}.mp4")))
+            .collect();
         let mut pl = Playlist::new(paths);
         let len_avant = pl.len();
         for _ in 0..50 {
@@ -441,7 +443,11 @@ mod tests {
     fn next_matching_repete_finit_par_epuiser_la_playlist_dans_l_ordre() {
         // Un predicat qui accepte tout, appele autant de fois qu'il y a
         // d'elements, doit epuiser la playlist et la laisser epuisee.
-        let mut pl = Playlist::new(vec![PathBuf::from("a"), PathBuf::from("b"), PathBuf::from("c")]);
+        let mut pl = Playlist::new(vec![
+            PathBuf::from("a"),
+            PathBuf::from("b"),
+            PathBuf::from("c"),
+        ]);
         let mut vus = Vec::new();
         while let Some(p) = pl.next_matching(&|_| true) {
             vus.push(p);
