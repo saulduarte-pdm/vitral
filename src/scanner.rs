@@ -184,10 +184,8 @@ impl Playlist {
     /// courte (voire vide) si moins de `count` chemins acceptables distincts
     /// restent apres le curseur.
     ///
-    /// Non encore appelee hors tests : le calcul de l'amorce (module
-    /// `amorce`) l'utilise, mais le cablage dans `App` (ecriture/lecture de
-    /// l'amorce a la rotation et au demarrage) est un lot separe.
-    #[allow(dead_code)]
+    /// Appelee par `amorce::calculer`, elle-meme appelee par
+    /// `App::persist_state` a chaque rotation.
     pub(crate) fn apercu(&self, count: usize, accepte: &dyn Fn(&Path) -> bool) -> Vec<PathBuf> {
         let mut vus = std::collections::HashSet::new();
         self.order[self.cursor..]

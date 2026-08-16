@@ -6,7 +6,9 @@
 //! docs/specs/2026-08-16-amorce-persistee-premiers-fonds.md pour la
 //! conception complete. Ce module ne fait aucun cablage dans `App` : il ne
 //! contient que du calcul pur, teste sans acces disque (comme `refresh` et
-//! `rotation`).
+//! `rotation`). Le cablage (appel a chaque rotation depuis `App::persist_state`,
+//! pose au demarrage depuis `App::executer_bascule`) vit dans `main.rs` et
+//! `app_update.rs`.
 
 use crate::scanner::{self, Playlist};
 use std::path::{Path, PathBuf};
@@ -20,9 +22,9 @@ use std::path::{Path, PathBuf};
 /// exactement ce que l'amorce cherche a eviter (voir la spec, section
 /// "Points a trancher a l'implementation").
 ///
-/// Non encore appelee hors tests : le cablage dans `App` (appel a chaque
-/// rotation, ecriture dans `state::State::amorce`) est un lot separe.
-#[allow(dead_code)]
+/// Appelee par `App::persist_state` a chaque rotation (voir `doit_recalculer`
+/// pour la condition qui protege l'amorce deja persistee quand aucune
+/// playlist n'est chargee).
 pub(crate) fn calculer(playlist: &Playlist, nb_ecrans: usize) -> Vec<PathBuf> {
     playlist.apercu(nb_ecrans, &|p| !scanner::is_video(p))
 }
@@ -38,9 +40,9 @@ pub(crate) fn calculer(playlist: &Playlist, nb_ecrans: usize) -> Vec<PathBuf> {
 /// (le nombre d'ecrans varie entre deux sessions) : le lot s'arrete des que
 /// l'un des deux est epuise.
 ///
-/// Non encore appelee hors tests : le cablage dans `App` (lecture de
-/// `state::State::amorce` et pose au demarrage) est un lot separe.
-#[allow(dead_code)]
+/// Appelee par `App::executer_bascule` sur la branche "Demarrer" quand la
+/// playlist est vide, pour poser un premier lot de fonds sans attendre le
+/// scan (voir `demarrage_apres_scan` pour la suite de la decision).
 pub(crate) fn lot_utilisable(
     amorce: &[PathBuf],
     ecrans: &[usize],
@@ -54,6 +56,63 @@ pub(crate) fn lot_utilisable(
         .zip(ecrans.iter().copied())
         .map(|(chemin, ecran)| (ecran, chemin))
         .collect()
+}
+
+/// Decide si `App::persist_state` doit recalculer l'amorce a partir de la
+/// playlist courante.
+///
+/// Vrai seulement quand une playlist est chargee. `persist_state` est aussi
+/// appelee alors qu'aucune playlist n'est chargee (au demarrage, et par la
+/// pose de l'amorce elle-meme au demarrage suivant) : recalculer dans ce cas
+/// remplacerait l'amorce persistee -- celle dont on a justement besoin pour
+/// poser un fond avant le prochain scan -- par une liste vide. Quand la
+/// playlist est absente, `state::State::amorce` doit donc rester tel quel.
+pub(crate) fn doit_recalculer(playlist_chargee: bool) -> bool {
+    playlist_chargee
+}
+
+/// Decide si `App::executer_bascule` doit encore attendre le resultat du
+/// scan avant de poser un fond (`demarrage_apres_refresh`), une fois la
+/// decision de pose d'amorce prise.
+///
+/// Vrai (il faut encore attendre le scan) seulement quand AUCUNE amorce n'a
+/// ete posee. Poser l'amorce consomme le premier tick de rotation : sans
+/// desarmer `demarrage_apres_refresh` dans ce cas, la reception du scan
+/// quelques secondes plus tard declencherait quand meme `apply_next` et
+/// remplacerait immediatement les fonds qui viennent d'apparaitre, ce qui se
+/// verrait comme un clignotement.
+pub(crate) fn demarrage_apres_scan(amorce_posee: bool) -> bool {
+    !amorce_posee
+}
+
+#[cfg(test)]
+mod doit_recalculer_tests {
+    use super::*;
+
+    #[test]
+    fn playlist_chargee_doit_recalculer() {
+        assert!(doit_recalculer(true));
+    }
+
+    #[test]
+    fn playlist_absente_ne_recalcule_pas() {
+        assert!(!doit_recalculer(false));
+    }
+}
+
+#[cfg(test)]
+mod demarrage_apres_scan_tests {
+    use super::*;
+
+    #[test]
+    fn amorce_posee_ne_demande_plus_d_attendre_le_scan() {
+        assert!(!demarrage_apres_scan(true));
+    }
+
+    #[test]
+    fn aucune_amorce_posee_attend_encore_le_scan() {
+        assert!(demarrage_apres_scan(false));
+    }
 }
 
 #[cfg(test)]

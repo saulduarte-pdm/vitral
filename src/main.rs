@@ -453,6 +453,14 @@ impl App {
 
     /// Synchronise `state.seen` depuis l'ensemble en memoire et sauvegarde
     /// l'etat. Tout echec d'ecriture est signale dans la barre de statut.
+    ///
+    /// Recalcule aussi l'amorce (voir `amorce::doit_recalculer`) quand une
+    /// playlist est chargee : cette fonction est appelee apres chaque fond
+    /// applique, donc a chaque rotation, ce qui garantit que l'amorce
+    /// persistee survit a un plantage, un kill ou une extinction Windows
+    /// (docs/specs/2026-08-16-amorce-persistee-premiers-fonds.md). Quand
+    /// aucune playlist n'est chargee (au demarrage, et lors de la pose de
+    /// l'amorce elle-meme), l'amorce persistee est laissee telle quelle.
     pub(crate) fn persist_state(&mut self) {
         let mut seen: Vec<PathBuf> = self.seen.iter().cloned().collect();
         seen.sort();
@@ -460,6 +468,11 @@ impl App {
         let mut unreadable: Vec<PathBuf> = self.unreadable.iter().cloned().collect();
         unreadable.sort();
         self.state.unreadable = unreadable;
+        if amorce::doit_recalculer(self.playlist.is_some()) {
+            if let Some(playlist) = &self.playlist {
+                self.state.amorce = amorce::calculer(playlist, self.monitor_count as usize);
+            }
+        }
         if let Err(e) = self.state.save(&self.state_path) {
             self.status = format!("{}{e}", tr(self.lang, TrKey::PrefixeErreurSauvegardeEtat));
         }

@@ -63,3 +63,56 @@ n'y a donc pas de double pose a traiter specialement.
 
 Application lancee puis "Demarrer" clique immediatement : un fond est visible en
 moins de 200 ms, sans attendre la fin du scan.
+
+## Implementation
+
+**Lot 1 (noyau pur, commit 7157c64).** `state::State::amorce` (champ
+`Vec<PathBuf>`, `#[serde(default)]`, migration vide comme `seen`/`unreadable`) ;
+`Playlist::apercu` (`src/scanner.rs`, lecture seule, ne consomme pas le
+curseur) ; `amorce::calculer` et `amorce::lot_utilisable` (`src/amorce.rs`,
+calcul pur sans acces disque).
+
+**Lot 2 (cablage, ce lot).**
+
+- Ecriture : `App::persist_state` (`src/main.rs`) recalcule l'amorce a chaque
+  appel ou une playlist est chargee, via la fonction pure
+  `amorce::doit_recalculer(playlist_chargee: bool) -> bool`. Quand la
+  playlist est absente (demarrage, ou pose de l'amorce elle-meme),
+  `state.amorce` est laisse tel quel : `doit_recalculer` documente pourquoi
+  (recalculer dans ce cas ecraserait l'amorce persistee par du vide juste
+  avant d'en avoir besoin).
+- Pose : `App::executer_bascule` (`src/app_update.rs`), branche
+  `demarrer == true` et `decider_demarrage` different de `Immediat`. Relit
+  `wallpaper::monitor_count`, filtre les ecrans par `ecran_utilisable`,
+  appelle `amorce::lot_utilisable(&self.state.amorce, &ecrans, &|p| p.exists())`.
+  Si le lot est non vide : redimensionne `current_batch`/`previous_batch`
+  avant toute pose (meme resize que `apply_batch_on`), pose chaque couple via
+  `apply_media_on`, puis `persist_state()` et `rearm_timer()`. La fonction
+  pure `amorce::demarrage_apres_scan(amorce_posee: bool) -> bool` decide si
+  `demarrage_apres_refresh` doit encore attendre le scan (faux des qu'une
+  amorce a ete posee, pour eviter le clignotement decrit dans le
+  commentaire de la fonction). Le scan est arme/attendu dans les deux cas
+  (amorce posee ou non), inchange par ailleurs. Le chemin
+  `DemarrageBascule::Immediat` (playlist deja chargee) n'est pas touche.
+- Tests : `src/amorce.rs` (`doit_recalculer_tests`, `demarrage_apres_scan_tests`,
+  en plus des tests de `calculer` et `lot_utilisable` herites du lot 1). Le
+  cablage lui-meme (COM, shell Windows) n'est pas testable unitairement,
+  seules les decisions pures le sont.
+- Les `#[allow(dead_code)]` de `amorce::calculer`, `amorce::lot_utilisable` et
+  `Playlist::apercu` ont ete retires (ces fonctions sont desormais appelees
+  depuis `App`) et leurs commentaires "cablage dans App = lot separe" corriges.
+
+**Reponse aux points a trancher.**
+
+- Videos en amorce : exclues. `amorce::calculer` ne garde que les images
+  (`!scanner::is_video`) et `amorce::lot_utilisable` ecarte silencieusement
+  toute video presente dans une amorce ecrite par une version anterieure,
+  comme un chemin disparu.
+- Fichiers disparus : ignores silencieusement. `lot_utilisable` saute tout
+  chemin pour lequel `fichier_existe` renvoie faux (aucun message d'erreur,
+  aucune trace alarmante) ; si le lot resultant est vide, le comportement est
+  strictement celui d'avant ce lot (attente du scan).
+- Ecrans exclus manuellement (Blackout, ecran deconnecte) : jamais servis par
+  l'amorce, puisque la liste d'ecrans passee a `lot_utilisable` est deja
+  filtree par `App::ecran_utilisable` (connexion COM + `disabled_screens`)
+  avant l'appel.

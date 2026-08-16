@@ -13,6 +13,7 @@ use crate::ds::{COMPACT_PADDING_H, COMPACT_W, REVIEW_W, TRAY_MARGIN, WINDOW_MIN_
 use crate::hotkeys;
 use crate::rotation::indices_ecrans_actifs;
 use crate::tray;
+use crate::wallpaper;
 use crate::window::{
     ancrage_atteint, centre_physique, clamp_pos_to_work_area, compensation_ancrage,
     pos_preserving_bottom_right, predicted_outer_size, rect_en_logique, tray_anchor_pos,
@@ -66,6 +67,47 @@ impl App {
                 self.refresh_rx.is_some(),
             );
             if !matches!(decision, crate::refresh::DemarrageBascule::Immediat) {
+                // Amorce persistee (docs/specs/2026-08-16-amorce-persistee-
+                // premiers-fonds.md) : playlist vide, mais les derniers
+                // chemins que la rotation precedente allait poser ont pu
+                // etre persistes a la derniere rotation. Les poser tout de
+                // suite evite d'attendre le scan pour le tout premier fond.
+                let n_res = wallpaper::monitor_count(&self.dw);
+                if let Ok(n) = n_res {
+                    self.monitor_count = n;
+                }
+                let ecrans: Vec<usize> = (0..self.monitor_count as usize)
+                    .filter(|i| self.ecran_utilisable(*i))
+                    .collect();
+                let lot = crate::amorce::lot_utilisable(&self.state.amorce, &ecrans, &|p| {
+                    p.exists()
+                });
+                // Compte les poses REUSSIES, et non la taille du lot : un lot
+                // integralement en echec (shell qui refuse la pose) ne doit pas
+                // passer pour une amorce posee, sinon le premier tick serait
+                // consomme pour rien et les ecrans resteraient sans fond
+                // pendant tout un intervalle de rotation.
+                let mut poses = 0usize;
+                if !lot.is_empty() {
+                    // apply_media_on indexe current_batch[ecran] directement :
+                    // redimensionner AVANT toute pose, meme resize que celui
+                    // fait par apply_batch_on.
+                    let n = self.monitor_count as usize;
+                    if self.current_batch.len() != n {
+                        self.current_batch.resize(n, std::path::PathBuf::new());
+                    }
+                    if self.previous_batch.len() != n {
+                        self.previous_batch.resize(n, std::path::PathBuf::new());
+                    }
+                    for (ecran, chemin) in &lot {
+                        if self.apply_media_on(*ecran, chemin).is_none() {
+                            poses += 1;
+                        }
+                    }
+                    self.persist_state();
+                    self.rearm_timer();
+                }
+                let amorce_posee = poses > 0;
                 // refresh() ne bloque plus : elle arme le scan de fond et
                 // retourne aussitot. Le cout du scan lui-meme est journalise a
                 // part, a la reception (voir `refresh_lance_a` et le bloc de
@@ -78,7 +120,11 @@ impl App {
                 if matches!(decision, crate::refresh::DemarrageBascule::LancerScan) {
                     self.refresh();
                 }
-                self.demarrage_apres_refresh = true;
+                // Poser l'amorce consomme le premier tick de rotation : sans
+                // desarmer demarrage_apres_refresh dans ce cas, la reception
+                // du scan remplacerait aussitot les fonds qui viennent
+                // d'apparaitre (voir amorce::demarrage_apres_scan).
+                self.demarrage_apres_refresh = crate::amorce::demarrage_apres_scan(amorce_posee);
                 self.refresh_lance_a = Some(t_bascule);
                 // Ce qui reste a la charge du thread UI dans cette branche
                 // n'est PAS nul : `refresh()` clone `seen` (des dizaines de
@@ -87,12 +133,17 @@ impl App {
                 // 200 ms de la spec vise ; sans cette ligne il n'apparaitrait
                 // dans aucun journal.
                 diag::log(&format!(
-                    "profil bascule total={}ms ({})",
+                    "profil bascule total={}ms ({}{})",
                     t_bascule.elapsed().as_micros() / 1000,
                     if matches!(decision, crate::refresh::DemarrageBascule::LancerScan) {
                         "scan de fond arme"
                     } else {
                         "accroche a un scan deja en vol"
+                    },
+                    if amorce_posee {
+                        format!(", amorce posee sur {poses} ecran(s)")
+                    } else {
+                        String::new()
                     }
                 ));
                 return;
