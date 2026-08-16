@@ -726,7 +726,17 @@ fn main() -> eframe::Result<()> {
             // dans update() paniquerait ("not bound to any fonts").
             crate::ds::install_fonts(&cc.egui_ctx);
             crate::ds::apply_style(&cc.egui_ctx);
-            Ok(Box::new(App::new(start_hidden, primary)))
+            let mut app = App::new(start_hidden, primary);
+            // Pre-chauffage du scan (docs/specs/2026-08-15-latence-demarrage-
+            // thread-ui.md) : le lot 2 a sorti refresh() du thread UI, donc le
+            // clic sur Demarrer repond en 4 ms, mais le premier fond
+            // n'apparaissait toujours qu'apres le scan (~2 s) puisque celui-ci
+            // ne commencait qu'au clic. On l'arme des la construction : il
+            // tourne pendant que l'utilisateur regarde la fenetre. Un clic
+            // arrivant avant la fin s'accroche a ce scan au lieu d'en relancer
+            // un second (voir refresh::decider_demarrage).
+            app.refresh();
+            Ok(Box::new(app))
         }),
     );
 

@@ -178,6 +178,34 @@ pub(crate) fn resultat_utilisable(generation_resultat: u64, generation_courante:
     generation_resultat == generation_courante
 }
 
+/// Ce qu'une bascule "Demarrer" doit faire du scan, selon l'etat courant.
+pub(crate) enum DemarrageBascule {
+    /// Playlist deja chargee : rien a attendre, on pose les fonds tout de suite.
+    Immediat,
+    /// Playlist vide mais un scan est deja en vol (pre-chauffage du lancement,
+    /// ou clic pendant un scan) : il faut attendre SON resultat, surtout pas en
+    /// relancer un second qui doublerait l'attente.
+    AttendreScanEnCours,
+    /// Playlist vide et aucun scan en vol : il faut en armer un.
+    LancerScan,
+}
+
+/// Decide ce qu'une bascule "Demarrer" doit faire du scan.
+///
+/// Le cas `AttendreScanEnCours` est la raison d'etre du pre-chauffage au
+/// lancement de l'application : sans lui, un clic arrivant avant la fin du scan
+/// pre-chauffe en declencherait un deuxieme depuis zero et l'utilisateur
+/// attendrait deux scans au lieu d'un.
+pub(crate) fn decider_demarrage(playlist_chargee: bool, scan_en_vol: bool) -> DemarrageBascule {
+    if playlist_chargee {
+        DemarrageBascule::Immediat
+    } else if scan_en_vol {
+        DemarrageBascule::AttendreScanEnCours
+    } else {
+        DemarrageBascule::LancerScan
+    }
+}
+
 /// Retire de `unseen` les chemins presents dans `seen`.
 ///
 /// Le calcul travaille sur un clone de `seen` pris au lancement du scan
@@ -326,6 +354,43 @@ mod tests {
     #[test]
     fn resultat_utilisable_faux_si_generations_differentes() {
         assert!(!resultat_utilisable(2, 3));
+    }
+
+    // --- decider_demarrage ---
+
+    #[test]
+    fn demarrage_playlist_chargee_est_immediat() {
+        assert!(matches!(
+            decider_demarrage(true, false),
+            DemarrageBascule::Immediat
+        ));
+    }
+
+    #[test]
+    fn demarrage_playlist_vide_sans_scan_lance_un_scan() {
+        assert!(matches!(
+            decider_demarrage(false, false),
+            DemarrageBascule::LancerScan
+        ));
+    }
+
+    #[test]
+    fn demarrage_playlist_vide_avec_scan_en_vol_attend_au_lieu_de_relancer() {
+        // Cas du pre-chauffage : relancer ici ferait attendre deux scans.
+        assert!(matches!(
+            decider_demarrage(false, true),
+            DemarrageBascule::AttendreScanEnCours
+        ));
+    }
+
+    #[test]
+    fn demarrage_playlist_chargee_pendant_un_scan_reste_immediat() {
+        // Rafraichir clique alors qu'une playlist est deja en place : la
+        // bascule ne doit pas attendre ce scan pour poser un fond.
+        assert!(matches!(
+            decider_demarrage(true, true),
+            DemarrageBascule::Immediat
+        ));
     }
 
     // --- filtrer_unseen ---

@@ -160,6 +160,33 @@ Decoupage retenu :
   et les autres appelants de `refresh` : bouton Rafraichir, ajout et retrait de
   dossier).
 
+### Resultat mesure sur binaire release (2026-08-16)
+
+Un demarrage a froid apres le lot 2, journal `target/release/diagnostic.log` :
+
+```
+profil bascule total=4ms (scan de fond arme)
+profil refresh total=2302ms | purge_seen=1853ms | scan_dossiers=428ms | playlist=9ms
+refresh asynchrone: attente=2318ms
+```
+
+Le critere des 200 ms est tenu : 4 ms de residu sur le thread UI, contre 1658 ms
+avant le lot 2. Ce residu est essentiellement le clone de `seen` fait par
+`refresh()` avant de partir en tache de fond.
+
+Les 2318 ms d'attente ne sont pas comparables terme a terme aux 1658 ms mesures
+avant : `scan_dossiers` vaut 428 ms sur ce run contre 297 ms sur les runs de
+reference, la machine etait plus chargee (voir le piege de protocole plus haut).
+Sans importance ici : le chiffre vise par le critere est le residu UI.
+
+### Reste ouvert : le fond n'apparait toujours qu'apres le scan
+
+Confirme a l'usage : le clic repond immediatement mais le premier fond
+n'apparait qu'au bout de ~2,3 s, parce que le scan ne demarre qu'au clic. Le gel
+a disparu, l'attente non. Piste : pre-chauffer le scan au lancement de
+l'application (armer `refresh()` des la construction de `App`), pour que le
+resultat soit deja la, ou presque, quand l'utilisateur clique.
+
 ## Pistes, par cout croissant
 
 1. **Cibler le coupable identifie en phase 1.** Exemple : rendre la verification

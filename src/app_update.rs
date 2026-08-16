@@ -61,12 +61,23 @@ impl App {
     pub(crate) fn executer_bascule(&mut self, demarrer: bool) {
         if demarrer {
             let t_bascule = Instant::now();
-            if self.playlist.is_none() {
+            let decision = crate::refresh::decider_demarrage(
+                self.playlist.is_some(),
+                self.refresh_rx.is_some(),
+            );
+            if !matches!(decision, crate::refresh::DemarrageBascule::Immediat) {
                 // refresh() ne bloque plus : elle arme le scan de fond et
                 // retourne aussitot. Le cout du scan lui-meme est journalise a
                 // part, a la reception (voir `refresh_lance_a` et le bloc de
                 // reception dans update ci-dessous).
-                self.refresh();
+                //
+                // AttendreScanEnCours : un scan est deja en vol (pre-chauffage
+                // du lancement, le plus souvent). On se contente de s'y
+                // accrocher ; en relancer un ici ferait attendre deux scans
+                // complets au lieu d'un.
+                if matches!(decision, crate::refresh::DemarrageBascule::LancerScan) {
+                    self.refresh();
+                }
                 self.demarrage_apres_refresh = true;
                 self.refresh_lance_a = Some(t_bascule);
                 // Ce qui reste a la charge du thread UI dans cette branche
@@ -76,8 +87,13 @@ impl App {
                 // 200 ms de la spec vise ; sans cette ligne il n'apparaitrait
                 // dans aucun journal.
                 diag::log(&format!(
-                    "profil bascule total={}ms (scan de fond arme)",
-                    t_bascule.elapsed().as_micros() / 1000
+                    "profil bascule total={}ms ({})",
+                    t_bascule.elapsed().as_micros() / 1000,
+                    if matches!(decision, crate::refresh::DemarrageBascule::LancerScan) {
+                        "scan de fond arme"
+                    } else {
+                        "accroche a un scan deja en vol"
+                    }
                 ));
                 return;
             }
