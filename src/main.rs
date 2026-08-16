@@ -22,6 +22,7 @@ mod i18n;
 mod instance;
 mod mpv_integrite;
 mod paths;
+mod refresh;
 mod rotation;
 mod scanner;
 mod shellops;
@@ -38,7 +39,7 @@ mod window;
 mod workerw;
 
 use config::{Config, ThemeMode};
-use scanner::{scan_folders, Playlist};
+use scanner::Playlist;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -472,80 +473,39 @@ impl App {
     /// (Re)scanne les dossiers et reconstruit la playlist avec les seules images
     /// non bannies et non vues. Met a jour le cache par dossier, purge de
     /// l'historique les images qui ont disparu, puis fixe le statut.
+    ///
+    /// Coquille fine : le calcul (disque + calcul sur chemins) est delegue a
+    /// `refresh::calculer`, fonction pure sans acces a `App` (docs/specs/
+    /// 2026-08-15-latence-demarrage-thread-ui.md, lot 1). Seule l'application
+    /// du resultat a l'etat reste ici, dans `appliquer_refresh`.
     pub(crate) fn refresh(&mut self) {
-        // Instrumentation phase 1 du chantier
-        // docs/specs/2026-08-15-latence-demarrage-thread-ui.md : la campagne de
-        // mesure a impute 96 pour cent du gel de mise en route a refresh(), sans
-        // dire lequel de ses deux travaux lourds coute -- le scan des dossiers,
-        // ou les purges qui font un exists() par chemin persiste. Les correctifs
-        // possibles etant opposes, on decoupe avant de choisir.
-        diag::mesure_reinit();
-        let t_refresh = std::time::Instant::now();
+        let entrees = refresh::EntreesRefresh {
+            folders: self.config.folders.clone(),
+            recursive: self.config.recursive,
+            banned: self.config.banned.clone(),
+            seen: self.seen.clone(),
+            unreadable: self.unreadable.clone(),
+        };
+        let resultat = refresh::calculer(&entrees);
+        self.appliquer_refresh(resultat);
+    }
 
-        let banned = &self.config.banned;
-        let unreadable = &self.unreadable;
-        let recursive = self.config.recursive;
+    /// Applique a `App` le resultat d'un calcul de refresh (voir `refresh::calculer`).
+    pub(crate) fn appliquer_refresh(&mut self, r: refresh::ResultatRefresh) {
+        self.folder_images = r.folder_images;
 
-        // Scan par dossier : conserve la correspondance pour le compteur UI.
-        // On ecarte les bannies et les illisibles : elles ne comptent ni dans le
-        // total affiche, ni dans la rotation. Un dossier dont il ne reste que des
-        // illisibles atteint donc bien "epuise" au lieu de rester bloque.
-        let mut all: Vec<PathBuf> = Vec::new();
-        let t = std::time::Instant::now();
-        self.folder_images = self
-            .config
-            .folders
-            .iter()
-            .map(|folder| {
-                let imgs: Vec<PathBuf> = scan_folders(std::slice::from_ref(folder), recursive)
-                    .into_iter()
-                    .filter(|p| !banned.contains(p) && !unreadable.contains(p))
-                    .collect();
-                all.extend(imgs.iter().cloned());
-                imgs
-            })
-            .collect();
-        diag::compter("scan_dossiers", t);
-
-        // Purge des chemins disparus dans les trois listes persistantes (bannies,
-        // vues, illisibles). Garde-fou disque debranche : une entree n'est retiree
-        // que si sa racine configuree est encore presente sur le disque ; une
-        // racine momentanement absente (disque externe debranche) laisse ses
-        // entrees intactes, voir folders::chemins_a_purger.
-        let racines = self.config.folders.clone();
-        let racine_existe = |p: &Path| p.is_dir();
-        let fichier_existe = |p: &Path| p.exists();
-
-        let t = std::time::Instant::now();
-        let banned_purge = folders::chemins_a_purger(
-            &self.config.banned,
-            &racines,
-            &racine_existe,
-            &fichier_existe,
-        );
-        diag::compter("purge_banned", t);
-        let banned_changed = !banned_purge.is_empty();
+        let banned_changed = !r.banned_purge.is_empty();
         if banned_changed {
-            self.config.banned.retain(|p| !banned_purge.contains(p));
+            self.config.banned.retain(|p| !r.banned_purge.contains(p));
         }
 
-        let t = std::time::Instant::now();
-        let seen_vec: Vec<PathBuf> = self.seen.iter().cloned().collect();
-        let seen_purge =
-            folders::chemins_a_purger(&seen_vec, &racines, &racine_existe, &fichier_existe);
-        diag::compter("purge_seen", t);
-        let seen_changed = !seen_purge.is_empty();
-        for p in &seen_purge {
+        let seen_changed = !r.seen_purge.is_empty();
+        for p in &r.seen_purge {
             self.seen.remove(p);
         }
 
-        let t = std::time::Instant::now();
-        let unreadable_vec: Vec<PathBuf> = self.unreadable.iter().cloned().collect();
-        let unreadable_purge =
-            folders::chemins_a_purger(&unreadable_vec, &racines, &racine_existe, &fichier_existe);
-        diag::compter("purge_unreadable", t);
-        let unreadable_changed = !unreadable_purge.is_empty();
-        for p in &unreadable_purge {
+        let unreadable_changed = !r.unreadable_purge.is_empty();
+        for p in &r.unreadable_purge {
             self.unreadable.remove(p);
         }
 
@@ -560,27 +520,10 @@ impl App {
         if seen_changed {
             self.folder_infos_dirty = true;
         }
-        let nb_banned = banned_purge.len();
-        let nb_seen = seen_purge.len();
-        let nb_unreadable = unreadable_purge.len();
-        if nb_banned + nb_seen + nb_unreadable > 0 {
-            diag::log(&format!(
-                "purge refresh: {nb_banned} bannies, {nb_seen} vues, {nb_unreadable} illisibles"
-            ));
-        }
 
-        // Images encore a voir = scannees, non vues.
-        let t = std::time::Instant::now();
-        let unseen: Vec<PathBuf> = all
-            .iter()
-            .filter(|p| !self.seen.contains(*p))
-            .cloned()
-            .collect();
-        let total = all.len();
-        let remaining = unseen.len();
-        self.playlist = Some(Playlist::new(unseen));
-        diag::compter("playlist", t);
-        diag::log(&format!("refresh: {total} medias, {remaining} non vus"));
+        let total = r.total;
+        let remaining = r.unseen.len();
+        self.playlist = Some(Playlist::new(r.unseen));
 
         // Ne rien poser sur les ecrans ici : un ecran noir volontaire
         // (epuisement, Blackout) doit rester noir pendant un Rafraichir ou un
@@ -597,8 +540,6 @@ impl App {
                 format!("{n}{}", tr(self.lang, TrKey::StatutImagesAVoirSuffixe))
             }
         };
-
-        diag::log_mesures("refresh", t_refresh.elapsed().as_micros());
     }
 
     /// Calcule les dimensions de chaque ecran (appel COM), retourne un Vec<String>
