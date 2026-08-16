@@ -37,3 +37,8 @@ bench/
 # Maquettes et icones exportees depuis Stitch : brouillons de design (~4 Mo de
 # PNG), conserves en local. Ne pas versionner pour ne pas alourdir l'historique.
 stitch/
+
+# Exports Markdown du code pour lecture par une IA (tools/export_md.py).
+# Regenerables a la demande, jamais committes.
+/export
+code_export*.md
