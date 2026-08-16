@@ -13,6 +13,7 @@ mod es;
 mod fr;
 mod hi;
 mod pt;
+mod zh;
 
 use serde::{Deserialize, Serialize};
 
@@ -24,13 +25,15 @@ pub enum Lang {
     Pt,
     Es,
     Hi,
+    Zh,
 }
 
 impl Lang {
     /// Toutes les langues supportees, dans l'ordre d'affichage du selecteur.
     /// Ajouter une langue se resume a l'inserer ici (et dans les tables
     /// dependantes : traductions, drapeaux).
-    pub const TOUTES: &'static [Lang] = &[Lang::Fr, Lang::En, Lang::Pt, Lang::Es, Lang::Hi];
+    pub const TOUTES: &'static [Lang] =
+        &[Lang::Fr, Lang::En, Lang::Pt, Lang::Es, Lang::Hi, Lang::Zh];
 
     /// Code affiche en repli quand le drapeau n'est pas charge.
     pub fn code(self) -> &'static str {
@@ -40,6 +43,7 @@ impl Lang {
             Lang::Pt => "PT",
             Lang::Es => "ES",
             Lang::Hi => "HI",
+            Lang::Zh => "ZH",
         }
     }
 
@@ -51,6 +55,7 @@ impl Lang {
             Lang::Pt => 0x16,
             Lang::Es => 0x0A,
             Lang::Hi => 0x39,
+            Lang::Zh => 0x04,
         }
     }
 }
@@ -353,6 +358,7 @@ pub fn tr(lang: Lang, key: TrKey) -> &'static str {
         Lang::Pt => pt::tr(key),
         Lang::Es => es::tr(key),
         Lang::Hi => hi::tr(key),
+        Lang::Zh => zh::tr(key),
     }
 }
 
@@ -393,10 +399,7 @@ mod tests {
     fn aucune_traduction_vide() {
         for key in TrKey::ALL {
             for lang in Lang::TOUTES {
-                assert!(
-                    !tr(*lang, *key).is_empty(),
-                    "cle {key:?} vide en {lang:?}"
-                );
+                assert!(!tr(*lang, *key).is_empty(), "cle {key:?} vide en {lang:?}");
             }
         }
     }
@@ -458,14 +461,52 @@ mod tests {
     }
 
     #[test]
+    fn lang_from_langid_reconnait_chinois() {
+        // 0x04 = primaire chinois seul ; 0x0804 = zh-CN (primaire 0x04).
+        assert_eq!(lang_from_langid(0x04), Lang::Zh);
+        assert_eq!(lang_from_langid(0x0804), Lang::Zh);
+    }
+
+    #[test]
+    fn traductions_chinois_contiennent_sinogrammes() {
+        // Plage Unicode des sinogrammes CJK unifies : U+4E00 a U+9FFF.
+        let est_sinogramme = |c: char| ('\u{4E00}'..='\u{9FFF}').contains(&c);
+        // Exemptions : abreviations de touches clavier universelles, gardees
+        // en latin comme dans les autres langues (ex. hi.rs garde aussi
+        // Ctrl/Alt/Win non traduits). Maj en fait partie en chinois : les
+        // quatre pastilles s'affichent cote a cote, traduire la seule Maj
+        // casserait la rangee.
+        let exemptions = [TrKey::ModCtrl, TrKey::ModAlt, TrKey::ModMaj, TrKey::ModWin];
+        for key in TrKey::ALL {
+            if exemptions.contains(key) {
+                continue;
+            }
+            let valeur = tr(Lang::Zh, *key);
+            assert!(
+                valeur.chars().any(est_sinogramme),
+                "cle {key:?} ne contient aucun sinogramme : {valeur:?}"
+            );
+        }
+    }
+
+    #[test]
     fn fragments_ne_collent_pas_au_texte_voisin() {
         // Les cles composees au point d'appel portent un espace de bord en
         // francais. La traduction ne doit pas coller une lettre au fragment
         // voisin, mais elle n'a pas a reprendre l'espace tel quel : l'anglais
         // ecrit ": +1 min" la ou le francais ecrit " : +1 min" (l'espace avant
         // les deux-points est une convention typographique francaise). D'ou le
-        // critere : espace OU ponctuation, pas egalite stricte.
-        let separe = |c: char| c.is_whitespace() || c.is_ascii_punctuation();
+        // critere : espace OU ponctuation, pas egalite stricte. Le chinois
+        // n'utilise pas d'espace et ponctue en pleine largeur (par ex. "："),
+        // hors du sous-ensemble ASCII : le critere couvre donc aussi la
+        // ponctuation pleine largeur CJK (plage Unicode U+3000-U+303F et
+        // U+FF00-U+FFEF).
+        let ponctuation_cjk_pleine_largeur = |c: char| {
+            ('\u{3000}'..='\u{303F}').contains(&c) || ('\u{FF00}'..='\u{FFEF}').contains(&c)
+        };
+        let separe = |c: char| {
+            c.is_whitespace() || c.is_ascii_punctuation() || ponctuation_cjk_pleine_largeur(c)
+        };
         for key in TrKey::ALL {
             let fr_val = tr(Lang::Fr, *key);
             let fr_debut = fr_val.starts_with(' ');

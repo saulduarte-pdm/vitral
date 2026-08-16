@@ -126,7 +126,7 @@ impl App {
         // `include_bytes!` exige un chemin litteral, donc chaque entree est
         // ecrite explicitement ; ajouter une langue se resume a rallonger
         // cette table.
-        let table_drapeaux: [(crate::i18n::Lang, &[u8]); 5] = [
+        let table_drapeaux: [(crate::i18n::Lang, &[u8]); 6] = [
             (
                 crate::i18n::Lang::Fr,
                 include_bytes!("../assets/stitch/flag-fr-24.rgba"),
@@ -146,6 +146,10 @@ impl App {
             (
                 crate::i18n::Lang::Hi,
                 include_bytes!("../assets/stitch/flag-hi-24.rgba"),
+            ),
+            (
+                crate::i18n::Lang::Zh,
+                include_bytes!("../assets/stitch/flag-zh-24.rgba"),
             ),
         ];
         let flags = table_drapeaux
@@ -228,7 +232,9 @@ impl App {
                             let img = egui::load::SizedTexture::new(id, egui::vec2(24.0, 16.0));
                             ui.add(egui::Button::image(img)).clicked()
                         }
-                        None => ui.selectable_value(&mut self.lang, lang, lang.code()).clicked(),
+                        None => ui
+                            .selectable_value(&mut self.lang, lang, lang.code())
+                            .clicked(),
                     };
                     if clic {
                         self.lang = lang;

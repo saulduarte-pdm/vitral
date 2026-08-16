@@ -13,6 +13,7 @@ pub fn chemins_fonte_non_latine(lang: crate::i18n::Lang) -> &'static [&'static s
             r"C:\Windows\Fonts\Nirmala.ttc",
             r"C:\Windows\Fonts\NirmalaS.ttf",
         ],
+        crate::i18n::Lang::Zh => &[r"C:\Windows\Fonts\msyh.ttc", r"C:\Windows\Fonts\simsun.ttc"],
         crate::i18n::Lang::Fr
         | crate::i18n::Lang::En
         | crate::i18n::Lang::Pt
@@ -157,6 +158,46 @@ mod tests {
             assert!(
                 chemins_fonte_non_latine(lang).is_empty(),
                 "{lang:?} ne devrait avoir aucune fonte non latine"
+            );
+        }
+    }
+
+    /// Caractere representatif de l'ecriture non latine de `lang`, utilise pour
+    /// verifier la couverture de glyphe de sa fonte. `None` si `lang` n'a pas
+    /// de fonte non latine associee.
+    fn caractere_representatif(lang: Lang) -> Option<char> {
+        match lang {
+            Lang::Hi => Some('\u{0915}'), // devanagari KA
+            Lang::Zh => Some('\u{4E2D}'), // han "milieu"
+            Lang::Fr | Lang::En | Lang::Pt | Lang::Es => None,
+        }
+    }
+
+    #[test]
+    fn fontes_non_latines_couvrent_leur_caractere_representatif() {
+        use ab_glyph::Font as _;
+
+        for lang in Lang::TOUTES.iter().copied() {
+            let chemins = chemins_fonte_non_latine(lang);
+            if chemins.is_empty() {
+                continue;
+            }
+            // Premier candidat REELLEMENT lisible : `install_fonts` retient lui
+            // aussi le premier qui se charge, pas le premier de la liste. Si
+            // aucun n'existe (machine sans ces fontes), rien a verifier.
+            let Some((chemin, bytes)) = chemins
+                .iter()
+                .find_map(|chemin| std::fs::read(chemin).ok().map(|bytes| (chemin, bytes)))
+            else {
+                continue;
+            };
+            let caractere =
+                caractere_representatif(lang).expect("langue non latine sans caractere de test");
+            let police = ab_glyph::FontRef::try_from_slice_and_index(&bytes, 0)
+                .unwrap_or_else(|e| panic!("fonte illisible pour {lang:?} ({chemin}) : {e}"));
+            assert!(
+                police.glyph_id(caractere).0 != 0,
+                "{lang:?} : {chemin} ne couvre pas le caractere {caractere:?}"
             );
         }
     }

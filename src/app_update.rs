@@ -79,9 +79,8 @@ impl App {
                 let ecrans: Vec<usize> = (0..self.monitor_count as usize)
                     .filter(|i| self.ecran_utilisable(*i))
                     .collect();
-                let lot = crate::amorce::lot_utilisable(&self.state.amorce, &ecrans, &|p| {
-                    p.exists()
-                });
+                let lot =
+                    crate::amorce::lot_utilisable(&self.state.amorce, &ecrans, &|p| p.exists());
                 // Compte les poses REUSSIES, et non la taille du lot : un lot
                 // integralement en echec (shell qui refuse la pose) ne doit pas
                 // passer pour une amorce posee, sinon le premier tick serait

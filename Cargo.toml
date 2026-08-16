@@ -41,6 +41,9 @@ features = [
 [target.'cfg(windows)'.build-dependencies]
 winresource = "0.1"
 
+[dev-dependencies]
+ab_glyph = "0.2.32"
+
 [lints.clippy]
 all = { level = "warn", priority = -1 }
 
