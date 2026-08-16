@@ -44,7 +44,6 @@ pub struct Profil {
 /// sont pas encore branches dans l'application (page Parametres, menu tray :
 /// lots suivants). `#[allow(dead_code)]` le temps que ce branchement arrive,
 /// a l'image de `TrKey::ALL` plus haut dans le projet.
-#[allow(dead_code)]
 #[derive(Debug, PartialEq, Eq)]
 pub enum ErreurProfil {
     /// Aucun profil ne porte ce nom.
@@ -74,7 +73,6 @@ impl std::fmt::Display for ErreurProfil {
 ///
 /// Idempotente : appeler `normaliser` deux fois de suite ne change rien de
 /// plus au deuxieme appel.
-#[allow(dead_code)] // pas encore branche : lot suivant du chantier profils
 pub fn normaliser(config: &mut Config) {
     if config.profils.is_empty() {
         config.profils.push(Profil {
@@ -100,7 +98,6 @@ pub fn normaliser(config: &mut Config) {
 /// application Windows ; deux profils "Travail" et "travail" preteraient a
 /// confusion dans le sous-menu tray sans apporter de valeur, exactement
 /// comme les noms de fichiers Windows ne se distinguent pas par la casse.
-#[allow(dead_code)] // pas encore branche : lot suivant du chantier profils
 pub fn nom_unique(noms_existants: &[String], souhaite: &str) -> String {
     let souhaite = souhaite.trim();
     let normalise = |s: &str| s.trim().to_lowercase();
@@ -133,7 +130,6 @@ pub fn nom_unique(noms_existants: &[String], souhaite: &str) -> String {
 
 /// Ajoute un profil de nom unique (voir `nom_unique`) portant `folders`, et
 /// rend le nom retenu. Ne change PAS le profil actif.
-#[allow(dead_code)] // pas encore branche : lot suivant du chantier profils
 pub fn creer(config: &mut Config, nom_souhaite: &str, folders: Vec<PathBuf>) -> String {
     let noms: Vec<String> = config.profils.iter().map(|p| p.nom.clone()).collect();
     let nom = nom_unique(&noms, nom_souhaite);
@@ -147,7 +143,6 @@ pub fn creer(config: &mut Config, nom_souhaite: &str, folders: Vec<PathBuf>) -> 
 /// Renomme le profil `ancien` en `nouveau`, en garantissant l'unicite du
 /// nouveau nom parmi les AUTRES profils. Si le profil renomme etait l'actif,
 /// `profil_actif` suit le renommage. Rend le nom effectivement retenu.
-#[allow(dead_code)] // pas encore branche : lot suivant du chantier profils
 pub fn renommer(config: &mut Config, ancien: &str, nouveau: &str) -> Result<String, ErreurProfil> {
     if !config.profils.iter().any(|p| p.nom == ancien) {
         return Err(ErreurProfil::Inconnu);
@@ -174,7 +169,6 @@ pub fn renommer(config: &mut Config, ancien: &str, nouveau: &str) -> Result<Stri
 /// l'actif, bascule l'actif sur un profil restant (le premier de la liste
 /// une fois la suppression faite) ET recopie ses dossiers dans
 /// `config.folders`.
-#[allow(dead_code)] // pas encore branche : lot suivant du chantier profils
 pub fn supprimer(config: &mut Config, nom: &str) -> Result<(), ErreurProfil> {
     let idx = match config.profils.iter().position(|p| p.nom == nom) {
         Some(i) => i,
@@ -196,7 +190,6 @@ pub fn supprimer(config: &mut Config, nom: &str) -> Result<(), ErreurProfil> {
 /// Bascule le profil actif sur `nom` et recopie ses `folders` dans
 /// `config.folders`. En cas d'erreur (profil inconnu), `config.folders`
 /// n'est PAS modifie.
-#[allow(dead_code)] // pas encore branche : lot suivant du chantier profils
 pub fn basculer(config: &mut Config, nom: &str) -> Result<(), ErreurProfil> {
     let profil = config.profils.iter().find(|p| p.nom == nom);
     match profil {
@@ -215,7 +208,6 @@ pub fn basculer(config: &mut Config, nom: &str) -> Result<(), ErreurProfil> {
 /// `basculer` : a appeler apres chaque edition de la liste de dossiers pour
 /// que le profil actif reste a jour (branchement laisse aux lots suivants).
 /// Sans effet si `profil_actif` ne designe aucun profil existant.
-#[allow(dead_code)] // pas encore branche : lot suivant du chantier profils
 pub fn synchroniser_actif(config: &mut Config) {
     let folders = config.folders.clone();
     let actif = config.profil_actif.clone();
@@ -226,7 +218,6 @@ pub fn synchroniser_actif(config: &mut Config) {
 
 /// Libelle affiche d'un profil : traduit si le nom est vide (profil par
 /// defaut implicite), le nom tel quel sinon.
-#[allow(dead_code)] // pas encore branche : lot suivant du chantier profils
 pub fn libelle(profil: &Profil, lang: Lang) -> String {
     if profil.nom.is_empty() {
         tr(lang, TrKey::ProfilDefaut).to_string()

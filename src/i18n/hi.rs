@@ -148,5 +148,12 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::StatutHistoriqueEcranIndisponible => "स्क्रीन अनुपलब्ध।",
         TrKey::PrefixeHistoriqueFichierDisparu => "फ़ाइल गायब, इतिहास से हटाई गई: ",
         TrKey::ProfilDefaut => "डिफ़ॉल्ट प्रोफ़ाइल",
+        TrKey::LabelProfil => "प्रोफ़ाइल:",
+        TrKey::LabelNomProfil => "नाम:",
+        TrKey::BtnProfilNouveau => "नई",
+        TrKey::BtnProfilRenommer => "नाम बदलें",
+        TrKey::BtnProfilSupprimer => "हटाएँ",
+        TrKey::ProfilNouveauNomParDefaut => "नई प्रोफ़ाइल",
+        TrKey::StatutProfilDernier => "अंतिम प्रोफ़ाइल हटाई नहीं जा सकती",
     }
 }

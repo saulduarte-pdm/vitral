@@ -10,6 +10,7 @@ use crate::ds::*;
 use crate::folders::ordre_bans;
 use crate::hotkeys;
 use crate::i18n::{tr, TrKey};
+use crate::profil;
 use crate::{shellops, App};
 
 impl App {
@@ -148,6 +149,126 @@ impl App {
                                 self.persist();
                             }
                         });
+                    });
+
+                    // Carte Profils : ComboBox du profil actif + gestion
+                    // (Nouveau / Renommer / Supprimer). config.folders reste
+                    // la source de verite lue par le pipeline ; changer de
+                    // profil recopie ses dossiers dedans (profil::basculer),
+                    // editer les dossiers recopie vers le profil actif
+                    // (profil::synchroniser_actif, deja cable aux trois
+                    // points d'ecriture de config.folders).
+                    section_separator(ui);
+                    card(ui, |ui| {
+                        let profil_actif_nom = self.config.profil_actif.clone();
+                        let profil_actif_libelle = self
+                            .config
+                            .profils
+                            .iter()
+                            .find(|p| p.nom == profil_actif_nom)
+                            .map(|p| profil::libelle(p, self.lang))
+                            .unwrap_or_default();
+                        // Contrainte d'emprunt egui : impossible d'iterer
+                        // &self.config.profils et d'appeler &mut self dans la
+                        // meme closure (meme motif que la ComboBox de tri,
+                        // ui_central.rs) : on collecte d'abord les donnees
+                        // (nom brut, libelle), on note l'action voulue dans
+                        // une variable locale, on l'execute APRES la closure.
+                        let profils_choix: Vec<(String, String)> = self
+                            .config
+                            .profils
+                            .iter()
+                            .map(|p| (p.nom.clone(), profil::libelle(p, self.lang)))
+                            .collect();
+                        let mut bascule_vers: Option<String> = None;
+                        ui.horizontal(|ui| {
+                            ui.label(tr(self.lang, TrKey::LabelProfil));
+                            egui::ComboBox::from_id_salt("profil_actif_combo")
+                                .selected_text(profil_actif_libelle)
+                                .show_ui(ui, |ui| {
+                                    for (nom, libelle) in &profils_choix {
+                                        let selectionne = *nom == profil_actif_nom;
+                                        if ui
+                                            .selectable_label(selectionne, libelle.as_str())
+                                            .clicked()
+                                            && !selectionne
+                                        {
+                                            bascule_vers = Some(nom.clone());
+                                        }
+                                    }
+                                });
+                        });
+
+                        let mut action_nouveau = false;
+                        let mut action_renommer = false;
+                        let mut action_supprimer = false;
+                        ui.horizontal(|ui| {
+                            ui.label(tr(self.lang, TrKey::LabelNomProfil));
+                            ui.add(egui::TextEdit::singleline(&mut self.profil_nom_input));
+                            if button_utility(ui, tr(self.lang, TrKey::BtnProfilNouveau)).clicked()
+                            {
+                                action_nouveau = true;
+                            }
+                            if button_utility(ui, tr(self.lang, TrKey::BtnProfilRenommer)).clicked()
+                            {
+                                action_renommer = true;
+                            }
+                            if button_danger(ui, tr(self.lang, TrKey::BtnProfilSupprimer)).clicked()
+                            {
+                                action_supprimer = true;
+                            }
+                        });
+
+                        if let Some(nom) = bascule_vers {
+                            if profil::basculer(&mut self.config, &nom).is_ok() {
+                                self.folder_images.clear();
+                                self.profil_nom_input = self.config.profil_actif.clone();
+                                self.persist();
+                                self.folder_infos_dirty = true;
+                                self.refresh();
+                            }
+                        }
+                        if action_nouveau {
+                            let trimme = self.profil_nom_input.trim().to_string();
+                            let defaut =
+                                tr(self.lang, TrKey::ProfilNouveauNomParDefaut).to_string();
+                            let nom_souhaite = if trimme.is_empty() { &defaut } else { &trimme };
+                            let nom_retenu =
+                                profil::creer(&mut self.config, nom_souhaite, Vec::new());
+                            if profil::basculer(&mut self.config, &nom_retenu).is_ok() {
+                                self.folder_images.clear();
+                                self.profil_nom_input = self.config.profil_actif.clone();
+                                self.persist();
+                                self.folder_infos_dirty = true;
+                                self.refresh();
+                            }
+                        }
+                        if action_renommer {
+                            let actif = self.config.profil_actif.clone();
+                            if let Ok(nom_retenu) =
+                                profil::renommer(&mut self.config, &actif, &self.profil_nom_input)
+                            {
+                                self.profil_nom_input = nom_retenu;
+                                self.persist();
+                            }
+                        }
+                        if action_supprimer {
+                            let actif = self.config.profil_actif.clone();
+                            match profil::supprimer(&mut self.config, &actif) {
+                                Err(profil::ErreurProfil::DernierProfil) => {
+                                    self.status =
+                                        tr(self.lang, TrKey::StatutProfilDernier).to_string();
+                                }
+                                Ok(()) => {
+                                    self.folder_images.clear();
+                                    self.profil_nom_input = self.config.profil_actif.clone();
+                                    self.persist();
+                                    self.folder_infos_dirty = true;
+                                    self.refresh();
+                                }
+                                Err(profil::ErreurProfil::Inconnu) => {}
+                            }
+                        }
                     });
 
                     // Cinq cases a cocher, en carte pour delimiter la zone

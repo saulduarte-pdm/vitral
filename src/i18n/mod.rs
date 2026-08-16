@@ -227,6 +227,14 @@ pub enum TrKey {
     PrefixeHistoriqueFichierDisparu,
     // --- Chantier profils (lot 1) : libelle du profil par defaut implicite ---
     ProfilDefaut,
+    // --- Chantier profils (lot 2) : carte Profils de la page Parametres ---
+    LabelProfil,
+    LabelNomProfil,
+    BtnProfilNouveau,
+    BtnProfilRenommer,
+    BtnProfilSupprimer,
+    ProfilNouveauNomParDefaut,
+    StatutProfilDernier,
 }
 
 impl TrKey {
@@ -372,6 +380,13 @@ impl TrKey {
         TrKey::StatutHistoriqueEcranIndisponible,
         TrKey::PrefixeHistoriqueFichierDisparu,
         TrKey::ProfilDefaut,
+        TrKey::LabelProfil,
+        TrKey::LabelNomProfil,
+        TrKey::BtnProfilNouveau,
+        TrKey::BtnProfilRenommer,
+        TrKey::BtnProfilSupprimer,
+        TrKey::ProfilNouveauNomParDefaut,
+        TrKey::StatutProfilDernier,
     ];
 }
 

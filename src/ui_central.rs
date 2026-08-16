@@ -530,6 +530,7 @@ impl App {
                     if i < self.folder_images.len() {
                         self.folder_images.remove(i);
                     }
+                    crate::profil::synchroniser_actif(&mut self.config);
                     self.persist();
                     self.refresh();
                 }

@@ -149,5 +149,12 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::StatutHistoriqueEcranIndisponible => "Pantalla no disponible.",
         TrKey::PrefixeHistoriqueFichierDisparu => "Archivo ausente, eliminado del historial: ",
         TrKey::ProfilDefaut => "Perfil predeterminado",
+        TrKey::LabelProfil => "Perfil:",
+        TrKey::LabelNomProfil => "Nombre:",
+        TrKey::BtnProfilNouveau => "Nuevo",
+        TrKey::BtnProfilRenommer => "Renombrar",
+        TrKey::BtnProfilSupprimer => "Eliminar",
+        TrKey::ProfilNouveauNomParDefaut => "Nuevo perfil",
+        TrKey::StatutProfilDernier => "No se puede eliminar el último perfil",
     }
 }

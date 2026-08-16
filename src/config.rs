@@ -164,6 +164,7 @@ impl Config {
             .and_then(|s| serde_json::from_str(&s).ok())
             .unwrap_or_default();
         config.interval_secs = config.interval_secs.max(MIN_INTERVAL_SECS);
+        crate::profil::normaliser(&mut config);
         config
     }
 
@@ -205,7 +206,13 @@ mod tests {
             disabled_screens: Vec::new(),
             language: None,
             start_expanded: false,
-            profils: Vec::new(),
+            // Profils deja normalises (nom vide portant les memes folders,
+            // profil_actif vide) : `normaliser`, appele par `Config::load`,
+            // est idempotent sur un etat deja coherent, donc sans effet ici.
+            profils: vec![crate::profil::Profil {
+                nom: String::new(),
+                folders: vec![PathBuf::from("C:/a"), PathBuf::from("D:/b")],
+            }],
             profil_actif: String::new(),
         };
         config.save(&path).unwrap();
@@ -246,7 +253,20 @@ mod tests {
         let path = temp_path("absent");
         let _ = std::fs::remove_file(&path); // garantit l'absence
         let loaded = Config::load(&path);
-        assert_eq!(loaded, Config::default());
+        // `Config::load` normalise systematiquement (`profil::normaliser`) :
+        // un profil par defaut de nom vide est cree a partir des folders (ici
+        // vides), la comparaison a `Config::default()` porte donc sur ce champ
+        // en plus, pas sur une egalite structurelle brute.
+        assert_eq!(
+            loaded,
+            Config {
+                profils: vec![crate::profil::Profil {
+                    nom: String::new(),
+                    folders: Vec::new(),
+                }],
+                ..Config::default()
+            }
+        );
     }
 
     #[test]
@@ -560,12 +580,33 @@ mod tests {
     }
 
     #[test]
-    fn config_sans_profils_ni_profil_actif_migre_vers_vide() {
+    fn config_sans_profils_ni_profil_actif_normalise_un_profil_par_defaut() {
+        // Config anterieure au chantier profils (JSON d'une version anterieure,
+        // avec des folders) : `Config::load` appelle `profil::normaliser`, qui
+        // cree un unique profil de nom vide portant ces folders, et
+        // `profil_actif` vide.
         let path = temp_path("profils_migr");
-        std::fs::write(&path, r#"{"folders":[],"interval_secs":300}"#).unwrap();
+        std::fs::write(&path, r#"{"folders":["C:/photos"],"interval_secs":300}"#).unwrap();
         let loaded = Config::load(&path);
-        assert!(loaded.profils.is_empty());
+        assert_eq!(loaded.profils.len(), 1);
+        assert_eq!(loaded.profils[0].nom, "");
+        assert_eq!(loaded.profils[0].folders, vec![PathBuf::from("C:/photos")]);
         assert_eq!(loaded.profil_actif, "");
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn config_avec_profil_actif_inexistant_est_ramenee_au_premier_profil() {
+        let path = temp_path("profils_actif_inexistant");
+        std::fs::write(
+            &path,
+            r#"{"folders":[],"interval_secs":300,
+                "profils":[{"nom":"Travail","folders":[]},{"nom":"Detente","folders":[]}],
+                "profil_actif":"Inexistant"}"#,
+        )
+        .unwrap();
+        let loaded = Config::load(&path);
+        assert_eq!(loaded.profil_actif, "Travail");
         let _ = std::fs::remove_file(&path);
     }
 

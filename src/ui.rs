@@ -44,6 +44,7 @@ impl App {
         let n = self.config.folders.len();
         self.config.folders.clear();
         self.folder_images.clear();
+        crate::profil::synchroniser_actif(&mut self.config);
         self.persist();
         self.refresh();
         self.status = format!("{n}{}", tr(self.lang, TrKey::StatutDossiersRetiresSuffixe));

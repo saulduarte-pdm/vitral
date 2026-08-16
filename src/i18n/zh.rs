@@ -143,5 +143,12 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::StatutHistoriqueEcranIndisponible => "屏幕不可用。",
         TrKey::PrefixeHistoriqueFichierDisparu => "文件已丢失，已从历史记录中移除：",
         TrKey::ProfilDefaut => "默认配置",
+        TrKey::LabelProfil => "配置：",
+        TrKey::LabelNomProfil => "名称：",
+        TrKey::BtnProfilNouveau => "新建",
+        TrKey::BtnProfilRenommer => "重命名",
+        TrKey::BtnProfilSupprimer => "删除",
+        TrKey::ProfilNouveauNomParDefaut => "新配置",
+        TrKey::StatutProfilDernier => "无法删除最后一个配置",
     }
 }

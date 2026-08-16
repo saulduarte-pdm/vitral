@@ -271,6 +271,10 @@ struct App {
     /// `None` : pas en pause. `running` reste vrai pendant une pause (ce n'est
     /// pas un arret) : c'est ce champ, pas `running`, qui suspend le minuteur.
     pause_reste: Option<Duration>,
+    /// Contenu du champ de nom de la carte Profils (page Parametres). Nom
+    /// BRUT (chaine vide pour le profil par defaut implicite), pas le libelle
+    /// traduit (voir `profil::libelle`).
+    profil_nom_input: String,
 }
 
 impl From<ThemeMode> for egui::ThemePreference {
@@ -324,6 +328,8 @@ impl App {
         if let Some(mgr) = hk.as_mut() {
             hotkey_conflicts = mgr.apply(&config.hotkeys);
         }
+        // Capture avant que `config` ne soit deplace dans `Self` ci-dessous.
+        let profil_nom_input = config.profil_actif.clone();
         Self {
             config,
             config_path,
@@ -397,6 +403,7 @@ impl App {
             demarrage_apres_refresh: false,
             refresh_lance_a: None,
             pause_reste: None,
+            profil_nom_input,
         }
     }
 
@@ -472,6 +479,7 @@ impl App {
                 }
             }
             if changed {
+                crate::profil::synchroniser_actif(&mut self.config);
                 self.persist();
                 // Nouveau dossier visible immediatement dans la liste (0/0
                 // tant que Rafraichir n'a pas scanne) : invalider le cache.
