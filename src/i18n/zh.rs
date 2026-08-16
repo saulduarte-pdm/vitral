@@ -142,5 +142,6 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::TrayReprendre => "继续",
         TrKey::StatutHistoriqueEcranIndisponible => "屏幕不可用。",
         TrKey::PrefixeHistoriqueFichierDisparu => "文件已丢失，已从历史记录中移除：",
+        TrKey::ProfilDefaut => "默认配置",
     }
 }

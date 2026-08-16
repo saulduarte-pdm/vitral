@@ -147,5 +147,6 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::TrayReprendre => "फिर से शुरू करें",
         TrKey::StatutHistoriqueEcranIndisponible => "स्क्रीन अनुपलब्ध।",
         TrKey::PrefixeHistoriqueFichierDisparu => "फ़ाइल गायब, इतिहास से हटाई गई: ",
+        TrKey::ProfilDefaut => "डिफ़ॉल्ट प्रोफ़ाइल",
     }
 }

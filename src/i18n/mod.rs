@@ -225,6 +225,8 @@ pub enum TrKey {
     // historique par ecran ---
     StatutHistoriqueEcranIndisponible,
     PrefixeHistoriqueFichierDisparu,
+    // --- Chantier profils (lot 1) : libelle du profil par defaut implicite ---
+    ProfilDefaut,
 }
 
 impl TrKey {
@@ -369,6 +371,7 @@ impl TrKey {
         TrKey::TrayReprendre,
         TrKey::StatutHistoriqueEcranIndisponible,
         TrKey::PrefixeHistoriqueFichierDisparu,
+        TrKey::ProfilDefaut,
     ];
 }
 

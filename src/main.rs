@@ -23,6 +23,7 @@ mod i18n;
 mod instance;
 mod mpv_integrite;
 mod paths;
+mod profil;
 mod refresh;
 mod rotation;
 mod scanner;

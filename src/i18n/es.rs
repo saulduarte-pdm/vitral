@@ -148,5 +148,6 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::TrayReprendre => "Reanudar",
         TrKey::StatutHistoriqueEcranIndisponible => "Pantalla no disponible.",
         TrKey::PrefixeHistoriqueFichierDisparu => "Archivo ausente, eliminado del historial: ",
+        TrKey::ProfilDefaut => "Perfil predeterminado",
     }
 }

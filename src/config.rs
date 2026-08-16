@@ -109,6 +109,14 @@ pub struct Config {
     /// Toujours demarrer en vue etendue (sinon la fenetre s'ouvre en compact).
     #[serde(default)]
     pub start_expanded: bool,
+    /// Profils disponibles (ensembles nommes de dossiers sources). Vide pour
+    /// une config anterieure au chantier profils : `profil::normaliser` cree
+    /// alors le profil par defaut implicite a partir de `folders`.
+    #[serde(default)]
+    pub profils: Vec<crate::profil::Profil>,
+    /// Nom du profil actif (identification par nom, voir `src/profil.rs`).
+    #[serde(default)]
+    pub profil_actif: String,
 }
 
 /// Valeur par defaut du champ `recursive` (vrai) pour les configs anciennes
@@ -133,6 +141,8 @@ impl Default for Config {
             disabled_screens: Vec::new(),
             language: None,
             start_expanded: false,
+            profils: Vec::new(),
+            profil_actif: String::new(),
         }
     }
 }
@@ -195,6 +205,8 @@ mod tests {
             disabled_screens: Vec::new(),
             language: None,
             start_expanded: false,
+            profils: Vec::new(),
+            profil_actif: String::new(),
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -352,6 +364,8 @@ mod tests {
             disabled_screens: Vec::new(),
             language: None,
             start_expanded: false,
+            profils: Vec::new(),
+            profil_actif: String::new(),
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -385,6 +399,8 @@ mod tests {
             disabled_screens: Vec::new(),
             language: None,
             start_expanded: false,
+            profils: Vec::new(),
+            profil_actif: String::new(),
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -420,6 +436,8 @@ mod tests {
             disabled_screens: Vec::new(),
             language: None,
             start_expanded: false,
+            profils: Vec::new(),
+            profil_actif: String::new(),
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -453,6 +471,8 @@ mod tests {
             disabled_screens: Vec::new(),
             language: None,
             start_expanded: false,
+            profils: Vec::new(),
+            profil_actif: String::new(),
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -486,6 +506,8 @@ mod tests {
             disabled_screens: vec![0, 2],
             language: None,
             start_expanded: false,
+            profils: Vec::new(),
+            profil_actif: String::new(),
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -534,6 +556,40 @@ mod tests {
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
         assert!(loaded.start_expanded);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn config_sans_profils_ni_profil_actif_migre_vers_vide() {
+        let path = temp_path("profils_migr");
+        std::fs::write(&path, r#"{"folders":[],"interval_secs":300}"#).unwrap();
+        let loaded = Config::load(&path);
+        assert!(loaded.profils.is_empty());
+        assert_eq!(loaded.profil_actif, "");
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn round_trip_preserve_profils_et_profil_actif() {
+        let path = temp_path("profils_rt");
+        let config = Config {
+            profils: vec![
+                crate::profil::Profil {
+                    nom: "Travail".to_string(),
+                    folders: vec![PathBuf::from("C:/travail")],
+                },
+                crate::profil::Profil {
+                    nom: "Detente".to_string(),
+                    folders: vec![PathBuf::from("C:/detente")],
+                },
+            ],
+            profil_actif: "Detente".to_string(),
+            ..Config::default()
+        };
+        config.save(&path).unwrap();
+        let loaded = Config::load(&path);
+        assert_eq!(loaded.profils, config.profils);
+        assert_eq!(loaded.profil_actif, "Detente");
         let _ = std::fs::remove_file(&path);
     }
 

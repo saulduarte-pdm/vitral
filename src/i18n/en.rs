@@ -147,5 +147,6 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::TrayReprendre => "Resume",
         TrKey::StatutHistoriqueEcranIndisponible => "Screen unavailable.",
         TrKey::PrefixeHistoriqueFichierDisparu => "File missing, removed from history: ",
+        TrKey::ProfilDefaut => "Default profile",
     }
 }
