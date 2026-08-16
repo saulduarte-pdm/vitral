@@ -63,13 +63,22 @@ impl App {
             let t_bascule = Instant::now();
             if self.playlist.is_none() {
                 // refresh() ne bloque plus : elle arme le scan de fond et
-                // retourne aussitot. On ne mesure donc plus rien ici -- le
-                // cout reel (attente du resultat) est journalise a part, a la
-                // reception (voir `refresh_lance_a` et le bloc de reception
-                // dans update ci-dessous).
+                // retourne aussitot. Le cout du scan lui-meme est journalise a
+                // part, a la reception (voir `refresh_lance_a` et le bloc de
+                // reception dans update ci-dessous).
                 self.refresh();
                 self.demarrage_apres_refresh = true;
                 self.refresh_lance_a = Some(t_bascule);
+                // Ce qui reste a la charge du thread UI dans cette branche
+                // n'est PAS nul : `refresh()` clone `seen` (des dizaines de
+                // milliers d'entrees) avant de partir en tache de fond. C'est
+                // ce residu, et non l'attente du scan, que le critere des
+                // 200 ms de la spec vise ; sans cette ligne il n'apparaitrait
+                // dans aucun journal.
+                diag::log(&format!(
+                    "profil bascule total={}ms (scan de fond arme)",
+                    t_bascule.elapsed().as_micros() / 1000
+                ));
                 return;
             }
             self.apply_next();
