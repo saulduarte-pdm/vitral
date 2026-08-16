@@ -91,6 +91,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::TraySeekPlus10Suffixe => "：+10 分",
         TrKey::TrayBanSuffixe => "：封禁\u{3000}",
         TrKey::TrayDebanSuffixe => "：解禁\u{3000}",
+        TrKey::TrayHistoriqueSuffixe => "：历史记录",
         TrKey::TrayTooltipProchainFondPrefixe => "下一张壁纸于 ",
         TrKey::TrayTooltipRotationActive => "轮播进行中",
         TrKey::TrayTooltipRotationPause => "轮播已暂停",
@@ -139,5 +140,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::StatutImagesRecyclees => "图片已回收（素材库已用尽）",
         TrKey::TrayPause => "暂停",
         TrKey::TrayReprendre => "继续",
+        TrKey::StatutHistoriqueEcranIndisponible => "屏幕不可用。",
+        TrKey::PrefixeHistoriqueFichierDisparu => "文件已丢失，已从历史记录中移除：",
     }
 }

@@ -111,6 +111,9 @@ impl App {
                     if self.previous_batch.len() != n {
                         self.previous_batch.resize(n, std::path::PathBuf::new());
                     }
+                    if self.historique.len() != n {
+                        self.historique.resize(n, Vec::new());
+                    }
                     for (ecran, chemin) in &lot {
                         if self.apply_media_on(*ecran, chemin).is_none() {
                             poses += 1;
@@ -342,6 +345,9 @@ impl eframe::App for App {
                 tray::TrayAction::ToggleBan { screen } => {
                     self.basculer_ban_ecran(screen);
                 }
+                tray::TrayAction::Historique { screen, chemin } => {
+                    self.action_historique(screen, &chemin);
+                }
             }
         }
 
@@ -449,6 +455,9 @@ impl eframe::App for App {
             // (TrayBanSuffixe/TrayDebanSuffixe), sinon ils resteraient dans
             // l'ancienne langue jusqu'a la prochaine rotation.
             self.tray_ban_envoye = None;
+            // Idem pour les libelles des sous-menus historique
+            // (TrayHistoriqueSuffixe), meme motif.
+            self.tray_hist_envoye = None;
         }
 
         // Mise a jour de l'icone et du tooltip tray si l'etat a change.
@@ -488,6 +497,22 @@ impl eframe::App for App {
                 t.set_ban_etats(self.lang, &etats_ban);
             }
             self.tray_ban_envoye = Some(cache_ban);
+        }
+
+        // Mise a jour des sous-menus historique du menu tray (5 derniers
+        // medias affiches par ecran actif, lot 4 du chantier tray). Meme
+        // motif exact que le bloc ban ci-dessus : recalcul bon marche a
+        // chaque frame, comparaison au cache avant tout appel au menu natif.
+        let entrees_hist = crate::app_media::etats_historique(&actifs, &self.historique);
+        let cache_hist: Vec<(usize, Vec<std::path::PathBuf>)> = entrees_hist
+            .iter()
+            .map(|e| (e.ecran, e.medias.clone()))
+            .collect();
+        if self.tray_hist_envoye.as_ref() != Some(&cache_hist) {
+            if let Some(t) = self.tray.as_mut() {
+                t.set_historique(self.lang, &entrees_hist);
+            }
+            self.tray_hist_envoye = Some(cache_hist);
         }
 
         // Sommeil réel : egui est event-driven. En rotation, on programme un

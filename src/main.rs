@@ -96,6 +96,11 @@ struct App {
     current_batch: Vec<PathBuf>,
     /// Lot précédemment affiché.
     previous_batch: Vec<PathBuf>,
+    /// Historique par ecran des derniers medias affiches, du plus recent au
+    /// plus ancien, borne a `app_media::HISTORIQUE_MAX` entrees. En memoire
+    /// seulement (non persiste dans state.json). Redimensionne aux memes
+    /// endroits que `previous_batch` (voir `App::enregistrer_precedent`).
+    historique: Vec<Vec<PathBuf>>,
     /// Lot affiché par le panneau de revue, le cas échéant.
     review: Option<ReviewKind>,
     /// Dimensions des ecrans au moment de l'ouverture de la revue (calcule une seule
@@ -212,6 +217,13 @@ struct App {
     /// quand rien n'a change (le fond courant d'un ecran peut rester
     /// identique pendant plusieurs frames entre deux rotations).
     tray_ban_envoye: Option<Vec<(usize, String, bool)>>,
+    /// Derniers etats d'historique envoyes au tray (ecran, medias du plus
+    /// recent au plus ancien) pour les sous-menus "Fond precedent" etendus.
+    /// Meme motif que `tray_ban_envoye` : evite tout appel au menu natif
+    /// quand rien n'a change. Invalide au changement de langue comme
+    /// `tray_ban_envoye`, sinon le libelle du sous-menu resterait dans
+    /// l'ancienne langue.
+    tray_hist_envoye: Option<Vec<(usize, Vec<PathBuf>)>>,
     /// Resultat partage de la verification d'integrite de mpv.exe (voir
     /// `mpv_integrite`). Le hachage SHA256 de mpv.exe (~40 Mo) coute 100 a
     /// 200 ms : contrainte de sobriete (cible MAO), il est donc calcule une
@@ -334,6 +346,7 @@ impl App {
             launch_at_startup,
             current_batch: Vec::new(),
             previous_batch: Vec::new(),
+            historique: Vec::new(),
             review: None,
             review_dims: Vec::new(),
             review_needed_w: None,
@@ -374,6 +387,7 @@ impl App {
             lang,
             tray_lang_envoyee: None,
             tray_ban_envoye: None,
+            tray_hist_envoye: None,
             integrite_mpv: mpv_integrite::nouveau_resultat_partage(),
             integrite_mpv_lancee: false,
             hwnd: None,

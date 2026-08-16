@@ -992,7 +992,10 @@ mod tests {
     fn elapsed_hors_pause_diminue_du_cumul() {
         let brut = Duration::from_secs(100);
         let cumul = Duration::from_secs(30);
-        assert_eq!(elapsed_hors_pause(brut, cumul, None), Duration::from_secs(70));
+        assert_eq!(
+            elapsed_hors_pause(brut, cumul, None),
+            Duration::from_secs(70)
+        );
     }
 
     #[test]
@@ -1039,8 +1042,7 @@ mod tests {
     #[test]
     fn pause_transition_debut_de_pause_laisse_le_cumul_intact() {
         let cumul = Duration::from_secs(5);
-        let (nouveau_cumul, en_pause) =
-            pause_transition(cumul, false, true, Duration::ZERO);
+        let (nouveau_cumul, en_pause) = pause_transition(cumul, false, true, Duration::ZERO);
         assert_eq!(nouveau_cumul, cumul);
         assert!(en_pause);
     }

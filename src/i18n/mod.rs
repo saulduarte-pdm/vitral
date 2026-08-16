@@ -170,6 +170,8 @@ pub enum TrKey {
     // --- Menu tray : bannir/debannir le fond courant d'un ecran ---
     TrayBanSuffixe,
     TrayDebanSuffixe,
+    // --- Lot 4 (chantier tray) : sous-menu "Fond precedent" etendu par ecran ---
+    TrayHistoriqueSuffixe,
     TrayTooltipProchainFondPrefixe,
     TrayTooltipRotationActive,
     TrayTooltipRotationPause,
@@ -219,6 +221,10 @@ pub enum TrKey {
     // pour le libelle du raccourci clavier des Parametres) ---
     TrayPause,
     TrayReprendre,
+    // --- Lot 4b (chantier tray) : clic sur une entree du sous-menu
+    // historique par ecran ---
+    StatutHistoriqueEcranIndisponible,
+    PrefixeHistoriqueFichierDisparu,
 }
 
 impl TrKey {
@@ -315,6 +321,7 @@ impl TrKey {
         TrKey::TraySeekPlus10Suffixe,
         TrKey::TrayBanSuffixe,
         TrKey::TrayDebanSuffixe,
+        TrKey::TrayHistoriqueSuffixe,
         TrKey::TrayTooltipProchainFondPrefixe,
         TrKey::TrayTooltipRotationActive,
         TrKey::TrayTooltipRotationPause,
@@ -360,6 +367,8 @@ impl TrKey {
         TrKey::StatutImagesRecyclees,
         TrKey::TrayPause,
         TrKey::TrayReprendre,
+        TrKey::StatutHistoriqueEcranIndisponible,
+        TrKey::PrefixeHistoriqueFichierDisparu,
     ];
 }
 

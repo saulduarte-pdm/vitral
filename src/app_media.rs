@@ -82,6 +82,58 @@ pub(crate) fn etats_ban_ecrans(
         .collect()
 }
 
+/// Profondeur maximale de l'historique par ecran (lot 4, historique etendu
+/// du menu tray). En memoire seulement, non persiste.
+pub(crate) const HISTORIQUE_MAX: usize = 5;
+
+/// Insere `chemin` en tete de `hist`, sans duplicat, borne a `max` entrees.
+///
+/// Fonction pure (testable). Un chemin VIDE marque un ecran noir (convention
+/// du projet) et n'entre jamais dans l'historique : rien n'est fait. Si le
+/// chemin est deja present ailleurs dans `hist`, il en est d'abord retire
+/// (l'historique ne contient jamais de doublon) avant d'etre insere en tete.
+/// `hist` est ensuite tronque a `max` entrees.
+pub(crate) fn pousser_historique(hist: &mut Vec<PathBuf>, chemin: &Path, max: usize) {
+    if chemin.as_os_str().is_empty() {
+        return;
+    }
+    hist.retain(|p| p != chemin);
+    hist.insert(0, chemin.to_path_buf());
+    hist.truncate(max);
+}
+
+/// Decide si l'entree `chemin` doit etre retiree de l'historique d'un ecran
+/// avant d'etre reposee depuis le sous-menu tray "Fond precedent" etendu
+/// (`App::action_historique`).
+///
+/// Fonction pure (testable), acces disque injecte via `existe` -- meme style
+/// que `amorce::lot_utilisable`. Vrai si le fichier n'existe plus (supprime
+/// ou deplace depuis la derniere rotation) : dans ce cas l'entree ne doit pas
+/// etre reposee.
+pub(crate) fn historique_entree_disparue(chemin: &Path, existe: &impl Fn(&Path) -> bool) -> bool {
+    !existe(chemin)
+}
+
+/// Calcule l'historique par ecran attendu pour composer les sous-menus tray
+/// "Fond precedent" etendus (`crate::tray::historique_specs`).
+///
+/// Fonction pure (testable sans disque ni `App`), calquee sur
+/// `etats_ban_ecrans`. Pour chaque ecran actif, produit une entree avec la
+/// liste des medias connus dans `historique[ecran]` (vide si l'ecran n'a pas
+/// encore d'historique ou depasse la longueur du vecteur).
+pub(crate) fn etats_historique(
+    actifs: &[usize],
+    historique: &[Vec<PathBuf>],
+) -> Vec<crate::tray::EntreeHistorique> {
+    actifs
+        .iter()
+        .map(|&ecran| crate::tray::EntreeHistorique {
+            ecran,
+            medias: historique.get(ecran).cloned().unwrap_or_default(),
+        })
+        .collect()
+}
+
 /// Decision d'action pour `App::basculer_ban_ecran`, selon l'etat du fond
 /// courant de l'ecran cible.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -209,6 +261,24 @@ impl App {
         }
     }
 
+    /// Enregistre `ancien` comme fond precedent de `ecran`, en tenant a jour
+    /// EN MEME TEMPS `previous_batch` (pour "Fond precedent") et `historique`
+    /// (pour le sous-menu tray etendu, lot 4). Point d'entree UNIQUE de ces
+    /// deux ecritures : tout code qui vient d'evincer `current_batch[ecran]`
+    /// doit passer par ici plutot que d'ecrire `previous_batch` directement.
+    ///
+    /// Meme garde de borne qu'avant l'extraction pour `previous_batch`
+    /// (comportement strictement inchange) : rien n'est ecrit si `ecran` est
+    /// hors des limites actuelles du vecteur.
+    pub(crate) fn enregistrer_precedent(&mut self, ecran: usize, ancien: PathBuf) {
+        if let Some(hist) = self.historique.get_mut(ecran) {
+            pousser_historique(hist, &ancien, HISTORIQUE_MAX);
+        }
+        if ecran < self.previous_batch.len() {
+            self.previous_batch[ecran] = ancien;
+        }
+    }
+
     /// Passe au noir chaque ecran de `ecrans` qui affiche encore un media.
     ///
     /// Utilise quand le stock est epuise pour ces ecrans (typiquement pendant
@@ -227,9 +297,7 @@ impl App {
             }
             if self.poser_fond(ecran as u32, &noir).is_ok() {
                 let old = std::mem::replace(&mut self.current_batch[ecran], PathBuf::new());
-                if ecran < self.previous_batch.len() {
-                    self.previous_batch[ecran] = old;
-                }
+                self.enregistrer_precedent(ecran, old);
             }
         }
     }
@@ -337,6 +405,9 @@ impl App {
         if self.previous_batch.len() < n {
             self.previous_batch.resize(n, PathBuf::new());
         }
+        if self.historique.len() < n {
+            self.historique.resize(n, Vec::new());
+        }
         // Pose GLOBALE (identifiant de moniteur NULL) : tous les ecrans
         // recoivent le noir en un seul appel shell, fondus DWM simultanes,
         // au lieu d'une boucle par ecran qui les echelonne visiblement.
@@ -373,9 +444,7 @@ impl App {
         for ecran in 0..self.monitor_count as usize {
             if ecran < self.current_batch.len() {
                 let old = std::mem::replace(&mut self.current_batch[ecran], PathBuf::new());
-                if ecran < self.previous_batch.len() {
-                    self.previous_batch[ecran] = old;
-                }
+                self.enregistrer_precedent(ecran, old);
             }
         }
     }
@@ -476,9 +545,7 @@ impl App {
                                             &mut self.current_batch[ecran],
                                             chemin.to_path_buf(),
                                         );
-                                        if ecran < self.previous_batch.len() {
-                                            self.previous_batch[ecran] = old;
-                                        }
+                                        self.enregistrer_precedent(ecran, old);
                                     }
                                     None
                                 }
@@ -521,9 +588,7 @@ impl App {
                     if ecran < self.current_batch.len() {
                         let old =
                             std::mem::replace(&mut self.current_batch[ecran], chemin.to_path_buf());
-                        if ecran < self.previous_batch.len() {
-                            self.previous_batch[ecran] = old;
-                        }
+                        self.enregistrer_precedent(ecran, old);
                     }
                     None
                 }
@@ -622,13 +687,16 @@ impl App {
             self.monitor_count = n;
         }
 
-        // Redimensionner current_batch et previous_batch si monitor_count a change.
+        // Redimensionner current_batch, previous_batch et historique si monitor_count a change.
         let n = self.monitor_count as usize;
         if self.current_batch.len() != n {
             self.current_batch.resize(n, PathBuf::new());
         }
         if self.previous_batch.len() != n {
             self.previous_batch.resize(n, PathBuf::new());
+        }
+        if self.historique.len() != n {
+            self.historique.resize(n, Vec::new());
         }
 
         // Extraire les sessions terminees SANS les detruire : leur fenetre
@@ -868,13 +936,12 @@ impl App {
 
         match self.poser_fond(i as u32, &path) {
             Ok(()) => {
-                // Basculer l'ancienne valeur dans previous_batch avant d'ecrire la nouvelle,
-                // comme le font apply_media_on et blacken_screens.
+                // Basculer l'ancienne valeur dans previous_batch/historique
+                // avant d'ecrire la nouvelle, via enregistrer_precedent
+                // (meme point d'entree que apply_media_on et blacken_screens).
                 if i < self.current_batch.len() {
                     let old = std::mem::replace(&mut self.current_batch[i], path.clone());
-                    if i < self.previous_batch.len() {
-                        self.previous_batch[i] = old;
-                    }
+                    self.enregistrer_precedent(i, old);
                 }
                 self.seen.insert(path);
                 self.folder_infos_dirty = true;
@@ -952,6 +1019,77 @@ impl App {
         } else {
             tr(self.lang, TrKey::StatutFondsPrecedentsReappliques).to_owned()
         };
+    }
+
+    /// Repose un media de l'historique sur `ecran`, sur clic d'un enfant de
+    /// sous-menu tray "Fond precedent" etendu
+    /// (`tray::TrayAction::Historique`).
+    ///
+    /// Meme sortie de pause en tete qu'`action_next`/`action_previous` : une
+    /// pause en cours ne doit pas laisser le minuteur gele derriere le
+    /// nouveau fond. Ne fait rien si l'ecran n'est pas utilisable (connecte
+    /// ET non exclu manuellement). Si `chemin` n'existe plus sur le disque
+    /// (`historique_entree_disparue`), il est retire de `self.historique[ecran]`
+    /// et rien n'est pose. Sinon pose le media via `apply_media_on` (qui tient
+    /// deja `current_batch`/`previous_batch`/`historique` via
+    /// `enregistrer_precedent`), re-affirme le z-order des fenetres video
+    /// comme `apply_previous`, puis rearme le minuteur.
+    pub(crate) fn action_historique(&mut self, ecran: usize, chemin: &Path) {
+        diag::log(&format!(
+            "action: historique ecran {ecran} chemin={}",
+            chemin.display()
+        ));
+        self.sortir_de_pause();
+        if !self.ecran_utilisable(ecran) {
+            diag::log(&format!(
+                "tray historique ignore: ecran {ecran} indisponible"
+            ));
+            self.status = tr(self.lang, TrKey::StatutHistoriqueEcranIndisponible).to_owned();
+            return;
+        }
+        if historique_entree_disparue(chemin, &|p: &Path| p.exists()) {
+            if let Some(hist) = self.historique.get_mut(ecran) {
+                hist.retain(|p| p != chemin);
+            }
+            let nom = chemin
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_else(|| chemin.display().to_string());
+            self.status = format!(
+                "{}{nom}",
+                tr(self.lang, TrKey::PrefixeHistoriqueFichierDisparu)
+            );
+            return;
+        }
+        // Liberer l'ecran de sa video en cours AVANT de poser : apply_media_on
+        // ne tue aucune session (c'est pour cela qu'apply_previous appelle
+        // kill_all_videos avant sa boucle). Sans cela, poser une image
+        // laisserait la fenetre mpv devant -- rien de visible ne changerait --
+        // et poser une video superposerait deux sessions sur le meme ecran.
+        // Ciblage par ecran : les videos des AUTRES ecrans ne sont pas touchees,
+        // l'action ne concerne qu'un ecran.
+        self.kill_video_on_screen(ecran);
+        let last_err = self.apply_media_on(ecran, chemin).map(|err| {
+            let nom = chemin
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_else(|| chemin.display().to_string());
+            format!(
+                "{}{} ({nom}) : {err}",
+                tr(self.lang, TrKey::ErreurEcranPrefixe),
+                ecran + 1
+            )
+        });
+        // Re-affirmer le z-order des fenetres video, meme motif qu'apply_previous.
+        for v in &self.videos {
+            v.raise();
+        }
+        self.status = if let Some(err) = last_err {
+            err
+        } else {
+            tr(self.lang, TrKey::StatutFondsAppliques).to_owned()
+        };
+        self.rearm_timer();
     }
 
     /// Bannit `path` (exclu durablement, fichier intact).
@@ -1067,6 +1205,128 @@ mod effet_ban_tray_tests {
     #[test]
     fn image_laisse() {
         assert_eq!(effet_ban_tray(false), EffetBan::Laisser);
+    }
+}
+
+#[cfg(test)]
+mod pousser_historique_tests {
+    use super::pousser_historique;
+    use std::path::PathBuf;
+
+    #[test]
+    fn insertion_simple() {
+        let mut hist: Vec<PathBuf> = Vec::new();
+        pousser_historique(&mut hist, &PathBuf::from("a.jpg"), 5);
+        assert_eq!(hist, vec![PathBuf::from("a.jpg")]);
+    }
+
+    #[test]
+    fn chemin_vide_ignore() {
+        let mut hist: Vec<PathBuf> = Vec::new();
+        pousser_historique(&mut hist, &PathBuf::new(), 5);
+        assert!(hist.is_empty());
+    }
+
+    #[test]
+    fn doublon_consecutif_non_duplique() {
+        let mut hist: Vec<PathBuf> = vec![PathBuf::from("a.jpg")];
+        pousser_historique(&mut hist, &PathBuf::from("a.jpg"), 5);
+        assert_eq!(hist, vec![PathBuf::from("a.jpg")]);
+    }
+
+    #[test]
+    fn doublon_ancien_remonte_en_tete_sans_doubler() {
+        let mut hist: Vec<PathBuf> = vec![
+            PathBuf::from("c.jpg"),
+            PathBuf::from("b.jpg"),
+            PathBuf::from("a.jpg"),
+        ];
+        pousser_historique(&mut hist, &PathBuf::from("a.jpg"), 5);
+        assert_eq!(
+            hist,
+            vec![
+                PathBuf::from("a.jpg"),
+                PathBuf::from("c.jpg"),
+                PathBuf::from("b.jpg"),
+            ]
+        );
+    }
+
+    #[test]
+    fn depassement_capacite_evince_le_plus_ancien() {
+        let mut hist: Vec<PathBuf> = vec![
+            PathBuf::from("c.jpg"),
+            PathBuf::from("b.jpg"),
+            PathBuf::from("a.jpg"),
+        ];
+        pousser_historique(&mut hist, &PathBuf::from("d.jpg"), 3);
+        assert_eq!(
+            hist,
+            vec![
+                PathBuf::from("d.jpg"),
+                PathBuf::from("c.jpg"),
+                PathBuf::from("b.jpg"),
+            ]
+        );
+    }
+}
+
+#[cfg(test)]
+mod historique_entree_disparue_tests {
+    use super::historique_entree_disparue;
+    use std::path::PathBuf;
+
+    #[test]
+    fn fichier_present_non_disparu() {
+        let chemin = PathBuf::from("C:/images/a.jpg");
+        assert!(!historique_entree_disparue(&chemin, &|_| true));
+    }
+
+    #[test]
+    fn fichier_absent_disparu() {
+        let chemin = PathBuf::from("C:/images/a.jpg");
+        assert!(historique_entree_disparue(&chemin, &|_| false));
+    }
+}
+
+#[cfg(test)]
+mod etats_historique_tests {
+    use super::etats_historique;
+    use std::path::PathBuf;
+
+    #[test]
+    fn ecran_sans_historique() {
+        let entrees = etats_historique(&[0], &[]);
+        assert_eq!(entrees.len(), 1);
+        assert_eq!(entrees[0].ecran, 0);
+        assert!(entrees[0].medias.is_empty());
+    }
+
+    #[test]
+    fn ecran_avec_historique() {
+        let historique = vec![vec![PathBuf::from("a.jpg"), PathBuf::from("b.jpg")]];
+        let entrees = etats_historique(&[0], &historique);
+        assert_eq!(entrees.len(), 1);
+        assert_eq!(entrees[0].ecran, 0);
+        assert_eq!(
+            entrees[0].medias,
+            vec![PathBuf::from("a.jpg"), PathBuf::from("b.jpg")]
+        );
+    }
+
+    #[test]
+    fn ecrans_actifs_non_contigus() {
+        let historique = vec![
+            vec![PathBuf::from("a.jpg")],
+            vec![PathBuf::from("x.jpg")],
+            vec![PathBuf::from("c.jpg")],
+        ];
+        let entrees = etats_historique(&[0, 2], &historique);
+        assert_eq!(entrees.len(), 2);
+        assert_eq!(entrees[0].ecran, 0);
+        assert_eq!(entrees[0].medias, vec![PathBuf::from("a.jpg")]);
+        assert_eq!(entrees[1].ecran, 2);
+        assert_eq!(entrees[1].medias, vec![PathBuf::from("c.jpg")]);
     }
 }
 

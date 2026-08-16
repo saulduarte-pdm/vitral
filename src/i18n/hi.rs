@@ -91,6 +91,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::TraySeekPlus10Suffixe => ": +10 मि",
         TrKey::TrayBanSuffixe => ": प्रतिबंधित करें ",
         TrKey::TrayDebanSuffixe => ": प्रतिबंध हटाएँ ",
+        TrKey::TrayHistoriqueSuffixe => ": पिछले",
         TrKey::TrayTooltipProchainFondPrefixe => "अगला वॉलपेपर ",
         TrKey::TrayTooltipRotationActive => "चक्रण सक्रिय",
         TrKey::TrayTooltipRotationPause => "चक्रण रुका हुआ",
@@ -144,5 +145,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::StatutImagesRecyclees => "छवियाँ पुनर्चक्रित (भंडार समाप्त)",
         TrKey::TrayPause => "रोकें",
         TrKey::TrayReprendre => "फिर से शुरू करें",
+        TrKey::StatutHistoriqueEcranIndisponible => "स्क्रीन अनुपलब्ध।",
+        TrKey::PrefixeHistoriqueFichierDisparu => "फ़ाइल गायब, इतिहास से हटाई गई: ",
     }
 }

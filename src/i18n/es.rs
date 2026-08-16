@@ -91,6 +91,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::TraySeekPlus10Suffixe => ": +10 min",
         TrKey::TrayBanSuffixe => ": vetar ",
         TrKey::TrayDebanSuffixe => ": desvetar ",
+        TrKey::TrayHistoriqueSuffixe => ": anteriores",
         TrKey::TrayTooltipProchainFondPrefixe => "próximo fondo en ",
         TrKey::TrayTooltipRotationActive => "rotación activa",
         TrKey::TrayTooltipRotationPause => "rotación en pausa",
@@ -145,5 +146,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::StatutImagesRecyclees => "Imágenes recicladas (existencias agotadas)",
         TrKey::TrayPause => "Pausar",
         TrKey::TrayReprendre => "Reanudar",
+        TrKey::StatutHistoriqueEcranIndisponible => "Pantalla no disponible.",
+        TrKey::PrefixeHistoriqueFichierDisparu => "Archivo ausente, eliminado del historial: ",
     }
 }
