@@ -8,6 +8,7 @@
 
 mod en;
 mod fr;
+mod pt;
 
 use serde::{Deserialize, Serialize};
 
@@ -16,19 +17,21 @@ use serde::{Deserialize, Serialize};
 pub enum Lang {
     Fr,
     En,
+    Pt,
 }
 
 impl Lang {
     /// Toutes les langues supportees, dans l'ordre d'affichage du selecteur.
     /// Ajouter une langue se resume a l'inserer ici (et dans les tables
     /// dependantes : traductions, drapeaux).
-    pub const TOUTES: &'static [Lang] = &[Lang::Fr, Lang::En];
+    pub const TOUTES: &'static [Lang] = &[Lang::Fr, Lang::En, Lang::Pt];
 
     /// Code affiche en repli quand le drapeau n'est pas charge.
     pub fn code(self) -> &'static str {
         match self {
             Lang::Fr => "FR",
             Lang::En => "EN",
+            Lang::Pt => "PT",
         }
     }
 
@@ -37,6 +40,7 @@ impl Lang {
         match self {
             Lang::Fr => 0x0C,
             Lang::En => 0x09,
+            Lang::Pt => 0x16,
         }
     }
 }
@@ -336,6 +340,7 @@ pub fn tr(lang: Lang, key: TrKey) -> &'static str {
     match lang {
         Lang::Fr => fr::tr(key),
         Lang::En => en::tr(key),
+        Lang::Pt => pt::tr(key),
     }
 }
 
@@ -375,8 +380,11 @@ mod tests {
     #[test]
     fn aucune_traduction_vide() {
         for key in TrKey::ALL {
-            for lang in [Lang::Fr, Lang::En] {
-                assert!(!tr(lang, *key).is_empty(), "cle {key:?} vide en {lang:?}");
+            for lang in Lang::TOUTES {
+                assert!(
+                    !tr(*lang, *key).is_empty(),
+                    "cle {key:?} vide en {lang:?}"
+                );
             }
         }
     }
@@ -386,5 +394,53 @@ mod tests {
         let json = serde_json::to_string(&Lang::En).unwrap();
         let back: Lang = serde_json::from_str(&json).unwrap();
         assert_eq!(back, Lang::En);
+    }
+
+    #[test]
+    fn traductions_pt_non_vides_et_distinctes_du_francais() {
+        let mut distinctes = 0usize;
+        for key in TrKey::ALL {
+            let pt = tr(Lang::Pt, *key);
+            assert!(!pt.is_empty(), "cle {key:?} vide en Pt");
+            if pt != tr(Lang::Fr, *key) {
+                distinctes += 1;
+            }
+        }
+        assert!(
+            distinctes >= 100,
+            "seulement {distinctes} cles distinctes du francais sur {} (seuil 100)",
+            TrKey::ALL.len()
+        );
+    }
+
+    #[test]
+    fn fragments_ne_collent_pas_au_texte_voisin() {
+        // Les cles composees au point d'appel portent un espace de bord en
+        // francais. La traduction ne doit pas coller une lettre au fragment
+        // voisin, mais elle n'a pas a reprendre l'espace tel quel : l'anglais
+        // ecrit ": +1 min" la ou le francais ecrit " : +1 min" (l'espace avant
+        // les deux-points est une convention typographique francaise). D'ou le
+        // critere : espace OU ponctuation, pas egalite stricte.
+        let separe = |c: char| c.is_whitespace() || c.is_ascii_punctuation();
+        for key in TrKey::ALL {
+            let fr_val = tr(Lang::Fr, *key);
+            let fr_debut = fr_val.starts_with(' ');
+            let fr_fin = fr_val.ends_with(' ');
+            for lang in Lang::TOUTES {
+                let val = tr(*lang, *key);
+                if fr_debut {
+                    assert!(
+                        val.starts_with(separe),
+                        "{key:?} en {lang:?} collerait au texte precedent : {val:?}"
+                    );
+                }
+                if fr_fin {
+                    assert!(
+                        val.ends_with(separe),
+                        "{key:?} en {lang:?} collerait au texte suivant : {val:?}"
+                    );
+                }
+            }
+        }
     }
 }
