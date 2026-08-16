@@ -339,6 +339,9 @@ impl eframe::App for App {
                     // s'appliquer une fois la fermeture demandee.
                     self.action_quitter(ctx, "quit");
                 }
+                tray::TrayAction::ToggleBan { screen } => {
+                    self.basculer_ban_ecran(screen);
+                }
             }
         }
 
@@ -427,7 +430,7 @@ impl eframe::App for App {
             if let Some(t) = self.tray.as_mut() {
                 t.set_ecrans_actifs(&actifs);
             }
-            self.tray_ecrans_envoyes = Some(actifs);
+            self.tray_ecrans_envoyes = Some(actifs.clone());
         }
 
         // Mise a jour de la langue du menu tray si elle a change (selecteur de
@@ -442,6 +445,10 @@ impl eframe::App for App {
             }
             self.tray_lang_envoyee = Some(self.lang);
             self.tray_state_envoye = None;
+            // Idem pour les libelles ban : ils portent des mots traduits
+            // (TrayBanSuffixe/TrayDebanSuffixe), sinon ils resteraient dans
+            // l'ancienne langue jusqu'a la prochaine rotation.
+            self.tray_ban_envoye = None;
         }
 
         // Mise a jour de l'icone et du tooltip tray si l'etat a change.
@@ -461,6 +468,26 @@ impl eframe::App for App {
                 t.set_pause(en_pause, self.lang);
             }
             self.tray_state_envoye = Some((self.running, self.next_tick, en_pause));
+        }
+
+        // Mise a jour des libelles/icones ban du menu tray (fond courant de
+        // chaque ecran actif). Tourne a chaque frame : le calcul des etats et
+        // la comparaison au cache sont bon marche (une poignee d'ecrans), et
+        // c'est la seule facon de detecter un changement de fond courant sans
+        // dependre d'un appel explicite depuis apply_batch_on/replace_on_screen/
+        // ban/debannir (nombreux points d'ecriture de current_batch). Aucun
+        // appel au menu natif tant que rien n'a change.
+        let etats_ban =
+            crate::app_media::etats_ban_ecrans(&actifs, &self.current_batch, &self.config.banned);
+        let cache_ban: Vec<(usize, String, bool)> = etats_ban
+            .iter()
+            .map(|e| (e.ecran, e.nom.clone(), e.deja_banni))
+            .collect();
+        if self.tray_ban_envoye.as_ref() != Some(&cache_ban) {
+            if let Some(t) = self.tray.as_mut() {
+                t.set_ban_etats(self.lang, &etats_ban);
+            }
+            self.tray_ban_envoye = Some(cache_ban);
         }
 
         // Sommeil réel : egui est event-driven. En rotation, on programme un

@@ -23,6 +23,102 @@ use crate::wallpaper;
 use crate::workerw;
 use crate::{App, ReviewKind};
 
+/// Effet du bannissement sur l'ecran concerne.
+///
+/// `Remplacer` : pose aussitot un autre media sur l'ecran (necessaire pour
+/// une video, puisque `App::ban` tue la session mpv en cours : sans
+/// remplacement l'ecran resterait noir). `Laisser` : laisse le fond banni
+/// affiche jusqu'a la prochaine rotation, ce qui rend le clic annulable
+/// (bannir puis debannir sans perturber l'affichage).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum EffetBan {
+    Remplacer,
+    Laisser,
+}
+
+/// Effet a appliquer quand le bannissement est declenche depuis le menu tray,
+/// selon la nature du fond courant de l'ecran.
+///
+/// `App::ban` tue toujours la session mpv du fichier banni : pour une video,
+/// ne pas remplacer laisserait l'ecran noir jusqu'a la prochaine rotation.
+/// Pour une image, rien ne force un remplacement : `Laisser` rend le
+/// bannissement annulable d'un second clic ("Debannir").
+pub(crate) fn effet_ban_tray(est_video: bool) -> EffetBan {
+    if est_video {
+        EffetBan::Remplacer
+    } else {
+        EffetBan::Laisser
+    }
+}
+
+/// Calcule l'etat du fond courant de chaque ecran actif, pour composer les
+/// libelles du menu tray "Bannir / Debannir" (`crate::tray::ban_specs`).
+///
+/// Fonction pure (testable sans disque ni `App`). Pour chaque ecran actif,
+/// lit `courants[ecran]` : chaine vide ou index hors borne donne un `nom`
+/// vide et `deja_banni` a faux. Sinon le nom de fichier est extrait
+/// (`file_name`, conversion lossy) et `deja_banni` determine par
+/// appartenance a `bannis`.
+pub(crate) fn etats_ban_ecrans(
+    actifs: &[usize],
+    courants: &[PathBuf],
+    bannis: &[PathBuf],
+) -> Vec<crate::tray::EtatBanEcran> {
+    actifs
+        .iter()
+        .map(|&ecran| {
+            let courant = courants.get(ecran);
+            let nom = courant
+                .and_then(|p| p.file_name())
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let deja_banni = courant.is_some_and(|p| bannis.contains(p));
+            crate::tray::EtatBanEcran {
+                ecran,
+                nom,
+                deja_banni,
+            }
+        })
+        .collect()
+}
+
+/// Decision d'action pour `App::basculer_ban_ecran`, selon l'etat du fond
+/// courant de l'ecran cible.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum ActionBan {
+    /// Aucun fond courant sur cet ecran : rien a bannir/debannir.
+    Rien,
+    Bannir(EffetBan),
+    Debannir,
+}
+
+/// Fonction pure (testable) : determine l'action a executer pour le clic sur
+/// l'item de menu tray "Bannir / Debannir" d'un ecran.
+///
+/// `courant` : chemin du fond actuellement affiche sur l'ecran cible (`None`
+/// ou chemin vide si l'ecran n'affiche rien). `deja_banni` : appartenance de
+/// ce chemin a `config.banned`. `est_video` : nature du fichier, utilisee
+/// uniquement pour choisir l'effet du bannissement via `effet_ban_tray`.
+///
+/// Regles : chemin absent ou vide -> `Rien` ; deja banni -> `Debannir` ;
+/// sinon `Bannir(effet_ban_tray(est_video))`.
+pub(crate) fn decider_action_ban(
+    courant: Option<&Path>,
+    deja_banni: bool,
+    est_video: bool,
+) -> ActionBan {
+    let Some(chemin) = courant else {
+        return ActionBan::Rien;
+    };
+    if chemin.as_os_str().is_empty() {
+        return ActionBan::Rien;
+    }
+    if deja_banni {
+        return ActionBan::Debannir;
+    }
+    ActionBan::Bannir(effet_ban_tray(est_video))
+}
+
 impl App {
     /// Tue toutes les sessions video actives (mpv + fenetre hote).
     /// Utilisee pour : pause, quit, Fond suivant global, ecran noir global.
@@ -859,7 +955,7 @@ impl App {
     }
 
     /// Bannit `path` (exclu durablement, fichier intact).
-    pub(crate) fn ban(&mut self, path: PathBuf, screen: usize, kind: ReviewKind) {
+    pub(crate) fn ban(&mut self, path: PathBuf, screen: usize, effet: EffetBan) {
         // Si la video en cours de lecture est celle qu'on bannit, la tuer d'abord.
         if let Some(pos) = self.videos.iter().position(|v| v.path == path) {
             let ecran = self.videos[pos].screen;
@@ -874,12 +970,63 @@ impl App {
         if let Some(pl) = self.playlist.as_mut() {
             pl.remove(&path);
         }
-        if kind == ReviewKind::Current {
+        if effet == EffetBan::Remplacer {
             self.replace_on_screen(screen);
         } else {
             self.persist_state();
         }
         self.status = tr(self.lang, TrKey::StatutImageBannie).to_owned();
+    }
+
+    /// Debannit `path` (le retire de la liste des bannissements) si elle y
+    /// figure. Sans effet si elle n'y figure pas (pas de persist, pas de
+    /// refresh). Chemin reproduit du bouton Debannir des Parametres
+    /// (`src/ui_parametres.rs`), avec en plus `folder_infos_dirty` pour que
+    /// le fichier redevienne eligible a la rotation des le prochain scan.
+    pub(crate) fn debannir(&mut self, path: &Path) {
+        if let Some(i) = self.config.banned.iter().position(|p| p == path) {
+            self.config.banned.remove(i);
+            self.persist();
+            self.folder_infos_dirty = true;
+            self.refresh();
+            self.status = tr(self.lang, TrKey::StatutImageDebannie).to_owned();
+        }
+    }
+
+    /// Bascule bannir/debannir du fond courant de l'ecran `screen`, sur clic
+    /// de l'item de menu tray correspondant (`tray::TrayAction::ToggleBan`).
+    ///
+    /// Lit le fond courant via `current_batch`, determine `deja_banni` par
+    /// appartenance a `config.banned` et `est_video` via `scanner::is_video`,
+    /// puis delegue la decision a `decider_action_ban` (fonction pure,
+    /// testee separement) avant d'executer l'action retenue. Journalise
+    /// l'action dans tous les cas : `target/release/diagnostic.log` est la
+    /// source de preuve du projet pour tout bug de comportement.
+    pub(crate) fn basculer_ban_ecran(&mut self, screen: usize) {
+        let courant = self.current_batch.get(screen).cloned();
+        let deja_banni = courant
+            .as_ref()
+            .is_some_and(|p| self.config.banned.contains(p));
+        let est_video = courant.as_deref().is_some_and(scanner::is_video);
+        match decider_action_ban(courant.as_deref(), deja_banni, est_video) {
+            ActionBan::Rien => {
+                diag::log(&format!("tray ban ignore: ecran {screen} sans fond"));
+            }
+            ActionBan::Debannir => {
+                diag::log(&format!("tray ban: debannir ecran {screen}"));
+                // decider_action_ban ne renvoie Debannir que si `courant` est
+                // Some et non vide (voir ses regles) : deplier est sur.
+                if let Some(path) = courant {
+                    self.debannir(&path);
+                }
+            }
+            ActionBan::Bannir(effet) => {
+                diag::log(&format!("tray ban: bannir ecran {screen} effet={effet:?}"));
+                if let Some(path) = courant {
+                    self.ban(path, screen, effet);
+                }
+            }
+        }
     }
 
     /// Envoie `path` a la Corbeille et retire l'image de la rotation.
@@ -905,5 +1052,139 @@ impl App {
             }
             Err(e) => self.status = format!("{}{e}", tr(self.lang, TrKey::PrefixeErreurCorbeille)),
         }
+    }
+}
+
+#[cfg(test)]
+mod effet_ban_tray_tests {
+    use super::{effet_ban_tray, EffetBan};
+
+    #[test]
+    fn video_remplace() {
+        assert_eq!(effet_ban_tray(true), EffetBan::Remplacer);
+    }
+
+    #[test]
+    fn image_laisse() {
+        assert_eq!(effet_ban_tray(false), EffetBan::Laisser);
+    }
+}
+
+#[cfg(test)]
+mod etats_ban_ecrans_tests {
+    use super::etats_ban_ecrans;
+    use std::path::PathBuf;
+
+    #[test]
+    fn ecran_sans_fond() {
+        let courants = vec![PathBuf::new()];
+        let etats = etats_ban_ecrans(&[0], &courants, &[]);
+        assert_eq!(etats.len(), 1);
+        assert_eq!(etats[0].ecran, 0);
+        assert_eq!(etats[0].nom, "");
+        assert!(!etats[0].deja_banni);
+    }
+
+    #[test]
+    fn ecran_hors_borne() {
+        let courants: Vec<PathBuf> = vec![];
+        let etats = etats_ban_ecrans(&[3], &courants, &[]);
+        assert_eq!(etats.len(), 1);
+        assert_eq!(etats[0].ecran, 3);
+        assert_eq!(etats[0].nom, "");
+        assert!(!etats[0].deja_banni);
+    }
+
+    #[test]
+    fn fond_banni() {
+        let path = PathBuf::from("C:/images/photo.jpg");
+        let courants = vec![path.clone()];
+        let bannis = vec![path.clone()];
+        let etats = etats_ban_ecrans(&[0], &courants, &bannis);
+        assert_eq!(etats[0].nom, "photo.jpg");
+        assert!(etats[0].deja_banni);
+    }
+
+    #[test]
+    fn fond_non_banni() {
+        let path = PathBuf::from("C:/images/photo.jpg");
+        let courants = vec![path];
+        let etats = etats_ban_ecrans(&[0], &courants, &[]);
+        assert_eq!(etats[0].nom, "photo.jpg");
+        assert!(!etats[0].deja_banni);
+    }
+
+    #[test]
+    fn ordre_preserve() {
+        let courants = vec![
+            PathBuf::from("C:/images/a.jpg"),
+            PathBuf::from("C:/images/b.jpg"),
+            PathBuf::from("C:/images/c.jpg"),
+        ];
+        let etats = etats_ban_ecrans(&[2, 0, 1], &courants, &[]);
+        assert_eq!(
+            etats.iter().map(|e| e.ecran).collect::<Vec<_>>(),
+            vec![2, 0, 1]
+        );
+        assert_eq!(
+            etats.iter().map(|e| e.nom.clone()).collect::<Vec<_>>(),
+            vec!["c.jpg".to_owned(), "a.jpg".to_owned(), "b.jpg".to_owned()]
+        );
+    }
+}
+
+#[cfg(test)]
+mod decider_action_ban_tests {
+    use super::{decider_action_ban, ActionBan, EffetBan};
+    use std::path::PathBuf;
+
+    #[test]
+    fn chemin_absent_rien() {
+        assert_eq!(decider_action_ban(None, false, false), ActionBan::Rien);
+    }
+
+    #[test]
+    fn chemin_vide_rien() {
+        let vide = PathBuf::new();
+        assert_eq!(
+            decider_action_ban(Some(&vide), false, false),
+            ActionBan::Rien
+        );
+    }
+
+    #[test]
+    fn deja_banni_debannir() {
+        let path = PathBuf::from("C:/images/photo.jpg");
+        assert_eq!(
+            decider_action_ban(Some(&path), true, false),
+            ActionBan::Debannir
+        );
+    }
+
+    #[test]
+    fn deja_banni_debannir_meme_video() {
+        let path = PathBuf::from("C:/videos/clip.mp4");
+        assert_eq!(
+            decider_action_ban(Some(&path), true, true),
+            ActionBan::Debannir
+        );
+    }
+
+    #[test]
+    fn video_non_bannie_bannir_remplacer() {
+        let path = PathBuf::from("C:/videos/clip.mp4");
+        assert_eq!(
+            decider_action_ban(Some(&path), false, true),
+            ActionBan::Bannir(EffetBan::Remplacer)
+        );
+    }
+
+    #[test]
+    fn image_non_bannie_bannir_laisser() {
+        let path = PathBuf::from("C:/images/photo.jpg");
+        assert_eq!(
+            decider_action_ban(Some(&path), false, false),
+            ActionBan::Bannir(EffetBan::Laisser)
+        );
     }
 }

@@ -3,6 +3,7 @@
 //! Commandes, revue, prolonger, statut, raccourcis, bannissements, options,
 //! theme. Extrait de ui.rs sans changement de comportement.
 
+use crate::app_media::EffetBan;
 use crate::ds::*;
 use crate::i18n::{tr, TrKey};
 use crate::rotation::{indices_ecrans_actifs, review_label};
@@ -263,7 +264,12 @@ impl App {
                                         )
                                         .clicked()
                                         {
-                                            self.ban(path.clone(), i, kind);
+                                            let effet = if kind == ReviewKind::Current {
+                                                EffetBan::Remplacer
+                                            } else {
+                                                EffetBan::Laisser
+                                            };
+                                            self.ban(path.clone(), i, effet);
                                         }
                                         if ui
                                             .small_button(icon_label(

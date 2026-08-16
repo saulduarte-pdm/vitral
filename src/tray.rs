@@ -36,6 +36,11 @@ pub enum TrayAction {
     Blackout,
     Show,
     Quit,
+    /// Bascule bannir/debannir du fond courant de l'ecran donne (indice
+    /// 0-based). Voir `App::basculer_ban_ecran` pour la decision d'action.
+    ToggleBan {
+        screen: usize,
+    },
 }
 
 /// Calcule les items de seek attendus pour les ecrans actifs donnes.
@@ -85,6 +90,59 @@ pub(crate) fn seek_specs(lang: Lang, actifs: &[usize]) -> Vec<(usize, i64, Strin
     specs
 }
 
+/// Etat du fond courant d'un ecran actif, utilise pour composer le libelle
+/// de l'item de menu tray "Bannir / Debannir".
+///
+/// `nom` est le nom de fichier seul (pas le chemin), chaine vide si l'ecran
+/// n'affiche rien actuellement.
+///
+/// Derive `Clone, PartialEq, Debug` : compare par valeur le cache
+/// `App::tray_ban_envoye` (via `app_media::etats_ban_ecrans`) pour eviter tout
+/// appel au menu natif quand rien n'a change (voir `src/app_update.rs`).
+#[derive(Clone, PartialEq, Debug)]
+pub(crate) struct EtatBanEcran {
+    pub ecran: usize,
+    pub nom: String,
+    pub deja_banni: bool,
+}
+
+/// Tronque `nom` a `max` CARACTERES (compte en `chars()`, pas en octets : les
+/// noms de fichiers peuvent etre non ASCII). Renvoie `nom` inchange s'il fait
+/// au plus `max` caracteres, sinon les `max` premiers caracteres suivis de
+/// trois points ASCII.
+pub(crate) fn tronquer_nom(nom: &str, max: usize) -> String {
+    if nom.chars().count() <= max {
+        return nom.to_owned();
+    }
+    let tronque: String = nom.chars().take(max).collect();
+    format!("{tronque}...")
+}
+
+/// Calcule les items de menu "Bannir / Debannir le fond courant" attendus
+/// pour les ecrans actifs donnes.
+///
+/// Fonction pure (testable), meme composition par segments que `seek_specs` :
+/// prefixe traduit (`TraySeekEcranPrefixe`, reutilise), numero d'ecran,
+/// suffixe traduit selon l'etat de bannissement (`TrayBanSuffixe` ou
+/// `TrayDebanSuffixe`), puis le nom de fichier tronque a 24 caracteres. Si
+/// `nom` est vide, le libelle est `trim_end` pour ne pas laisser d'espace
+/// parasite en fin de chaine.
+pub(crate) fn ban_specs(lang: Lang, etats: &[EtatBanEcran]) -> Vec<(usize, String)> {
+    let prefixe = tr(lang, TrKey::TraySeekEcranPrefixe);
+    let mut specs = Vec::with_capacity(etats.len());
+    for etat in etats {
+        let suffixe = if etat.deja_banni {
+            tr(lang, TrKey::TrayDebanSuffixe)
+        } else {
+            tr(lang, TrKey::TrayBanSuffixe)
+        };
+        let nom_tronque = tronquer_nom(&etat.nom, 24);
+        let label = format!("{prefixe} {}{suffixe}{nom_tronque}", etat.ecran + 1);
+        specs.push((etat.ecran, label.trim_end().to_owned()));
+    }
+    specs
+}
+
 /// Donnees protegees partagees entre le handler tray, le thread waker et `poll()`.
 struct Inner {
     /// Actions recues, en attente de drainage par `poll()`.
@@ -101,7 +159,11 @@ struct SharedState {
 
 /// Position d'insertion du premier item de seek dans le menu : entete,
 /// separateur, startstop, next, previous, pause, separateur = 7 items avant
-/// (voir l'ordre construit dans `Tray::new`).
+/// (voir l'ordre construit dans `Tray::new`). Les items ban s'inserent juste
+/// APRES le dernier item de seek (position `SEEK_INSERT_POS + seek_items.len()`),
+/// pas a une position fixe : leur nombre suit celui des items de seek (3 par
+/// ecran actif), qui varie avec le nombre d'ecrans actifs. Voir
+/// `rebuild_items_ecrans`.
 const SEEK_INSERT_POS: usize = 7;
 
 /// Icone tray et son menu.
@@ -146,6 +208,22 @@ pub struct Tray {
     /// `set_ecrans_actifs`. Le verrou est tres court et les deux cotes
     /// tournent sur le fil principal : aucun blocage possible.
     seek_ids: Arc<Mutex<Vec<(MenuId, usize, i64)>>>,
+    /// Items de menu "Bannir / Debannir" actuellement dans le menu, dans
+    /// l'ordre d'insertion (positions SEEK_INSERT_POS + seek_items.len(), ...).
+    ban_items: Vec<IconMenuItem>,
+    /// Icones des items ban, reutilisees a chaque reconstruction : "bannir"
+    /// (fond non banni) ou "debannir" (fond deja banni), selon l'etat.
+    icone_bannir: tray_icon::menu::Icon,
+    icone_debannir: tray_icon::menu::Icon,
+    /// Identifiants des items ban : (id, index ecran 0-based). Meme motif que
+    /// `seek_ids`, partage avec le handler de `install_handler`.
+    ban_ids: Arc<Mutex<Vec<(MenuId, usize)>>>,
+    /// Derniers etats de bannissement connus (un par ecran actif), memorises
+    /// pour que `rebuild_items_ecrans` puisse recomposer les libelles/icones
+    /// d'un ecran deja connu lors d'une reconstruction declenchee par un
+    /// changement d'ecrans actifs ou de langue, sans que l'appelant ait a les
+    /// redonner. Mis a jour par `set_ban_etats` et par `rebuild_items_ecrans`.
+    etats_ban: Vec<EtatBanEcran>,
     pause_id: MenuId,
     review_id: MenuId,
     blackout_id: MenuId,
@@ -223,6 +301,28 @@ impl Tray {
             seek_items.push(item);
         }
 
+        // Construction dynamique des items ban pour les memes ecrans actifs.
+        // Aucune information sur le fond courant n'est connue a ce stade
+        // (corrige a la premiere frame par `set_ban_etats`) : nom vide,
+        // non banni.
+        let icone_bannir = charger_icone_menu("bannir", sombre);
+        let icone_debannir = charger_icone_menu("debannir", sombre);
+        let etats_ban_init: Vec<EtatBanEcran> = ecrans_seek
+            .iter()
+            .map(|&ecran| EtatBanEcran {
+                ecran,
+                nom: String::new(),
+                deja_banni: false,
+            })
+            .collect();
+        let mut ban_items: Vec<IconMenuItem> = Vec::new();
+        let mut ban_ids: Vec<(MenuId, usize)> = Vec::new();
+        for (ecran, label) in ban_specs(lang, &etats_ban_init) {
+            let item = IconMenuItem::new(label, true, Some(icone_bannir.clone()), None);
+            ban_ids.push((item.id().clone(), ecran));
+            ban_items.push(item);
+        }
+
         let pause = IconMenuItem::new(
             tr(lang, TrKey::TrayPause),
             true,
@@ -282,6 +382,11 @@ impl Tray {
             menu.append_items(&[item as &dyn tray_icon::menu::IsMenuItem])
                 .ok()?;
         }
+        // Items ban par ecran, juste apres les seeks (meme ordre d'ecrans).
+        for item in &ban_items {
+            menu.append_items(&[item as &dyn tray_icon::menu::IsMenuItem])
+                .ok()?;
+        }
         menu.append_items(&[
             &PredefinedMenuItem::separator(),
             &show,
@@ -328,6 +433,11 @@ impl Tray {
             ecrans_seek,
             lang_seek: lang,
             seek_ids: Arc::new(Mutex::new(seek_ids)),
+            ban_items,
+            icone_bannir,
+            icone_debannir,
+            ban_ids: Arc::new(Mutex::new(ban_ids)),
+            etats_ban: etats_ban_init,
             pause_id,
             review_id,
             blackout_id,
@@ -367,6 +477,7 @@ impl Tray {
         let next_id = self.next_id.clone();
         let previous_id = self.previous_id.clone();
         let seek_ids = self.seek_ids.clone();
+        let ban_ids = self.ban_ids.clone();
         let pause_id = self.pause_id.clone();
         let review_id = self.review_id.clone();
         let blackout_id = self.blackout_id.clone();
@@ -391,6 +502,16 @@ impl Tray {
                     .map(|&(_, screen, secs)| (screen, secs))
             } {
                 Some(TrayAction::Seek { screen, secs })
+            } else if let Some(screen) = {
+                // Meme motif exact que seek_ids ci-dessus : verrou tres court,
+                // recherche lineaire, relache avant tout traitement.
+                let guard = ban_ids.lock().unwrap();
+                guard
+                    .iter()
+                    .find(|(id, _)| *id == ev.id)
+                    .map(|&(_, screen)| screen)
+            } {
+                Some(TrayAction::ToggleBan { screen })
             } else if ev.id == pause_id {
                 Some(TrayAction::Pause)
             } else if ev.id == review_id {
@@ -488,22 +609,59 @@ impl Tray {
         }
     }
 
-    /// Reconstruit les items de seek du menu pour qu'ils ne listent que les
-    /// ecrans actifs donnes (connectes et non exclus par l'utilisateur).
+    /// Reconstruit les items de seek ET ban du menu pour qu'ils ne listent que
+    /// les ecrans actifs donnes (connectes et non exclus par l'utilisateur).
     ///
     /// Sans effet si `actifs` est identique a la liste deja representee (dans
-    /// la langue deja construite). Sinon : retire les anciens items du menu,
-    /// recree les items depuis `seek_specs`, les insere aux memes positions
-    /// (SEEK_INSERT_POS et suivantes) et met a jour la table partagee avec le
-    /// handler de menu. Les erreurs de retrait/insertion sont ignorees
-    /// silencieusement, comme le reste du code de ce module.
+    /// la langue deja construite). Sinon : delegue a `rebuild_items_ecrans`.
     pub fn set_ecrans_actifs(&mut self, actifs: &[usize]) {
         if actifs == self.ecrans_seek.as_slice() {
             return;
         }
         // Reconstruit dans la langue deja utilisee pour les items courants :
         // set_ecrans_actifs ne change pas la langue, seule la liste d'ecrans.
-        self.rebuild_seek_items(self.lang_seek, actifs);
+        self.rebuild_items_ecrans(self.lang_seek, actifs);
+    }
+
+    /// Met a jour les libelles ET les icones des items ban DEJA PRESENTS dans
+    /// le menu, sans reconstruire celui-ci (contrairement a
+    /// `rebuild_items_ecrans`).
+    ///
+    /// Le fond courant d'un ecran change a chaque rotation (toutes les
+    /// quelques minutes) : reconstruire tout le menu a chaque fois serait
+    /// couteux pour rien, alors que retexter/reicone les items existants est
+    /// bon marche. Memorise `etats` dans `self.etats_ban` dans tous les cas
+    /// (y compris quand le nombre ne correspond pas), pour que la
+    /// reconstruction suivante (via `set_ecrans_actifs`) reparte de la bonne
+    /// donnee. Si les ecrans de `etats` ne sont pas EXACTEMENT ceux que
+    /// representent les items en place (`ecrans_seek`), ne touche a rien
+    /// d'autre : la reconstruction viendra a la frame suivante. Comparer les
+    /// indices d'ecran et pas seulement leur nombre est indispensable : deux
+    /// listes de meme longueur mais d'ecrans differents (par ex. [0, 2] qui
+    /// devient [1, 2]) poseraient un libelle "Ecran 2" sur un item dont
+    /// l'identifiant est encore associe a l'ecran 1 dans `ban_ids`, donc un
+    /// clic bannirait le fond d'un autre ecran que celui affiche.
+    pub fn set_ban_etats(&mut self, lang: Lang, etats: &[EtatBanEcran]) {
+        self.etats_ban = etats.to_vec();
+        let memes_ecrans = etats.len() == self.ban_items.len()
+            && etats.len() == self.ecrans_seek.len()
+            && etats
+                .iter()
+                .zip(&self.ecrans_seek)
+                .all(|(e, &ecran)| e.ecran == ecran);
+        if !memes_ecrans {
+            return;
+        }
+        let labels = ban_specs(lang, etats);
+        for i in 0..self.ban_items.len() {
+            self.ban_items[i].set_text(labels[i].1.clone());
+            let icone = if etats[i].deja_banni {
+                self.icone_debannir.clone()
+            } else {
+                self.icone_bannir.clone()
+            };
+            self.ban_items[i].set_icon(Some(icone));
+        }
     }
 
     /// Retexte tous les items conserves dans la nouvelle langue et reconstruit
@@ -538,42 +696,95 @@ impl Tray {
         self.show_item.set_text(tr(lang, TrKey::TrayOuvrirFenetre));
         self.quit_item.set_text(tr(lang, TrKey::BtnQuitter));
 
-        // Reconstruction forcee des items de seek pour la nouvelle langue :
-        // meme liste d'ecrans, mais rebuild_seek_items ecrit lang_seek = lang,
-        // ce qui rend le prochain set_ecrans_actifs coherent.
+        // Reconstruction forcee des items de seek et ban pour la nouvelle
+        // langue : meme liste d'ecrans, mais rebuild_items_ecrans ecrit
+        // lang_seek = lang, ce qui rend le prochain set_ecrans_actifs coherent.
         let actifs = self.ecrans_seek.clone();
-        self.rebuild_seek_items(lang, &actifs);
+        self.rebuild_items_ecrans(lang, &actifs);
 
         let _ = self
             .icon
             .set_tooltip(Some(Self::tooltip_texte(self.last_running, None, lang)));
     }
 
-    /// Corps commun de reconstruction des items de seek, partage par
+    /// Corps commun de reconstruction des items de seek ET ban, partage par
     /// `set_ecrans_actifs` (memes ecrans, langue inchangee) et `set_lang`
     /// (memes ecrans, nouvelle langue).
-    fn rebuild_seek_items(&mut self, lang: Lang, actifs: &[usize]) {
+    ///
+    /// Retire du menu TOUS les items seek PUIS TOUS les items ban, reconstruit
+    /// les items seek depuis `seek_specs` et les items ban depuis `ban_specs`
+    /// (en composant les etats : pour chaque ecran de `actifs`, l'etat
+    /// memorise dans `self.etats_ban` s'il existe, sinon un etat a nom vide
+    /// et `deja_banni` faux), puis reinsere d'abord les items seek a
+    /// `SEEK_INSERT_POS + i`, ensuite les items ban a
+    /// `SEEK_INSERT_POS + seek_items.len() + j`. Le nombre d'items ban suit
+    /// le nombre d'items seek (3 par ecran actif) : pas de constante fixe,
+    /// voir le commentaire de `SEEK_INSERT_POS`.
+    fn rebuild_items_ecrans(&mut self, lang: Lang, actifs: &[usize]) {
         for item in &self.seek_items {
             let _ = self.menu.remove(item as &dyn tray_icon::menu::IsMenuItem);
         }
-
-        let mut nouveaux_items: Vec<IconMenuItem> = Vec::new();
-        let mut nouveaux_ids: Vec<(MenuId, usize, i64)> = Vec::new();
-        for (ecran, secs, label) in seek_specs(lang, actifs) {
-            let item = IconMenuItem::new(label, true, Some(self.icone_seek.clone()), None);
-            nouveaux_ids.push((item.id().clone(), ecran, secs));
-            nouveaux_items.push(item);
+        for item in &self.ban_items {
+            let _ = self.menu.remove(item as &dyn tray_icon::menu::IsMenuItem);
         }
 
-        for (offset, item) in nouveaux_items.iter().enumerate() {
+        let mut nouveaux_seek_items: Vec<IconMenuItem> = Vec::new();
+        let mut nouveaux_seek_ids: Vec<(MenuId, usize, i64)> = Vec::new();
+        for (ecran, secs, label) in seek_specs(lang, actifs) {
+            let item = IconMenuItem::new(label, true, Some(self.icone_seek.clone()), None);
+            nouveaux_seek_ids.push((item.id().clone(), ecran, secs));
+            nouveaux_seek_items.push(item);
+        }
+
+        let nouveaux_etats_ban: Vec<EtatBanEcran> = actifs
+            .iter()
+            .map(|&ecran| {
+                self.etats_ban
+                    .iter()
+                    .find(|e| e.ecran == ecran)
+                    .cloned()
+                    .unwrap_or(EtatBanEcran {
+                        ecran,
+                        nom: String::new(),
+                        deja_banni: false,
+                    })
+            })
+            .collect();
+        let mut nouveaux_ban_items: Vec<IconMenuItem> = Vec::new();
+        let mut nouveaux_ban_ids: Vec<(MenuId, usize)> = Vec::new();
+        for (etat, (ecran, label)) in nouveaux_etats_ban
+            .iter()
+            .zip(ban_specs(lang, &nouveaux_etats_ban))
+        {
+            let icone = if etat.deja_banni {
+                self.icone_debannir.clone()
+            } else {
+                self.icone_bannir.clone()
+            };
+            let item = IconMenuItem::new(label, true, Some(icone), None);
+            nouveaux_ban_ids.push((item.id().clone(), ecran));
+            nouveaux_ban_items.push(item);
+        }
+
+        for (offset, item) in nouveaux_seek_items.iter().enumerate() {
             let _ = self.menu.insert(
                 item as &dyn tray_icon::menu::IsMenuItem,
                 SEEK_INSERT_POS + offset,
             );
         }
+        let ban_insert_base = SEEK_INSERT_POS + nouveaux_seek_items.len();
+        for (offset, item) in nouveaux_ban_items.iter().enumerate() {
+            let _ = self.menu.insert(
+                item as &dyn tray_icon::menu::IsMenuItem,
+                ban_insert_base + offset,
+            );
+        }
 
-        *self.seek_ids.lock().unwrap() = nouveaux_ids;
-        self.seek_items = nouveaux_items;
+        *self.seek_ids.lock().unwrap() = nouveaux_seek_ids;
+        *self.ban_ids.lock().unwrap() = nouveaux_ban_ids;
+        self.seek_items = nouveaux_seek_items;
+        self.ban_items = nouveaux_ban_items;
+        self.etats_ban = nouveaux_etats_ban;
         self.ecrans_seek = actifs.to_vec();
         self.lang_seek = lang;
     }
@@ -597,9 +808,9 @@ fn make_icon(paused: bool) -> Icon {
 /// Maquette stitch : les actions de lecture sont ORANGE, les actions
 /// utilitaires (seek, revoir, dossiers) VIOLETTES, memes couleurs dans les
 /// deux themes (fichiers -color-16). L'icone applicative ("app") est en
-/// couleurs natives. Seuls ecran-noir et quitter restent monochromes et
-/// suivent le theme : `sombre` true -> -light-16 (glyphe clair), false ->
-/// -dark-16 (glyphe fonce).
+/// couleurs natives. ecran-noir, quitter, bannir et debannir restent
+/// monochromes et suivent le theme : `sombre` true -> -light-16 (glyphe
+/// clair), false -> -dark-16 (glyphe fonce).
 fn charger_icone_menu(nom: &str, sombre: bool) -> tray_icon::menu::Icon {
     // Les variantes de chaque icone sont embarquees a la compilation.
     // On ne peut pas construire le chemin dynamiquement avec include_bytes! ;
@@ -620,6 +831,10 @@ fn charger_icone_menu(nom: &str, sombre: bool) -> tray_icon::menu::Icon {
         "ecran-noir" => include_bytes!("../assets/menu/ecran-noir-dark-16.rgba").to_vec(),
         "quitter" if sombre => include_bytes!("../assets/menu/quitter-light-16.rgba").to_vec(),
         "quitter" => include_bytes!("../assets/menu/quitter-dark-16.rgba").to_vec(),
+        "bannir" if sombre => include_bytes!("../assets/menu/bannir-light-16.rgba").to_vec(),
+        "bannir" => include_bytes!("../assets/menu/bannir-dark-16.rgba").to_vec(),
+        "debannir" if sombre => include_bytes!("../assets/menu/debannir-light-16.rgba").to_vec(),
+        "debannir" => include_bytes!("../assets/menu/debannir-dark-16.rgba").to_vec(),
         _ => vec![0u8; 1024],
     };
     tray_icon::menu::Icon::from_rgba(rgba, 16, 16).expect("icone menu valide")
@@ -752,5 +967,100 @@ mod seek_specs_tests {
                 (2, 600, "Screen 3: +10 min".to_owned()),
             ]
         );
+    }
+}
+
+#[cfg(test)]
+mod ban_specs_tests {
+    use super::{ban_specs, tronquer_nom, EtatBanEcran};
+    use crate::i18n::Lang;
+
+    #[test]
+    fn liste_vide_renvoie_vec_vide() {
+        assert!(ban_specs(Lang::Fr, &[]).is_empty());
+        assert!(ban_specs(Lang::En, &[]).is_empty());
+    }
+
+    #[test]
+    fn deux_ecrans_un_banni_fr() {
+        let etats = vec![
+            EtatBanEcran {
+                ecran: 0,
+                nom: "photo.jpg".to_owned(),
+                deja_banni: false,
+            },
+            EtatBanEcran {
+                ecran: 1,
+                nom: "video.mp4".to_owned(),
+                deja_banni: true,
+            },
+        ];
+        let specs = ban_specs(Lang::Fr, &etats);
+        assert_eq!(
+            specs,
+            vec![
+                (0, "Écran 1 : bannir photo.jpg".to_owned()),
+                (1, "Écran 2 : debannir video.mp4".to_owned()),
+            ]
+        );
+    }
+
+    #[test]
+    fn deux_ecrans_un_banni_en() {
+        let etats = vec![
+            EtatBanEcran {
+                ecran: 0,
+                nom: "photo.jpg".to_owned(),
+                deja_banni: false,
+            },
+            EtatBanEcran {
+                ecran: 1,
+                nom: "video.mp4".to_owned(),
+                deja_banni: true,
+            },
+        ];
+        let specs = ban_specs(Lang::En, &etats);
+        assert_eq!(
+            specs,
+            vec![
+                (0, "Screen 1: ban photo.jpg".to_owned()),
+                (1, "Screen 2: unban video.mp4".to_owned()),
+            ]
+        );
+    }
+
+    #[test]
+    fn nom_vide_sans_espace_final() {
+        let etats = vec![EtatBanEcran {
+            ecran: 0,
+            nom: String::new(),
+            deja_banni: false,
+        }];
+        let specs = ban_specs(Lang::Fr, &etats);
+        assert_eq!(specs, vec![(0, "Écran 1 : bannir".to_owned())]);
+        assert!(!specs[0].1.ends_with(' '));
+    }
+
+    #[test]
+    fn tronquer_nom_court_inchange() {
+        assert_eq!(tronquer_nom("photo.jpg", 24), "photo.jpg");
+    }
+
+    #[test]
+    fn tronquer_nom_long_ajoute_points() {
+        let nom = "x".repeat(30);
+        let resultat = tronquer_nom(&nom, 24);
+        assert_eq!(resultat, format!("{}...", "x".repeat(24)));
+    }
+
+    #[test]
+    fn tronquer_nom_compte_les_caracteres_pas_les_octets() {
+        // Chaque "e" accente est un seul caractere mais deux octets en UTF-8.
+        let nom = "é".repeat(27);
+        assert!(nom.len() > nom.chars().count()); // confirme le cas multi-octets
+        let resultat = tronquer_nom(&nom, 24);
+        let attendu = "é".repeat(24);
+        assert_eq!(resultat, format!("{attendu}..."));
+        assert_eq!(resultat.chars().count(), 27); // 24 + "..."
     }
 }

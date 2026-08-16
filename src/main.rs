@@ -206,6 +206,12 @@ struct App {
     /// `tray_ecrans_envoyes` : evite de reconstruire le menu tray a chaque
     /// frame quand la langue n'a pas change.
     tray_lang_envoyee: Option<i18n::Lang>,
+    /// Derniers etats de bannissement envoyes au tray (ecran, nom tronque non
+    /// applique ici -- nom brut, etat banni) pour les items "Bannir/Debannir".
+    /// Meme motif que `tray_ecrans_envoyes` : evite tout appel au menu natif
+    /// quand rien n'a change (le fond courant d'un ecran peut rester
+    /// identique pendant plusieurs frames entre deux rotations).
+    tray_ban_envoye: Option<Vec<(usize, String, bool)>>,
     /// Resultat partage de la verification d'integrite de mpv.exe (voir
     /// `mpv_integrite`). Le hachage SHA256 de mpv.exe (~40 Mo) coute 100 a
     /// 200 ms : contrainte de sobriete (cible MAO), il est donc calcule une
@@ -367,6 +373,7 @@ impl App {
             stitch_tex: None,
             lang,
             tray_lang_envoyee: None,
+            tray_ban_envoye: None,
             integrite_mpv: mpv_integrite::nouveau_resultat_partage(),
             integrite_mpv_lancee: false,
             hwnd: None,

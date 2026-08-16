@@ -60,6 +60,10 @@ $mapping = [ordered]@{
     "fenetre"  = @{ Glyph = [char]0xe426; Light = $bleuVif;   Dark = $bleuFonce }
     # X         => U+E1B2, rouge (sortie)
     "quitter"  = @{ Glyph = [char]0xe1b2; Light = $rougeVif;  Dark = $rougeFonce }
+    # Ban       => U+E051, rouge (action destructive : exclure durablement)
+    "bannir"   = @{ Glyph = [char]0xe051; Light = $rougeVif;  Dark = $rougeFonce }
+    # Undo2     => U+E2A1, vert (action correctrice : annuler l'exclusion)
+    "debannir" = @{ Glyph = [char]0xe2a1; Light = $vertVif;   Dark = $vertFonce }
 }
 
 function New-MenuIcon {
