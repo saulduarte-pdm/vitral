@@ -173,6 +173,30 @@ impl Playlist {
         self.cursor += 1;
         Some(self.order[self.cursor - 1].clone())
     }
+
+    /// Apercoit, SANS RIEN CONSOMMER, les `count` premiers chemins distincts
+    /// acceptes par `accepte` a partir du curseur.
+    ///
+    /// Contrairement a `next_matching`, cette methode ne modifie ni le
+    /// curseur ni `order` : elle sert a construire une amorce a persister
+    /// (docs/specs/2026-08-16-amorce-persistee-premiers-fonds.md) sans
+    /// perturber le tirage reel de la rotation. Renvoie une liste plus
+    /// courte (voire vide) si moins de `count` chemins acceptables distincts
+    /// restent apres le curseur.
+    ///
+    /// Non encore appelee hors tests : le calcul de l'amorce (module
+    /// `amorce`) l'utilise, mais le cablage dans `App` (ecriture/lecture de
+    /// l'amorce a la rotation et au demarrage) est un lot separe.
+    #[allow(dead_code)]
+    pub(crate) fn apercu(&self, count: usize, accepte: &dyn Fn(&Path) -> bool) -> Vec<PathBuf> {
+        let mut vus = std::collections::HashSet::new();
+        self.order[self.cursor..]
+            .iter()
+            .filter(|p| accepte(p) && vus.insert((*p).clone()))
+            .take(count)
+            .cloned()
+            .collect()
+    }
 }
 
 #[cfg(test)]
@@ -455,6 +479,74 @@ mod tests {
         assert_eq!(vus.len(), 3);
         assert!(pl.is_exhausted());
         assert_eq!(pl.next_matching(&|_| true), None);
+    }
+
+    #[test]
+    fn apercu_renvoie_les_n_premiers_acceptes_depuis_le_curseur() {
+        let pl = Playlist::new_ordonnee(vec![
+            PathBuf::from("a"),
+            PathBuf::from("b"),
+            PathBuf::from("c"),
+            PathBuf::from("d"),
+        ]);
+        let apercu = pl.apercu(2, &|_| true);
+        assert_eq!(apercu, vec![PathBuf::from("a"), PathBuf::from("b")]);
+    }
+
+    #[test]
+    fn apercu_ignore_ce_qui_est_deja_passe() {
+        let mut pl = Playlist::new_ordonnee(vec![
+            PathBuf::from("a"),
+            PathBuf::from("b"),
+            PathBuf::from("c"),
+        ]);
+        // "a" est tire (curseur avance).
+        let tire = pl.next_matching(&|_| true);
+        assert_eq!(tire, Some(PathBuf::from("a")));
+        let apercu = pl.apercu(2, &|_| true);
+        assert_eq!(apercu, vec![PathBuf::from("b"), PathBuf::from("c")]);
+    }
+
+    #[test]
+    fn apercu_ne_modifie_pas_le_curseur() {
+        let mut pl = Playlist::new_ordonnee(vec![
+            PathBuf::from("a"),
+            PathBuf::from("b"),
+            PathBuf::from("c"),
+        ]);
+        let _ = pl.apercu(5, &|_| true);
+        // Le curseur n'a pas bouge : le premier tirage reel reste "a".
+        let tire = pl.next_matching(&|_| true);
+        assert_eq!(tire, Some(PathBuf::from("a")));
+    }
+
+    #[test]
+    fn apercu_playlist_epuisee_renvoie_liste_vide() {
+        let mut pl = Playlist::new_ordonnee(vec![PathBuf::from("a")]);
+        let _ = pl.next_matching(&|_| true);
+        assert!(pl.is_exhausted());
+        let apercu = pl.apercu(3, &|_| true);
+        assert!(apercu.is_empty());
+    }
+
+    #[test]
+    fn apercu_predicat_qui_refuse_tout_renvoie_liste_vide() {
+        let pl = Playlist::new_ordonnee(vec![PathBuf::from("a"), PathBuf::from("b")]);
+        let apercu = pl.apercu(2, &|_| false);
+        assert!(apercu.is_empty());
+    }
+
+    #[test]
+    fn apercu_pas_de_doublon_quand_le_meme_chemin_figure_deux_fois() {
+        // "a" figure deux fois dans l'ordre : le resultat ne doit contenir
+        // qu'une seule occurrence de chaque chemin.
+        let pl = Playlist::new_ordonnee(vec![
+            PathBuf::from("a"),
+            PathBuf::from("a"),
+            PathBuf::from("b"),
+        ]);
+        let apercu = pl.apercu(3, &|_| true);
+        assert_eq!(apercu, vec![PathBuf::from("a"), PathBuf::from("b")]);
     }
 
     #[test]

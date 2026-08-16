@@ -11,6 +11,7 @@
 /// unique plutot que des litteraux disperses.
 pub(crate) const APP_NAME: &str = "Vitral";
 
+mod amorce;
 mod app_media;
 mod app_update;
 mod config;

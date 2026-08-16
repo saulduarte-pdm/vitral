@@ -19,6 +19,17 @@ pub struct State {
     /// d'application, pas au scan (l'extension seule ne suffit pas a les reperer).
     #[serde(default)]
     pub unreadable: Vec<PathBuf>,
+    /// Amorce : les prochains medias que la rotation allait poser au moment
+    /// de la derniere ecriture, un par ecran actif a cet instant. Permet au
+    /// demarrage suivant de poser un fond immediatement, sans attendre le
+    /// scan des dossiers (docs/specs/2026-08-16-amorce-persistee-premiers-fonds.md).
+    ///
+    /// Ecrite a CHAQUE rotation (pas seulement a la fermeture) : une fermeture
+    /// brutale (plantage, extinction Windows, kill) saute toute logique de
+    /// fermeture propre, et c'est justement le cas ou l'amorce doit avoir ete
+    /// deja persistee pour servir au prochain lancement.
+    #[serde(default)]
+    pub amorce: Vec<PathBuf>,
 }
 
 impl State {
@@ -59,10 +70,29 @@ mod tests {
         let state = State {
             seen: vec![PathBuf::from("C:/a/x.jpg"), PathBuf::from("D:/b/y.png")],
             unreadable: vec![PathBuf::from("C:/a/casse.webp")],
+            amorce: vec![PathBuf::from("C:/a/prochaine.jpg")],
         };
         state.save(&path).unwrap();
         let loaded = State::load(&path);
         assert_eq!(state, loaded);
+        assert_eq!(loaded.amorce, vec![PathBuf::from("C:/a/prochaine.jpg")]);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn json_sans_champ_amorce_migre_vers_vide_sans_perdre_seen_ni_unreadable() {
+        // Ancien etat (anterieur a l'amorce persistee) : champ absent -> vide,
+        // sans perdre seen ni unreadable.
+        let path = temp_path("migr_amorce");
+        std::fs::write(
+            &path,
+            r#"{"seen":["C:/a/x.jpg"],"unreadable":["C:/a/y.webp"]}"#,
+        )
+        .unwrap();
+        let loaded = State::load(&path);
+        assert_eq!(loaded.seen, vec![PathBuf::from("C:/a/x.jpg")]);
+        assert_eq!(loaded.unreadable, vec![PathBuf::from("C:/a/y.webp")]);
+        assert!(loaded.amorce.is_empty());
         let _ = std::fs::remove_file(&path);
     }
 
@@ -111,6 +141,7 @@ mod tests {
         let original = State {
             seen: vec![PathBuf::from("C:/a/x.jpg"), PathBuf::from("D:/b/y.png")],
             unreadable: vec![PathBuf::from("C:/a/casse.webp")],
+            amorce: vec![PathBuf::from("C:/a/prochaine.jpg")],
         };
         original.save(&path).unwrap();
         let json = std::fs::read_to_string(&path).unwrap();
