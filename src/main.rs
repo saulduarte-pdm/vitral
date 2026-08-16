@@ -224,6 +224,27 @@ struct App {
     /// Send-neutre. None tant que non resolu, ou si le backend ne fournit pas
     /// un handle Win32 (degrade silencieusement : voir `appliquer_ex_style_masquage`).
     hwnd: Option<isize>,
+    /// Canal de reception du resultat de refresh en cours (lot 2, docs/specs/
+    /// 2026-08-15-latence-demarrage-thread-ui.md) : `None` quand aucun scan
+    /// n'est en vol. Vide en `try_recv()` a chaque frame par `update`.
+    refresh_rx: Option<std::sync::mpsc::Receiver<(u64, refresh::ResultatRefresh)>>,
+    /// Numero de generation incremente a chaque appel de `refresh()`. Permet
+    /// de reconnaitre un resultat perime (scan superseede par un plus recent)
+    /// via `refresh::resultat_utilisable`.
+    refresh_generation: u64,
+    /// Vrai quand la bascule Demarrer doit enchainer `apply_next` +
+    /// `rearm_timer` des que le scan en cours aura livre son resultat (premier
+    /// demarrage avec playlist vide, `executer_bascule` ne peut plus attendre
+    /// le resultat synchroniquement).
+    demarrage_apres_refresh: bool,
+    /// Horodatage du lancement du scan de fond declenche par `executer_bascule`,
+    /// pose uniquement quand ce lancement fait partie d'une bascule Demarrer.
+    /// Sert uniquement a journaliser la duree d'attente reelle (`refresh
+    /// asynchrone: attente=..ms`) a la reception du resultat dans `update` ;
+    /// champ hors de la liste imposee par le lot 2, ajoute par necessite (le
+    /// point de mesure et le point de reception sont dans des frames
+    /// differentes, un Instant local ne survivrait pas).
+    refresh_lance_a: Option<Instant>,
 }
 
 impl From<ThemeMode> for egui::ThemePreference {
@@ -342,6 +363,10 @@ impl App {
             integrite_mpv: mpv_integrite::nouveau_resultat_partage(),
             integrite_mpv_lancee: false,
             hwnd: None,
+            refresh_rx: None,
+            refresh_generation: 0,
+            demarrage_apres_refresh: false,
+            refresh_lance_a: None,
         }
     }
 
@@ -470,15 +495,19 @@ impl App {
         self.folder_infos_dirty = false;
     }
 
-    /// (Re)scanne les dossiers et reconstruit la playlist avec les seules images
-    /// non bannies et non vues. Met a jour le cache par dossier, purge de
-    /// l'historique les images qui ont disparu, puis fixe le statut.
+    /// Arme un (re)scan des dossiers en tache de fond et retourne aussitot.
     ///
-    /// Coquille fine : le calcul (disque + calcul sur chemins) est delegue a
-    /// `refresh::calculer`, fonction pure sans acces a `App` (docs/specs/
-    /// 2026-08-15-latence-demarrage-thread-ui.md, lot 1). Seule l'application
-    /// du resultat a l'etat reste ici, dans `appliquer_refresh`.
+    /// Ne bloque plus le thread UI (docs/specs/2026-08-15-latence-demarrage-
+    /// thread-ui.md, lot 2) : le calcul (disque + calcul sur chemins) est
+    /// delegue a `refresh::lancer`, qui l'execute dans un thread separe et
+    /// livre son resultat via un canal etiquete par generation. Ne touche NI
+    /// `playlist`, NI `folder_images`, NI les purges : ce travail reste dans
+    /// `appliquer_refresh`, appele depuis `update` a la reception. Une demande
+    /// pendant un scan en cours remplace simplement le `Receiver` : le
+    /// resultat de l'ancien scan sera ignore par la generation (voir
+    /// `refresh::resultat_utilisable`).
     pub(crate) fn refresh(&mut self) {
+        self.refresh_generation = self.refresh_generation.wrapping_add(1);
         let entrees = refresh::EntreesRefresh {
             folders: self.config.folders.clone(),
             recursive: self.config.recursive,
@@ -486,8 +515,8 @@ impl App {
             seen: self.seen.clone(),
             unreadable: self.unreadable.clone(),
         };
-        let resultat = refresh::calculer(&entrees);
-        self.appliquer_refresh(resultat);
+        self.refresh_rx = Some(refresh::lancer(entrees, self.refresh_generation));
+        self.status = tr(self.lang, TrKey::StatutScanEnCours).to_owned();
     }
 
     /// Applique a `App` le resultat d'un calcul de refresh (voir `refresh::calculer`).
@@ -522,8 +551,13 @@ impl App {
         }
 
         let total = r.total;
-        let remaining = r.unseen.len();
-        self.playlist = Some(Playlist::new(r.unseen));
+        // Filtre les chemins vus entre le lancement du scan (thread de fond)
+        // et la reception du resultat : `r.unseen` a ete calcule sur un clone
+        // de `seen` pris au lancement, une image vue entre-temps (Fond
+        // suivant pendant le scan) ne doit pas revenir dans la playlist.
+        let unseen = refresh::filtrer_unseen(r.unseen, &self.seen);
+        let remaining = unseen.len();
+        self.playlist = Some(Playlist::new(unseen));
 
         // Ne rien poser sur les ecrans ici : un ecran noir volontaire
         // (epuisement, Blackout) doit rester noir pendant un Rafraichir ou un

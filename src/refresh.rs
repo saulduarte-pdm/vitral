@@ -10,6 +10,7 @@ use crate::folders;
 use crate::scanner::scan_folders;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::Receiver;
 
 /// Donnees d'entree du calcul de refresh, extraites de `App` par valeur.
 /// Ne contient que des types `Send` (PathBuf/HashSet/bool) : le lot 2 les
@@ -142,6 +143,52 @@ pub(crate) fn calculer(entrees: &EntreesRefresh) -> ResultatRefresh {
     )
 }
 
+/// Lance `calculer` dans un thread de travail nomme "refresh" et renvoie le
+/// canal de reception du resultat, etiquete par le numero de generation fourni
+/// (lot 2, docs/specs/2026-08-15-latence-demarrage-thread-ui.md) : `refresh()`
+/// ne bloque plus le thread UI, elle arme ce thread et retourne aussitot.
+///
+/// `generation` permet a l'appelant de reconnaitre un resultat perime : une
+/// nouvelle demande de scan pendant qu'un scan est deja en cours remplace
+/// simplement le `Receiver` courant, le resultat de l'ancien scan arrivera
+/// quand meme sur son propre canal mais sera ignore (voir `resultat_utilisable`).
+pub(crate) fn lancer(entrees: EntreesRefresh, generation: u64) -> Receiver<(u64, ResultatRefresh)> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::Builder::new()
+        .name("refresh".to_owned())
+        .spawn(move || {
+            let resultat = calculer(&entrees);
+            // Un send qui echoue signifie que le recepteur a ete abandonne
+            // (App a lance un scan plus recent et a remplace son Receiver, ou
+            // s'est fermee) : c'est le cas normal d'une demande superseedee,
+            // rien a signaler.
+            let _ = tx.send((generation, resultat));
+        })
+        .expect("echec de creation du thread refresh");
+    rx
+}
+
+/// Vrai seulement si le resultat recu porte la generation attendue.
+///
+/// Une demande de scan pendant qu'un scan est deja en cours remplace le
+/// `Receiver` courant sans annuler le thread deja lance : son resultat, quand
+/// il arrive, doit etre reconnu comme perime plutot qu'applique sur un etat
+/// qui a change entre-temps.
+pub(crate) fn resultat_utilisable(generation_resultat: u64, generation_courante: u64) -> bool {
+    generation_resultat == generation_courante
+}
+
+/// Retire de `unseen` les chemins presents dans `seen`.
+///
+/// Le calcul travaille sur un clone de `seen` pris au lancement du scan
+/// (thread de fond) ; une image vue par l'utilisateur PENDANT le scan (via
+/// Fond suivant, par exemple) entre alors dans `App::seen` sans que le
+/// resultat en tienne compte. Sans ce filtrage applique a la reception, cette
+/// image reviendrait dans la playlist alors qu'elle vient d'etre vue.
+pub(crate) fn filtrer_unseen(unseen: Vec<PathBuf>, seen: &HashSet<PathBuf>) -> Vec<PathBuf> {
+    unseen.into_iter().filter(|p| !seen.contains(p)).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -267,5 +314,51 @@ mod tests {
         assert!(r.unreadable_purge.is_empty());
         assert!(r.unseen.is_empty());
         assert_eq!(r.total, 0);
+    }
+
+    // --- resultat_utilisable ---
+
+    #[test]
+    fn resultat_utilisable_vrai_si_generations_egales() {
+        assert!(resultat_utilisable(3, 3));
+    }
+
+    #[test]
+    fn resultat_utilisable_faux_si_generations_differentes() {
+        assert!(!resultat_utilisable(2, 3));
+    }
+
+    // --- filtrer_unseen ---
+
+    #[test]
+    fn filtrer_unseen_retire_une_entree_vue_garde_les_autres() {
+        let unseen = vec![
+            PathBuf::from("C:/a/vue.jpg"),
+            PathBuf::from("C:/a/nonvue.jpg"),
+        ];
+        let mut seen = HashSet::new();
+        seen.insert(PathBuf::from("C:/a/vue.jpg"));
+        let r = filtrer_unseen(unseen, &seen);
+        assert_eq!(r, vec![PathBuf::from("C:/a/nonvue.jpg")]);
+    }
+
+    #[test]
+    fn filtrer_unseen_liste_vide_sans_panique() {
+        let seen = HashSet::new();
+        let r = filtrer_unseen(vec![], &seen);
+        assert!(r.is_empty());
+    }
+
+    // --- lancer ---
+
+    #[test]
+    fn lancer_dossiers_vides_recoit_generation_et_total_zero() {
+        let e = entrees(vec![], false, vec![], vec![], vec![]);
+        let rx = lancer(e, 42);
+        let (generation, resultat) = rx
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .expect("le thread refresh doit envoyer un resultat");
+        assert_eq!(generation, 42);
+        assert_eq!(resultat.total, 0);
     }
 }

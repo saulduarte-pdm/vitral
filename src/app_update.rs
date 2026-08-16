@@ -51,30 +51,40 @@ impl App {
 
     /// Execute le travail lourd d'une bascule. `demarrer` vrai = mise en
     /// route, faux = arret. Partage par le bouton et par le menu tray.
+    ///
+    /// Au premier demarrage (playlist vide), `refresh()` ne bloque plus : elle
+    /// arme un scan de fond et retourne aussitot (docs/specs/2026-08-15-
+    /// latence-demarrage-thread-ui.md, lot 2). `executer_bascule` pose alors
+    /// `demarrage_apres_refresh` et rend la main sans `apply_next`/`rearm_timer` ;
+    /// c'est `update` qui enchainera ces deux appels des que le resultat du
+    /// scan sera recu (voir plus bas dans ce fichier).
     pub(crate) fn executer_bascule(&mut self, demarrer: bool) {
         if demarrer {
-            // Instrumentation de la phase 1 du chantier
-            // docs/specs/2026-08-15-latence-demarrage-thread-ui.md : refresh()
-            // precede apply_next() et n'est donc PAS couvert par le profil
-            // interne d'apply_batch_on, alors qu'au premier demarrage il scanne
-            // tous les dossiers configures. Sans cette ligne, son cout
-            // apparaitrait nulle part et le total du profil apply_batch
-            // laisserait croire que la latence vient de la pose des fonds.
             let t_bascule = Instant::now();
-            let mut refresh_us = 0u128;
             if self.playlist.is_none() {
-                let t = Instant::now();
+                // refresh() ne bloque plus : elle arme le scan de fond et
+                // retourne aussitot. On ne mesure donc plus rien ici -- le
+                // cout reel (attente du resultat) est journalise a part, a la
+                // reception (voir `refresh_lance_a` et le bloc de reception
+                // dans update ci-dessous).
                 self.refresh();
-                refresh_us = t.elapsed().as_micros();
+                self.demarrage_apres_refresh = true;
+                self.refresh_lance_a = Some(t_bascule);
+                return;
             }
             self.apply_next();
             self.rearm_timer();
             diag::log(&format!(
-                "profil bascule total={}ms | refresh={}ms",
-                t_bascule.elapsed().as_micros() / 1000,
-                refresh_us / 1000
+                "profil bascule total={}ms",
+                t_bascule.elapsed().as_micros() / 1000
             ));
         } else {
+            // Desarme un demarrage en attente : un Arreter pendant le scan de
+            // fond doit gagner. Sans cela, le resultat du scan arriverait apres
+            // et lancerait la rotation alors que l'utilisateur vient de
+            // l'arreter (running faux, ecrans noircis juste en dessous).
+            self.demarrage_apres_refresh = false;
+            self.refresh_lance_a = None;
             // Arreter = ecrans au noir, images statiques comprises ; noircir
             // AVANT de tuer les videos (meme ordre que Blackout).
             self.blacken_all_screens();
@@ -85,6 +95,42 @@ impl App {
 
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        // Reception du resultat d'un scan de fond (refresh::lancer, lot 2 de
+        // docs/specs/2026-08-15-latence-demarrage-thread-ui.md) : place AVANT
+        // le bloc pending_bascule pour que la playlist soit a jour avant tout
+        // travail declenche cette meme frame. try_recv() : ne bloque jamais le
+        // thread UI, le canal est simplement vide tant que le thread "refresh"
+        // n'a pas fini.
+        if let Some(rx) = self.refresh_rx.as_ref() {
+            if let Ok((generation, resultat)) = rx.try_recv() {
+                self.refresh_rx = None;
+                if crate::refresh::resultat_utilisable(generation, self.refresh_generation) {
+                    self.appliquer_refresh(resultat);
+                    if let Some(lance_a) = self.refresh_lance_a.take() {
+                        diag::log(&format!(
+                            "refresh asynchrone: attente={}ms",
+                            lance_a.elapsed().as_millis()
+                        ));
+                    }
+                    if self.demarrage_apres_refresh {
+                        self.demarrage_apres_refresh = false;
+                        self.apply_next();
+                        self.rearm_timer();
+                    }
+                } else {
+                    // Resultat perime (une demande plus recente a remplace le
+                    // Receiver) : rien a appliquer, l'etat courant reflete deja
+                    // le scan le plus recent en cours ou termine.
+                    self.refresh_lance_a = None;
+                }
+            } else {
+                // Scan toujours en cours : sans ce reveil, egui ne repeint pas
+                // tant qu'aucune autre entree n'arrive et le resultat ne
+                // serait jamais recu.
+                ctx.request_repaint_after(Duration::from_millis(30));
+            }
+        }
+
         // Bascule Demarrer/Arreter armee par le bouton : on laisse passer une
         // frame complete (peinte ET presentee) avec le nouveau libelle avant
         // de lancer le travail lourd, qui gele l'interface le temps de poser

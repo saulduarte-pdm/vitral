@@ -128,6 +128,7 @@ pub enum TrKey {
     StatutToutesVues,
     StatutImagesAVoirSuffixe,
     StatutAucuneImage,
+    StatutScanEnCours,
     PrefixeVideoIllisible,
     StatutStockEpuise,
     StatutPlusImagesStock,
@@ -264,6 +265,7 @@ impl TrKey {
         TrKey::StatutToutesVues,
         TrKey::StatutImagesAVoirSuffixe,
         TrKey::StatutAucuneImage,
+        TrKey::StatutScanEnCours,
         TrKey::PrefixeVideoIllisible,
         TrKey::StatutStockEpuise,
         TrKey::StatutPlusImagesStock,
@@ -397,6 +399,7 @@ pub fn tr(lang: Lang, key: TrKey) -> &'static str {
             TrKey::StatutToutesVues => "Toutes les images ont été vues. Recommencer ?",
             TrKey::StatutImagesAVoirSuffixe => " image(s) à voir",
             TrKey::StatutAucuneImage => "Aucune image. Clique sur Rafraîchir.",
+            TrKey::StatutScanEnCours => "Analyse des dossiers en cours...",
             TrKey::PrefixeVideoIllisible => "Vidéo illisible, exclue : ",
             TrKey::StatutStockEpuise => "Stock épuisé : écran noir. Recharger ou recommencer.",
             TrKey::StatutPlusImagesStock => {
@@ -533,6 +536,7 @@ pub fn tr(lang: Lang, key: TrKey) -> &'static str {
             TrKey::StatutToutesVues => "All images have been seen. Restart?",
             TrKey::StatutImagesAVoirSuffixe => " image(s) to see",
             TrKey::StatutAucuneImage => "No image. Click Refresh.",
+            TrKey::StatutScanEnCours => "Scanning folders...",
             TrKey::PrefixeVideoIllisible => "Unreadable video, excluded: ",
             TrKey::StatutStockEpuise => "Stock exhausted: black screen. Reload or restart.",
             TrKey::StatutPlusImagesStock => {
