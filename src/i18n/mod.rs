@@ -1,0 +1,346 @@
+//! Internationalisation FR/EN de l'interface.
+//!
+//! Mecanisme maison sans crate externe : chaque chaine visible a une variante
+//! `TrKey` ; `tr()` delegue a un sous-module par langue (`fr`, `en`), chacun
+//! faisant un match exhaustif sur `TrKey`, le compilateur garantit qu'aucune
+//! traduction ne manque. Les chaines dynamiques sont composees au point
+//! d'appel a partir de segments (prefixe/suffixe), jamais de templates.
+
+mod en;
+mod fr;
+
+use serde::{Deserialize, Serialize};
+
+/// Langue de l'interface.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lang {
+    Fr,
+    En,
+}
+
+/// Mappe un LANGID Windows vers une langue supportee (fonction pure testable).
+/// Le primaire fr (0x0C) donne Fr, tout le reste donne En.
+pub fn lang_from_langid(langid: u16) -> Lang {
+    if (langid & 0x3FF) == 0x0C {
+        Lang::Fr
+    } else {
+        Lang::En
+    }
+}
+
+/// Langue par defaut au premier lancement : locale d'affichage Windows.
+pub fn detect_system_lang() -> Lang {
+    let langid = unsafe { windows::Win32::Globalization::GetUserDefaultUILanguage() };
+    lang_from_langid(langid)
+}
+
+/// Une variante par chaine visible de l'interface.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TrKey {
+    BtnVueEtendue,
+    BtnVueCompacte,
+    // --- Lot 3 : migration de src/ui.rs ---
+    StatutDossiersRetiresSuffixe,
+    StatutCycleReinitialise,
+    StatutDemarrageActive,
+    StatutDemarrageDesactive,
+    PrefixeErreurDemarrageAuto,
+    BtnQuitter,
+    BtnReinitialiserCycle,
+    BtnArreter,
+    BtnDemarrer,
+    BtnFondPrecedent,
+    BtnFondSuivant,
+    BtnHistorique,
+    BtnRevoirEnCours,
+    TitreImagesEnCours,
+    TitreImagesPrecedentes,
+    LabelPlus10m,
+    LabelPlus1m,
+    LabelMoins1m,
+    BtnCorbeille,
+    BtnBannir,
+    BtnOuvrir,
+    BtnFermerRevue,
+    LabelDureePlaceholder,
+    TitreIntervalle,
+    LabelSecondes,
+    BtnParametres,
+    TitreDemarrage,
+    TooltipLancerDemarrage,
+    BtnRetour,
+    LabelTheme,
+    PilleClair,
+    PilleSombre,
+    PilleAuto,
+    ChkInclureSousDossiers,
+    ChkPlusieursVideos,
+    ChkLancerRotationDemarrage,
+    ChkDemarrerVueEtendue,
+    TitreEcrans,
+    ChkUtiliserEcranPrefixe,
+    TitreRaccourcis,
+    LabelModificateurs,
+    ModCtrl,
+    ModAlt,
+    ModMaj,
+    ModWin,
+    ActionRevoirPrecedentes,
+    ActionPauseReprise,
+    ActionAfficherMasquerFenetre,
+    SuffixeDejaUtilise,
+    StatutAppuieTouche,
+    BtnDefinirTouche,
+    BtnReinitialiserRaccourcis,
+    TitreBannissements,
+    LabelAucuneImageBannie,
+    BtnSupprimer,
+    BtnDebannir,
+    PrefixeErreurCorbeille,
+    ChipDossiers,
+    ChipEpuises,
+    ChipVues,
+    ChipAffiches,
+    BtnAjouterDossier,
+    BtnRafraichir,
+    BtnConfirmerRetraitTout,
+    BtnAnnuler,
+    BtnFiltrer,
+    BtnToutSupprimer,
+    TriLabel,
+    TriOrdreAjout,
+    TriNom,
+    TriAvancement,
+    LabelFiltrerDeuxPoints,
+    BtnEffacer,
+    BtnRecommencer,
+    LabelAucuneImage,
+    PrefixeEpuise,
+    // --- Lot 4 : migration de src/tray.rs, src/main.rs, src/rotation.rs ---
+    TrayStartStop,
+    TrayEcranNoirQuitter,
+    TrayOuvrirFenetre,
+    TraySeekEcranPrefixe,
+    TraySeekPlus1Suffixe,
+    TraySeekPlus10Suffixe,
+    TrayTooltipProchainFondPrefixe,
+    TrayTooltipRotationActive,
+    TrayTooltipRotationPause,
+    StatutEcransDetectesSuffixe,
+    PrefixeErreurSauvegardeEtat,
+    PrefixeErreurSauvegardeConfig,
+    StatutToutesVues,
+    StatutImagesAVoirSuffixe,
+    StatutAucuneImage,
+    StatutScanEnCours,
+    PrefixeVideoIllisible,
+    StatutStockEpuise,
+    StatutPlusImagesStock,
+    StatutSeulesVideosRestent,
+    ErreurEcranPrefixe,
+    StatutDernieresImages,
+    StatutFondsAppliques,
+    StatutImageBannie,
+    StatutAucunFondPrecedent,
+    StatutFondsPrecedentsReappliques,
+    StatutImageEnvoyeeCorbeille,
+    ErreurFataleTitreSuffixe,
+    ErreurFataleDescriptionPrefixe,
+    PrefixeLancementMpvEchoue,
+    PrefixeWorkerWEchoue,
+    ErreurMpvIntrouvable,
+    PrefixeMonitorRectEchoue,
+    RotationEcranPrefixe,
+    RotationEcranNoir,
+    RotationVideoPrefixe,
+    RotationErreurPrefixe,
+    RotationEcransEnErreurSuffixe,
+    // --- Lot 2 (P4 confiance mpv) : verification d'integrite de mpv.exe ---
+    TitreIntegriteMpv,
+    StatutIntegriteConforme,
+    StatutIntegriteNonConforme,
+    StatutIntegriteInconnu,
+    StatutIntegriteIndisponible,
+    StatutIntegritePasEncoreVerifiee,
+    LabelEmpreinteCalculee,
+    LabelEmpreinteAttendue,
+    AlerteIntegriteNonConforme,
+    // --- Recyclage d'images pour ecran affame (stock non-video epuise) ---
+    StatutImagesRecyclees,
+}
+
+impl TrKey {
+    /// Toutes les variantes, pour le test d'exhaustivite anti-chaine-vide.
+    /// A maintenir a la main : le test `aucune_traduction_vide` echoue si une
+    /// variante oubliee rend une chaine vide, et clippy signale les variantes
+    /// jamais construites.
+    #[allow(dead_code)] // consomme uniquement par le test aucune_traduction_vide (hors build release)
+    pub const ALL: &'static [TrKey] = &[
+        TrKey::BtnVueEtendue,
+        TrKey::BtnVueCompacte,
+        TrKey::StatutDossiersRetiresSuffixe,
+        TrKey::StatutCycleReinitialise,
+        TrKey::StatutDemarrageActive,
+        TrKey::StatutDemarrageDesactive,
+        TrKey::PrefixeErreurDemarrageAuto,
+        TrKey::BtnQuitter,
+        TrKey::BtnReinitialiserCycle,
+        TrKey::BtnArreter,
+        TrKey::BtnDemarrer,
+        TrKey::BtnFondPrecedent,
+        TrKey::BtnFondSuivant,
+        TrKey::BtnHistorique,
+        TrKey::BtnRevoirEnCours,
+        TrKey::TitreImagesEnCours,
+        TrKey::TitreImagesPrecedentes,
+        TrKey::LabelPlus10m,
+        TrKey::LabelPlus1m,
+        TrKey::LabelMoins1m,
+        TrKey::BtnCorbeille,
+        TrKey::BtnBannir,
+        TrKey::BtnOuvrir,
+        TrKey::BtnFermerRevue,
+        TrKey::LabelDureePlaceholder,
+        TrKey::TitreIntervalle,
+        TrKey::LabelSecondes,
+        TrKey::BtnParametres,
+        TrKey::TitreDemarrage,
+        TrKey::TooltipLancerDemarrage,
+        TrKey::BtnRetour,
+        TrKey::LabelTheme,
+        TrKey::PilleClair,
+        TrKey::PilleSombre,
+        TrKey::PilleAuto,
+        TrKey::ChkInclureSousDossiers,
+        TrKey::ChkPlusieursVideos,
+        TrKey::ChkLancerRotationDemarrage,
+        TrKey::ChkDemarrerVueEtendue,
+        TrKey::TitreEcrans,
+        TrKey::ChkUtiliserEcranPrefixe,
+        TrKey::TitreRaccourcis,
+        TrKey::LabelModificateurs,
+        TrKey::ModCtrl,
+        TrKey::ModAlt,
+        TrKey::ModMaj,
+        TrKey::ModWin,
+        TrKey::ActionRevoirPrecedentes,
+        TrKey::ActionPauseReprise,
+        TrKey::ActionAfficherMasquerFenetre,
+        TrKey::SuffixeDejaUtilise,
+        TrKey::StatutAppuieTouche,
+        TrKey::BtnDefinirTouche,
+        TrKey::BtnReinitialiserRaccourcis,
+        TrKey::TitreBannissements,
+        TrKey::LabelAucuneImageBannie,
+        TrKey::BtnSupprimer,
+        TrKey::BtnDebannir,
+        TrKey::PrefixeErreurCorbeille,
+        TrKey::ChipDossiers,
+        TrKey::ChipEpuises,
+        TrKey::ChipVues,
+        TrKey::ChipAffiches,
+        TrKey::BtnAjouterDossier,
+        TrKey::BtnRafraichir,
+        TrKey::BtnConfirmerRetraitTout,
+        TrKey::BtnAnnuler,
+        TrKey::BtnFiltrer,
+        TrKey::BtnToutSupprimer,
+        TrKey::TriLabel,
+        TrKey::TriOrdreAjout,
+        TrKey::TriNom,
+        TrKey::TriAvancement,
+        TrKey::LabelFiltrerDeuxPoints,
+        TrKey::BtnEffacer,
+        TrKey::BtnRecommencer,
+        TrKey::LabelAucuneImage,
+        TrKey::PrefixeEpuise,
+        TrKey::TrayStartStop,
+        TrKey::TrayEcranNoirQuitter,
+        TrKey::TrayOuvrirFenetre,
+        TrKey::TraySeekEcranPrefixe,
+        TrKey::TraySeekPlus1Suffixe,
+        TrKey::TraySeekPlus10Suffixe,
+        TrKey::TrayTooltipProchainFondPrefixe,
+        TrKey::TrayTooltipRotationActive,
+        TrKey::TrayTooltipRotationPause,
+        TrKey::StatutEcransDetectesSuffixe,
+        TrKey::PrefixeErreurSauvegardeEtat,
+        TrKey::PrefixeErreurSauvegardeConfig,
+        TrKey::StatutToutesVues,
+        TrKey::StatutImagesAVoirSuffixe,
+        TrKey::StatutAucuneImage,
+        TrKey::StatutScanEnCours,
+        TrKey::PrefixeVideoIllisible,
+        TrKey::StatutStockEpuise,
+        TrKey::StatutPlusImagesStock,
+        TrKey::StatutSeulesVideosRestent,
+        TrKey::ErreurEcranPrefixe,
+        TrKey::StatutDernieresImages,
+        TrKey::StatutFondsAppliques,
+        TrKey::StatutImageBannie,
+        TrKey::StatutAucunFondPrecedent,
+        TrKey::StatutFondsPrecedentsReappliques,
+        TrKey::StatutImageEnvoyeeCorbeille,
+        TrKey::ErreurFataleTitreSuffixe,
+        TrKey::ErreurFataleDescriptionPrefixe,
+        TrKey::PrefixeLancementMpvEchoue,
+        TrKey::PrefixeWorkerWEchoue,
+        TrKey::ErreurMpvIntrouvable,
+        TrKey::PrefixeMonitorRectEchoue,
+        TrKey::RotationEcranPrefixe,
+        TrKey::RotationEcranNoir,
+        TrKey::RotationVideoPrefixe,
+        TrKey::RotationErreurPrefixe,
+        TrKey::RotationEcransEnErreurSuffixe,
+        TrKey::TitreIntegriteMpv,
+        TrKey::StatutIntegriteConforme,
+        TrKey::StatutIntegriteNonConforme,
+        TrKey::StatutIntegriteInconnu,
+        TrKey::StatutIntegriteIndisponible,
+        TrKey::StatutIntegritePasEncoreVerifiee,
+        TrKey::LabelEmpreinteCalculee,
+        TrKey::LabelEmpreinteAttendue,
+        TrKey::AlerteIntegriteNonConforme,
+        TrKey::StatutImagesRecyclees,
+    ];
+}
+
+/// Traduction d'une cle dans la langue donnee. Delegue au sous-module de
+/// chaque langue, dont le match exhaustif garantit qu'aucune traduction ne
+/// manque.
+pub fn tr(lang: Lang, key: TrKey) -> &'static str {
+    match lang {
+        Lang::Fr => fr::tr(key),
+        Lang::En => en::tr(key),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lang_from_langid_mappe_fr_et_en() {
+        // 0x040C = fr-FR, 0x0C0C = fr-CA (primaire 0x0C) ; 0x0409 = en-US.
+        assert_eq!(lang_from_langid(0x040C), Lang::Fr);
+        assert_eq!(lang_from_langid(0x0C0C), Lang::Fr);
+        assert_eq!(lang_from_langid(0x0409), Lang::En);
+        assert_eq!(lang_from_langid(0x0407), Lang::En); // de-DE -> defaut En
+    }
+
+    #[test]
+    fn aucune_traduction_vide() {
+        for key in TrKey::ALL {
+            for lang in [Lang::Fr, Lang::En] {
+                assert!(!tr(lang, *key).is_empty(), "cle {key:?} vide en {lang:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn round_trip_serde_lang() {
+        let json = serde_json::to_string(&Lang::En).unwrap();
+        let back: Lang = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, Lang::En);
+    }
+}
