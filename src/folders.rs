@@ -73,12 +73,20 @@ pub(crate) fn chemins_a_purger(
     racine_existe: &dyn Fn(&Path) -> bool,
     fichier_existe: &dyn Fn(&Path) -> bool,
 ) -> Vec<PathBuf> {
+    // `racine_existe` est un acces disque : on l'evalue une fois par racine,
+    // hors de la boucle des entrees. Evalue a l'interieur, il coutait
+    // entrees x racines appels (36 000 x 78 au premier demarrage reel).
+    let racines_vivantes: Vec<&PathBuf> = racines
+        .iter()
+        .filter(|racine| racine_existe(racine))
+        .collect();
+
     entrees
         .iter()
         .filter(|entree| {
-            let sous_racine_vivante = racines
+            let sous_racine_vivante = racines_vivantes
                 .iter()
-                .any(|racine| entree.starts_with(racine) && racine_existe(racine));
+                .any(|racine| entree.starts_with(racine));
             sous_racine_vivante && !fichier_existe(entree)
         })
         .cloned()
@@ -128,6 +136,31 @@ mod chemins_a_purger_tests {
         let fichier_existe = |_: &std::path::Path| false;
         let res = chemins_a_purger(&entrees, &racines, &racine_existe, &fichier_existe);
         assert!(res.is_empty());
+    }
+
+    #[test]
+    fn racine_existe_evaluee_une_fois_par_racine() {
+        // Garde-fou de cout : l'existence d'une racine est un appel disque
+        // (is_dir) et ne doit pas etre reevaluee pour chaque entree. Avec
+        // 36 000 entrees vues et 78 dossiers configures, l'evaluation dans la
+        // boucle faisait jusqu'a 2,8 millions d'appels et pesait 1,6 s au
+        // premier demarrage (voir docs/specs/2026-08-15-latence-demarrage-thread-ui.md).
+        let entrees: Vec<PathBuf> = (0..500)
+            .map(|i| PathBuf::from(format!("C:/fonds/nature/img{i}.jpg")))
+            .collect();
+        let racines = vec![
+            PathBuf::from("C:/fonds/nature"),
+            PathBuf::from("D:/fonds/externe"),
+        ];
+        let appels = std::cell::Cell::new(0usize);
+        let racine_existe = |_: &std::path::Path| {
+            appels.set(appels.get() + 1);
+            true
+        };
+        let fichier_existe = |_: &std::path::Path| true;
+        let res = chemins_a_purger(&entrees, &racines, &racine_existe, &fichier_existe);
+        assert!(res.is_empty());
+        assert_eq!(appels.get(), racines.len());
     }
 
     #[test]

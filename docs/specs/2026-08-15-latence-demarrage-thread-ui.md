@@ -100,6 +100,66 @@ avant de choisir. Postes instrumentes : `scan_dossiers`, `purge_banned`,
 `purge_seen`, `purge_unreadable`, `persist`, `playlist`, sous la portee
 `profil refresh`.
 
+## Resultat de la phase 1b (mesure du 2026-08-16)
+
+| Poste | Cout | Volume |
+| --- | --- | --- |
+| `purge_seen` | 1609 ms | 36 191 entrees vues |
+| `scan_dossiers` | 297 ms | 78 dossiers |
+| `purge_banned` | 3 ms | 99 entrees |
+| `purge_unreadable` | 0 ms | 18 entrees |
+| `playlist` / `persist` | 8 ms / 0 ms | |
+
+C'est la purge qui pese, pas le parcours de dossiers : le cout est lineaire en
+nombre d'entrees persistees, pas en nombre de dossiers configures (99 entrees
+bannies coutent 3 ms, 36 191 entrees vues en coutent 1609). `scan_folders` est
+hors de cause.
+
+Decoupage du cout de la purge, mesure hors application sur les memes donnees :
+
+| Appel | Volume | Cout |
+| --- | --- | --- |
+| `is_dir()` sur les racines | 78 | 1,5 ms |
+| `exists()` sur les entrees vues | 36 263 | 1000 ms (identique cache chaud) |
+
+Deux couts distincts, donc. `chemins_a_purger` evaluait `racine_existe` a
+l'INTERIEUR de la boucle des entrees : 36 191 x 78 appels la ou 78 suffisent.
+Corrige (filtrage des racines vivantes hors boucle, garde-fou disque debranche
+preserve, test `racine_existe_evaluee_une_fois_par_racine`). Gain mesure sur
+demarrage a froid comparable (`scan_dossiers` = 297 ms dans les deux cas) :
+
+| | Avant | Apres |
+| --- | --- | --- |
+| `purge_seen` | 1609 ms | 1258 ms |
+| `refresh` total | 1920 ms | 1571 ms |
+| `bascule` total | 1999 ms | 1658 ms |
+
+Il reste un plancher irreductible de ~1000 ms de `exists()` (un acces disque par
+entree vue, insensible au cache) plus ~260 ms de comparaisons de prefixes, et
+297 ms de scan. Aucun reglage local ne descend cela sous 200 ms : le travail
+doit sortir du thread UI.
+
+## Phase 2 : sortir refresh() du thread UI
+
+Retenu le 2026-08-16 contre deux alternatives moins chores (purge en tache de
+fond seulement, ou purge deduite du scan sans `exists()`), qui plafonnent toutes
+deux vers 310 ms et ratent donc le critere.
+
+A noter : la piste 3 ci-dessous visait `apply_batch_on` et enumerait des
+contraintes COM et d'affinite de fenetre. Elles ne s'appliquent PAS ici.
+`refresh()` ne fait ni COM, ni fenetre, ni mpv : c'est du parcours disque et du
+calcul sur des chemins. Le risque est celui de la coherence de l'etat pendant
+l'attente, pas celui du modele de threads Windows.
+
+Decoupage retenu :
+
+- Lot 1 : extraire le calcul pur de `refresh()` (entrees clonees -> resultat), le
+  laisser appele synchroniquement. Comportement inchange, calcul testable.
+- Lot 2 : plomberie asynchrone (thread de travail, reception dans `update`,
+  `executer_bascule` qui rend la main immediatement, etat "scan en cours" visible,
+  et les autres appelants de `refresh` : bouton Rafraichir, ajout et retrait de
+  dossier).
+
 ## Pistes, par cout croissant
 
 1. **Cibler le coupable identifie en phase 1.** Exemple : rendre la verification
