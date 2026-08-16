@@ -43,7 +43,7 @@ use config::{Config, ThemeMode};
 use scanner::Playlist;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
 use windows::Win32::UI::Shell::IDesktopWallpaper;
 
@@ -189,9 +189,9 @@ struct App {
     instance: instance::Primary,
     /// Sessions video actives (au plus une par ecran ; vide si aucune video ne tourne).
     videos: Vec<video::VideoSession>,
-    /// Dernier etat envoye au tray (running, next_tick). Evite les appels
-    /// set_icon/set_tooltip a chaque frame quand rien n'a change.
-    tray_state_envoye: Option<(bool, Instant)>,
+    /// Dernier etat envoye au tray (running, next_tick, en_pause). Evite les
+    /// appels set_icon/set_tooltip a chaque frame quand rien n'a change.
+    tray_state_envoye: Option<(bool, Instant, bool)>,
     /// Derniers ecrans actifs envoyes au tray pour les items de seek. Evite de
     /// reconstruire le menu a chaque frame quand rien n'a change.
     tray_ecrans_envoyes: Option<Vec<usize>>,
@@ -246,6 +246,12 @@ struct App {
     /// point de mesure et le point de reception sont dans des frames
     /// differentes, un Instant local ne survivrait pas).
     refresh_lance_a: Option<Instant>,
+    /// Etat de pause du menu tray. `Some(d)` : en pause, il restait `d` avant
+    /// le prochain fond au moment de la mise en pause (le minuteur en repartira
+    /// pour cette meme duree a la reprise, pas pour un intervalle complet).
+    /// `None` : pas en pause. `running` reste vrai pendant une pause (ce n'est
+    /// pas un arret) : c'est ce champ, pas `running`, qui suspend le minuteur.
+    pause_reste: Option<Duration>,
 }
 
 impl From<ThemeMode> for egui::ThemePreference {
@@ -368,6 +374,7 @@ impl App {
             refresh_generation: 0,
             demarrage_apres_refresh: false,
             refresh_lance_a: None,
+            pause_reste: None,
         }
     }
 
@@ -651,11 +658,7 @@ impl App {
                 self.action_previous();
             }
             Pause => {
-                self.running = !self.running;
-                diag::log(&format!("running={} cause=hotkey pause", self.running));
-                if !self.running {
-                    self.kill_all_videos();
-                }
+                self.basculer_pause();
             }
             ToggleWindow => {
                 if self.hidden {

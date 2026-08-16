@@ -139,5 +139,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::LabelEmpreinteAttendue => "Expected fingerprint: ",
         TrKey::AlerteIntegriteNonConforme => "Warning: mpv.exe does not match the official version. The video still plays normally, but check where this file came from if you did not make this change yourself.",
         TrKey::StatutImagesRecyclees => "Recycled images (library exhausted)",
+        TrKey::TrayPause => "Pause",
+        TrKey::TrayReprendre => "Resume",
     }
 }

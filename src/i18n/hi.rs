@@ -139,5 +139,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::LabelEmpreinteAttendue => "अपेक्षित फ़िंगरप्रिंट: ",
         TrKey::AlerteIntegriteNonConforme => "चेतावनी: mpv.exe आधिकारिक संस्करण से मेल नहीं खाता। वीडियो सामान्य रूप से चलता रहता है, लेकिन यदि आपने यह परिवर्तन स्वयं नहीं किया है तो इस फ़ाइल का स्रोत जाँचें।",
         TrKey::StatutImagesRecyclees => "छवियाँ पुनर्चक्रित (भंडार समाप्त)",
+        TrKey::TrayPause => "रोकें",
+        TrKey::TrayReprendre => "फिर से शुरू करें",
     }
 }

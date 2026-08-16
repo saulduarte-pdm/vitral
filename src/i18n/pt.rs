@@ -140,5 +140,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::LabelEmpreinteAttendue => "Hash esperado: ",
         TrKey::AlerteIntegriteNonConforme => "Atenção: o mpv.exe não corresponde à versão oficial. O vídeo continua tocando normalmente, mas verifique a origem deste arquivo se você não fez essa alteração.",
         TrKey::StatutImagesRecyclees => "Imagens recicladas (estoque esgotado)",
+        TrKey::TrayPause => "Pausar",
+        TrKey::TrayReprendre => "Retomar",
     }
 }

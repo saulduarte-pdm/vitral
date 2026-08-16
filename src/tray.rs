@@ -156,6 +156,11 @@ pub struct Tray {
     /// second appel a `set_state` par l'appelant (solution la plus simple :
     /// un seul champ, pas de nouvelle methode dediee).
     last_running: bool,
+    /// Dernier etat de pause transmis par `set_pause`. Meme motif que
+    /// `last_running` : memorise pour que `set_lang` puisse retexter
+    /// pause_item sans dependre d'un second appel a `set_pause` par
+    /// l'appelant apres un changement de langue en pleine pause.
+    last_pause: bool,
     shared: Arc<SharedState>,
 }
 
@@ -219,7 +224,7 @@ impl Tray {
         }
 
         let pause = IconMenuItem::new(
-            tr(lang, TrKey::ActionPauseReprise),
+            tr(lang, TrKey::TrayPause),
             true,
             Some(charger_icone_menu("pause", sombre)),
             None,
@@ -329,6 +334,7 @@ impl Tray {
             show_id,
             quit_id,
             last_running: false,
+            last_pause: false,
             shared: Arc::new(SharedState {
                 inner: Mutex::new(Inner {
                     pending: Vec::new(),
@@ -446,6 +452,23 @@ impl Tray {
         self.last_running = running;
     }
 
+    /// Retexte l'item de pause du menu tray selon l'etat de pause courant :
+    /// "Pause" quand la rotation tourne normalement, "Reprendre" quand elle
+    /// est suspendue.
+    pub fn set_pause(&mut self, en_pause: bool, lang: Lang) {
+        self.pause_item.set_text(tr(
+            lang,
+            if en_pause {
+                TrKey::TrayReprendre
+            } else {
+                TrKey::TrayPause
+            },
+        ));
+        // Memorise pour que set_lang puisse retexter pause_item sans dependre
+        // d'un rappel de set_pause par l'appelant.
+        self.last_pause = en_pause;
+    }
+
     /// Construit le texte du tooltip a partir de l'etat de rotation. Le nom du
     /// produit est un nom propre : jamais traduit, y compris dans le tooltip.
     fn tooltip_texte(running: bool, prochain: Option<(u32, u32)>, lang: Lang) -> String {
@@ -501,8 +524,14 @@ impl Tray {
         self.next_item.set_text(tr(lang, TrKey::BtnFondSuivant));
         self.previous_item
             .set_text(tr(lang, TrKey::BtnFondPrecedent));
-        self.pause_item
-            .set_text(tr(lang, TrKey::ActionPauseReprise));
+        self.pause_item.set_text(tr(
+            lang,
+            if self.last_pause {
+                TrKey::TrayReprendre
+            } else {
+                TrKey::TrayPause
+            },
+        ));
         self.review_item.set_text(tr(lang, TrKey::BtnRevoirEnCours));
         self.blackout_item
             .set_text(tr(lang, TrKey::TrayEcranNoirQuitter));

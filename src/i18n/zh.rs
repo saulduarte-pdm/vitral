@@ -134,5 +134,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::LabelEmpreinteAttendue => "预期指纹：",
         TrKey::AlerteIntegriteNonConforme => "警告：mpv.exe 与官方版本不一致。视频仍会正常播放，但如果您本人未做过此更改，请核实该文件的来源。",
         TrKey::StatutImagesRecyclees => "图片已回收（素材库已用尽）",
+        TrKey::TrayPause => "暂停",
+        TrKey::TrayReprendre => "继续",
     }
 }

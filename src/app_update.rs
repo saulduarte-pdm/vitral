@@ -40,6 +40,15 @@ pub(crate) fn bascule_prete(frames_depuis_armement: u8) -> bool {
     frames_depuis_armement >= 1
 }
 
+/// Vrai quand le timer de rotation doit tirer a cette frame.
+///
+/// Fonction pure (testable) qui porte les quatre gardes : la rotation doit
+/// etre active, ne pas etre en pause, l'application ne doit pas etre en train
+/// de se fermer, et l'instant prevu doit etre depasse.
+pub(crate) fn timer_doit_tirer(running: bool, en_pause: bool, quitting: bool, echu: bool) -> bool {
+    running && !en_pause && !quitting && echu
+}
+
 impl App {
     /// Vrai quand le bouton Demarrer/Arreter accepte un clic : aucune bascule
     /// en attente et delai de grace ecoule.
@@ -60,6 +69,10 @@ impl App {
     /// c'est `update` qui enchainera ces deux appels des que le resultat du
     /// scan sera recu (voir plus bas dans ce fichier).
     pub(crate) fn executer_bascule(&mut self, demarrer: bool) {
+        // Demarrer/Arreter pose un nouveau lot et rearme le minuteur : une
+        // pause en cours doit ceder la place, sinon le minuteur resterait
+        // gele derriere le nouvel etat.
+        self.sortir_de_pause();
         if demarrer {
             let t_bascule = Instant::now();
             let decision = crate::refresh::decider_demarrage(
@@ -296,11 +309,7 @@ impl eframe::App for App {
                     self.executer_bascule(self.running);
                 }
                 tray::TrayAction::Pause => {
-                    self.running = !self.running;
-                    diag::log(&format!("running={} cause=tray pause", self.running));
-                    if !self.running {
-                        self.kill_all_videos();
-                    }
+                    self.basculer_pause();
                 }
                 tray::TrayAction::ReviewCurrent => {
                     self.review_dims = self.compute_review_dims(self.current_batch.len());
@@ -396,8 +405,14 @@ impl eframe::App for App {
         // Timer : on n'agit que si l'instant prévu est dépassé. Jamais quand
         // la fermeture est engagée (ceinture : running est deja remis a false
         // par Blackout/Quit, mais aucun lot ne doit partir apres un ecran noir
-        // de sortie).
-        if self.running && !self.quitting && Instant::now() >= self.next_tick {
+        // de sortie), ni pendant une pause (le minuteur est gele, voir
+        // `pause_reste`).
+        if timer_doit_tirer(
+            self.running,
+            self.pause_reste.is_some(),
+            self.quitting,
+            Instant::now() >= self.next_tick,
+        ) {
             self.apply_next();
             self.rearm_timer();
         }
@@ -430,19 +445,22 @@ impl eframe::App for App {
         }
 
         // Mise a jour de l'icone et du tooltip tray si l'etat a change.
-        // On compare (running, next_tick) : tout changement de bascule ou de
-        // rearmement du timer est couvert sans toucher aux blocs individuels.
-        if self.tray_state_envoye != Some((self.running, self.next_tick)) {
+        // On compare (running, next_tick, en_pause) : tout changement de
+        // bascule, de rearmement du timer ou de pause est couvert sans
+        // toucher aux blocs individuels.
+        let en_pause = self.pause_reste.is_some();
+        if self.tray_state_envoye != Some((self.running, self.next_tick, en_pause)) {
             if let Some(t) = self.tray.as_mut() {
-                let prochain = if self.running {
+                let prochain = if self.running && !en_pause {
                     let remaining = self.next_tick.saturating_duration_since(Instant::now());
                     Some(heure_locale_dans(remaining.as_secs()))
                 } else {
                     None
                 };
                 t.set_state(self.running, prochain, self.lang);
+                t.set_pause(en_pause, self.lang);
             }
-            self.tray_state_envoye = Some((self.running, self.next_tick));
+            self.tray_state_envoye = Some((self.running, self.next_tick, en_pause));
         }
 
         // Sommeil réel : egui est event-driven. En rotation, on programme un
@@ -450,7 +468,8 @@ impl eframe::App for App {
         // seconde) : la boucle dort entièrement entre deux changements de fond.
         // Les raccourcis et le menu tray réveillent la boucle en cross-thread,
         // donc la réactivité reste intacte malgré l'absence de réveil périodique.
-        if self.running {
+        // Pendant une pause, le minuteur est gele : aucun reveil a programmer.
+        if self.running && self.pause_reste.is_none() {
             let remaining = self.next_tick.saturating_duration_since(Instant::now());
             ctx.request_repaint_after(remaining);
         }
@@ -514,6 +533,18 @@ impl eframe::App for App {
             }
             if !liberes.is_empty() {
                 self.apply_batch_on(Some(&liberes));
+                // Course etroite mais reelle : une video peut se terminer
+                // pendant une pause (elle etait deja en fin de lecture au
+                // moment du clic). Le lot de remplacement peut alors lancer
+                // une video, qui demarrerait en lecture alors que
+                // l'utilisateur se croit en pause. On fige les sessions
+                // nouvellement lancees ; celles deja en pause sont ignorees
+                // pour eviter un aller-retour IPC inutile.
+                if self.pause_reste.is_some() {
+                    for v in self.videos.iter().filter(|v| !v.en_pause()) {
+                        v.set_pause(true);
+                    }
+                }
             }
             if unreadable_ajoute {
                 self.persist_state();
@@ -764,5 +795,35 @@ mod tests_bascule {
         // cette remise en file sans bloquer l'utilisateur longtemps.
         assert!(BASCULE_GRACE.as_millis() >= 300);
         assert!(BASCULE_GRACE.as_millis() <= 1000);
+    }
+}
+
+#[cfg(test)]
+mod tests_timer_doit_tirer {
+    use super::timer_doit_tirer;
+
+    #[test]
+    fn cas_nominal_vrai() {
+        assert!(timer_doit_tirer(true, false, false, true));
+    }
+
+    #[test]
+    fn faux_car_en_pause() {
+        assert!(!timer_doit_tirer(true, true, false, true));
+    }
+
+    #[test]
+    fn faux_car_arrete() {
+        assert!(!timer_doit_tirer(false, false, false, true));
+    }
+
+    #[test]
+    fn faux_car_en_fermeture() {
+        assert!(!timer_doit_tirer(true, false, true, true));
+    }
+
+    #[test]
+    fn faux_car_pas_encore_echu() {
+        assert!(!timer_doit_tirer(true, false, false, false));
     }
 }

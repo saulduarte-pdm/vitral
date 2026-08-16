@@ -452,6 +452,57 @@ impl App {
         self.next_tick = Instant::now() + Duration::from_secs(self.config.interval_secs);
     }
 
+    /// Bascule pause/reprise du menu tray et du raccourci clavier associe.
+    ///
+    /// Une pause n'est pas un arret : `running` reste vrai (l'application est
+    /// toujours en rotation, simplement suspendue), c'est `pause_reste` qui
+    /// porte l'etat. Mettre en pause quand la rotation est deja arretee n'a
+    /// aucun sens : l'action est alors ignoree.
+    pub(crate) fn basculer_pause(&mut self) {
+        if !self.running {
+            diag::log("pause ignoree: rotation arretee");
+            return;
+        }
+        match self.pause_reste.take() {
+            Some(reste) => {
+                // Reprise : le minuteur repart pour le temps qui restait, pas
+                // pour un intervalle complet.
+                self.next_tick = Instant::now() + reste;
+                for v in &self.videos {
+                    v.set_pause(false);
+                }
+                diag::log("pause=false cause=tray/hotkey pause");
+            }
+            None => {
+                self.pause_reste = Some(self.next_tick.saturating_duration_since(Instant::now()));
+                for v in &self.videos {
+                    v.set_pause(true);
+                }
+                diag::log("pause=true cause=tray/hotkey pause");
+            }
+        }
+    }
+
+    /// Annule une pause en cours sans toucher au minuteur (l'appelant le
+    /// rearme lui-meme). Idempotente : sans effet si aucune pause n'est en
+    /// cours.
+    ///
+    /// A appeler avant de poser un nouveau lot (Fond suivant/precedent,
+    /// Demarrer/Arreter) : ces actions rearment le minuteur elles-memes, si
+    /// l'etat de pause survivait le minuteur resterait gele alors que la
+    /// nouvelle video tournerait, malgre l'utilisateur qui se croit en pause.
+    pub(crate) fn sortir_de_pause(&mut self) {
+        if self.pause_reste.take().is_some() {
+            // Seules les sessions reellement en pause recoivent la commande :
+            // les autres (video lancee juste avant l'appel) sont deja en
+            // lecture, leur envoyer set_pause(false) serait un aller-retour
+            // IPC inutile.
+            for v in self.videos.iter().filter(|v| v.en_pause()) {
+                v.set_pause(false);
+            }
+        }
+    }
+
     /// Applique un batch de media sur les ecrans libres, eventuellement
     /// restreints a `restrict` (remplacement immediat en fin de video).
     ///
@@ -746,6 +797,7 @@ impl App {
     /// l'ecran video disponible pour le lot qui suit), puis rearme le timer.
     pub(crate) fn action_next(&mut self) {
         diag::log("action: fond suivant");
+        self.sortir_de_pause();
         self.kill_all_videos();
         self.apply_next();
         self.rearm_timer();
@@ -754,6 +806,7 @@ impl App {
     /// Fond precedent : re-applique le lot precedent puis rearme le timer.
     pub(crate) fn action_previous(&mut self) {
         diag::log("action: fond precedent");
+        self.sortir_de_pause();
         self.apply_previous();
         self.rearm_timer();
     }

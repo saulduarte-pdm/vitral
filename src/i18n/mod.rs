@@ -211,6 +211,10 @@ pub enum TrKey {
     AlerteIntegriteNonConforme,
     // --- Recyclage d'images pour ecran affame (stock non-video epuise) ---
     StatutImagesRecyclees,
+    // --- Vraie pause du menu tray (distincte de ActionPauseReprise, garde
+    // pour le libelle du raccourci clavier des Parametres) ---
+    TrayPause,
+    TrayReprendre,
 }
 
 impl TrKey {
@@ -347,6 +351,8 @@ impl TrKey {
         TrKey::LabelEmpreinteAttendue,
         TrKey::AlerteIntegriteNonConforme,
         TrKey::StatutImagesRecyclees,
+        TrKey::TrayPause,
+        TrKey::TrayReprendre,
     ];
 }
 

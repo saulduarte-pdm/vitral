@@ -140,5 +140,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::LabelEmpreinteAttendue => "Empreinte attendue : ",
         TrKey::AlerteIntegriteNonConforme => "Attention : mpv.exe ne correspond pas à la version officielle. La vidéo continue de se lancer normalement, mais vérifiez l'origine de ce fichier si vous n'êtes pas à l'origine de ce changement.",
         TrKey::StatutImagesRecyclees => "Images recyclées (stock épuisé)",
+        TrKey::TrayPause => "Pause",
+        TrKey::TrayReprendre => "Reprendre",
     }
 }
