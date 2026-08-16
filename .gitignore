@@ -36,9 +36,20 @@ bench/
 
 # Maquettes et icones exportees depuis Stitch : brouillons de design (~4 Mo de
 # PNG), conserves en local. Ne pas versionner pour ne pas alourdir l'historique.
+#
+# EXCEPTION : les .rgba de assets/stitch ne sont pas des brouillons, ce sont des
+# sources compilees dans le binaire par include_bytes! ; sans elles le projet ne
+# compile pas sur un clone neuf. Aucune regle de re-inclusion ("!...") ne peut
+# les rattraper, git n'explorant pas un dossier deja exclu : elles sont suivies
+# a la main via `git add -f assets/stitch/<fichier>.rgba`. Toute nouvelle .rgba
+# ajoutee ici DOIT etre forcee de la meme facon, sinon elle reste invisible du
+# depot (piege verifie : les drapeaux pt/es/hi ont ete perdus ainsi).
 stitch/
 
 # Exports Markdown du code pour lecture par une IA (tools/export_md.py).
 # Regenerables a la demande, jamais committes.
 /export
 code_export*.md
+
+# graft's local graph cache — regenerable, not committed (run `graft build`).
+graft/

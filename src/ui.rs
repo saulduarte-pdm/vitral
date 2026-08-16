@@ -175,9 +175,9 @@ impl App {
     /// hauteur, taille du drapeau) pour s'aligner sur la rangee qui le contient :
     /// 40 x h_btn / drapeau 24x16 en compact, 48x48 / drapeau 36x24 en etendu
     /// (meme encombrement visuel que l'icone applicative). Au clic, ouvre un
-    /// popup listant, pour chaque langue de `Lang::TOUTES`, le drapeau suivi de
-    /// son code (ex. drapeau puis "FR") ; repli texte (code seul) via
-    /// `selectable_value` si la texture correspondante n'est pas chargee.
+    /// popup listant le drapeau SEUL de chaque langue de `Lang::TOUTES`, dans
+    /// des cases serrees ; repli texte (code seul) via `selectable_value` si la
+    /// texture correspondante n'est pas chargee.
     /// Repli texte "FR"/"EN" (meme geometrie) sur le bouton principal si les
     /// textures stitch ne sont pas encore chargees. Au changement : langue
     /// effective mise a jour, config.language = Some(..), sauvegarde immediate ;
@@ -214,18 +214,19 @@ impl App {
             &bouton,
             egui::popup::PopupCloseBehavior::CloseOnClickOutside,
             |ui| {
-                ui.set_min_width(largeur);
+                // Cases serrees autour du drapeau : le code de langue a cote
+                // doublait la largeur utile et, la largeur du popup etant celle
+                // du bouton, il se retrouvait coupe sur deux lignes ("F" / "R").
+                // Le drapeau seul identifie la langue ; le code ne sert plus que
+                // de repli quand la texture n'est pas chargee.
+                ui.spacing_mut().button_padding = egui::vec2(2.0, 2.0);
+                ui.spacing_mut().item_spacing.y = 2.0;
                 for lang in crate::i18n::Lang::TOUTES.iter().copied() {
                     let tex = self.stitch_tex.as_ref().and_then(|t| t.flag(lang));
-                    // Entree drapeau suivi du code, cliquable EN ENTIER (un seul
-                    // bouton image+texte : un label pose a cote ne recevrait pas
-                    // le clic) ; repli texte (code seul) si la texture n'est pas
-                    // chargee.
                     let clic = match tex {
                         Some(id) => {
                             let img = egui::load::SizedTexture::new(id, egui::vec2(24.0, 16.0));
-                            ui.add(egui::Button::image_and_text(img, lang.code()))
-                                .clicked()
+                            ui.add(egui::Button::image(img)).clicked()
                         }
                         None => ui.selectable_value(&mut self.lang, lang, lang.code()).clicked(),
                     };

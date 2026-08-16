@@ -69,7 +69,12 @@ def _dans_etoile(x, y, cx, cy, rayon, rotation=-math.pi / 2):
 
 
 def drapeau_pt(x, y):
-    """Bresil : fond vert, losange jaune, disque bleu."""
+    """Bresil : fond vert, losange jaune, disque bleu.
+
+    C'est bien le Bresil et non le Portugal : la traduction du code langue
+    "pt" est du portugais du Bresil (docs/specs/2026-07-24-traduction-
+    portugais.md). Le jour ou une variante portugaise d'Europe sera ajoutee,
+    elle prendra son propre code et `drapeau_pt_pt` ci-dessous."""
     vert, jaune, bleu = (0, 151, 57), (254, 221, 0), (1, 33, 105)
     # Losange : les proportions officielles rentrent mal a 24x16, on prend un
     # losange inscrit avec une marge egale sur les deux axes.
@@ -79,6 +84,30 @@ def drapeau_pt(x, y):
             return bleu
         return jaune
     return vert
+
+
+def drapeau_pt_pt(x, y):
+    """Portugal : bande verte sur les deux cinquiemes de gauche, rouge sur le
+    reste, sphere armillaire jaune centree sur la jonction.
+
+    Pas encore utilise (absent de la table DRAPEAUX) : ecrit d'avance pour la
+    future variante portugais d'Europe, le code "pt" restant au Bresil.
+
+    Le blason est illisible a 24x16 : on n'en garde que ce qui reste
+    reconnaissable, l'anneau jaune de la sphere, un disque rouge (la bordure
+    de l'ecusson) et une tache blanche au centre."""
+    vert, rouge, jaune, blanc = (0, 102, 71), (255, 0, 0), (255, 228, 0), (255, 255, 255)
+    # Cercles en unites d'ecran, sinon le rapport d'aspect 24x16 les ovalise.
+    ex, ey = x * LARGEUR, y * HAUTEUR
+    cx, cy = LARGEUR * 0.4, HAUTEUR / 2
+    d = math.hypot(ex - cx, ey - cy)
+    if d <= 1.0:
+        return blanc
+    if d <= 2.3:
+        return rouge
+    if d <= 3.4:
+        return jaune
+    return vert if x < 0.4 else rouge
 
 
 def drapeau_es(x, y):
