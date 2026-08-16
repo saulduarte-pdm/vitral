@@ -13,10 +13,19 @@ pub(crate) struct StitchTextures {
     pub plus10: egui::TextureHandle,
     /// Icone fleches circulaires 32x32 (bouton Reinitialiser le cycle, maquette).
     pub reset: egui::TextureHandle,
-    /// Drapeau France 24x16 (selecteur de langue).
-    pub flag_fr: egui::TextureHandle,
-    /// Drapeau Royaume-Uni 24x16 (selecteur de langue).
-    pub flag_en: egui::TextureHandle,
+    /// Drapeaux 24x16 (selecteur de langue), indexes par langue. Ordre non
+    /// signifiant (voir `Lang::TOUTES` pour l'ordre d'affichage).
+    pub flags: Vec<(crate::i18n::Lang, egui::TextureHandle)>,
+}
+
+impl StitchTextures {
+    /// Texture du drapeau de `lang`, si elle a ete chargee.
+    pub(crate) fn flag(&self, lang: crate::i18n::Lang) -> Option<egui::TextureId> {
+        self.flags
+            .iter()
+            .find(|(l, _)| *l == lang)
+            .map(|(_, tex)| tex.id())
+    }
 }
 
 impl App {
@@ -113,29 +122,39 @@ impl App {
             ),
             egui::TextureOptions::LINEAR,
         );
-        let flag_fr = ctx.load_texture(
-            "stitch-flag-fr",
-            egui::ColorImage::from_rgba_unmultiplied(
-                [24, 16],
+        // Table statique locale : chaque langue et ses octets de drapeau.
+        // `include_bytes!` exige un chemin litteral, donc chaque entree est
+        // ecrite explicitement ; ajouter une langue se resume a rallonger
+        // cette table.
+        let table_drapeaux: [(crate::i18n::Lang, &[u8]); 2] = [
+            (
+                crate::i18n::Lang::Fr,
                 include_bytes!("../assets/stitch/flag-fr-24.rgba"),
             ),
-            egui::TextureOptions::LINEAR,
-        );
-        let flag_en = ctx.load_texture(
-            "stitch-flag-en",
-            egui::ColorImage::from_rgba_unmultiplied(
-                [24, 16],
+            (
+                crate::i18n::Lang::En,
                 include_bytes!("../assets/stitch/flag-en-24.rgba"),
             ),
-            egui::TextureOptions::LINEAR,
-        );
+        ];
+        let flags = table_drapeaux
+            .into_iter()
+            .map(|(lang, octets)| {
+                // Nom derive du code de langue ("stitch-flag-fr", "stitch-flag-en") :
+                // pas de table de noms a completer a chaque langue ajoutee.
+                let tex = ctx.load_texture(
+                    format!("stitch-flag-{}", lang.code().to_lowercase()),
+                    egui::ColorImage::from_rgba_unmultiplied([24, 16], octets),
+                    egui::TextureOptions::LINEAR,
+                );
+                (lang, tex)
+            })
+            .collect();
         self.stitch_tex = Some(StitchTextures {
             app_icon,
             plus1,
             plus10,
             reset,
-            flag_fr,
-            flag_en,
+            flags,
         });
     }
 
@@ -144,11 +163,14 @@ impl App {
     /// hauteur, taille du drapeau) pour s'aligner sur la rangee qui le contient :
     /// 40 x h_btn / drapeau 24x16 en compact, 48x48 / drapeau 36x24 en etendu
     /// (meme encombrement visuel que l'icone applicative). Au clic, ouvre un
-    /// popup listant les drapeaux seuls (sans code) pour les deux langues.
-    /// Repli texte "FR"/"EN" (meme geometrie) si les textures stitch ne sont pas
-    /// encore chargees. Au changement : langue effective mise a jour,
-    /// config.language = Some(..), sauvegarde immediate ; egui se redessine a la
-    /// frame suivante et le tray est resynchronise par update() (lot 5).
+    /// popup listant, pour chaque langue de `Lang::TOUTES`, le drapeau suivi de
+    /// son code (ex. drapeau puis "FR") ; repli texte (code seul) via
+    /// `selectable_value` si la texture correspondante n'est pas chargee.
+    /// Repli texte "FR"/"EN" (meme geometrie) sur le bouton principal si les
+    /// textures stitch ne sont pas encore chargees. Au changement : langue
+    /// effective mise a jour, config.language = Some(..), sauvegarde immediate ;
+    /// egui se redessine a la frame suivante et le tray est resynchronise par
+    /// update() (lot 5).
     pub(crate) fn ui_selecteur_langue(
         &mut self,
         ui: &mut egui::Ui,
@@ -159,20 +181,13 @@ impl App {
         let icon_courant = self
             .stitch_tex
             .as_ref()
-            .map(|t| match self.lang {
-                crate::i18n::Lang::Fr => t.flag_fr.id(),
-                crate::i18n::Lang::En => t.flag_en.id(),
-            })
+            .and_then(|t| t.flag(self.lang))
             .map(|id| egui::load::SizedTexture::new(id, drapeau));
-        let code_courant = match self.lang {
-            crate::i18n::Lang::Fr => "FR",
-            crate::i18n::Lang::En => "EN",
-        };
         // Repli texte si pas de drapeau charge : sinon le bouton serait vide.
         let texte_bouton = if icon_courant.is_some() {
             ""
         } else {
-            code_courant
+            self.lang.code()
         };
         let bouton =
             button_icon_text_centered(ui, largeur, hauteur, icon_courant, None, texte_bouton, true);
@@ -188,26 +203,19 @@ impl App {
             egui::popup::PopupCloseBehavior::CloseOnClickOutside,
             |ui| {
                 ui.set_min_width(largeur);
-                for (lang, code, tex) in [
-                    (
-                        crate::i18n::Lang::Fr,
-                        "FR",
-                        self.stitch_tex.as_ref().map(|t| t.flag_fr.id()),
-                    ),
-                    (
-                        crate::i18n::Lang::En,
-                        "EN",
-                        self.stitch_tex.as_ref().map(|t| t.flag_en.id()),
-                    ),
-                ] {
-                    // Entree drapeau seul, cliquable ; repli texte (code) si la
-                    // texture n'est pas chargee.
+                for lang in crate::i18n::Lang::TOUTES.iter().copied() {
+                    let tex = self.stitch_tex.as_ref().and_then(|t| t.flag(lang));
+                    // Entree drapeau suivi du code, cliquable EN ENTIER (un seul
+                    // bouton image+texte : un label pose a cote ne recevrait pas
+                    // le clic) ; repli texte (code seul) si la texture n'est pas
+                    // chargee.
                     let clic = match tex {
                         Some(id) => {
                             let img = egui::load::SizedTexture::new(id, egui::vec2(24.0, 16.0));
-                            ui.add(egui::ImageButton::new(img)).clicked()
+                            ui.add(egui::Button::image_and_text(img, lang.code()))
+                                .clicked()
                         }
-                        None => ui.selectable_value(&mut self.lang, lang, code).clicked(),
+                        None => ui.selectable_value(&mut self.lang, lang, lang.code()).clicked(),
                     };
                     if clic {
                         self.lang = lang;

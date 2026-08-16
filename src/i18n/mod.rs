@@ -18,14 +18,38 @@ pub enum Lang {
     En,
 }
 
-/// Mappe un LANGID Windows vers une langue supportee (fonction pure testable).
-/// Le primaire fr (0x0C) donne Fr, tout le reste donne En.
-pub fn lang_from_langid(langid: u16) -> Lang {
-    if (langid & 0x3FF) == 0x0C {
-        Lang::Fr
-    } else {
-        Lang::En
+impl Lang {
+    /// Toutes les langues supportees, dans l'ordre d'affichage du selecteur.
+    /// Ajouter une langue se resume a l'inserer ici (et dans les tables
+    /// dependantes : traductions, drapeaux).
+    pub const TOUTES: &'static [Lang] = &[Lang::Fr, Lang::En];
+
+    /// Code affiche en repli quand le drapeau n'est pas charge.
+    pub fn code(self) -> &'static str {
+        match self {
+            Lang::Fr => "FR",
+            Lang::En => "EN",
+        }
     }
+
+    /// Identifiant de langue primaire Windows (LANGID & 0x3FF) correspondant.
+    pub fn langid_primaire(self) -> u16 {
+        match self {
+            Lang::Fr => 0x0C,
+            Lang::En => 0x09,
+        }
+    }
+}
+
+/// Mappe un LANGID Windows vers une langue supportee (fonction pure testable).
+/// Le primaire fr (0x0C) donne Fr, tout le reste donne En (repli par defaut).
+pub fn lang_from_langid(langid: u16) -> Lang {
+    let primaire = langid & 0x3FF;
+    Lang::TOUTES
+        .iter()
+        .copied()
+        .find(|lang| lang.langid_primaire() == primaire)
+        .unwrap_or(Lang::En)
 }
 
 /// Langue par defaut au premier lancement : locale d'affichage Windows.
@@ -326,6 +350,26 @@ mod tests {
         assert_eq!(lang_from_langid(0x0C0C), Lang::Fr);
         assert_eq!(lang_from_langid(0x0409), Lang::En);
         assert_eq!(lang_from_langid(0x0407), Lang::En); // de-DE -> defaut En
+    }
+
+    #[test]
+    fn toutes_les_langues_ont_un_code_distinct() {
+        let codes: Vec<&str> = Lang::TOUTES.iter().map(|l| l.code()).collect();
+        for code in &codes {
+            assert!(!code.is_empty(), "code de langue vide");
+        }
+        for i in 0..codes.len() {
+            for j in (i + 1)..codes.len() {
+                assert_ne!(codes[i], codes[j], "codes de langue en doublon");
+            }
+        }
+    }
+
+    #[test]
+    fn lang_from_langid_reconnait_chaque_langue() {
+        for lang in Lang::TOUTES {
+            assert_eq!(lang_from_langid(lang.langid_primaire()), *lang);
+        }
     }
 
     #[test]
