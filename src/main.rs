@@ -225,6 +225,17 @@ struct App {
     /// `tray_ban_envoye`, sinon le libelle du sous-menu resterait dans
     /// l'ancienne langue.
     tray_hist_envoye: Option<Vec<(usize, Vec<PathBuf>)>>,
+    /// Dernier etat du sous-menu Profils envoye au tray (libelle, est_actif)
+    /// pour chaque profil, dans l'ordre de `config.profils` (sous-lot 3b).
+    /// Meme motif que `tray_hist_envoye` : evite tout appel au menu natif
+    /// quand rien n'a change. Invalide au changement de langue comme
+    /// `tray_hist_envoye` (le libelle du profil par defaut est traduit), et
+    /// aussi de facon inconditionnelle apres un clic sur `TrayAction::Profil`
+    /// (voir `app_update.rs`) : un `CheckMenuItem` de muda coche/decoche sa
+    /// propre case au clic sans le dire a l'appli, donc cliquer sur le
+    /// profil deja actif ne changerait pas notre etat et laisserait l'item
+    /// decoche sans cette invalidation forcee.
+    tray_profils_envoye: Option<Vec<(String, bool)>>,
     /// Resultat partage de la verification d'integrite de mpv.exe (voir
     /// `mpv_integrite`). Le hachage SHA256 de mpv.exe (~40 Mo) coute 100 a
     /// 200 ms : contrainte de sobriete (cible MAO), il est donc calcule une
@@ -395,6 +406,7 @@ impl App {
             tray_lang_envoyee: None,
             tray_ban_envoye: None,
             tray_hist_envoye: None,
+            tray_profils_envoye: None,
             integrite_mpv: mpv_integrite::nouveau_resultat_partage(),
             integrite_mpv_lancee: false,
             hwnd: None,
@@ -519,6 +531,27 @@ impl App {
     fn persist(&mut self) {
         if let Err(e) = self.config.save(&self.config_path) {
             self.status = format!("{}{e}", tr(self.lang, TrKey::PrefixeErreurSauvegardeConfig));
+        }
+    }
+
+    /// Bascule vers le profil de nom `nom` : point d'entree UNIQUE d'un
+    /// changement de profil, appele par la page Parametres (ComboBox de
+    /// selection) ET par le sous-menu tray "Profils" (sous-lot 3b). Sans
+    /// effet si `nom` ne correspond a aucun profil (voir `profil::basculer`).
+    ///
+    /// `folder_images` est un cache PARALLELE a `config.folders` (indexe de
+    /// la meme facon) : le vider est indispensable, sinon les compteurs par
+    /// dossier restent calcules sur les anciens dossiers du profil
+    /// precedent. `persist` doit venir APRES la bascule (elle sauvegarde le
+    /// nouveau `profil_actif`), et `refresh` relance le scan asynchrone des
+    /// nouveaux dossiers.
+    pub(crate) fn basculer_profil(&mut self, nom: &str) {
+        if profil::basculer(&mut self.config, nom).is_ok() {
+            self.folder_images.clear();
+            self.profil_nom_input = self.config.profil_actif.clone();
+            self.persist();
+            self.folder_infos_dirty = true;
+            self.refresh();
         }
     }
 

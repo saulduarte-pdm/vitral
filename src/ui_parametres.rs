@@ -220,13 +220,7 @@ impl App {
                         });
 
                         if let Some(nom) = bascule_vers {
-                            if profil::basculer(&mut self.config, &nom).is_ok() {
-                                self.folder_images.clear();
-                                self.profil_nom_input = self.config.profil_actif.clone();
-                                self.persist();
-                                self.folder_infos_dirty = true;
-                                self.refresh();
-                            }
+                            self.basculer_profil(&nom);
                         }
                         if action_nouveau {
                             let trimme = self.profil_nom_input.trim().to_string();
@@ -235,13 +229,10 @@ impl App {
                             let nom_souhaite = if trimme.is_empty() { &defaut } else { &trimme };
                             let nom_retenu =
                                 profil::creer(&mut self.config, nom_souhaite, Vec::new());
-                            if profil::basculer(&mut self.config, &nom_retenu).is_ok() {
-                                self.folder_images.clear();
-                                self.profil_nom_input = self.config.profil_actif.clone();
-                                self.persist();
-                                self.folder_infos_dirty = true;
-                                self.refresh();
-                            }
+                            // Un profil cree est VIDE, et la creation bascule
+                            // aussitot dessus : meme post-traitement que toute
+                            // autre bascule, donc meme point d'entree.
+                            self.basculer_profil(&nom_retenu);
                         }
                         if action_renommer {
                             let actif = self.config.profil_actif.clone();

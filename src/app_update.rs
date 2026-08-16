@@ -348,6 +348,19 @@ impl eframe::App for App {
                 tray::TrayAction::Historique { screen, chemin } => {
                     self.action_historique(screen, &chemin);
                 }
+                tray::TrayAction::Profil { nom } => {
+                    self.basculer_profil(&nom);
+                    // Piege muda/Windows : un CheckMenuItem coche/decoche SA
+                    // PROPRE case au clic, sans rien demander a l'appli. Si
+                    // l'utilisateur clique sur le profil DEJA actif, notre
+                    // etat ne change pas -> le cache tray_profils_envoye
+                    // reste identique -> set_profils ne serait pas rappele
+                    // -> l'item resterait decoche alors qu'il est actif.
+                    // Invalidation inconditionnelle du cache pour forcer le
+                    // bloc de mise a jour de cette meme frame a recocher
+                    // l'etat correct.
+                    self.tray_profils_envoye = None;
+                }
             }
         }
 
@@ -458,6 +471,10 @@ impl eframe::App for App {
             // Idem pour les libelles des sous-menus historique
             // (TrayHistoriqueSuffixe), meme motif.
             self.tray_hist_envoye = None;
+            // Idem pour le sous-menu Profils : le libelle du profil par
+            // defaut est traduit (TrKey::ProfilDefaut), il resterait sinon
+            // dans l'ancienne langue.
+            self.tray_profils_envoye = None;
         }
 
         // Mise a jour de l'icone et du tooltip tray si l'etat a change.
@@ -513,6 +530,20 @@ impl eframe::App for App {
                 t.set_historique(self.lang, &entrees_hist);
             }
             self.tray_hist_envoye = Some(cache_hist);
+        }
+
+        // Mise a jour du sous-menu Profils (sous-lot 3b). Meme motif exact
+        // que le bloc historique ci-dessus : recalcul bon marche a chaque
+        // frame, comparaison au cache avant tout appel au menu natif.
+        // Contrairement aux blocs seek/ban/historique, ce sous-menu ne
+        // depend pas des ecrans actifs.
+        let profils_specs =
+            tray::profil_specs(self.lang, &self.config.profils, &self.config.profil_actif);
+        if self.tray_profils_envoye.as_ref() != Some(&profils_specs) {
+            if let Some(t) = self.tray.as_mut() {
+                t.set_profils(self.lang, &self.config.profils, &self.config.profil_actif);
+            }
+            self.tray_profils_envoye = Some(profils_specs);
         }
 
         // Sommeil réel : egui est event-driven. En rotation, on programme un

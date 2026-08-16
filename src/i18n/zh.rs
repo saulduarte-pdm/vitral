@@ -92,6 +92,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::TrayBanSuffixe => "：封禁\u{3000}",
         TrKey::TrayDebanSuffixe => "：解禁\u{3000}",
         TrKey::TrayHistoriqueSuffixe => "：历史记录",
+        TrKey::TrayProfilsSousMenu => "配置",
         TrKey::TrayTooltipProchainFondPrefixe => "下一张壁纸于 ",
         TrKey::TrayTooltipRotationActive => "轮播进行中",
         TrKey::TrayTooltipRotationPause => "轮播已暂停",

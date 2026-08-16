@@ -16,10 +16,13 @@
 
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex};
-use tray_icon::menu::{IconMenuItem, Menu, MenuEvent, MenuId, PredefinedMenuItem, Submenu};
+use tray_icon::menu::{
+    CheckMenuItem, IconMenuItem, Menu, MenuEvent, MenuId, PredefinedMenuItem, Submenu,
+};
 use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 
 use crate::i18n::{tr, Lang, TrKey};
+use crate::profil::Profil;
 
 /// Action issue du menu tray.
 ///
@@ -54,6 +57,17 @@ pub enum TrayAction {
     Historique {
         screen: usize,
         chemin: PathBuf,
+    },
+    /// Bascule vers le profil de nom donne (sous-lot 3b).
+    ///
+    /// Le NOM est porte par l'action (pas un indice dans la liste des
+    /// profils) : meme motif que `Historique`, qui porte un chemin plutot
+    /// qu'un indice. Un rafraichissement du sous-menu Profils entre
+    /// l'ouverture du menu et le clic (changement de langue, creation ou
+    /// suppression d'un profil) ne peut ainsi jamais faire basculer vers le
+    /// mauvais profil.
+    Profil {
+        nom: String,
     },
 }
 
@@ -211,6 +225,25 @@ pub(crate) fn historique_specs(lang: Lang, entrees: &[EntreeHistorique]) -> Spec
     specs
 }
 
+/// Calcule les couples (libelle, est_actif) du sous-menu tray "Profils",
+/// DANS L'ORDRE de `profils`.
+///
+/// Fonction pure (testable) : le libelle vient de `crate::profil::libelle`
+/// (le profil de nom vide, profil par defaut implicite, s'affiche traduit via
+/// `TrKey::ProfilDefaut`) ; `est_actif` compare `actif` au nom BRUT du
+/// profil, pas a son libelle affiche, car c'est le nom qui l'identifie. Ne
+/// renvoie pas le nom brut : le sous-lot 3b le reprend depuis la meme tranche
+/// `profils` par index.
+///
+/// Liste vide -> `Vec` vide. Un `actif` qui ne correspond a aucun profil ne
+/// produit aucun `true`, sans repli implicite.
+pub(crate) fn profil_specs(lang: Lang, profils: &[Profil], actif: &str) -> Vec<(String, bool)> {
+    profils
+        .iter()
+        .map(|p| (crate::profil::libelle(p, lang), p.nom == actif))
+        .collect()
+}
+
 /// Donnees protegees partagees entre le handler tray, le thread waker et `poll()`.
 struct Inner {
     /// Actions recues, en attente de drainage par `poll()`.
@@ -320,6 +353,21 @@ pub struct Tray {
     /// changement d'ecrans actifs ou de langue, sans que l'appelant ait a les
     /// redonner. Mis a jour par `set_historique` et par `rebuild_items_ecrans`.
     entrees_hist: Vec<EntreeHistorique>,
+    /// Sous-menu "Profils" (sous-lot 3b) : UNIQUE, ne depend pas des ecrans
+    /// (contrairement aux sous-menus historique). Cree vide et desactive
+    /// dans `Tray::new`, rempli par `set_profils`.
+    profils_submenu: Submenu,
+    /// Items enfants du sous-menu Profils (un par profil, coche pour le
+    /// profil actif). Conserves pour pouvoir les retirer un a un du
+    /// `Submenu` avant d'y ajouter les nouveaux enfants (voir
+    /// `set_profils`), meme motif que `hist_children`.
+    profil_children: Vec<CheckMenuItem>,
+    /// Identifiants des enfants du sous-menu Profils : (id, nom BRUT du
+    /// profil). Meme motif que `hist_ids`, partage avec le handler de
+    /// `install_handler`. Le nom brut (pas le libelle traduit) est porte ici
+    /// pour que le clic reste coherent meme si les profils ont change entre
+    /// l'ouverture du menu et le clic.
+    profil_ids: Arc<Mutex<Vec<(MenuId, String)>>>,
     pause_id: MenuId,
     review_id: MenuId,
     blackout_id: MenuId,
@@ -440,6 +488,14 @@ impl Tray {
             hist_children.push(Vec::new());
         }
 
+        // Sous-menu "Profils" (sous-lot 3b) : cree vide et desactive, aucun
+        // profil connu a ce stade. Corrige a la premiere frame par
+        // `set_profils`. Contrairement aux sous-menus historique, ce
+        // sous-menu est UNIQUE (pas un par ecran).
+        let profils_submenu = Submenu::new(tr(lang, TrKey::TrayProfilsSousMenu), false);
+        let profil_children: Vec<CheckMenuItem> = Vec::new();
+        let profil_ids: Vec<(MenuId, String)> = Vec::new();
+
         let pause = IconMenuItem::new(
             tr(lang, TrKey::TrayPause),
             true,
@@ -512,6 +568,7 @@ impl Tray {
         }
         menu.append_items(&[
             &PredefinedMenuItem::separator(),
+            &profils_submenu,
             &show,
             &review,
             &PredefinedMenuItem::separator(),
@@ -566,6 +623,9 @@ impl Tray {
             icone_historique,
             hist_ids: Arc::new(Mutex::new(hist_ids)),
             entrees_hist: entrees_hist_init,
+            profils_submenu,
+            profil_children,
+            profil_ids: Arc::new(Mutex::new(profil_ids)),
             pause_id,
             review_id,
             blackout_id,
@@ -607,6 +667,7 @@ impl Tray {
         let seek_ids = self.seek_ids.clone();
         let ban_ids = self.ban_ids.clone();
         let hist_ids = self.hist_ids.clone();
+        let profil_ids = self.profil_ids.clone();
         let pause_id = self.pause_id.clone();
         let review_id = self.review_id.clone();
         let blackout_id = self.blackout_id.clone();
@@ -653,6 +714,17 @@ impl Tray {
                     .map(|(_, screen, chemin)| (*screen, chemin.clone()))
             } {
                 Some(TrayAction::Historique { screen, chemin })
+            } else if let Some(nom) = {
+                // Meme motif exact que seek_ids/ban_ids/hist_ids ci-dessus :
+                // verrou tres court, recherche lineaire, relache avant tout
+                // traitement.
+                let guard = profil_ids.lock().unwrap();
+                guard
+                    .iter()
+                    .find(|(id, _)| *id == ev.id)
+                    .map(|(_, nom)| nom.clone())
+            } {
+                Some(TrayAction::Profil { nom })
             } else if ev.id == pause_id {
                 Some(TrayAction::Pause)
             } else if ev.id == review_id {
@@ -836,6 +908,8 @@ impl Tray {
             .set_text(tr(lang, TrKey::TrayEcranNoirQuitter));
         self.show_item.set_text(tr(lang, TrKey::TrayOuvrirFenetre));
         self.quit_item.set_text(tr(lang, TrKey::BtnQuitter));
+        self.profils_submenu
+            .set_text(tr(lang, TrKey::TrayProfilsSousMenu));
 
         // Reconstruction forcee des items de seek et ban pour la nouvelle
         // langue : meme liste d'ecrans, mais rebuild_items_ecrans ecrit
@@ -1030,6 +1104,42 @@ impl Tray {
             self.hist_children[i] = nouveaux_enfants;
         }
         *self.hist_ids.lock().unwrap() = nouveaux_hist_ids;
+    }
+
+    /// Met a jour EN PLACE le libelle du sous-menu Profils et ses enfants
+    /// (sous-lot 3b). Meme motif que `set_historique` : retexte le
+    /// sous-menu, retire les anciens enfants un a un puis ajoute les
+    /// nouveaux, coche celui qui est actif. Contrairement a
+    /// `set_historique`, ce sous-menu ne depend pas des ecrans : aucune
+    /// condition sur `ecrans_seek` ici.
+    ///
+    /// `profil_ids` est rempli avec (id, nom BRUT du profil pris dans
+    /// `profils` au meme index) : c'est ce nom brut qui identifie le profil
+    /// lors du clic, jamais son libelle traduit.
+    ///
+    /// Le sous-menu est grise (`set_enabled(false)`) si `profils` est vide.
+    pub fn set_profils(&mut self, lang: Lang, profils: &[Profil], actif: &str) {
+        self.profils_submenu
+            .set_text(tr(lang, TrKey::TrayProfilsSousMenu));
+        for ancien in self.profil_children.drain(..) {
+            let _ = self
+                .profils_submenu
+                .remove(&ancien as &dyn tray_icon::menu::IsMenuItem);
+        }
+        let specs = profil_specs(lang, profils, actif);
+        let mut nouveaux_enfants: Vec<CheckMenuItem> = Vec::new();
+        let mut nouveaux_ids: Vec<(MenuId, String)> = Vec::new();
+        for ((libelle, est_actif), profil) in specs.into_iter().zip(profils.iter()) {
+            let item = CheckMenuItem::new(libelle, true, est_actif, None);
+            let _ = self
+                .profils_submenu
+                .append(&item as &dyn tray_icon::menu::IsMenuItem);
+            nouveaux_ids.push((item.id().clone(), profil.nom.clone()));
+            nouveaux_enfants.push(item);
+        }
+        self.profils_submenu.set_enabled(!profils.is_empty());
+        self.profil_children = nouveaux_enfants;
+        *self.profil_ids.lock().unwrap() = nouveaux_ids;
     }
 }
 
@@ -1408,5 +1518,63 @@ mod historique_specs_tests {
         assert_eq!(specs[0].1, "Screen 1: previous");
         assert_eq!(specs[1].0, 2);
         assert_eq!(specs[1].1, "Screen 3: previous");
+    }
+}
+
+#[cfg(test)]
+mod profil_specs_tests {
+    use super::profil_specs;
+    use crate::i18n::Lang;
+    use crate::profil::Profil;
+
+    fn profil(nom: &str) -> Profil {
+        Profil {
+            nom: nom.to_owned(),
+            folders: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn liste_vide_renvoie_vec_vide() {
+        assert!(profil_specs(Lang::Fr, &[], "").is_empty());
+    }
+
+    #[test]
+    fn trois_profils_le_deuxieme_actif() {
+        let profils = vec![profil("Travail"), profil("Detente"), profil("Voyage")];
+        let specs = profil_specs(Lang::Fr, &profils, "Detente");
+        assert_eq!(
+            specs,
+            vec![
+                ("Travail".to_owned(), false),
+                ("Detente".to_owned(), true),
+                ("Voyage".to_owned(), false),
+            ]
+        );
+    }
+
+    #[test]
+    fn profil_nom_vide_affiche_le_libelle_traduit_fr() {
+        let profils = vec![profil("")];
+        let specs = profil_specs(Lang::Fr, &profils, "");
+        assert_eq!(specs, vec![("Profil par défaut".to_owned(), true)]);
+    }
+
+    #[test]
+    fn profil_nom_vide_affiche_le_libelle_traduit_en() {
+        let profils = vec![profil("")];
+        let specs = profil_specs(Lang::En, &profils, "");
+        assert_eq!(specs, vec![("Default profile".to_owned(), true)]);
+    }
+
+    #[test]
+    fn actif_sans_correspondance_aucun_vrai() {
+        let profils = vec![profil("Travail"), profil("Detente")];
+        let specs = profil_specs(Lang::Fr, &profils, "Inexistant");
+        assert_eq!(
+            specs,
+            vec![("Travail".to_owned(), false), ("Detente".to_owned(), false),]
+        );
+        assert!(specs.iter().all(|(_, actif)| !actif));
     }
 }

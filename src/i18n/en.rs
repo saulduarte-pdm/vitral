@@ -92,6 +92,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::TrayBanSuffixe => ": ban ",
         TrKey::TrayDebanSuffixe => ": unban ",
         TrKey::TrayHistoriqueSuffixe => ": previous",
+        TrKey::TrayProfilsSousMenu => "Profiles",
         TrKey::TrayTooltipProchainFondPrefixe => "next wallpaper at ",
         TrKey::TrayTooltipRotationActive => "rotation active",
         TrKey::TrayTooltipRotationPause => "rotation paused",

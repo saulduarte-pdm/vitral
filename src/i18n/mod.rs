@@ -172,6 +172,8 @@ pub enum TrKey {
     TrayDebanSuffixe,
     // --- Lot 4 (chantier tray) : sous-menu "Fond precedent" etendu par ecran ---
     TrayHistoriqueSuffixe,
+    // --- Chantier profils (lot 3a) : libelle du sous-menu tray "Profils" ---
+    TrayProfilsSousMenu,
     TrayTooltipProchainFondPrefixe,
     TrayTooltipRotationActive,
     TrayTooltipRotationPause,
@@ -387,6 +389,7 @@ impl TrKey {
         TrKey::BtnProfilSupprimer,
         TrKey::ProfilNouveauNomParDefaut,
         TrKey::StatutProfilDernier,
+        TrKey::TrayProfilsSousMenu,
     ];
 }
 

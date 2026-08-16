@@ -92,6 +92,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::TrayBanSuffixe => ": vetar ",
         TrKey::TrayDebanSuffixe => ": desvetar ",
         TrKey::TrayHistoriqueSuffixe => ": anteriores",
+        TrKey::TrayProfilsSousMenu => "Perfiles",
         TrKey::TrayTooltipProchainFondPrefixe => "próximo fondo en ",
         TrKey::TrayTooltipRotationActive => "rotación activa",
         TrKey::TrayTooltipRotationPause => "rotación en pausa",
