@@ -126,7 +126,7 @@ impl App {
         // `include_bytes!` exige un chemin litteral, donc chaque entree est
         // ecrite explicitement ; ajouter une langue se resume a rallonger
         // cette table.
-        let table_drapeaux: [(crate::i18n::Lang, &[u8]); 3] = [
+        let table_drapeaux: [(crate::i18n::Lang, &[u8]); 4] = [
             (
                 crate::i18n::Lang::Fr,
                 include_bytes!("../assets/stitch/flag-fr-24.rgba"),
@@ -138,6 +138,10 @@ impl App {
             (
                 crate::i18n::Lang::Pt,
                 include_bytes!("../assets/stitch/flag-pt-24.rgba"),
+            ),
+            (
+                crate::i18n::Lang::Es,
+                include_bytes!("../assets/stitch/flag-es-24.rgba"),
             ),
         ];
         let flags = table_drapeaux

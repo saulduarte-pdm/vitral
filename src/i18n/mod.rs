@@ -1,12 +1,15 @@
-//! Internationalisation FR/EN de l'interface.
+//! Internationalisation de l'interface.
 //!
 //! Mecanisme maison sans crate externe : chaque chaine visible a une variante
-//! `TrKey` ; `tr()` delegue a un sous-module par langue (`fr`, `en`), chacun
-//! faisant un match exhaustif sur `TrKey`, le compilateur garantit qu'aucune
-//! traduction ne manque. Les chaines dynamiques sont composees au point
+//! `TrKey` ; `tr()` delegue a un sous-module par langue, chacun faisant un
+//! match exhaustif sur `TrKey`, le compilateur garantit qu'aucune traduction
+//! ne manque. Ajouter une langue = un sous-module, une variante de `Lang`
+//! (a inscrire dans `Lang::TOUTES`, `code()` et `langid_primaire()`) et une
+//! entree dans la table des drapeaux de `src/ui.rs`. Les chaines dynamiques sont composees au point
 //! d'appel a partir de segments (prefixe/suffixe), jamais de templates.
 
 mod en;
+mod es;
 mod fr;
 mod pt;
 
@@ -18,13 +21,14 @@ pub enum Lang {
     Fr,
     En,
     Pt,
+    Es,
 }
 
 impl Lang {
     /// Toutes les langues supportees, dans l'ordre d'affichage du selecteur.
     /// Ajouter une langue se resume a l'inserer ici (et dans les tables
     /// dependantes : traductions, drapeaux).
-    pub const TOUTES: &'static [Lang] = &[Lang::Fr, Lang::En, Lang::Pt];
+    pub const TOUTES: &'static [Lang] = &[Lang::Fr, Lang::En, Lang::Pt, Lang::Es];
 
     /// Code affiche en repli quand le drapeau n'est pas charge.
     pub fn code(self) -> &'static str {
@@ -32,6 +36,7 @@ impl Lang {
             Lang::Fr => "FR",
             Lang::En => "EN",
             Lang::Pt => "PT",
+            Lang::Es => "ES",
         }
     }
 
@@ -41,6 +46,7 @@ impl Lang {
             Lang::Fr => 0x0C,
             Lang::En => 0x09,
             Lang::Pt => 0x16,
+            Lang::Es => 0x0A,
         }
     }
 }
@@ -341,6 +347,7 @@ pub fn tr(lang: Lang, key: TrKey) -> &'static str {
         Lang::Fr => fr::tr(key),
         Lang::En => en::tr(key),
         Lang::Pt => pt::tr(key),
+        Lang::Es => es::tr(key),
     }
 }
 
@@ -397,20 +404,25 @@ mod tests {
     }
 
     #[test]
-    fn traductions_pt_non_vides_et_distinctes_du_francais() {
-        let mut distinctes = 0usize;
-        for key in TrKey::ALL {
-            let pt = tr(Lang::Pt, *key);
-            assert!(!pt.is_empty(), "cle {key:?} vide en Pt");
-            if pt != tr(Lang::Fr, *key) {
-                distinctes += 1;
+    fn traductions_non_vides_et_distinctes_du_francais() {
+        for lang in Lang::TOUTES {
+            if *lang == Lang::Fr {
+                continue;
             }
+            let mut distinctes = 0usize;
+            for key in TrKey::ALL {
+                let valeur = tr(*lang, *key);
+                assert!(!valeur.is_empty(), "cle {key:?} vide en {lang:?}");
+                if valeur != tr(Lang::Fr, *key) {
+                    distinctes += 1;
+                }
+            }
+            assert!(
+                distinctes >= 100,
+                "{lang:?} : seulement {distinctes} cles distinctes du francais sur {} (seuil 100)",
+                TrKey::ALL.len()
+            );
         }
-        assert!(
-            distinctes >= 100,
-            "seulement {distinctes} cles distinctes du francais sur {} (seuil 100)",
-            TrKey::ALL.len()
-        );
     }
 
     #[test]
