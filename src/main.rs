@@ -737,10 +737,15 @@ fn main() -> eframe::Result<()> {
             // Fontes installees AVANT la premiere frame : ctx.set_fonts ne prend
             // effet qu'au debut de la frame suivante, or la famille "accent"
             // (libelles Ecran/Theme) est utilisee des le premier rendu — l'installer
-            // dans update() paniquerait ("not bound to any fonts").
-            crate::ds::install_fonts(&cc.egui_ctx);
-            crate::ds::apply_style(&cc.egui_ctx);
+            // dans update() paniquerait ("not bound to any fonts"). install_fonts a
+            // maintenant besoin de la langue (pour charger la fonte non latine, ex.
+            // devanagari en hindi), or celle-ci ne vient de la config qu'apres
+            // App::new : on construit donc l'app d'abord, puis on installe les
+            // fontes avec app.lang, tout en restant dans cette meme closure, donc
+            // toujours avant la premiere frame.
             let mut app = App::new(start_hidden, primary);
+            crate::ds::install_fonts(&cc.egui_ctx, app.lang);
+            crate::ds::apply_style(&cc.egui_ctx);
             // Pre-chauffage du scan (docs/specs/2026-08-15-latence-demarrage-
             // thread-ui.md) : le lot 2 a sorti refresh() du thread UI, donc le
             // clic sur Demarrer repond en 4 ms, mais le premier fond

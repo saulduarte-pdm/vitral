@@ -11,6 +11,7 @@
 mod en;
 mod es;
 mod fr;
+mod hi;
 mod pt;
 
 use serde::{Deserialize, Serialize};
@@ -22,13 +23,14 @@ pub enum Lang {
     En,
     Pt,
     Es,
+    Hi,
 }
 
 impl Lang {
     /// Toutes les langues supportees, dans l'ordre d'affichage du selecteur.
     /// Ajouter une langue se resume a l'inserer ici (et dans les tables
     /// dependantes : traductions, drapeaux).
-    pub const TOUTES: &'static [Lang] = &[Lang::Fr, Lang::En, Lang::Pt, Lang::Es];
+    pub const TOUTES: &'static [Lang] = &[Lang::Fr, Lang::En, Lang::Pt, Lang::Es, Lang::Hi];
 
     /// Code affiche en repli quand le drapeau n'est pas charge.
     pub fn code(self) -> &'static str {
@@ -37,6 +39,7 @@ impl Lang {
             Lang::En => "EN",
             Lang::Pt => "PT",
             Lang::Es => "ES",
+            Lang::Hi => "HI",
         }
     }
 
@@ -47,6 +50,7 @@ impl Lang {
             Lang::En => 0x09,
             Lang::Pt => 0x16,
             Lang::Es => 0x0A,
+            Lang::Hi => 0x39,
         }
     }
 }
@@ -348,6 +352,7 @@ pub fn tr(lang: Lang, key: TrKey) -> &'static str {
         Lang::En => en::tr(key),
         Lang::Pt => pt::tr(key),
         Lang::Es => es::tr(key),
+        Lang::Hi => hi::tr(key),
     }
 }
 
@@ -421,6 +426,33 @@ mod tests {
                 distinctes >= 100,
                 "{lang:?} : seulement {distinctes} cles distinctes du francais sur {} (seuil 100)",
                 TrKey::ALL.len()
+            );
+        }
+    }
+
+    #[test]
+    fn lang_from_langid_reconnait_hindi() {
+        // 0x39 = primaire hindi seul ; 0x0439 = hi-IN (primaire 0x39).
+        assert_eq!(lang_from_langid(0x39), Lang::Hi);
+        assert_eq!(lang_from_langid(0x0439), Lang::Hi);
+    }
+
+    #[test]
+    fn traductions_hindi_contiennent_devanagari() {
+        // Plage Unicode du devanagari : U+0900 a U+097F.
+        let est_devanagari = |c: char| ('\u{0900}'..='\u{097F}').contains(&c);
+        // Exemptions : abreviations de touches clavier universelles, gardees
+        // en latin comme dans les autres langues (ex. es.rs garde aussi
+        // Ctrl/Alt/Win non traduits).
+        let exemptions = [TrKey::ModCtrl, TrKey::ModAlt, TrKey::ModWin];
+        for key in TrKey::ALL {
+            if exemptions.contains(key) {
+                continue;
+            }
+            let valeur = tr(Lang::Hi, *key);
+            assert!(
+                valeur.chars().any(est_devanagari),
+                "cle {key:?} ne contient aucun caractere devanagari : {valeur:?}"
             );
         }
     }

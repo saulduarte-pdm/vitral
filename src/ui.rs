@@ -126,7 +126,7 @@ impl App {
         // `include_bytes!` exige un chemin litteral, donc chaque entree est
         // ecrite explicitement ; ajouter une langue se resume a rallonger
         // cette table.
-        let table_drapeaux: [(crate::i18n::Lang, &[u8]); 4] = [
+        let table_drapeaux: [(crate::i18n::Lang, &[u8]); 5] = [
             (
                 crate::i18n::Lang::Fr,
                 include_bytes!("../assets/stitch/flag-fr-24.rgba"),
@@ -142,6 +142,10 @@ impl App {
             (
                 crate::i18n::Lang::Es,
                 include_bytes!("../assets/stitch/flag-es-24.rgba"),
+            ),
+            (
+                crate::i18n::Lang::Hi,
+                include_bytes!("../assets/stitch/flag-hi-24.rgba"),
             ),
         ];
         let flags = table_drapeaux
@@ -235,6 +239,12 @@ impl App {
         if self.lang != avant {
             self.config.language = Some(self.lang);
             self.persist();
+            // Recharge la fonte non latine pour la nouvelle langue (et libere
+            // celle de l'ancienne, absente de la nouvelle FontDefinitions).
+            // set_fonts ne prend effet qu'a la frame suivante : acceptable ici,
+            // le popup vient de se fermer, il n'y a pas de texte non latin a
+            // rendre dans la meme frame.
+            crate::ds::install_fonts(ui.ctx(), self.lang);
         }
     }
 
