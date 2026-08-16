@@ -729,6 +729,15 @@ mod tests {
     }
 
     #[test]
+    fn seek_target_saut_arriere_reste_relatif_meme_pres_de_la_fin() {
+        // Item "-1 min" du menu tray : la borne de fin ne doit jamais convertir
+        // un recul en seek absolu, meme joue a un endroit ou un saut avant le
+        // serait. Ici pos = 595 et duration - marge = 590 : +60 deviendrait
+        // absolu, -60 vise 535 et reste relatif.
+        assert_eq!(seek_target(595, -60, Some(600)), SeekCmd::Relative(-60));
+    }
+
+    #[test]
     fn seek_target_duree_inconnue_reste_relatif() {
         assert_eq!(seek_target(540, 600, None), SeekCmd::Relative(600));
     }

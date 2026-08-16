@@ -86,6 +86,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::TrayEcranNoirQuitter => "黑屏/退出",
         TrKey::TrayOuvrirFenetre => "打开主窗口",
         TrKey::TraySeekEcranPrefixe => "屏幕",
+        TrKey::TraySeekMoins1Suffixe => "：-1 分",
         TrKey::TraySeekPlus1Suffixe => "：+1 分",
         TrKey::TraySeekPlus10Suffixe => "：+10 分",
         TrKey::TrayTooltipProchainFondPrefixe => "下一张壁纸于 ",

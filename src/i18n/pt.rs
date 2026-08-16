@@ -86,6 +86,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::TrayEcranNoirQuitter => "Tela preta / Sair",
         TrKey::TrayOuvrirFenetre => "Abrir janela principal",
         TrKey::TraySeekEcranPrefixe => "Tela",
+        TrKey::TraySeekMoins1Suffixe => ": -1 min",
         TrKey::TraySeekPlus1Suffixe => ": +1 min",
         TrKey::TraySeekPlus10Suffixe => ": +10 min",
         TrKey::TrayTooltipProchainFondPrefixe => "próximo papel de parede em ",

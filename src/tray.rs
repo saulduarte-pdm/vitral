@@ -41,15 +41,28 @@ pub enum TrayAction {
 /// Calcule les items de seek attendus pour les ecrans actifs donnes.
 ///
 /// Fonction pure (testable) : pour chaque ecran actif i (indice 0-based, dans
-/// l'ordre de `actifs`), produit deux entrees (ecran, secondes, libelle) :
-/// +1 min (60 s) puis +10 min (600 s). Utilisee a la fois par `Tray::new` et
-/// par `Tray::set_ecrans_actifs` pour ne jamais dupliquer la regle de nommage.
+/// l'ordre de `actifs`), produit trois entrees (ecran, secondes, libelle) :
+/// -1 min (-60 s), +1 min (60 s) puis +10 min (600 s). Utilisee a la fois par
+/// `Tray::new` et par `Tray::set_ecrans_actifs` pour ne jamais dupliquer la
+/// regle de nommage.
 /// Libelle compose par segments (prefixe traduit + numero + suffixe traduit),
 /// jamais de template : voir docs/superpowers/specs/2026-07-18-i18n-design.md.
+///
+/// Le saut arriere passe par le meme chemin que les sauts avant : `secs` est
+/// signe jusqu'a `video::seek_target`, qui ne borne que l'approche de la fin.
 pub(crate) fn seek_specs(lang: Lang, actifs: &[usize]) -> Vec<(usize, i64, String)> {
-    let mut specs = Vec::with_capacity(actifs.len() * 2);
+    let mut specs = Vec::with_capacity(actifs.len() * 3);
     let prefixe = tr(lang, TrKey::TraySeekEcranPrefixe);
     for &i in actifs {
+        specs.push((
+            i,
+            -60,
+            format!(
+                "{prefixe} {}{}",
+                i + 1,
+                tr(lang, TrKey::TraySeekMoins1Suffixe)
+            ),
+        ));
         specs.push((
             i,
             60,
@@ -660,8 +673,10 @@ mod seek_specs_tests {
         assert_eq!(
             specs,
             vec![
+                (0, -60, "Écran 1 : -1 min".to_owned()),
                 (0, 60, "Écran 1 : +1 min".to_owned()),
                 (0, 600, "Écran 1 : +10 min".to_owned()),
+                (1, -60, "Écran 2 : -1 min".to_owned()),
                 (1, 60, "Écran 2 : +1 min".to_owned()),
                 (1, 600, "Écran 2 : +10 min".to_owned()),
             ]
@@ -674,8 +689,10 @@ mod seek_specs_tests {
         assert_eq!(
             specs,
             vec![
+                (0, -60, "Screen 1: -1 min".to_owned()),
                 (0, 60, "Screen 1: +1 min".to_owned()),
                 (0, 600, "Screen 1: +10 min".to_owned()),
+                (1, -60, "Screen 2: -1 min".to_owned()),
                 (1, 60, "Screen 2: +1 min".to_owned()),
                 (1, 600, "Screen 2: +10 min".to_owned()),
             ]
@@ -688,6 +705,7 @@ mod seek_specs_tests {
         assert_eq!(
             specs,
             vec![
+                (2, -60, "Écran 3 : -1 min".to_owned()),
                 (2, 60, "Écran 3 : +1 min".to_owned()),
                 (2, 600, "Écran 3 : +10 min".to_owned()),
             ]
@@ -700,6 +718,7 @@ mod seek_specs_tests {
         assert_eq!(
             specs,
             vec![
+                (2, -60, "Screen 3: -1 min".to_owned()),
                 (2, 60, "Screen 3: +1 min".to_owned()),
                 (2, 600, "Screen 3: +10 min".to_owned()),
             ]

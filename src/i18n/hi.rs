@@ -86,6 +86,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::TrayEcranNoirQuitter => "काली स्क्रीन / बंद करें",
         TrKey::TrayOuvrirFenetre => "मुख्य विंडो खोलें",
         TrKey::TraySeekEcranPrefixe => "स्क्रीन",
+        TrKey::TraySeekMoins1Suffixe => ": -1 मि",
         TrKey::TraySeekPlus1Suffixe => ": +1 मि",
         TrKey::TraySeekPlus10Suffixe => ": +10 मि",
         TrKey::TrayTooltipProchainFondPrefixe => "अगला वॉलपेपर ",
