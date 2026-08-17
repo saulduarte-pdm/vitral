@@ -5,7 +5,6 @@
 //! des sessions video, mise a jour du tray, et auto-sizing/ancrage de la
 //! fenetre. Ainsi que `heure_locale_dans`, utilisee uniquement par cette
 //! boucle pour le tooltip du tray.
-
 use std::time::{Duration, Instant};
 
 use crate::diag;
@@ -25,7 +24,6 @@ use crate::window::{
     TRAY_ANCHOR_MAX_FRAMES,
 };
 use crate::{App, ReviewKind};
-
 /// Delai de grace pendant lequel le bouton Demarrer/Arreter reste inerte
 /// APRES l'execution d'une bascule.
 ///
@@ -52,7 +50,6 @@ pub(crate) fn bascule_prete(frames_depuis_armement: u8) -> bool {
 pub(crate) fn timer_doit_tirer(running: bool, en_pause: bool, quitting: bool, echu: bool) -> bool {
     running && !en_pause && !quitting && echu
 }
-
 impl App {
     /// Vrai quand le bouton Demarrer/Arreter accepte un clic : aucune bascule
     /// en attente et delai de grace ecoule.
@@ -332,8 +329,9 @@ impl eframe::App for App {
                     self.basculer_pause();
                 }
                 tray::TrayAction::ReviewCurrent => {
-                    self.review_dims = self.compute_review_dims(self.current_batch.len());
-                    self.review = Some(ReviewKind::Current);
+                    self.review_state.review_dims =
+                        self.compute_review_dims(self.current_batch.len());
+                    self.review_state.review = Some(ReviewKind::Current);
                     self.show_from_tray(ctx);
                 }
                 tray::TrayAction::Show => {
@@ -876,9 +874,11 @@ impl eframe::App for App {
             // redimensionnement manuel ni espace vide superflu.
             let work_w = (work_right - work_left) as f32;
             let largeur = |base: f32| {
-                if self.review.is_some() {
+                if self.review_state.review.is_some() {
                     let cap = REVIEW_W.min(work_w - TRAY_MARGIN * 2.0).max(base);
-                    self.review_needed_w.map_or(cap, |w| w.clamp(base, cap))
+                    self.review_state
+                        .review_needed_w
+                        .map_or(cap, |w| w.clamp(base, cap))
                 } else {
                     base
                 }

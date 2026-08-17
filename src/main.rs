@@ -13,6 +13,7 @@ pub(crate) const APP_NAME: &str = "Vitral";
 
 mod amorce;
 mod app_media;
+mod app_review;
 mod app_update;
 mod config;
 mod diag;
@@ -53,6 +54,9 @@ use std::time::{Duration, Instant};
 use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
 use windows::Win32::UI::Shell::IDesktopWallpaper;
 
+pub(crate) use app_review::ReviewKind;
+use app_review::ReviewState;
+
 use crate::ds::*;
 use crate::folders::FolderInfo;
 use crate::i18n::{tr, TrKey};
@@ -60,13 +64,6 @@ use crate::i18n::{tr, TrKey};
 use paths::{config_path, state_path};
 use rotation::{rotation_status, RotationStatus};
 use window::OFFSCREEN_POS;
-
-/// Quel lot le panneau de revue affiche.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum ReviewKind {
-    Current,
-    Previous,
-}
 
 /// État de l'application maintenu par egui entre les frames.
 struct App {
@@ -118,22 +115,9 @@ struct App {
     /// `persist_state` elle-meme : pas de nouveau point d'ecriture disque,
     /// seulement un drapeau qui elargit une condition existante.
     historique_dirty: bool,
-    /// Lot affiché par le panneau de revue, le cas échéant.
-    review: Option<ReviewKind>,
-    /// Dimensions des ecrans au moment de l'ouverture de la revue (calcule une seule
-    /// fois via COM a l'ouverture, reutilise a chaque frame pendant que la revue est ouverte).
-    review_dims: Vec<String>,
-    /// Largeur interieure de fenetre necessaire pour afficher la ligne la plus
-    /// longue de la revue sans elision (mesuree pendant le rendu, voir ui.rs).
-    /// Sert au dimensionnement automatique revue ouverte (closure `largeur`),
-    /// bornee entre la largeur du mode et REVIEW_W. None avant le premier rendu.
-    review_needed_w: Option<f32>,
-    /// Cache des durees des videos affichees dans la revue, par chemin.
-    /// Rempli a la demande (un seul appel COM par fichier, jamais par frame) :
-    /// le lot courant peut changer pendant que la revue est ouverte (rotation,
-    /// Fond suivant), un instantane indexe par position serait perime.
-    /// Chaine vide si la propriete est indisponible. Vide a la fermeture.
-    review_durations: std::collections::HashMap<PathBuf, String>,
+    /// Bloc de domaine revue (etat de rendu du panneau de revue detaillee),
+    /// voir `app_review::ReviewState`.
+    review_state: ReviewState,
     /// Gestionnaire de raccourcis globaux (None si init échoue).
     hotkeys: Option<hotkeys::HotkeyManager>,
     /// Actions dont l'enregistrement a échoué (conflit ou combo invalide).
@@ -417,10 +401,7 @@ impl App {
             previous_batch: Vec::new(),
             historique: historique_initial,
             historique_dirty: false,
-            review: None,
-            review_dims: Vec::new(),
-            review_needed_w: None,
-            review_durations: std::collections::HashMap::new(),
+            review_state: ReviewState::default(),
             hotkeys: hk,
             hotkey_conflicts,
             hotkey_handler_set: false,
@@ -850,7 +831,8 @@ impl App {
         if !scanner::is_video(path) {
             return String::new();
         }
-        self.review_durations
+        self.review_state
+            .review_durations
             .entry(path.to_path_buf())
             .or_insert_with(|| {
                 shellops::media_duration_secs(path)
@@ -873,13 +855,13 @@ impl App {
         use hotkeys::HotkeyAction::*;
         match action {
             ReviewCurrent => {
-                self.review_dims = self.compute_review_dims(self.current_batch.len());
-                self.review = Some(ReviewKind::Current);
+                self.review_state.review_dims = self.compute_review_dims(self.current_batch.len());
+                self.review_state.review = Some(ReviewKind::Current);
                 ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
             }
             ReviewPrevious => {
-                self.review_dims = self.compute_review_dims(self.previous_batch.len());
-                self.review = Some(ReviewKind::Previous);
+                self.review_state.review_dims = self.compute_review_dims(self.previous_batch.len());
+                self.review_state.review = Some(ReviewKind::Previous);
             }
             Next => {
                 self.action_next();

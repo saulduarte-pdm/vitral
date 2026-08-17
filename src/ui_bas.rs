@@ -95,8 +95,9 @@ impl App {
                     )
                     .clicked()
                     {
-                        self.review_dims = self.compute_review_dims(self.previous_batch.len());
-                        self.review = Some(ReviewKind::Previous);
+                        self.review_state.review_dims =
+                            self.compute_review_dims(self.previous_batch.len());
+                        self.review_state.review = Some(ReviewKind::Previous);
                     }
                     if button_neutral_sized(
                         ui,
@@ -106,14 +107,15 @@ impl App {
                     )
                     .clicked()
                     {
-                        self.review_dims = self.compute_review_dims(self.current_batch.len());
-                        self.review = Some(ReviewKind::Current);
+                        self.review_state.review_dims =
+                            self.compute_review_dims(self.current_batch.len());
+                        self.review_state.review = Some(ReviewKind::Current);
                     }
                 });
             }
 
             // Section de revue detaillee : inchangee.
-            if let Some(kind) = self.review {
+            if let Some(kind) = self.review_state.review {
                 let batch = match kind {
                     ReviewKind::Current => self.current_batch.clone(),
                     ReviewKind::Previous => self.previous_batch.clone(),
@@ -121,7 +123,7 @@ impl App {
                 // Largeur necessaire recalculee a chaque frame (le lot peut
                 // changer revue ouverte) : max-accumulee ligne par ligne
                 // ci-dessous, lue par le dimensionnement dans App::update.
-                self.review_needed_w = None;
+                self.review_state.review_needed_w = None;
                 // Chemins video en cours de lecture -> (recul -1 m permis,
                 // saut +1 min permis, saut +10 min permis), collecte avant la
                 // boucle pour eviter un conflit d'emprunt avec &mut self dans
@@ -169,7 +171,12 @@ impl App {
                         let is_black = path.as_os_str().is_empty();
                         // Dimensions calculees une seule fois a l'ouverture (review_dims) :
                         // pas d'appel COM a chaque frame.
-                        let dims = self.review_dims.get(i).cloned().unwrap_or_default();
+                        let dims = self
+                            .review_state
+                            .review_dims
+                            .get(i)
+                            .cloned()
+                            .unwrap_or_default();
                         // Duree du media, servie par le cache par chemin.
                         let dur = self.review_duration(path);
                         // Ligne video en lecture : deux boutons de seek en plus.
@@ -294,8 +301,12 @@ impl App {
                                             + full_w
                                             + REVIEW_SLACK_W)
                                             .ceil();
-                                        self.review_needed_w =
-                                            Some(self.review_needed_w.unwrap_or(0.0).max(needed));
+                                        self.review_state.review_needed_w = Some(
+                                            self.review_state
+                                                .review_needed_w
+                                                .unwrap_or(0.0)
+                                                .max(needed),
+                                        );
                                     }
                                     if is_black {
                                         // Pas de chemin reel : libelle seul, pas de survol.
@@ -324,9 +335,9 @@ impl App {
                     .button(icon_label(Icon::X, tr(self.lang, TrKey::BtnFermerRevue)))
                     .clicked()
                 {
-                    self.review = None;
-                    self.review_dims.clear();
-                    self.review_durations.clear();
+                    self.review_state.review = None;
+                    self.review_state.review_dims.clear();
+                    self.review_state.review_durations.clear();
                 }
             }
 
