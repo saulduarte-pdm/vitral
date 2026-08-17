@@ -161,5 +161,11 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::StatutProfilDernier => "No se puede eliminar el último perfil",
         TrKey::ProfilFavoris => "Favoritos",
         TrKey::StatutAucunFavori => "Sin favoritos",
+        TrKey::TrayActionAfficher => "Mostrar",
+        TrKey::TrayActionFavoriAjouter => "Añadir a favoritos",
+        TrKey::TrayActionFavoriRetirer => "Quitar de favoritos",
+        TrKey::TrayActionBannir => "Vetar",
+        TrKey::TrayActionDebannir => "Desvetar",
+        TrKey::TrayActionOuvrirEmplacement => "Abrir la ubicación del archivo",
     }
 }

@@ -155,5 +155,11 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::StatutProfilDernier => "无法删除最后一个配置",
         TrKey::ProfilFavoris => "收藏夹",
         TrKey::StatutAucunFavori => "没有收藏",
+        TrKey::TrayActionAfficher => "显示",
+        TrKey::TrayActionFavoriAjouter => "加入收藏",
+        TrKey::TrayActionFavoriRetirer => "取消收藏",
+        TrKey::TrayActionBannir => "封禁",
+        TrKey::TrayActionDebannir => "解禁",
+        TrKey::TrayActionOuvrirEmplacement => "打开文件位置",
     }
 }

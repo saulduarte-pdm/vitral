@@ -341,6 +341,87 @@ pub(crate) fn profil_specs(
     specs
 }
 
+/// Action portee par une entree du sous-menu d'actions d'une entree
+/// d'historique (chantier actions rapides historique, lot 6a).
+///
+/// `#[allow(dead_code)]` : noyau pur livre par ce lot, pas encore cable dans
+/// `Tray` (voir le lot suivant).
+#[allow(dead_code)]
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub(crate) enum ActionHistorique {
+    Afficher,
+    Favori,
+    Ban,
+    OuvrirEmplacement,
+}
+
+/// Une entree calculee du sous-menu d'actions d'une entree d'historique.
+#[allow(dead_code)]
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub(crate) struct SpecActionHistorique {
+    pub libelle: String,
+    pub action: ActionHistorique,
+}
+
+/// Calcule les quatre entrees du sous-menu d'actions d'une entree
+/// d'historique, dans l'ordre impose : Afficher, puis l'action favori, puis
+/// l'action ban, puis Ouvrir l'emplacement.
+///
+/// Fonction pure (testable), meme modele que `profil_specs` : une structure
+/// de spec nommee, une action TYPEE (`ActionHistorique`) plutot qu'une chaine
+/// sentinelle.
+///
+/// Les deux entrees du milieu sont des BASCULES dont seul le LIBELLE depend
+/// de l'etat courant : `deja_favori` choisit entre `TrayActionFavoriRetirer`
+/// et `TrayActionFavoriAjouter`, `deja_banni` entre `TrayActionDebannir` et
+/// `TrayActionBannir`. L'action PORTEE par l'entree reste `ActionHistorique::
+/// Favori` / `ActionHistorique::Ban` dans les deux etats -- c'est au cablage
+/// (lot suivant) de decider l'effet concret a l'instant du clic, exactement
+/// comme le font deja les items par ecran existants (`ToggleBan`, `Favori`
+/// dans `TrayAction`). Ce choix permet de rendre TOUJOURS quatre entrees,
+/// quels que soient les etats : un sous-menu dont la taille changerait selon
+/// l'etat obligerait le cablage a recreer ses enfants a chaque
+/// rafraichissement au lieu de simplement les retexter en place (voir
+/// `ban_specs` et `favoris_specs`, meme motif au niveau des items par ecran).
+///
+/// `#[allow(dead_code)]` : noyau pur livre par ce lot, pas encore appele (le
+/// cablage du sous-menu est le lot suivant).
+#[allow(dead_code)]
+pub(crate) fn actions_historique_specs(
+    lang: Lang,
+    deja_favori: bool,
+    deja_banni: bool,
+) -> Vec<SpecActionHistorique> {
+    let libelle_favori = if deja_favori {
+        tr(lang, TrKey::TrayActionFavoriRetirer)
+    } else {
+        tr(lang, TrKey::TrayActionFavoriAjouter)
+    };
+    let libelle_ban = if deja_banni {
+        tr(lang, TrKey::TrayActionDebannir)
+    } else {
+        tr(lang, TrKey::TrayActionBannir)
+    };
+    vec![
+        SpecActionHistorique {
+            libelle: tr(lang, TrKey::TrayActionAfficher).to_owned(),
+            action: ActionHistorique::Afficher,
+        },
+        SpecActionHistorique {
+            libelle: libelle_favori.to_owned(),
+            action: ActionHistorique::Favori,
+        },
+        SpecActionHistorique {
+            libelle: libelle_ban.to_owned(),
+            action: ActionHistorique::Ban,
+        },
+        SpecActionHistorique {
+            libelle: tr(lang, TrKey::TrayActionOuvrirEmplacement).to_owned(),
+            action: ActionHistorique::OuvrirEmplacement,
+        },
+    ]
+}
+
 /// Donnees protegees partagees entre le handler tray, le thread waker et `poll()`.
 struct Inner {
     /// Actions recues, en attente de drainage par `poll()`.
@@ -1848,6 +1929,107 @@ mod historique_specs_tests {
         assert_eq!(specs[0].1, "Screen 1: previous");
         assert_eq!(specs[1].0, 2);
         assert_eq!(specs[1].1, "Screen 3: previous");
+    }
+}
+
+#[cfg(test)]
+mod actions_historique_specs_tests {
+    use super::{actions_historique_specs, ActionHistorique};
+    use crate::i18n::{tr, Lang, TrKey};
+
+    #[test]
+    fn quatre_entrees_dans_lordre() {
+        let specs = actions_historique_specs(Lang::Fr, false, false);
+        assert_eq!(specs.len(), 4);
+        assert_eq!(specs[0].action, ActionHistorique::Afficher);
+        assert_eq!(specs[1].action, ActionHistorique::Favori);
+        assert_eq!(specs[2].action, ActionHistorique::Ban);
+        assert_eq!(specs[3].action, ActionHistorique::OuvrirEmplacement);
+    }
+
+    #[test]
+    fn libelle_afficher() {
+        let specs = actions_historique_specs(Lang::Fr, false, false);
+        assert_eq!(specs[0].libelle, tr(Lang::Fr, TrKey::TrayActionAfficher));
+    }
+
+    #[test]
+    fn libelle_favori_pas_encore_favori() {
+        let specs = actions_historique_specs(Lang::Fr, false, false);
+        assert_eq!(
+            specs[1].libelle,
+            tr(Lang::Fr, TrKey::TrayActionFavoriAjouter)
+        );
+    }
+
+    #[test]
+    fn libelle_favori_deja_favori() {
+        let specs = actions_historique_specs(Lang::Fr, true, false);
+        assert_eq!(
+            specs[1].libelle,
+            tr(Lang::Fr, TrKey::TrayActionFavoriRetirer)
+        );
+    }
+
+    #[test]
+    fn libelle_ban_pas_encore_banni() {
+        let specs = actions_historique_specs(Lang::Fr, false, false);
+        assert_eq!(specs[2].libelle, tr(Lang::Fr, TrKey::TrayActionBannir));
+    }
+
+    #[test]
+    fn libelle_ban_deja_banni() {
+        let specs = actions_historique_specs(Lang::Fr, false, true);
+        assert_eq!(specs[2].libelle, tr(Lang::Fr, TrKey::TrayActionDebannir));
+    }
+
+    #[test]
+    fn libelle_ouvrir_emplacement() {
+        let specs = actions_historique_specs(Lang::Fr, false, false);
+        assert_eq!(
+            specs[3].libelle,
+            tr(Lang::Fr, TrKey::TrayActionOuvrirEmplacement)
+        );
+    }
+
+    #[test]
+    fn actions_portees_ne_changent_pas_avec_les_etats() {
+        for deja_favori in [false, true] {
+            for deja_banni in [false, true] {
+                let specs = actions_historique_specs(Lang::Fr, deja_favori, deja_banni);
+                assert_eq!(specs[0].action, ActionHistorique::Afficher);
+                assert_eq!(specs[1].action, ActionHistorique::Favori);
+                assert_eq!(specs[2].action, ActionHistorique::Ban);
+                assert_eq!(specs[3].action, ActionHistorique::OuvrirEmplacement);
+            }
+        }
+    }
+
+    #[test]
+    fn longueur_toujours_egale_a_quatre_quels_que_soient_les_etats() {
+        for deja_favori in [false, true] {
+            for deja_banni in [false, true] {
+                let specs = actions_historique_specs(Lang::Fr, deja_favori, deja_banni);
+                assert_eq!(specs.len(), 4);
+            }
+        }
+    }
+
+    #[test]
+    fn libelles_non_vides_dans_toutes_les_langues() {
+        for lang in Lang::TOUTES {
+            for deja_favori in [false, true] {
+                for deja_banni in [false, true] {
+                    let specs = actions_historique_specs(*lang, deja_favori, deja_banni);
+                    for spec in &specs {
+                        assert!(
+                            !spec.libelle.is_empty(),
+                            "libelle vide pour {lang:?} favori={deja_favori} banni={deja_banni}"
+                        );
+                    }
+                }
+            }
+        }
     }
 }
 

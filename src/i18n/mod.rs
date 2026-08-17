@@ -243,6 +243,15 @@ pub enum TrKey {
     // --- Chantier profils (lot 4c-a) : profil virtuel "Favoris" ---
     ProfilFavoris,
     StatutAucunFavori,
+    // --- Chantier actions rapides historique (lot 6a) : libelles courts du
+    // sous-menu d'actions d'une entree d'historique (voir
+    // `tray::actions_historique_specs`) ---
+    TrayActionAfficher,
+    TrayActionFavoriAjouter,
+    TrayActionFavoriRetirer,
+    TrayActionBannir,
+    TrayActionDebannir,
+    TrayActionOuvrirEmplacement,
 }
 
 impl TrKey {
@@ -400,6 +409,12 @@ impl TrKey {
         TrKey::TrayProfilsSousMenu,
         TrKey::ProfilFavoris,
         TrKey::StatutAucunFavori,
+        TrKey::TrayActionAfficher,
+        TrKey::TrayActionFavoriAjouter,
+        TrKey::TrayActionFavoriRetirer,
+        TrKey::TrayActionBannir,
+        TrKey::TrayActionDebannir,
+        TrKey::TrayActionOuvrirEmplacement,
     ];
 }
 

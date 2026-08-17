@@ -160,5 +160,11 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::StatutProfilDernier => "अंतिम प्रोफ़ाइल हटाई नहीं जा सकती",
         TrKey::ProfilFavoris => "पसंदीदा",
         TrKey::StatutAucunFavori => "कोई पसंदीदा नहीं",
+        TrKey::TrayActionAfficher => "दिखाएँ",
+        TrKey::TrayActionFavoriAjouter => "पसंदीदा में जोड़ें",
+        TrKey::TrayActionFavoriRetirer => "पसंदीदा से हटाएँ",
+        TrKey::TrayActionBannir => "प्रतिबंधित करें",
+        TrKey::TrayActionDebannir => "प्रतिबंध हटाएँ",
+        TrKey::TrayActionOuvrirEmplacement => "फ़ाइल का स्थान खोलें",
     }
 }
