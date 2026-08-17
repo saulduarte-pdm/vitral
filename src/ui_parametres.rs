@@ -227,11 +227,15 @@ impl App {
                             let defaut =
                                 tr(self.lang, TrKey::ProfilNouveauNomParDefaut).to_string();
                             let nom_souhaite = if trimme.is_empty() { &defaut } else { &trimme };
-                            let nom_retenu =
-                                profil::creer(&mut self.config, nom_souhaite, Vec::new());
-                            // Un profil cree est VIDE, et la creation bascule
-                            // aussitot dessus : meme post-traitement que toute
-                            // autre bascule, donc meme point d'entree.
+                            // Un profil cree HERITE des dossiers courants. Le
+                            // partir vide faisait basculer sur une playlist vide
+                            // sans rien dire a l'utilisateur : le bouton Demarrer
+                            // paraissait mort (diagnostic du 2026-08-16).
+                            let herites = self.config.folders.clone();
+                            let nom_retenu = profil::creer(&mut self.config, nom_souhaite, herites);
+                            // La creation bascule aussitot sur le nouveau profil :
+                            // meme post-traitement que toute autre bascule, donc
+                            // meme point d'entree.
                             self.basculer_profil(&nom_retenu);
                         }
                         if action_renommer {
