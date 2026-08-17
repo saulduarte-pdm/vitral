@@ -169,5 +169,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::TrayActionOuvrirEmplacement => "Abrir local do arquivo",
         TrKey::LabelPausePleinEcran => "Pausar quando um aplicativo estiver em tela cheia",
         TrKey::LabelFermerAvecWindows => "Fechar automaticamente com o Windows",
+        TrKey::LabelDemarrageActif => "Ativado",
+        TrKey::LabelDemarrageDesactive => "Desativado",
     }
 }

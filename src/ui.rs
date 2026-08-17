@@ -7,11 +7,18 @@ use crate::{startup, App};
 pub(crate) struct StitchTextures {
     /// Icone applicative 64x64 (vignette mode compact).
     pub app_icon: egui::TextureHandle,
-    /// Icone "+1 min" 48x48 (bouton seek).
+    /// Icone "+1 min" 48x48 (bouton seek). Plus consommee par un ecran depuis
+    /// la Phase 8 (quota d'icones, boutons +1/+10 passes en texte seul) ;
+    /// chargee mais reservee au cas ou un ecran y reviendrait.
+    #[allow(dead_code)]
     pub plus1: egui::TextureHandle,
-    /// Icone "+10 min" 48x48 (bouton seek).
+    /// Icone "+10 min" 48x48 (bouton seek). Meme statut que `plus1` ci-dessus.
+    #[allow(dead_code)]
     pub plus10: egui::TextureHandle,
-    /// Icone fleches circulaires 32x32 (bouton Reinitialiser le cycle, maquette).
+    /// Icone fleches circulaires 32x32 (bouton Reinitialiser le cycle,
+    /// maquette). Plus consommee depuis la Phase 8 (quota d'icones) ; chargee
+    /// mais reservee au cas ou un ecran y reviendrait.
+    #[allow(dead_code)]
     pub reset: egui::TextureHandle,
     /// Drapeaux 24x16 (selecteur de langue), indexes par langue. Ordre non
     /// signifiant (voir `Lang::TOUTES` pour l'ordre d'affichage).
@@ -262,36 +269,30 @@ impl App {
     /// confirmation, meme logique que le menu tray (App::action_quitter).
     pub(crate) fn ui_actions_destructives_compact(&mut self, ui: &mut egui::Ui) {
         let w = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
-        // Icone bitmap de la maquette (fleches circulaires), avec repli sur le
-        // glyphe Lucide si la texture n'est pas chargee.
-        let tex_reset = self
-            .stitch_tex
-            .as_ref()
-            .map(|t| egui::load::SizedTexture::new(t.reset.id(), egui::vec2(18.0, 18.0)));
         ui.horizontal(|ui| {
-            // Bouton a contenu centre peint a la main (image_and_text d'egui
-            // peint toujours a gauche, cf. button_icon_text_centered).
             let ctx = ui.ctx().clone();
-            // Glyphe LogOut en rouge (COLOR_ERROR), texte dans la couleur du
-            // theme : signale l'action de sortie sans en faire un bouton danger.
-            if button_icon_text_centered(
+            // Phase 8 (quota d'icones) : plus de glyphe LogOut. Le signal
+            // visuel de danger, porte auparavant par le glyphe rouge, passe au
+            // texte du libelle lui-meme (COLOR_ERROR) ; button_icon_text_centered
+            // ne peint pas le texte dans une couleur choisie, d'ou le passage a
+            // button_neutral_sized (RichText coloree), meme pattern que le
+            // reste du fichier (ex. Parametres dans ui_bas.rs).
+            if button_neutral_sized(
                 ui,
+                egui::RichText::new(tr(self.lang, TrKey::BtnQuitter)).color(COLOR_ERROR),
                 w,
                 BTN_H_MD,
-                None,
-                Some((char::from(Icon::LogOut), COLOR_ERROR)),
-                tr(self.lang, TrKey::BtnQuitter),
-                true,
             )
             .clicked()
             {
                 self.action_quitter(&ctx, "quit-bouton");
             }
+            // Icone bitmap retiree (Phase 8, quota d'icones) : texte seul.
             if button_icon_text_centered(
                 ui,
                 w,
                 BTN_H_MD,
-                tex_reset,
+                None,
                 None,
                 tr(self.lang, TrKey::BtnReinitialiserCycle),
                 true,

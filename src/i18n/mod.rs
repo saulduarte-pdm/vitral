@@ -257,6 +257,11 @@ pub enum TrKey {
     LabelPausePleinEcran,
     // --- Chantier extinction Windows (lot 8) : case a cocher des Parametres ---
     LabelFermerAvecWindows,
+    // --- Phase 8 (destylisation, quota d'icones) : badge Demarrage du bas de
+    // fenetre, textes courts distincts de StatutDemarrageActive/Desactive
+    // (phrases longues utilisees ailleurs comme message de statut) ---
+    LabelDemarrageActif,
+    LabelDemarrageDesactive,
 }
 
 impl TrKey {
@@ -422,6 +427,8 @@ impl TrKey {
         TrKey::TrayActionOuvrirEmplacement,
         TrKey::LabelPausePleinEcran,
         TrKey::LabelFermerAvecWindows,
+        TrKey::LabelDemarrageActif,
+        TrKey::LabelDemarrageDesactive,
     ];
 }
 

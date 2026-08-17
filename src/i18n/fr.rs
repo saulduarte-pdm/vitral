@@ -169,5 +169,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::TrayActionOuvrirEmplacement => "Ouvrir l'emplacement",
         TrKey::LabelPausePleinEcran => "Mettre en pause si une application est en plein écran",
         TrKey::LabelFermerAvecWindows => "Gérer automatiquement la fermeture avec Windows",
+        TrKey::LabelDemarrageActif => "Activé",
+        TrKey::LabelDemarrageDesactive => "Désactivé",
     }
 }

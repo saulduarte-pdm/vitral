@@ -185,6 +185,9 @@ pub const LABEL_SLOT_W: f32 = 96.0;
 pub const STAT_TEXT_SIZE: f32 = 16.0;
 // Glyphe Power de la ligne Parametres / intervalle / demarrage :
 // assez petit pour tenir dans un bouton BTN_H_MD.
+// Plus consomme depuis la Phase 8 (quota d'icones, badge Demarrage passe en
+// texte seul, voir ui_bas.rs) ; reserve au cas ou un ecran y reviendrait.
+#[allow(dead_code)]
 pub const STAT_POWER_COMPACT_SIZE: f32 = 22.0;
 
 // Window sizing

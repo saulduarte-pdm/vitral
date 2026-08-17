@@ -163,5 +163,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::TrayActionOuvrirEmplacement => "打开文件位置",
         TrKey::LabelPausePleinEcran => "当应用程序全屏时暂停",
         TrKey::LabelFermerAvecWindows => "随 Windows 自动关闭",
+        TrKey::LabelDemarrageActif => "已启用",
+        TrKey::LabelDemarrageDesactive => "已停用",
     }
 }

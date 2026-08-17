@@ -249,7 +249,7 @@ impl App {
                         }
                         if button_neutral_sized(
                             ui,
-                            icon_label(Icon::RefreshCw, tr(self.lang, TrKey::BtnRafraichir)),
+                            tr(self.lang, TrKey::BtnRafraichir),
                             w,
                             BTN_H_MD,
                         )
@@ -281,11 +281,8 @@ impl App {
                             }
                             if button_neutral_sized(
                                 ui,
-                                egui::RichText::new(icon_label(
-                                    Icon::X,
-                                    tr(self.lang, TrKey::BtnAnnuler),
-                                ))
-                                .color(COLOR_ERROR),
+                                egui::RichText::new(tr(self.lang, TrKey::BtnAnnuler))
+                                    .color(COLOR_ERROR),
                                 w,
                                 BTN_H_MD,
                             )
@@ -295,22 +292,17 @@ impl App {
                             }
                         } else {
                             // Mode normal : Filtrer + Tout supprimer.
-                            let label_filtrer = egui::RichText::new(icon_label(
-                                Icon::Filter,
-                                tr(self.lang, TrKey::BtnFiltrer),
-                            ))
-                            .color(egui::Color32::WHITE);
+                            let label_filtrer =
+                                egui::RichText::new(tr(self.lang, TrKey::BtnFiltrer))
+                                    .color(egui::Color32::WHITE);
                             if button_utility_sized(ui, label_filtrer, w).clicked() {
                                 self.show_filter = !self.show_filter;
                             }
                             ui.add_enabled_ui(!self.config.folders.is_empty(), |ui| {
                                 if button_neutral_sized(
                                     ui,
-                                    egui::RichText::new(icon_label(
-                                        Icon::Trash2,
-                                        tr(self.lang, TrKey::BtnToutSupprimer),
-                                    ))
-                                    .color(COLOR_ERROR),
+                                    egui::RichText::new(tr(self.lang, TrKey::BtnToutSupprimer))
+                                        .color(COLOR_ERROR),
                                     w,
                                     BTN_H_MD,
                                 )
@@ -331,10 +323,7 @@ impl App {
                     ui.horizontal(|ui| {
                         if button_neutral_sized(
                             ui,
-                            icon_label(
-                                Icon::RotateCcw,
-                                tr(self.lang, TrKey::BtnReinitialiserCycle),
-                            ),
+                            tr(self.lang, TrKey::BtnReinitialiserCycle),
                             w,
                             BTN_H_MD,
                         )
@@ -345,11 +334,9 @@ impl App {
                         // "Vue compacte" (ex "Masquer les dossiers") : dit ou on
                         // va plutot que ce qui disparait (retour utilisateur),
                         // miroir du bouton "Vue étendue" du mode compact.
-                        let label_masquer = egui::RichText::new(icon_label(
-                            Icon::Minimize2,
-                            tr(self.lang, TrKey::BtnVueCompacte),
-                        ))
-                        .color(egui::Color32::WHITE);
+                        let label_masquer =
+                            egui::RichText::new(tr(self.lang, TrKey::BtnVueCompacte))
+                                .color(egui::Color32::WHITE);
                         if button_utility_sized(ui, label_masquer, w).clicked() {
                             self.config.compact = true;
                             self.persist();
@@ -403,10 +390,7 @@ impl App {
                             egui::TextEdit::singleline(&mut self.filter_input)
                                 .desired_width(FILTER_INPUT_W),
                         );
-                        if ui
-                            .button(icon_label(Icon::X, tr(self.lang, TrKey::BtnEffacer)))
-                            .clicked()
-                        {
+                        if ui.button(tr(self.lang, TrKey::BtnEffacer)).clicked() {
                             self.filter_input.clear();
                         }
                     });
@@ -460,8 +444,13 @@ impl App {
                                     egui::Layout::right_to_left(egui::Align::Center),
                                     |ui| {
                                         // (1) Croix rouge de suppression ancree a droite (RTL : premier).
-                                        if small_button_danger(ui, &char::from(Icon::X).to_string())
-                                            .clicked()
+                                        // Phase 8 (quota d'icones) : glyphe retire, libelle
+                                        // texte ajoute (le bouton n'en portait aucun avant).
+                                        if small_button_danger(
+                                            ui,
+                                            tr(self.lang, TrKey::BtnSupprimer),
+                                        )
+                                        .clicked()
                                         {
                                             to_remove = Some(idx);
                                         }
@@ -470,9 +459,9 @@ impl App {
                                         if ui
                                             .add_enabled(
                                                 seen > 0,
-                                                egui::Button::new(icon_label(
-                                                    Icon::RotateCcw,
-                                                    tr(self.lang, TrKey::BtnRecommencer),
+                                                egui::Button::new(tr(
+                                                    self.lang,
+                                                    TrKey::BtnRecommencer,
                                                 ))
                                                 .small(),
                                             )

@@ -54,11 +54,8 @@ impl App {
                             // ramenera ensuite a la vue etendue.
                             if button_neutral_sized(
                                 ui,
-                                egui::RichText::new(icon_label(
-                                    Icon::Maximize2,
-                                    tr(self.lang, TrKey::BtnVueEtendue),
-                                ))
-                                .size(FONT_BUTTON),
+                                egui::RichText::new(tr(self.lang, TrKey::BtnVueEtendue))
+                                    .size(FONT_BUTTON),
                                 w,
                                 BTN_H_MD,
                             )
@@ -417,7 +414,11 @@ impl App {
                     // physiquement (non detectable par les API Windows).
                     section_separator(ui);
                     card(ui, |ui| {
-                        ui.label(egui::RichText::new(tr(self.lang, TrKey::TitreEcrans)).strong());
+                        ui.label(
+                            egui::RichText::new(tr(self.lang, TrKey::TitreEcrans))
+                                .size(FONT_TITLE)
+                                .strong(),
+                        );
                         ui.add_space(SPACING_XS);
                         let n = self.monitor_count as usize;
                         let mut a_persister = false;
@@ -467,7 +468,9 @@ impl App {
                     section_separator(ui);
                     card(ui, |ui| {
                         ui.label(
-                            egui::RichText::new(tr(self.lang, TrKey::TitreRaccourcis)).strong(),
+                            egui::RichText::new(tr(self.lang, TrKey::TitreRaccourcis))
+                                .size(FONT_TITLE)
+                                .strong(),
                         );
                         ui.add_space(SPACING_XS);
                         // Modificateurs communs aux cases de la capture.
@@ -551,10 +554,7 @@ impl App {
 
                         ui.add_space(SPACING_XS);
                         if ui
-                            .button(icon_label(
-                                Icon::RotateCcw,
-                                tr(self.lang, TrKey::BtnReinitialiserRaccourcis),
-                            ))
+                            .button(tr(self.lang, TrKey::BtnReinitialiserRaccourcis))
                             .clicked()
                         {
                             reset = true;
@@ -582,7 +582,7 @@ impl App {
                     let mut to_unban: Option<usize> = None;
                     let mut to_recycle: Option<usize> = None;
                     card(ui, |ui| {
-                        ui.label(egui::RichText::new(ban_header).strong());
+                        ui.label(egui::RichText::new(ban_header).size(FONT_TITLE).strong());
                         ui.add_space(SPACING_XS);
                         if self.config.banned.is_empty() {
                             ui.label(tr(self.lang, TrKey::LabelAucuneImageBannie));
@@ -610,19 +610,13 @@ impl App {
                                                     to_recycle = Some(idx_reel);
                                                 }
                                                 if ui
-                                                    .small_button(icon_label(
-                                                        Icon::Undo2,
-                                                        tr(self.lang, TrKey::BtnDebannir),
-                                                    ))
+                                                    .small_button(tr(self.lang, TrKey::BtnDebannir))
                                                     .clicked()
                                                 {
                                                     to_unban = Some(idx_reel);
                                                 }
                                                 if ui
-                                                    .small_button(icon_label(
-                                                        Icon::FolderOpen,
-                                                        tr(self.lang, TrKey::BtnOuvrir),
-                                                    ))
+                                                    .small_button(tr(self.lang, TrKey::BtnOuvrir))
                                                     .clicked()
                                                 {
                                                     shellops::open_in_viewer(path);
@@ -667,7 +661,9 @@ impl App {
                         .and_then(|guard| guard.clone());
                     card(ui, |ui| {
                         ui.label(
-                            egui::RichText::new(tr(self.lang, TrKey::TitreIntegriteMpv)).strong(),
+                            egui::RichText::new(tr(self.lang, TrKey::TitreIntegriteMpv))
+                                .size(FONT_TITLE)
+                                .strong(),
                         );
                         ui.add_space(SPACING_XS);
                         match resultat {

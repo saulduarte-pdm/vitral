@@ -58,10 +58,7 @@ impl App {
                 ui.horizontal(|ui| {
                     if button_neutral_sized(
                         ui,
-                        egui::RichText::new(icon_label(
-                            Icon::SkipBack,
-                            tr(self.lang, TrKey::BtnFondPrecedent),
-                        )),
+                        egui::RichText::new(tr(self.lang, TrKey::BtnFondPrecedent)),
                         w,
                         BTN_H_MD,
                     )
@@ -71,10 +68,7 @@ impl App {
                     }
                     if button_neutral_sized(
                         ui,
-                        egui::RichText::new(icon_label(
-                            Icon::SkipForward,
-                            tr(self.lang, TrKey::BtnFondSuivant),
-                        )),
+                        egui::RichText::new(tr(self.lang, TrKey::BtnFondSuivant)),
                         w,
                         BTN_H_MD,
                     )
@@ -95,10 +89,7 @@ impl App {
                 ui.horizontal(|ui| {
                     if button_neutral_sized(
                         ui,
-                        egui::RichText::new(icon_label(
-                            Icon::History,
-                            tr(self.lang, TrKey::BtnHistorique),
-                        )),
+                        egui::RichText::new(tr(self.lang, TrKey::BtnHistorique)),
                         w,
                         BTN_H_MD,
                     )
@@ -109,10 +100,7 @@ impl App {
                     }
                     if button_neutral_sized(
                         ui,
-                        egui::RichText::new(icon_label(
-                            Icon::Eye,
-                            tr(self.lang, TrKey::BtnRevoirEnCours),
-                        )),
+                        egui::RichText::new(tr(self.lang, TrKey::BtnRevoirEnCours)),
                         w,
                         BTN_H_MD,
                     )
@@ -272,10 +260,7 @@ impl App {
                                             self.ban(path.clone(), i, effet);
                                         }
                                         if ui
-                                            .small_button(icon_label(
-                                                Icon::FolderOpen,
-                                                tr(self.lang, TrKey::BtnOuvrir),
-                                            ))
+                                            .small_button(tr(self.lang, TrKey::BtnOuvrir))
                                             .clicked()
                                         {
                                             shellops::open_in_viewer(path);
@@ -390,13 +375,6 @@ impl App {
                             .unwrap_or((false, false, false))
                     })
                     .collect();
-                // Capture les ids de texture avant le borrow mutable du closure card.
-                let tex_ids = self.stitch_tex.as_ref().map(|t| {
-                    (
-                        egui::load::SizedTexture::new(t.plus1.id(), egui::vec2(18.0, 18.0)),
-                        egui::load::SizedTexture::new(t.plus10.id(), egui::vec2(18.0, 18.0)),
-                    )
-                });
                 card(ui, |ui| {
                     // Pas de titre : les lignes "Ecran N" se suffisent (choix utilisateur).
                     // i = indice reel de l'ecran (numero affiche = i + 1) ; j = position
@@ -450,94 +428,39 @@ impl App {
                                     // Ordre d'ajout +10 m, +1 m, -1 m : le layout
                                     // RTL inverse l'ordre visuel voulu (-1 m, +1 m,
                                     // +10 m de gauche a droite).
-                                    if let Some((tex_plus1, tex_plus10)) = tex_ids {
-                                        // Boutons image+texte avec icones bitmap.
-                                        if ui
-                                            .add_enabled(
-                                                ok10,
-                                                egui::Button::image_and_text(
-                                                    tex_plus10,
-                                                    egui::RichText::new(tr(
-                                                        self.lang,
-                                                        TrKey::LabelPlus10m,
-                                                    ))
-                                                    .color(egui::Color32::WHITE),
-                                                )
-                                                .fill(ACCENT),
-                                            )
-                                            .clicked()
+                                    // Boutons texte seul (Phase 8 : plus de bitmap
+                                    // +1/+10, meme style que le repli deja present
+                                    // ci-dessous pour rester coherent visuellement).
+                                    ui.add_enabled_ui(ok10, |ui| {
+                                        if small_button_utility(
+                                            ui,
+                                            tr(self.lang, TrKey::LabelPlus10m),
+                                        )
+                                        .clicked()
                                         {
                                             self.seek_video_on(i, 600);
                                         }
-                                        if ui
-                                            .add_enabled(
-                                                ok1,
-                                                egui::Button::image_and_text(
-                                                    tex_plus1,
-                                                    egui::RichText::new(tr(
-                                                        self.lang,
-                                                        TrKey::LabelPlus1m,
-                                                    ))
-                                                    .color(egui::Color32::WHITE),
-                                                )
-                                                .fill(ACCENT),
-                                            )
-                                            .clicked()
+                                    });
+                                    ui.add_enabled_ui(ok1, |ui| {
+                                        if small_button_utility(
+                                            ui,
+                                            tr(self.lang, TrKey::LabelPlus1m),
+                                        )
+                                        .clicked()
                                         {
                                             self.seek_video_on(i, 60);
                                         }
-                                        // Pas d'icone bitmap dediee au recul : bouton
-                                        // texte seul, meme remplissage ACCENT que les
-                                        // deux autres pour rester coherent visuellement.
-                                        if ui
-                                            .add_enabled(
-                                                okrecul,
-                                                egui::Button::new(
-                                                    egui::RichText::new(tr(
-                                                        self.lang,
-                                                        TrKey::LabelMoins1m,
-                                                    ))
-                                                    .color(egui::Color32::WHITE),
-                                                )
-                                                .fill(ACCENT),
-                                            )
-                                            .clicked()
+                                    });
+                                    ui.add_enabled_ui(okrecul, |ui| {
+                                        if small_button_utility(
+                                            ui,
+                                            tr(self.lang, TrKey::LabelMoins1m),
+                                        )
+                                        .clicked()
                                         {
                                             self.seek_video_on(i, -60);
                                         }
-                                    } else {
-                                        // Repli texte si textures non encore chargees.
-                                        ui.add_enabled_ui(ok10, |ui| {
-                                            if small_button_utility(
-                                                ui,
-                                                tr(self.lang, TrKey::LabelPlus10m),
-                                            )
-                                            .clicked()
-                                            {
-                                                self.seek_video_on(i, 600);
-                                            }
-                                        });
-                                        ui.add_enabled_ui(ok1, |ui| {
-                                            if small_button_utility(
-                                                ui,
-                                                tr(self.lang, TrKey::LabelPlus1m),
-                                            )
-                                            .clicked()
-                                            {
-                                                self.seek_video_on(i, 60);
-                                            }
-                                        });
-                                        ui.add_enabled_ui(okrecul, |ui| {
-                                            if small_button_utility(
-                                                ui,
-                                                tr(self.lang, TrKey::LabelMoins1m),
-                                            )
-                                            .clicked()
-                                            {
-                                                self.seek_video_on(i, -60);
-                                            }
-                                        });
-                                    }
+                                    });
                                     // Duree collee aux boutons (seul l'espacement
                                     // standard les separe) : en layout RTL, tout
                                     // espace ajoute ici pousserait la duree vers la
@@ -605,11 +528,21 @@ impl App {
                 let lbl_demarrage = tr(self.lang, TrKey::TitreDemarrage);
                 let lbl_intervalle = tr(self.lang, TrKey::TitreIntervalle);
                 let s_w = mesure(ui, lbl_secondes, STAT_TEXT_SIZE);
+                // Largeur du plus large des deux textes d'etat du badge
+                // Demarrage (Phase 8 : bouton texte, plus de glyphe Power) :
+                // le badge ne doit pas changer de largeur au clic ni tronquer
+                // le texte en hindi/chinois.
+                let lbl_demarrage_actif = tr(self.lang, TrKey::LabelDemarrageActif);
+                let lbl_demarrage_desactive = tr(self.lang, TrKey::LabelDemarrageDesactive);
+                let w_etat_demarrage = mesure(ui, lbl_demarrage_actif, FONT_BUTTON).max(mesure(
+                    ui,
+                    lbl_demarrage_desactive,
+                    FONT_BUTTON,
+                ));
                 // Largeur de chaque colonne = max(titre, controle), plus une
                 // marge de securite (l'arrondi de peinture des glyphes peut
                 // depasser la mesure galley d'un pixel et tronquer le titre).
-                let w_demarrage =
-                    mesure(ui, lbl_demarrage, TEXT_SMALL).max(STAT_POWER_COMPACT_SIZE) + 6.0;
+                let w_demarrage = mesure(ui, lbl_demarrage, TEXT_SMALL).max(w_etat_demarrage) + 6.0;
                 let w_intervalle = mesure(ui, lbl_intervalle, TEXT_SMALL)
                     .max(field_w + ui.spacing().item_spacing.x + s_w)
                     + 6.0;
@@ -715,12 +648,15 @@ impl App {
                                                 ui.visuals().weak_text_color()
                                             };
                                             ui.spacing_mut().button_padding = egui::vec2(0.0, 0.0);
+                                            let libelle_etat = if self.launch_at_startup {
+                                                tr(self.lang, TrKey::LabelDemarrageActif)
+                                            } else {
+                                                tr(self.lang, TrKey::LabelDemarrageDesactive)
+                                            };
                                             let bouton_power = egui::Button::new(
-                                                egui::RichText::new(
-                                                    char::from(Icon::Power).to_string(),
-                                                )
-                                                .size(STAT_POWER_COMPACT_SIZE)
-                                                .color(couleur),
+                                                egui::RichText::new(libelle_etat)
+                                                    .size(FONT_BUTTON)
+                                                    .color(couleur),
                                             )
                                             .fill(egui::Color32::TRANSPARENT)
                                             .stroke(egui::Stroke::NONE);
@@ -757,12 +693,8 @@ impl App {
                 // Fond precedent/suivant (harmonisation demandee).
                 ui.add_space(SPACING_XS);
                 let ctx_quit = ui.ctx().clone();
-                if button_danger_sized(
-                    ui,
-                    &icon_label(Icon::LogOut, tr(self.lang, TrKey::BtnQuitter)),
-                    ui.available_width(),
-                )
-                .clicked()
+                if button_danger_sized(ui, tr(self.lang, TrKey::BtnQuitter), ui.available_width())
+                    .clicked()
                 {
                     self.action_quitter(&ctx_quit, "quit-bouton-etendu");
                 }
