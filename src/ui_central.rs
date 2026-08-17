@@ -59,7 +59,7 @@ impl App {
                         icon_label(Icon::Maximize2, tr(self.lang, TrKey::BtnVueEtendue));
                     let bouton = egui::Button::new(
                         egui::RichText::new(&libelle_dossiers)
-                            .size(TEXT_BTN_FULL)
+                            .size(FONT_BUTTON)
                             .color(egui::Color32::WHITE),
                     )
                     .fill(ACCENT)
@@ -192,12 +192,9 @@ impl App {
                 // le centrage decale chaque chip suivante vers le bas (effet
                 // escalier) ; Align::Min ancre toutes les chips sur le haut.
                 {
-                    // Epuises en orange si > 0.
-                    let epuises_color = if n_epuises > 0 {
-                        Some(COLOR_WARNING)
-                    } else {
-                        None
-                    };
+                    // Epuises en ambre si > 0 (docs/DESIGN.md : plus d'orange
+                    // hors Demarrer/Arreter).
+                    let epuises_color = if n_epuises > 0 { Some(AMBER) } else { None };
                     let mut chips: Vec<(String, &str, Option<egui::Color32>)> = vec![
                         (
                             n_dossiers.to_string(),
@@ -454,10 +451,7 @@ impl App {
                                 .unwrap_or_else(|| full.clone());
                             ui.horizontal(|ui| {
                                 // Icone dossier coloree (ambre) ancree a gauche.
-                                ui.colored_label(
-                                    COLOR_WARNING,
-                                    char::from(Icon::Folder).to_string(),
-                                );
+                                ui.colored_label(AMBER, char::from(Icon::Folder).to_string());
                                 // Layout droite-a-gauche : croix (droite), Recommencer, compteur,
                                 // puis nom + chemin sur deux lignes (gauche, largeur restante).
                                 // Troncature manuelle : `Label::truncate()` provoque une

@@ -73,8 +73,15 @@ pub fn apply_style(ctx: &egui::Context) {
 
 // Semantic color palette
 pub const COLOR_ERROR: Color32 = Color32::from_rgb(220, 38, 38);
-pub const COLOR_WARNING: Color32 = Color32::from_rgb(234, 88, 12);
-pub const COLOR_EMPTY: Color32 = Color32::from_rgb(234, 88, 12);
+
+/// Jeton semantique "avertissement / vide" (docs/DESIGN.md, section Color) :
+/// #EAB308, ambre - distinct de `PRIMARY`/`CTA` (#FD723B) pour que la regle
+/// des deux couleurs reste vraie (l'orange de marque n'est jamais utilise
+/// hors Demarrer/Arreter). Introduit en Phase 5 (zone centrale, seule
+/// consommatrice de COLOR_WARNING/COLOR_EMPTY a l'epoque de cette conversion).
+pub const AMBER: Color32 = Color32::from_rgb(234, 179, 8);
+pub const COLOR_WARNING: Color32 = AMBER;
+pub const COLOR_EMPTY: Color32 = AMBER;
 
 /// Couleur primaire : orange maquette #FD723B (Demarrer, Arreter).
 pub const PRIMARY: Color32 = Color32::from_rgb(253, 114, 59);
@@ -230,15 +237,26 @@ mod tests {
     use super::*;
 
     #[test]
-    fn warning_color_is_orange() {
-        // rouge dominant sur bleu, bleu faible
-        assert!(COLOR_WARNING.r() > COLOR_WARNING.b());
-        assert_eq!(COLOR_WARNING, Color32::from_rgb(234, 88, 12));
+    fn warning_color_is_amber() {
+        // Ambre #EAB308 : rouge et vert forts et proches, bleu tres faible
+        // (distinct de l'orange CTA, ou le vert reste net en retrait du rouge).
+        assert_eq!(COLOR_WARNING, AMBER);
+        assert_eq!(COLOR_WARNING, Color32::from_rgb(234, 179, 8));
+        assert!(COLOR_WARNING.r() > COLOR_WARNING.g());
+        assert!(COLOR_WARNING.g() > COLOR_WARNING.b());
     }
 
     #[test]
     fn empty_color_equals_warning() {
         assert_eq!(COLOR_EMPTY, COLOR_WARNING);
+        assert_eq!(COLOR_EMPTY, AMBER);
+    }
+
+    #[test]
+    fn amber_differs_from_primary_cta() {
+        // La regle des deux couleurs : l'ambre semantique n'est jamais
+        // confondu avec l'orange de marque reserve a Demarrer/Arreter.
+        assert_ne!(AMBER, PRIMARY);
     }
 
     #[test]
