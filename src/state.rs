@@ -37,6 +37,12 @@ pub struct State {
     /// entree de `config.profils` et n'a donc pas de portee propre.
     #[serde(default)]
     pub favoris: Vec<PathBuf>,
+    /// Historique par source active (profil reel ou profil virtuel Favoris),
+    /// persiste. Voir `src/historique.rs` pour le noyau pur qui lit et ecrit
+    /// cette liste, et `App::historique` (`src/main.rs`) pour la forme en
+    /// memoire (par ecran) que le lot suivant en tirera.
+    #[serde(default)]
+    pub historiques: Vec<crate::historique::HistoriqueProfil>,
 }
 
 impl State {
@@ -79,12 +85,56 @@ mod tests {
             unreadable: vec![PathBuf::from("C:/a/casse.webp")],
             amorce: vec![PathBuf::from("C:/a/prochaine.jpg")],
             favoris: vec![PathBuf::from("C:/a/favori.jpg")],
+            historiques: Vec::new(),
         };
         state.save(&path).unwrap();
         let loaded = State::load(&path);
         assert_eq!(state, loaded);
         assert_eq!(loaded.amorce, vec![PathBuf::from("C:/a/prochaine.jpg")]);
         assert_eq!(loaded.favoris, vec![PathBuf::from("C:/a/favori.jpg")]);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn json_sans_champ_historiques_migre_vers_vide_sans_perdre_les_autres_champs() {
+        // Ancien etat (anterieur au chantier historique par profil) : champ
+        // absent -> vide, sans perdre seen, unreadable, amorce ni favoris.
+        let path = temp_path("migr_historiques");
+        std::fs::write(
+            &path,
+            r#"{"seen":["C:/a/x.jpg"],"unreadable":["C:/a/y.webp"],"amorce":["C:/a/z.jpg"],"favoris":["C:/a/f.jpg"]}"#,
+        )
+        .unwrap();
+        let loaded = State::load(&path);
+        assert_eq!(loaded.seen, vec![PathBuf::from("C:/a/x.jpg")]);
+        assert_eq!(loaded.unreadable, vec![PathBuf::from("C:/a/y.webp")]);
+        assert_eq!(loaded.amorce, vec![PathBuf::from("C:/a/z.jpg")]);
+        assert_eq!(loaded.favoris, vec![PathBuf::from("C:/a/f.jpg")]);
+        assert!(loaded.historiques.is_empty());
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn round_trip_preserve_les_historiques_avec_les_deux_variantes_de_cle() {
+        use crate::historique::{CleHistorique, HistoriqueProfil};
+        let path = temp_path("roundtrip_historiques");
+        let state = State {
+            historiques: vec![
+                HistoriqueProfil {
+                    cle: CleHistorique::Favoris,
+                    ecrans: vec![vec![PathBuf::from("C:/a/f.jpg")]],
+                },
+                HistoriqueProfil {
+                    cle: CleHistorique::Profil("Travail".to_string()),
+                    ecrans: vec![vec![PathBuf::from("C:/a/t.jpg")], vec![]],
+                },
+            ],
+            ..State::default()
+        };
+        state.save(&path).unwrap();
+        let loaded = State::load(&path);
+        assert_eq!(state, loaded);
+        assert_eq!(loaded.historiques.len(), 2);
         let _ = std::fs::remove_file(&path);
     }
 
@@ -170,6 +220,7 @@ mod tests {
             unreadable: vec![PathBuf::from("C:/a/casse.webp")],
             amorce: vec![PathBuf::from("C:/a/prochaine.jpg")],
             favoris: vec![PathBuf::from("C:/a/favori.jpg")],
+            historiques: Vec::new(),
         };
         original.save(&path).unwrap();
         let json = std::fs::read_to_string(&path).unwrap();

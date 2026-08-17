@@ -1,0 +1,426 @@
+//! Historique par profil : quel media a ete pose recemment, par ecran, pour
+//! chaque source active (profil reel ou profil virtuel Favoris).
+//!
+//! Avant ce module, `App::historique` (voir `src/main.rs`) vivait en memoire
+//! seulement et etait partage entre tous les profils : voir l'historique du
+//! profil "Detente" en etant sur "Travail" n'a aucun interet, et tout etait
+//! perdu au redemarrage. Ce module fournit le noyau pur (aucun acces disque,
+//! aucun branchement dans `App`) qui permet de garder un historique DISTINCT
+//! par source active et de le PERSISTER (voir `State::historiques` dans
+//! `src/state.rs`).
+//!
+//! Docs/specs/2026-07-25-historique-par-profil.md decrit l'intention
+//! d'origine ; ce module l'adapte a deux notions apparues depuis et non
+//! couvertes par la spec : le menu tray multi-ecran (l'historique reste par
+//! ecran a l'interieur d'une cle) et le profil virtuel Favoris (qui a besoin
+//! de sa propre cle, distincte de tout profil reel).
+
+use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
+
+/// Cle identifiant la source active pour laquelle un historique est tenu.
+///
+/// Un type dedie plutot qu'une chaine avec valeur sentinelle : rien
+/// n'interdit a l'utilisateur de nommer un vrai profil "Favoris"
+/// (`profil::nom_unique` ne reserve aucun nom). Une chaine sentinelle
+/// confondrait alors ce profil reel avec le profil virtuel. `CleHistorique`
+/// distingue les deux au niveau du type, pas de la valeur : `Favoris` et
+/// `Profil("Favoris".to_string())` sont deux cles differentes.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
+pub enum CleHistorique {
+    /// Profil virtuel Favoris (`Config::favoris_actif`).
+    Favoris,
+    /// Profil reel, identifie par son nom (voir `profil::Profil::nom`, la
+    /// chaine vide designe le profil par defaut implicite).
+    Profil(String),
+}
+
+/// Historique persiste pour une source active : la cle et l'historique par
+/// ecran (indexe comme `App::historique`, plus recent en tete de chaque
+/// sous-vecteur).
+#[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
+pub struct HistoriqueProfil {
+    pub cle: CleHistorique,
+    pub ecrans: Vec<Vec<PathBuf>>,
+}
+
+/// Rend la cle d'historique de la source active courante : `Favoris` si le
+/// profil virtuel est actif, sinon le profil reel `profil_actif`.
+///
+/// Fonction pure. Le profil de nom vide (profil par defaut implicite) rend
+/// bien `Profil("")` : c'est une cle valide comme une autre, pas un cas
+/// d'erreur.
+#[allow(dead_code)]
+pub fn cle_courante(profil_actif: &str, favoris_actif: bool) -> CleHistorique {
+    if favoris_actif {
+        CleHistorique::Favoris
+    } else {
+        CleHistorique::Profil(profil_actif.to_string())
+    }
+}
+
+/// Rend l'historique de `cle` mis en forme pour `App::historique` :
+/// exactement `nb_ecrans` sous-vecteurs (les manquants ajoutes vides, les
+/// excedentaires coupes -- le nombre d'ecrans a pu changer entre deux
+/// lancements), chacun tronque a `max` entrees en gardant les PLUS RECENTS
+/// (la tete). Cle absente -> `nb_ecrans` sous-vecteurs vides.
+///
+/// Fonction pure.
+#[allow(dead_code)]
+pub fn lire(
+    historiques: &[HistoriqueProfil],
+    cle: &CleHistorique,
+    nb_ecrans: usize,
+    max: usize,
+) -> Vec<Vec<PathBuf>> {
+    let source = historiques
+        .iter()
+        .find(|h| &h.cle == cle)
+        .map(|h| h.ecrans.as_slice())
+        .unwrap_or(&[]);
+    let mut result = Vec::with_capacity(nb_ecrans);
+    for i in 0..nb_ecrans {
+        let mut ecran = source.get(i).cloned().unwrap_or_default();
+        ecran.truncate(max);
+        result.push(ecran);
+    }
+    result
+}
+
+/// Remplace l'entree de `cle` dans `historiques` si elle existe, l'ajoute
+/// sinon (jamais deux entrees pour la meme cle). N'affecte pas les entrees
+/// des autres cles.
+///
+/// Fonction pure.
+#[allow(dead_code)]
+pub fn ecrire(
+    historiques: &mut Vec<HistoriqueProfil>,
+    cle: &CleHistorique,
+    ecrans: &[Vec<PathBuf>],
+) {
+    if let Some(h) = historiques.iter_mut().find(|h| &h.cle == cle) {
+        h.ecrans = ecrans.to_vec();
+    } else {
+        historiques.push(HistoriqueProfil {
+            cle: cle.clone(),
+            ecrans: ecrans.to_vec(),
+        });
+    }
+}
+
+/// Fait suivre l'historique du profil reel `ancien` vers le nom `nouveau`
+/// (l'identification etant par nom, un renommage perdrait sinon tout
+/// l'historique). Si une entree existe deja sous `nouveau`, elle est
+/// ECRASEE par celle de `ancien` (le nom cible vient de `profil::nom_unique`,
+/// il ne peut designer qu'un homonyme obsolete). Ne touche jamais a la cle
+/// `Favoris`, qui n'est pas un profil nomme. Sans effet si `ancien` n'a pas
+/// d'entree.
+///
+/// Fonction pure.
+#[allow(dead_code)]
+pub fn renommer(historiques: &mut Vec<HistoriqueProfil>, ancien: &str, nouveau: &str) {
+    let cle_ancien = CleHistorique::Profil(ancien.to_string());
+    let Some(pos) = historiques.iter().position(|h| h.cle == cle_ancien) else {
+        return;
+    };
+    let ecrans = historiques.remove(pos).ecrans;
+    let cle_nouveau = CleHistorique::Profil(nouveau.to_string());
+    historiques.retain(|h| h.cle != cle_nouveau);
+    historiques.push(HistoriqueProfil {
+        cle: cle_nouveau,
+        ecrans,
+    });
+}
+
+/// Retire l'entree du profil reel `nom` de `historiques`. Ne touche jamais a
+/// la cle `Favoris`, qui n'est pas un profil nomme. Sans effet si `nom` n'a
+/// pas d'entree.
+///
+/// Fonction pure.
+#[allow(dead_code)]
+pub fn supprimer(historiques: &mut Vec<HistoriqueProfil>, nom: &str) {
+    let cle = CleHistorique::Profil(nom.to_string());
+    historiques.retain(|h| h.cle != cle);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pb(s: &str) -> PathBuf {
+        PathBuf::from(s)
+    }
+
+    // --- cle_courante ---
+
+    #[test]
+    fn cle_courante_favoris_actif_rend_favoris() {
+        assert_eq!(cle_courante("Travail", true), CleHistorique::Favoris);
+    }
+
+    #[test]
+    fn cle_courante_favoris_inactif_rend_profil() {
+        assert_eq!(
+            cle_courante("Travail", false),
+            CleHistorique::Profil("Travail".to_string())
+        );
+    }
+
+    #[test]
+    fn cle_courante_profil_nom_vide_rend_profil_vide() {
+        assert_eq!(
+            cle_courante("", false),
+            CleHistorique::Profil(String::new())
+        );
+    }
+
+    // --- lire ---
+
+    #[test]
+    fn lire_cle_absente_rend_nb_ecrans_sous_vecteurs_vides() {
+        let historiques: Vec<HistoriqueProfil> = Vec::new();
+        let cle = CleHistorique::Profil("Travail".to_string());
+        let result = lire(&historiques, &cle, 3, 5);
+        assert_eq!(result, vec![Vec::<PathBuf>::new(), Vec::new(), Vec::new()]);
+    }
+
+    #[test]
+    fn lire_cle_presente_meme_nombre_decrans() {
+        let cle = CleHistorique::Profil("Travail".to_string());
+        let historiques = vec![HistoriqueProfil {
+            cle: cle.clone(),
+            ecrans: vec![vec![pb("a.jpg")], vec![pb("b.jpg")]],
+        }];
+        let result = lire(&historiques, &cle, 2, 5);
+        assert_eq!(result, vec![vec![pb("a.jpg")], vec![pb("b.jpg")]]);
+    }
+
+    #[test]
+    fn lire_moins_decrans_quavant_tronque() {
+        let cle = CleHistorique::Profil("Travail".to_string());
+        let historiques = vec![HistoriqueProfil {
+            cle: cle.clone(),
+            ecrans: vec![vec![pb("a.jpg")], vec![pb("b.jpg")], vec![pb("c.jpg")]],
+        }];
+        let result = lire(&historiques, &cle, 1, 5);
+        assert_eq!(result, vec![vec![pb("a.jpg")]]);
+    }
+
+    #[test]
+    fn lire_plus_decrans_quavant_complete_par_du_vide() {
+        let cle = CleHistorique::Profil("Travail".to_string());
+        let historiques = vec![HistoriqueProfil {
+            cle: cle.clone(),
+            ecrans: vec![vec![pb("a.jpg")]],
+        }];
+        let result = lire(&historiques, &cle, 3, 5);
+        assert_eq!(result, vec![vec![pb("a.jpg")], Vec::new(), Vec::new()]);
+    }
+
+    #[test]
+    fn lire_sous_vecteur_plus_long_que_max_tronque_en_gardant_les_plus_recents() {
+        let cle = CleHistorique::Profil("Travail".to_string());
+        let historiques = vec![HistoriqueProfil {
+            cle: cle.clone(),
+            ecrans: vec![vec![pb("a.jpg"), pb("b.jpg"), pb("c.jpg")]],
+        }];
+        let result = lire(&historiques, &cle, 1, 2);
+        assert_eq!(result, vec![vec![pb("a.jpg"), pb("b.jpg")]]);
+    }
+
+    #[test]
+    fn lire_nb_ecrans_zero_rend_vecteur_vide() {
+        let cle = CleHistorique::Profil("Travail".to_string());
+        let historiques = vec![HistoriqueProfil {
+            cle: cle.clone(),
+            ecrans: vec![vec![pb("a.jpg")]],
+        }];
+        let result = lire(&historiques, &cle, 0, 5);
+        assert!(result.is_empty());
+    }
+
+    // --- ecrire ---
+
+    #[test]
+    fn ecrire_ajout_sur_liste_vide() {
+        let mut historiques: Vec<HistoriqueProfil> = Vec::new();
+        let cle = CleHistorique::Profil("Travail".to_string());
+        ecrire(&mut historiques, &cle, &[vec![pb("a.jpg")]]);
+        assert_eq!(historiques.len(), 1);
+        assert_eq!(historiques[0].cle, cle);
+        assert_eq!(historiques[0].ecrans, vec![vec![pb("a.jpg")]]);
+    }
+
+    #[test]
+    fn ecrire_remplace_en_place_sans_toucher_aux_autres() {
+        let mut historiques = vec![
+            HistoriqueProfil {
+                cle: CleHistorique::Profil("Travail".to_string()),
+                ecrans: vec![vec![pb("a.jpg")]],
+            },
+            HistoriqueProfil {
+                cle: CleHistorique::Profil("Detente".to_string()),
+                ecrans: vec![vec![pb("z.jpg")]],
+            },
+        ];
+        ecrire(
+            &mut historiques,
+            &CleHistorique::Profil("Travail".to_string()),
+            &[vec![pb("b.jpg")]],
+        );
+        assert_eq!(historiques.len(), 2);
+        assert_eq!(historiques[0].ecrans, vec![vec![pb("b.jpg")]]);
+        assert_eq!(
+            historiques[1].cle,
+            CleHistorique::Profil("Detente".to_string())
+        );
+        assert_eq!(historiques[1].ecrans, vec![vec![pb("z.jpg")]]);
+    }
+
+    #[test]
+    fn ecrire_favoris_et_profil_favoris_cohabitent_sans_se_confondre() {
+        let mut historiques: Vec<HistoriqueProfil> = Vec::new();
+        ecrire(
+            &mut historiques,
+            &CleHistorique::Favoris,
+            &[vec![pb("f.jpg")]],
+        );
+        ecrire(
+            &mut historiques,
+            &CleHistorique::Profil("Favoris".to_string()),
+            &[vec![pb("p.jpg")]],
+        );
+        assert_eq!(historiques.len(), 2);
+        let favoris = lire(&historiques, &CleHistorique::Favoris, 1, 5);
+        let profil_favoris = lire(
+            &historiques,
+            &CleHistorique::Profil("Favoris".to_string()),
+            1,
+            5,
+        );
+        assert_eq!(favoris, vec![vec![pb("f.jpg")]]);
+        assert_eq!(profil_favoris, vec![vec![pb("p.jpg")]]);
+    }
+
+    // --- renommer ---
+
+    #[test]
+    fn renommer_cle_presente_change_le_nom() {
+        let mut historiques = vec![HistoriqueProfil {
+            cle: CleHistorique::Profil("Travail".to_string()),
+            ecrans: vec![vec![pb("a.jpg")]],
+        }];
+        renommer(&mut historiques, "Travail", "Boulot");
+        assert_eq!(historiques.len(), 1);
+        assert_eq!(
+            historiques[0].cle,
+            CleHistorique::Profil("Boulot".to_string())
+        );
+        assert_eq!(historiques[0].ecrans, vec![vec![pb("a.jpg")]]);
+    }
+
+    #[test]
+    fn renommer_nom_absent_aucun_effet() {
+        let mut historiques = vec![HistoriqueProfil {
+            cle: CleHistorique::Profil("Travail".to_string()),
+            ecrans: vec![vec![pb("a.jpg")]],
+        }];
+        let avant = historiques.clone();
+        renommer(&mut historiques, "Inexistant", "Boulot");
+        assert_eq!(historiques, avant);
+    }
+
+    #[test]
+    fn renommer_ecrase_une_entree_homonyme_existante() {
+        let mut historiques = vec![
+            HistoriqueProfil {
+                cle: CleHistorique::Profil("Travail".to_string()),
+                ecrans: vec![vec![pb("a.jpg")]],
+            },
+            HistoriqueProfil {
+                cle: CleHistorique::Profil("Boulot".to_string()),
+                ecrans: vec![vec![pb("obsolete.jpg")]],
+            },
+        ];
+        renommer(&mut historiques, "Travail", "Boulot");
+        assert_eq!(historiques.len(), 1);
+        assert_eq!(
+            historiques[0].cle,
+            CleHistorique::Profil("Boulot".to_string())
+        );
+        assert_eq!(historiques[0].ecrans, vec![vec![pb("a.jpg")]]);
+    }
+
+    #[test]
+    fn renommer_laisse_favoris_intacte() {
+        let mut historiques = vec![
+            HistoriqueProfil {
+                cle: CleHistorique::Favoris,
+                ecrans: vec![vec![pb("f.jpg")]],
+            },
+            HistoriqueProfil {
+                cle: CleHistorique::Profil("Travail".to_string()),
+                ecrans: vec![vec![pb("a.jpg")]],
+            },
+        ];
+        renommer(&mut historiques, "Travail", "Boulot");
+        let favoris = lire(&historiques, &CleHistorique::Favoris, 1, 5);
+        assert_eq!(favoris, vec![vec![pb("f.jpg")]]);
+    }
+
+    // --- supprimer ---
+
+    #[test]
+    fn supprimer_cle_presente_la_retire() {
+        let mut historiques = vec![HistoriqueProfil {
+            cle: CleHistorique::Profil("Travail".to_string()),
+            ecrans: vec![vec![pb("a.jpg")]],
+        }];
+        supprimer(&mut historiques, "Travail");
+        assert!(historiques.is_empty());
+    }
+
+    #[test]
+    fn supprimer_nom_absent_aucun_effet() {
+        let mut historiques = vec![HistoriqueProfil {
+            cle: CleHistorique::Profil("Travail".to_string()),
+            ecrans: vec![vec![pb("a.jpg")]],
+        }];
+        let avant = historiques.clone();
+        supprimer(&mut historiques, "Inexistant");
+        assert_eq!(historiques, avant);
+    }
+
+    #[test]
+    fn supprimer_laisse_favoris_et_les_autres_profils_intacts() {
+        let mut historiques = vec![
+            HistoriqueProfil {
+                cle: CleHistorique::Favoris,
+                ecrans: vec![vec![pb("f.jpg")]],
+            },
+            HistoriqueProfil {
+                cle: CleHistorique::Profil("Travail".to_string()),
+                ecrans: vec![vec![pb("a.jpg")]],
+            },
+            HistoriqueProfil {
+                cle: CleHistorique::Profil("Detente".to_string()),
+                ecrans: vec![vec![pb("d.jpg")]],
+            },
+        ];
+        supprimer(&mut historiques, "Travail");
+        assert_eq!(historiques.len(), 2);
+        assert_eq!(
+            lire(&historiques, &CleHistorique::Favoris, 1, 5),
+            vec![vec![pb("f.jpg")]]
+        );
+        assert_eq!(
+            lire(
+                &historiques,
+                &CleHistorique::Profil("Detente".to_string()),
+                1,
+                5
+            ),
+            vec![vec![pb("d.jpg")]]
+        );
+    }
+}

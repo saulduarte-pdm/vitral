@@ -117,7 +117,8 @@ pub(crate) fn etats_favoris_ecrans(
 }
 
 /// Profondeur maximale de l'historique par ecran (lot 4, historique etendu
-/// du menu tray). En memoire seulement, non persiste.
+/// du menu tray). Persiste par source active depuis le chantier historique
+/// par profil (voir `src/historique.rs`, `State::historiques`).
 pub(crate) const HISTORIQUE_MAX: usize = 5;
 
 /// Insere `chemin` en tete de `hist`, sans duplicat, borne a `max` entrees.

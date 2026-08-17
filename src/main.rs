@@ -19,6 +19,7 @@ mod diag;
 mod ds;
 mod favoris;
 mod folders;
+mod historique;
 mod hotkeys;
 mod i18n;
 mod instance;
