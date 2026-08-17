@@ -13,6 +13,7 @@ use crate::favoris;
 use crate::i18n::{tr, TrKey};
 use crate::mpv_integrite;
 use crate::paths::black_image_path;
+use crate::plein_ecran;
 use crate::rotation::{
     ecrans_du_lot, format_erreurs_lot, image_recyclable, lot_precedent, plan_batch, tirer_existant,
     MAX_TENTATIVES_TIRAGE,
@@ -700,8 +701,18 @@ impl App {
                 // Reprise : le minuteur repart pour le temps qui restait, pas
                 // pour un intervalle complet.
                 self.next_tick = Instant::now() + reste;
+                // Une session dont l'ecran est gele par la pause SELECTIVE
+                // plein ecran reste en pause : la degeler ici la ferait
+                // repartir le temps d'une frame, jusqu'a ce que la
+                // reconciliation d'`update` la regele (video qui sursaute).
                 for v in &self.videos {
-                    v.set_pause(false);
+                    if !plein_ecran::doit_pauser_ecran(
+                        self.config.pause_plein_ecran,
+                        self.ecran_plein_ecran,
+                        v.screen,
+                    ) {
+                        v.set_pause(false);
+                    }
                 }
                 diag::log("pause=false cause=tray/hotkey pause");
             }
@@ -728,8 +739,16 @@ impl App {
             // Seules les sessions reellement en pause recoivent la commande :
             // les autres (video lancee juste avant l'appel) sont deja en
             // lecture, leur envoyer set_pause(false) serait un aller-retour
-            // IPC inutile.
-            for v in self.videos.iter().filter(|v| v.en_pause()) {
+            // IPC inutile. Meme garde que `basculer_pause` pour la pause
+            // SELECTIVE plein ecran : un ecran gele le reste.
+            let option_pause = self.config.pause_plein_ecran;
+            let ecran_gele = self.ecran_plein_ecran;
+            for v in self
+                .videos
+                .iter()
+                .filter(|v| v.en_pause())
+                .filter(|v| !plein_ecran::doit_pauser_ecran(option_pause, ecran_gele, v.screen))
+            {
                 v.set_pause(false);
             }
         }
@@ -812,6 +831,31 @@ impl App {
         // n'ont plus de rectangle : les sauter sans message d'erreur. Les
         // ecrans exclus manuellement (disabled_screens) sont ecartes de meme.
         screens.retain(|&e| self.ecran_utilisable(e));
+
+        // Pause selective plein ecran (docs/specs/2026-07-25-pause-selective-
+        // plein-ecran.md, lot 7b) : le filtre est ICI, et non dans
+        // `ecran_utilisable`, car cette derniere a six appelants dont des
+        // ACTIONS MANUELLES (reposer un fond depuis l'historique, Fond
+        // precedent) et des panneaux d'interface -- y glisser la pause
+        // selective empecherait l'utilisateur d'agir a la main sur un ecran
+        // pendant qu'un jeu y est en plein ecran. Seule la rotation
+        // AUTOMATIQUE (ce chemin) doit respecter le gel.
+        //
+        // `geles_avant` retient le nombre d'ecrans candidats avant ce
+        // filtre : sert plus bas a distinguer un lot vide cause par un
+        // vrai epuisement de playlist (qui doit arreter/noircir) d'un lot
+        // vide cause uniquement par le gel d'ecran(s) en plein ecran (qui ne
+        // doit ni arreter la rotation ni noircir l'ecran fige, voir plus
+        // bas).
+        let geles_avant = screens.len();
+        screens.retain(|&e| {
+            !plein_ecran::doit_pauser_ecran(
+                self.config.pause_plein_ecran,
+                self.ecran_plein_ecran,
+                e,
+            )
+        });
+        let geles_par_pause_selective = screens.len() < geles_avant;
 
         if self.playlist.is_none() {
             diag::log_mesures("apply_batch", t_total.elapsed().as_micros());
@@ -898,9 +942,18 @@ impl App {
                 .unwrap_or(true);
             let videos_actives = !self.videos.is_empty();
             diag::log(&format!(
-                "lot vide: epuisee={epuisee} videos_actives={videos_actives}"
+                "lot vide: epuisee={epuisee} videos_actives={videos_actives} geles_par_pause_selective={geles_par_pause_selective}"
             ));
-            if epuisee && self.videos.is_empty() {
+            // Un ecran gele par la pause selective plein ecran (decision B de
+            // la spec) doit rester FIGE sur son fond courant, jamais noirci :
+            // `blacken_all_screens` pose le noir GLOBALEMENT (tous les
+            // moniteurs, identifiant NULL) et le toucherait donc aussi. Si le
+            // gel a contribue a vider `screens` a ce tick, on saute la
+            // branche d'arret/noircissement global meme si la playlist est
+            // par ailleurs epuisee : la rotation reprendra d'elle-meme (le
+            // minuteur est rearme par l'appelant quel que soit le chemin pris
+            // ici) des que la sortie du plein ecran libere l'ecran gele.
+            if epuisee && self.videos.is_empty() && !geles_par_pause_selective {
                 self.blacken_all_screens();
                 self.running = false;
                 diag::log("running=false cause=epuisement");

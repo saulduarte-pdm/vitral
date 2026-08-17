@@ -386,6 +386,17 @@ impl App {
                                 self.persist();
                             }
                         }
+                        {
+                            let mut pause_plein_ecran = self.config.pause_plein_ecran;
+                            if setting_checkbox(
+                                ui,
+                                &mut pause_plein_ecran,
+                                tr(self.lang, TrKey::LabelPausePleinEcran),
+                            ) {
+                                self.config.pause_plein_ecran = pause_plein_ecran;
+                                self.persist();
+                            }
+                        }
                     });
 
                     // Ecrans : une case a cocher par ecran compte par le shell,

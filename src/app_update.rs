@@ -11,7 +11,9 @@ use std::time::{Duration, Instant};
 use crate::diag;
 use crate::ds::{COMPACT_PADDING_H, COMPACT_W, REVIEW_W, TRAY_MARGIN, WINDOW_MIN_H, WINDOW_MIN_W};
 use crate::hotkeys;
+use crate::plein_ecran;
 use crate::rotation::indices_ecrans_actifs;
+use crate::sonde_plein_ecran;
 use crate::tray;
 use crate::wallpaper;
 use crate::window::{
@@ -483,6 +485,70 @@ impl eframe::App for App {
                     }
                     self.reapply_hotkeys();
                 }
+            }
+        }
+
+        // Pause selective plein ecran (docs/specs/2026-07-25-pause-selective-
+        // plein-ecran.md, lot 7b) : sonde Win32 au plus une fois par seconde
+        // (machine de MAO, voir en-tete de src/main.rs : aucune activite
+        // inutile pendant l'attente). Tourne INCONDITIONNELLEMENT, meme
+        // rotation arretee ou en pause globale : une fenetre tierce peut
+        // passer en plein ecran/en sortir a tout moment independamment de
+        // l'etat de la rotation, et la reconciliation des sessions video
+        // ci-dessous (regle C de la spec) doit rester a jour dans tous les cas.
+        if !self.config.pause_plein_ecran {
+            // Option desactivee : ne jamais sonder, et oublier tout etat
+            // memorise -- sinon un ecran resterait fige indefiniment apres
+            // que l'utilisateur a decoche l'option.
+            if self.ecran_plein_ecran.is_some() {
+                diag::log("plein ecran: option desactivee, sortie de pause selective");
+            }
+            self.ecran_plein_ecran = None;
+        } else {
+            let ecoule = Instant::now().duration_since(self.derniere_sonde_plein_ecran);
+            if plein_ecran::doit_sonder(self.config.pause_plein_ecran, ecoule) {
+                self.derniere_sonde_plein_ecran = Instant::now();
+                let n = self.monitor_count as usize;
+                let nouveau = sonde_plein_ecran::ecran_en_plein_ecran(&self.dw, n);
+                if nouveau != self.ecran_plein_ecran {
+                    // Journalise uniquement les TRANSITIONS (jamais l'etat a
+                    // chaque sonde) : target/release/diagnostic.log est la
+                    // principale source de preuve du projet et doit rester
+                    // lisible.
+                    match (self.ecran_plein_ecran, nouveau) {
+                        (None, Some(e)) => {
+                            diag::log(&format!("plein ecran: entree en pause selective ecran {e}"))
+                        }
+                        (Some(e), None) => {
+                            diag::log(&format!("plein ecran: sortie de pause selective ecran {e}"))
+                        }
+                        (Some(a), Some(b)) => diag::log(&format!(
+                            "plein ecran: pause selective bascule ecran {a} -> {b}"
+                        )),
+                        (None, None) => {}
+                    }
+                    self.ecran_plein_ecran = nouveau;
+                }
+            }
+        }
+
+        // Applique aux sessions video l'etat de pause voulu : pause GLOBALE
+        // (menu tray, `pause_reste`) OU pause SELECTIVE de leur ecran (voir
+        // `plein_ecran::doit_pauser_ecran`), recalcule et applique de facon
+        // IDEMPOTENTE (n'envoie la commande que si l'etat voulu differe de
+        // `v.en_pause()`, evite un aller-retour IPC a chaque frame). Ne
+        // touche JAMAIS `self.pause_reste` ici : c'est l'inverse, la pause
+        // globale entre dans le calcul de l'etat voulu, pas le contraire
+        // (etats independants, decision C de la spec).
+        for v in &self.videos {
+            let voulu = self.pause_reste.is_some()
+                || plein_ecran::doit_pauser_ecran(
+                    self.config.pause_plein_ecran,
+                    self.ecran_plein_ecran,
+                    v.screen,
+                );
+            if voulu != v.en_pause() {
+                v.set_pause(voulu);
             }
         }
 

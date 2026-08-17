@@ -31,6 +31,7 @@ mod refresh;
 mod rotation;
 mod scanner;
 mod shellops;
+mod sonde_plein_ecran;
 mod startup;
 mod state;
 mod tray;
@@ -308,6 +309,15 @@ struct App {
     /// BRUT (chaine vide pour le profil par defaut implicite), pas le libelle
     /// traduit (voir `profil::libelle`).
     profil_nom_input: String,
+    /// Dernier resultat de la sonde de pause selective plein ecran (voir
+    /// `sonde_plein_ecran::ecran_en_plein_ecran`) : indice de l'ecran couvert
+    /// par une fenetre en plein ecran, ou `None` si aucun ecran ne l'est, ou
+    /// si l'option `config.pause_plein_ecran` est desactivee.
+    ecran_plein_ecran: Option<usize>,
+    /// Horodatage de la derniere sonde de plein ecran, pour limiter sa
+    /// cadence a `plein_ecran::CADENCE_SONDE` (machine de MAO : aucune
+    /// activite inutile a chaque frame, voir en-tete de ce fichier).
+    derniere_sonde_plein_ecran: Instant,
 }
 
 impl From<ThemeMode> for egui::ThemePreference {
@@ -449,6 +459,11 @@ impl App {
             refresh_lance_a: None,
             pause_reste: None,
             profil_nom_input,
+            ecran_plein_ecran: None,
+            // Decale d'une cadence pleine dans le passe : la premiere frame
+            // sonde immediatement au lieu d'attendre une seconde apres le
+            // lancement.
+            derniere_sonde_plein_ecran: Instant::now() - plein_ecran::CADENCE_SONDE,
         }
     }
 

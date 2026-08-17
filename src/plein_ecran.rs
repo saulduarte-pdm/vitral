@@ -9,11 +9,13 @@
 //! `wallpaper::monitor_rect` pour obtenir le rectangle de chaque moniteur par
 //! INDICE (le projet n'utilise pas `MonitorFromWindow`/`HMONITOR`).
 //!
-//! Ce lot (7a) livre uniquement ce noyau pur et l'option de configuration
-//! (`Config::pause_plein_ecran`) : aucune sonde, aucun branchement dans la
-//! rotation, aucune case a cocher dans l'interface. Le comportement
-//! observable de l'application est inchange tant que le lot suivant n'a pas
-//! cable ces fonctions.
+//! Le lot 7a a livre ce noyau pur et l'option de configuration
+//! (`Config::pause_plein_ecran`). Le lot 7b (celui-ci) ajoute `doit_sonder`
+//! (regle de cadence de la sonde, elle aussi pure) et cable ces fonctions
+//! depuis `src/sonde_plein_ecran.rs` (partie Win32) et `src/app_update.rs`
+//! (branchement dans la boucle `update`).
+
+use std::time::Duration;
 
 /// Rectangle exprime en coordonnees ecran, memes conventions qu'un `RECT`
 /// Win32 : `(left, top, right, bottom)`.
@@ -29,7 +31,6 @@ type Rect = (i32, i32, i32, i32);
 ///   `bottom <= top`) rend toujours FAUX : c'est un moniteur eteint ou
 ///   debranche (voir `wallpaper::monitor_connected`), pas une situation de
 ///   plein ecran a detecter.
-#[allow(dead_code)] // branche par le lot suivant (sonde Win32 de plein ecran)
 pub fn couvre_moniteur(fenetre: Rect, moniteur: Rect) -> bool {
     let (fl, ft, fr, fb) = fenetre;
     let (ml, mt, mr, mb) = moniteur;
@@ -58,7 +59,6 @@ pub fn couvre_moniteur(fenetre: Rect, moniteur: Rect) -> bool {
 ///
 /// Comparaison sensible a la casse : ces noms de classe Win32 sont fixes par
 /// le systeme ou par vitral lui-meme, jamais variables.
-#[allow(dead_code)] // branche par le lot suivant (sonde Win32 de plein ecran)
 pub fn classe_a_ignorer(classe: &str) -> bool {
     matches!(
         classe,
@@ -78,13 +78,30 @@ pub fn classe_a_ignorer(classe: &str) -> bool {
 /// ecran -- cette fonction ne peut donc jamais mettre en pause plus d'un
 /// ecran a la fois, exactement comme le decrit la spec (les autres ecrans
 /// continuent leur rotation normalement).
-#[allow(dead_code)] // branche par le lot suivant (sonde Win32 de plein ecran)
 pub fn doit_pauser_ecran(
     option_active: bool,
     ecran_plein_ecran: Option<usize>,
     ecran: usize,
 ) -> bool {
     option_active && ecran_plein_ecran == Some(ecran)
+}
+
+/// Cadence imposee a la sonde Win32 de plein ecran : au plus une fois par
+/// seconde (machine de MAO, voir en-tete de `src/main.rs` : aucune activite
+/// inutile pendant l'attente).
+pub const CADENCE_SONDE: Duration = Duration::from_secs(1);
+
+/// Decide si la sonde Win32 (`sonde_plein_ecran::ecran_en_plein_ecran`) doit
+/// etre appelee a cet instant.
+///
+/// Faux si l'option est desactivee : inutile de sonder si le resultat ne
+/// sera jamais exploite (voir `doit_pauser_ecran`). Sinon, vrai seulement si
+/// `ecoule_depuis_derniere_sonde` a atteint `CADENCE_SONDE`.
+///
+/// Fonction pure testable : `ecoule_depuis_derniere_sonde` est calcule par
+/// l'appelant (`Instant::now().duration_since(...)`), pas mesure ici.
+pub fn doit_sonder(option_active: bool, ecoule_depuis_derniere_sonde: Duration) -> bool {
+    option_active && ecoule_depuis_derniere_sonde >= CADENCE_SONDE
 }
 
 #[cfg(test)]
@@ -214,5 +231,27 @@ mod tests {
     #[test]
     fn doit_pauser_ecran_option_active_aucun_plein_ecran() {
         assert!(!doit_pauser_ecran(true, None, 0));
+    }
+
+    // --- doit_sonder ---
+
+    #[test]
+    fn doit_sonder_option_desactivee_meme_cadence_echue() {
+        assert!(!doit_sonder(false, Duration::from_secs(10)));
+    }
+
+    #[test]
+    fn doit_sonder_cadence_pas_encore_echue() {
+        assert!(!doit_sonder(true, Duration::from_millis(500)));
+    }
+
+    #[test]
+    fn doit_sonder_cadence_juste_echue() {
+        assert!(doit_sonder(true, CADENCE_SONDE));
+    }
+
+    #[test]
+    fn doit_sonder_cadence_largement_depassee() {
+        assert!(doit_sonder(true, Duration::from_secs(60)));
     }
 }
