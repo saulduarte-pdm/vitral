@@ -167,5 +167,6 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::TrayActionDebannir => "प्रतिबंध हटाएँ",
         TrKey::TrayActionOuvrirEmplacement => "फ़ाइल का स्थान खोलें",
         TrKey::LabelPausePleinEcran => "जब कोई ऐप्लिकेशन पूर्ण स्क्रीन में हो तो रोकें",
+        TrKey::LabelFermerAvecWindows => "Windows के साथ स्वचालित रूप से बंद करें",
     }
 }

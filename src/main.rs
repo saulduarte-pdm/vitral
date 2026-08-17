@@ -17,6 +17,7 @@ mod app_update;
 mod config;
 mod diag;
 mod ds;
+mod extinction;
 mod favoris;
 mod folders;
 mod historique;
@@ -318,6 +319,13 @@ struct App {
     /// cadence a `plein_ecran::CADENCE_SONDE` (machine de MAO : aucune
     /// activite inutile a chaque frame, voir en-tete de ce fichier).
     derniere_sonde_plein_ecran: Instant,
+    /// Signal partage avec le thread d'ecoute `WM_QUERYENDSESSION` (voir
+    /// `extinction.rs`). L'option `config.fermer_avec_windows` y est
+    /// refletee (`definir_option`) a la construction et a chaque changement
+    /// dans les Parametres ; `app_update::update` consomme `est_demandee()`
+    /// pour declencher `action_quitter` avant de signaler la fin du
+    /// nettoyage.
+    extinction: std::sync::Arc<extinction::SignalExtinction>,
 }
 
 impl From<ThemeMode> for egui::ThemePreference {
@@ -382,6 +390,8 @@ impl App {
             monitor_count as usize,
             app_media::HISTORIQUE_MAX,
         );
+        let signal_extinction = std::sync::Arc::new(extinction::SignalExtinction::new());
+        signal_extinction.definir_option(config.fermer_avec_windows);
         Self {
             config,
             config_path,
@@ -464,6 +474,7 @@ impl App {
             // sonde immediatement au lieu d'attendre une seconde apres le
             // lancement.
             derniere_sonde_plein_ecran: Instant::now() - plein_ecran::CADENCE_SONDE,
+            extinction: signal_extinction,
         }
     }
 
@@ -968,6 +979,10 @@ fn main() -> eframe::Result<()> {
             let mut app = App::new(start_hidden, primary);
             crate::ds::install_fonts(&cc.egui_ctx, app.lang);
             crate::ds::apply_style(&cc.egui_ctx);
+            // Ecoute WM_QUERYENDSESSION/WM_ENDSESSION (extinction propre,
+            // docs/specs/2026-07-26-gestion-extinction-windows.md) : demarree
+            // une seule fois ici, ou le contexte egui est disponible.
+            extinction::ecouter(std::sync::Arc::clone(&app.extinction), cc.egui_ctx.clone());
             // Pre-chauffage du scan (docs/specs/2026-08-15-latence-demarrage-
             // thread-ui.md) : le lot 2 a sorti refresh() du thread UI, donc le
             // clic sur Demarrer repond en 4 ms, mais le premier fond

@@ -188,6 +188,19 @@ impl App {
 
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        // Extinction Windows demandee (voir extinction.rs) : place tout en
+        // tete d'update, avant tout autre travail, pour nettoyer (noircir
+        // les ecrans, tuer mpv) au plus tot. Garde `!self.quitting` : ne pas
+        // relancer action_quitter si une fermeture est deja en cours (Quitter
+        // depuis le tray, par exemple). Le signal ne part qu'APRES le
+        // nettoyage complet : la procedure de fenetre d'ecoute attend ce
+        // signal (ou son propre delai maximum) avant de repondre a Windows,
+        // sans quoi Windows pourrait tuer le process au milieu du nettoyage.
+        if self.extinction.est_demandee() && !self.quitting {
+            self.action_quitter(ctx, "extinction windows");
+            self.extinction.signaler_nettoyage_termine();
+        }
+
         // Reception du resultat d'un scan de fond (refresh::lancer, lot 2 de
         // docs/specs/2026-08-15-latence-demarrage-thread-ui.md) : place AVANT
         // le bloc pending_bascule pour que la playlist soit a jour avant tout

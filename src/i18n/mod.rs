@@ -255,6 +255,8 @@ pub enum TrKey {
     // --- Chantier pause selective plein ecran (lot 7a) : case a cocher des
     // Parametres ---
     LabelPausePleinEcran,
+    // --- Chantier extinction Windows (lot 8) : case a cocher des Parametres ---
+    LabelFermerAvecWindows,
 }
 
 impl TrKey {
@@ -419,6 +421,7 @@ impl TrKey {
         TrKey::TrayActionDebannir,
         TrKey::TrayActionOuvrirEmplacement,
         TrKey::LabelPausePleinEcran,
+        TrKey::LabelFermerAvecWindows,
     ];
 }
 

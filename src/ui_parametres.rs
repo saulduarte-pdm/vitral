@@ -397,6 +397,18 @@ impl App {
                                 self.persist();
                             }
                         }
+                        {
+                            let mut fermer_avec_windows = self.config.fermer_avec_windows;
+                            if setting_checkbox(
+                                ui,
+                                &mut fermer_avec_windows,
+                                tr(self.lang, TrKey::LabelFermerAvecWindows),
+                            ) {
+                                self.config.fermer_avec_windows = fermer_avec_windows;
+                                self.extinction.definir_option(fermer_avec_windows);
+                                self.persist();
+                            }
+                        }
                     });
 
                     // Ecrans : une case a cocher par ecran compte par le shell,

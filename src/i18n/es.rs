@@ -168,5 +168,6 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::TrayActionDebannir => "Desvetar",
         TrKey::TrayActionOuvrirEmplacement => "Abrir la ubicación del archivo",
         TrKey::LabelPausePleinEcran => "Pausar si una aplicación está en pantalla completa",
+        TrKey::LabelFermerAvecWindows => "Cerrar automáticamente con Windows",
     }
 }

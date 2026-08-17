@@ -126,6 +126,11 @@ pub struct Config {
     /// docs/specs/2026-07-25-pause-selective-plein-ecran.md.
     #[serde(default = "default_pause_plein_ecran")]
     pub pause_plein_ecran: bool,
+    /// Ferme vitral automatiquement (ecrans restaures, mpv tues) quand
+    /// Windows s'eteint, redemarre ou ferme la session utilisateur. Voir
+    /// docs/specs/2026-07-26-gestion-extinction-windows.md.
+    #[serde(default = "default_fermer_avec_windows")]
+    pub fermer_avec_windows: bool,
 }
 
 /// Valeur par defaut du champ `recursive` (vrai) pour les configs anciennes
@@ -139,6 +144,14 @@ fn default_recursive() -> bool {
 /// comportement soit actif par defaut, y compris pour les configs
 /// existantes.
 fn default_pause_plein_ecran() -> bool {
+    true
+}
+
+/// Valeur par defaut du champ `fermer_avec_windows` (vrai) pour les configs
+/// anciennes qui ne contiennent pas encore le champ : la spec exige que cette
+/// fermeture propre soit active par defaut, y compris pour les configs
+/// existantes.
+fn default_fermer_avec_windows() -> bool {
     true
 }
 
@@ -162,6 +175,7 @@ impl Default for Config {
             profil_actif: String::new(),
             favoris_actif: false,
             pause_plein_ecran: true,
+            fermer_avec_windows: true,
         }
     }
 }
@@ -235,6 +249,7 @@ mod tests {
             profil_actif: String::new(),
             favoris_actif: false,
             pause_plein_ecran: false,
+            fermer_avec_windows: false,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -251,6 +266,36 @@ mod tests {
         std::fs::write(&path, r#"{"folders":[],"interval_secs":300}"#).unwrap();
         let loaded = Config::load(&path);
         assert!(loaded.pause_plein_ecran);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn config_sans_fermer_avec_windows_migre_vers_true() {
+        // Meme point que pause_plein_ecran : la spec exige que l'extinction
+        // propre soit active par defaut, y compris pour les configs
+        // anterieures a ce chantier (champ absent du JSON).
+        let path = temp_path("fermer_avec_windows_migr");
+        std::fs::write(&path, r#"{"folders":[],"interval_secs":300}"#).unwrap();
+        let loaded = Config::load(&path);
+        assert!(loaded.fermer_avec_windows);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn round_trip_preserve_fermer_avec_windows_false() {
+        // Assertion ciblee sur le champ (pas d'egalite complete) : `load`
+        // fait passer `profils` par `profil::normaliser`, qui n'est pas
+        // idempotent sur une config vide fraichement construite via
+        // `Config::default()` (voir `round_trip_preserve_les_donnees`
+        // ci-dessus pour le motif complet avec `profils` pre-normalise).
+        let path = temp_path("fermer_avec_windows_roundtrip");
+        let config = Config {
+            fermer_avec_windows: false,
+            ..Config::default()
+        };
+        config.save(&path).unwrap();
+        let loaded = Config::load(&path);
+        assert!(!loaded.fermer_avec_windows);
         let _ = std::fs::remove_file(&path);
     }
 
@@ -421,6 +466,7 @@ mod tests {
             profil_actif: String::new(),
             favoris_actif: false,
             pause_plein_ecran: true,
+            fermer_avec_windows: true,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -458,6 +504,7 @@ mod tests {
             profil_actif: String::new(),
             favoris_actif: false,
             pause_plein_ecran: true,
+            fermer_avec_windows: true,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -497,6 +544,7 @@ mod tests {
             profil_actif: String::new(),
             favoris_actif: false,
             pause_plein_ecran: true,
+            fermer_avec_windows: true,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -534,6 +582,7 @@ mod tests {
             profil_actif: String::new(),
             favoris_actif: false,
             pause_plein_ecran: true,
+            fermer_avec_windows: true,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -571,6 +620,7 @@ mod tests {
             profil_actif: String::new(),
             favoris_actif: false,
             pause_plein_ecran: true,
+            fermer_avec_windows: true,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
