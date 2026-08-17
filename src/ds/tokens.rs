@@ -154,6 +154,10 @@ pub const TEXT_BTN_FULL: f32 = 22.0;
 // autres boutons pleine largeur (action centrale de l'app).
 pub const TEXT_BTN_XL: f32 = 26.0;
 // Libelles forts des cartes compactes (Ecran N, Theme), plus grands que le corps.
+// Plus consomme par le label "Ecran N" du bas de fenetre (Phase 4, passe a
+// FONT_TITLE) ; reserve aux autres ecrans jusqu'a leur propre tranche de
+// destylisation.
+#[allow(dead_code)]
 pub const TEXT_LABEL_LG: f32 = 20.0;
 // Libelle "Theme" seul sur sa ligne : encore plus grand pour meubler l'espace.
 // Plus consomme par le style global ni par la carte Theme (Phase 3, passee a
