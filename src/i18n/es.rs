@@ -159,5 +159,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::BtnProfilSupprimer => "Eliminar",
         TrKey::ProfilNouveauNomParDefaut => "Nuevo perfil",
         TrKey::StatutProfilDernier => "No se puede eliminar el último perfil",
+        TrKey::ProfilFavoris => "Favoritos",
+        TrKey::StatutAucunFavori => "Sin favoritos",
     }
 }

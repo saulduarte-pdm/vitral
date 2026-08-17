@@ -153,5 +153,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::BtnProfilSupprimer => "删除",
         TrKey::ProfilNouveauNomParDefaut => "新配置",
         TrKey::StatutProfilDernier => "无法删除最后一个配置",
+        TrKey::ProfilFavoris => "收藏夹",
+        TrKey::StatutAucunFavori => "没有收藏",
     }
 }

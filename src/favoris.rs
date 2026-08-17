@@ -65,9 +65,226 @@ pub(crate) fn basculer(favoris: &mut Vec<PathBuf>, chemin: &Path) -> ActionFavor
     action
 }
 
+/// Rend les favoris retenus pour la rotation du profil virtuel "Favoris",
+/// dans l'ordre de `favoris`, en ecartant les bannis, les illisibles et les
+/// fichiers absents du disque.
+///
+/// Le mode favoris ignore volontairement `seen` (voir `src/state.rs`,
+/// commentaire du champ `favoris`) : un favori est presque toujours deja vu,
+/// en tenir compte donnerait une playlist vide d'emblee.
+///
+/// Fonction pure (meme motif que `refresh::calculer_avec`) : l'acces disque
+/// est injecte via `fichier_existe`, jamais un appel direct a `Path::exists`.
+#[allow(dead_code)]
+pub(crate) fn source_playlist(
+    favoris: &[PathBuf],
+    banned: &[PathBuf],
+    unreadable: &std::collections::HashSet<PathBuf>,
+    fichier_existe: &dyn Fn(&Path) -> bool,
+) -> Vec<PathBuf> {
+    favoris
+        .iter()
+        .filter(|p| !banned.contains(p))
+        .filter(|p| !unreadable.contains(*p))
+        .filter(|p| fichier_existe(p))
+        .cloned()
+        .collect()
+}
+
+/// Repartit les favoris retenus (`source_playlist`) dans les dossiers
+/// configures, pour que les compteurs par dossier de l'interface restent
+/// parlants.
+///
+/// Rend une liste PARALLELE a `folders` (meme longueur, meme ordre : c'est
+/// l'invariant du cache `folder_images`, indexe de la meme facon que
+/// `config.folders`, voir `refresh::calculer_avec`).
+///
+/// Regle de rattachement identique a `rotation::collection_name` : chaque
+/// favori va dans le dossier configure le plus SPECIFIQUE (le plus grand
+/// nombre de composantes de chemin) dont il est un descendant, et dans
+/// celui-la seulement -- jamais dans deux sous-listes a la fois, meme si les
+/// dossiers configures sont imbriques. Contrairement a `collection_name`,
+/// aucun repli sur le dossier parent immediat : un favori qui n'est sous
+/// aucun dossier configure n'est compte nulle part. C'est voulu, cette
+/// fonction alimente des compteurs indexes sur `folders`, pas un libelle
+/// d'affichage qui doit toujours produire un nom.
+#[allow(dead_code)]
+pub(crate) fn attribuer_par_dossier(retenus: &[PathBuf], folders: &[PathBuf]) -> Vec<Vec<PathBuf>> {
+    let mut result: Vec<Vec<PathBuf>> = vec![Vec::new(); folders.len()];
+    for chemin in retenus {
+        let meilleur = folders
+            .iter()
+            .enumerate()
+            .filter(|(_, dossier)| chemin.starts_with(dossier))
+            .max_by_key(|(_, dossier)| dossier.components().count());
+        if let Some((indice, _)) = meilleur {
+            result[indice].push(chemin.clone());
+        }
+    }
+    result
+}
+
+/// Decide si la playlist doit etre rechargee depuis la liste des favoris.
+///
+/// En mode favoris, une playlist epuisee doit etre RECHARGEE (le diaporama de
+/// favoris boucle indefiniment sur la meme liste globale) au lieu d'arreter
+/// la rotation comme le fait le mode normal (playlist epuisee = rotation en
+/// attente d'un nouveau scan). Vrai seulement si les deux conditions sont
+/// vraies : le mode favoris est actif ET la playlist est epuisee.
+#[allow(dead_code)]
+pub(crate) fn doit_recharger(favoris_actif: bool, playlist_epuisee: bool) -> bool {
+    favoris_actif && playlist_epuisee
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::HashSet;
+
+    fn existe_toujours(_: &Path) -> bool {
+        true
+    }
+
+    #[test]
+    fn source_playlist_liste_vide_ne_panique_pas() {
+        let favoris: Vec<PathBuf> = Vec::new();
+        let banned: Vec<PathBuf> = Vec::new();
+        let unreadable: HashSet<PathBuf> = HashSet::new();
+        let retenus = source_playlist(&favoris, &banned, &unreadable, &existe_toujours);
+        assert!(retenus.is_empty());
+    }
+
+    #[test]
+    fn source_playlist_ecarte_les_bannis() {
+        let favoris = vec![PathBuf::from("C:/a/x.jpg"), PathBuf::from("C:/a/y.jpg")];
+        let banned = vec![PathBuf::from("C:/a/x.jpg")];
+        let unreadable: HashSet<PathBuf> = HashSet::new();
+        let retenus = source_playlist(&favoris, &banned, &unreadable, &existe_toujours);
+        assert_eq!(retenus, vec![PathBuf::from("C:/a/y.jpg")]);
+    }
+
+    #[test]
+    fn source_playlist_ecarte_les_illisibles() {
+        let favoris = vec![PathBuf::from("C:/a/x.jpg"), PathBuf::from("C:/a/y.jpg")];
+        let banned: Vec<PathBuf> = Vec::new();
+        let mut unreadable: HashSet<PathBuf> = HashSet::new();
+        unreadable.insert(PathBuf::from("C:/a/x.jpg"));
+        let retenus = source_playlist(&favoris, &banned, &unreadable, &existe_toujours);
+        assert_eq!(retenus, vec![PathBuf::from("C:/a/y.jpg")]);
+    }
+
+    #[test]
+    fn source_playlist_ecarte_les_absents() {
+        let favoris = vec![PathBuf::from("C:/a/x.jpg"), PathBuf::from("C:/a/y.jpg")];
+        let banned: Vec<PathBuf> = Vec::new();
+        let unreadable: HashSet<PathBuf> = HashSet::new();
+        let existe = |p: &Path| p != Path::new("C:/a/x.jpg");
+        let retenus = source_playlist(&favoris, &banned, &unreadable, &existe);
+        assert_eq!(retenus, vec![PathBuf::from("C:/a/y.jpg")]);
+    }
+
+    #[test]
+    fn source_playlist_preserve_ordre_de_la_liste_dorigine() {
+        let favoris = vec![
+            PathBuf::from("C:/a/c.jpg"),
+            PathBuf::from("C:/a/a.jpg"),
+            PathBuf::from("C:/a/b.jpg"),
+        ];
+        let banned: Vec<PathBuf> = Vec::new();
+        let unreadable: HashSet<PathBuf> = HashSet::new();
+        let retenus = source_playlist(&favoris, &banned, &unreadable, &existe_toujours);
+        assert_eq!(retenus, favoris);
+    }
+
+    #[test]
+    fn source_playlist_favori_banni_et_absent_ne_casse_rien() {
+        let favoris = vec![PathBuf::from("C:/a/x.jpg"), PathBuf::from("C:/a/y.jpg")];
+        let banned = vec![PathBuf::from("C:/a/x.jpg")];
+        let unreadable: HashSet<PathBuf> = HashSet::new();
+        let existe = |p: &Path| p != Path::new("C:/a/x.jpg");
+        let retenus = source_playlist(&favoris, &banned, &unreadable, &existe);
+        assert_eq!(retenus, vec![PathBuf::from("C:/a/y.jpg")]);
+    }
+
+    #[test]
+    fn attribuer_par_dossier_folders_vide_rend_vec_vide() {
+        let retenus = vec![PathBuf::from("C:/a/x.jpg")];
+        let folders: Vec<PathBuf> = Vec::new();
+        let result = attribuer_par_dossier(&retenus, &folders);
+        assert!(result.is_empty());
+    }
+
+    #[test]
+    fn attribuer_par_dossier_favori_sous_le_seul_dossier() {
+        let retenus = vec![PathBuf::from("C:/a/x.jpg")];
+        let folders = vec![PathBuf::from("C:/a")];
+        let result = attribuer_par_dossier(&retenus, &folders);
+        assert_eq!(result, vec![vec![PathBuf::from("C:/a/x.jpg")]]);
+    }
+
+    #[test]
+    fn attribuer_par_dossier_favori_hors_de_tout_dossier_napparait_nulle_part() {
+        let retenus = vec![PathBuf::from("C:/hors/x.jpg")];
+        let folders = vec![PathBuf::from("C:/a"), PathBuf::from("C:/b")];
+        let result = attribuer_par_dossier(&retenus, &folders);
+        assert_eq!(result, vec![Vec::<PathBuf>::new(), Vec::<PathBuf>::new()]);
+    }
+
+    #[test]
+    fn attribuer_par_dossier_dossiers_imbriques_va_dans_le_plus_specifique() {
+        // Meme regle que rotation::collection_name : le dossier configure le
+        // plus specifique (le plus de composantes) l'emporte, quel que soit
+        // son rang dans `folders`.
+        let retenus = vec![PathBuf::from("C:/a/b/x.jpg")];
+        let folders = vec![PathBuf::from("C:/a"), PathBuf::from("C:/a/b")];
+        let result = attribuer_par_dossier(&retenus, &folders);
+        assert_eq!(
+            result,
+            vec![Vec::new(), vec![PathBuf::from("C:/a/b/x.jpg")]]
+        );
+    }
+
+    #[test]
+    fn attribuer_par_dossier_dossiers_imbriques_ordre_inverse_meme_resultat() {
+        // Le resultat ne depend pas de l'ordre de `folders` : toujours le
+        // dossier le plus specifique, pas le premier de la liste.
+        let retenus = vec![PathBuf::from("C:/a/b/x.jpg")];
+        let folders = vec![PathBuf::from("C:/a/b"), PathBuf::from("C:/a")];
+        let result = attribuer_par_dossier(&retenus, &folders);
+        assert_eq!(
+            result,
+            vec![vec![PathBuf::from("C:/a/b/x.jpg")], Vec::new()]
+        );
+    }
+
+    #[test]
+    fn attribuer_par_dossier_longueur_toujours_egale_a_folders_meme_sans_favori() {
+        let retenus: Vec<PathBuf> = Vec::new();
+        let folders = vec![PathBuf::from("C:/a"), PathBuf::from("C:/b")];
+        let result = attribuer_par_dossier(&retenus, &folders);
+        assert_eq!(result.len(), folders.len());
+        assert_eq!(result, vec![Vec::<PathBuf>::new(), Vec::new()]);
+    }
+
+    #[test]
+    fn doit_recharger_mode_normal_playlist_non_epuisee() {
+        assert!(!doit_recharger(false, false));
+    }
+
+    #[test]
+    fn doit_recharger_mode_normal_playlist_epuisee() {
+        assert!(!doit_recharger(false, true));
+    }
+
+    #[test]
+    fn doit_recharger_mode_favoris_playlist_non_epuisee() {
+        assert!(!doit_recharger(true, false));
+    }
+
+    #[test]
+    fn doit_recharger_mode_favoris_playlist_epuisee() {
+        assert!(doit_recharger(true, true));
+    }
 
     #[test]
     fn est_favori_chemin_absent() {

@@ -117,6 +117,10 @@ pub struct Config {
     /// Nom du profil actif (identification par nom, voir `src/profil.rs`).
     #[serde(default)]
     pub profil_actif: String,
+    /// Profil virtuel "Favoris" actif : la rotation joue la liste globale des favoris
+    /// (`State::favoris`) au lieu du resultat du scan de `folders`, qui reste intact.
+    #[serde(default)]
+    pub favoris_actif: bool,
 }
 
 /// Valeur par defaut du champ `recursive` (vrai) pour les configs anciennes
@@ -143,6 +147,7 @@ impl Default for Config {
             start_expanded: false,
             profils: Vec::new(),
             profil_actif: String::new(),
+            favoris_actif: false,
         }
     }
 }
@@ -214,6 +219,7 @@ mod tests {
                 folders: vec![PathBuf::from("C:/a"), PathBuf::from("D:/b")],
             }],
             profil_actif: String::new(),
+            favoris_actif: false,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -386,6 +392,7 @@ mod tests {
             start_expanded: false,
             profils: Vec::new(),
             profil_actif: String::new(),
+            favoris_actif: false,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -421,6 +428,7 @@ mod tests {
             start_expanded: false,
             profils: Vec::new(),
             profil_actif: String::new(),
+            favoris_actif: false,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -458,6 +466,7 @@ mod tests {
             start_expanded: false,
             profils: Vec::new(),
             profil_actif: String::new(),
+            favoris_actif: false,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -493,6 +502,7 @@ mod tests {
             start_expanded: false,
             profils: Vec::new(),
             profil_actif: String::new(),
+            favoris_actif: false,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -528,6 +538,7 @@ mod tests {
             start_expanded: false,
             profils: Vec::new(),
             profil_actif: String::new(),
+            favoris_actif: false,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -631,6 +642,28 @@ mod tests {
         let loaded = Config::load(&path);
         assert_eq!(loaded.profils, config.profils);
         assert_eq!(loaded.profil_actif, "Detente");
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn config_sans_favoris_actif_migre_vers_false() {
+        let path = temp_path("favoris_actif_migr");
+        std::fs::write(&path, r#"{"folders":[],"interval_secs":300}"#).unwrap();
+        let loaded = Config::load(&path);
+        assert!(!loaded.favoris_actif);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn round_trip_preserve_favoris_actif_true() {
+        let path = temp_path("favoris_actif_rt");
+        let config = Config {
+            favoris_actif: true,
+            ..Config::default()
+        };
+        config.save(&path).unwrap();
+        let loaded = Config::load(&path);
+        assert!(loaded.favoris_actif);
         let _ = std::fs::remove_file(&path);
     }
 

@@ -240,6 +240,9 @@ pub enum TrKey {
     BtnProfilSupprimer,
     ProfilNouveauNomParDefaut,
     StatutProfilDernier,
+    // --- Chantier profils (lot 4c-a) : profil virtuel "Favoris" ---
+    ProfilFavoris,
+    StatutAucunFavori,
 }
 
 impl TrKey {
@@ -395,6 +398,8 @@ impl TrKey {
         TrKey::ProfilNouveauNomParDefaut,
         TrKey::StatutProfilDernier,
         TrKey::TrayProfilsSousMenu,
+        TrKey::ProfilFavoris,
+        TrKey::StatutAucunFavori,
     ];
 }
 
