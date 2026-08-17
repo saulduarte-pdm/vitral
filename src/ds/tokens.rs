@@ -27,17 +27,21 @@ pub fn apply_style(ctx: &egui::Context) {
             style.visuals.hyperlink_color = ACCENT;
             // Padding boutons plus respirants (Windows 11).
             style.spacing.button_padding = egui::vec2(12.0, 6.0);
-            // Echelle typographique de la maquette : titres et corps nettement
-            // plus grands que les valeurs par defaut d'egui, pour la lisibilite.
+            // Echelle typographique cible du chantier de remise en ordre
+            // (docs/PRD.md, decision "Typographie") : trois valeurs de role,
+            // pas une de plus. Les ecrans gardent encore TEXT_HEADING/TEXT_BODY
+            // et les echelles intermediaires le temps de leur propre tranche de
+            // destylisation (docs/PLAN.md, Phases 3 a 7) ; seul le style global
+            // adopte deja FONT_TITLE/FONT_BODY/FONT_BUTTON.
             style
                 .text_styles
-                .insert(TextStyle::Heading, FontId::proportional(TEXT_HEADING));
+                .insert(TextStyle::Heading, FontId::proportional(FONT_TITLE));
             style
                 .text_styles
-                .insert(TextStyle::Body, FontId::proportional(TEXT_BODY));
+                .insert(TextStyle::Body, FontId::proportional(FONT_BODY));
             style
                 .text_styles
-                .insert(TextStyle::Button, FontId::proportional(TEXT_BODY));
+                .insert(TextStyle::Button, FontId::proportional(FONT_BUTTON));
             style
                 .text_styles
                 .insert(TextStyle::Small, FontId::proportional(TEXT_SMALL));
@@ -47,10 +51,10 @@ pub fn apply_style(ctx: &egui::Context) {
     // Reglages sombres uniquement : fond quasi noir, widgets sur SURFACE.
     ctx.style_mut_of(egui::Theme::Dark, |style| {
         // Fond de fenetre et de panneau quasi noir (#0A0A0A).
-        style.visuals.panel_fill = BG_DARK;
-        style.visuals.window_fill = BG_DARK;
+        style.visuals.panel_fill = BG;
+        style.visuals.window_fill = BG;
         // Fond legerement visible pour les cartes (#2E2E2E).
-        style.visuals.faint_bg_color = SURFACE;
+        style.visuals.faint_bg_color = SURFACE_2;
         // Fond extremement sombre pour les champs de saisie (#181818).
         style.visuals.extreme_bg_color = Color32::from_rgb(24, 24, 24);
         // Boutons inactifs plus lumineux que les cartes (#444444), texte eclairci :
@@ -97,9 +101,49 @@ pub const ACCENT: Color32 = Color32::from_rgb(174, 114, 248);
 pub const SURFACE: Color32 = Color32::from_rgb(46, 46, 46);
 
 // Fond de fenetre quasi noir (#0A0A0A, theme sombre).
-pub const BG_DARK: Color32 = Color32::from_rgb(10, 10, 10);
+pub const BG: Color32 = Color32::from_rgb(10, 10, 10);
 
-// Echelle typographique (maquette : gros titres, corps lisible).
+// --- Socle de jetons nommes par role (docs/PRD.md, decision "Palette et
+// jetons" ; docs/PLAN.md, Phase 2) ---
+//
+// Quatre roles nommes par fonction, jamais par teinte : bg, surface, accent,
+// cta. `BG`, `SURFACE` et `ACCENT` ci-dessus portent deja ces noms de role ;
+// les alias suivants completent le socle sans dupliquer les valeurs :
+// - le role "surface" couvre deux paliers (#1C1C1C et #2E2E2E) ;
+// - le role "cta" est l'action Demarrer/Arreter, jusqu'ici nommee PRIMARY
+//   (nom conserve pour les ecrans, qui l'utilisent encore tel quel).
+// Ces jetons portent les memes valeurs que PRIMARY/SURFACE ci-dessus : cette
+// tranche n'introduit aucun changement de couleur visible, seuls les ecrans
+// passeront de PRIMARY/SURFACE a CTA/SURFACE_2 un par un (Phases 3 a 7).
+
+/// Jeton "surface", premier palier (#1C1C1C). Pas encore consomme par un
+/// ecran : reserve pour les tranches suivantes (docs/PLAN.md, Phases 3 a 7).
+#[allow(dead_code)]
+pub const SURFACE_1: Color32 = Color32::from_rgb(28, 28, 28);
+
+/// Jeton "surface", second palier (#2E2E2E). Alias de role pour `SURFACE`.
+pub const SURFACE_2: Color32 = SURFACE;
+
+/// Jeton "cta" : action Demarrer/Arreter, orange #FD723B. Alias de role pour
+/// `PRIMARY`, seul emploi autorise pour ce jeton (docs/PRD.md, "Regle
+/// d'emploi des deux couleurs"). Pas encore consomme par un ecran : PRIMARY
+/// reste la source utilisee jusqu'a sa propre tranche de conversion.
+#[allow(dead_code)]
+pub const CTA: Color32 = PRIMARY;
+
+// Echelle typographique a trois valeurs, cible du chantier (docs/PRD.md,
+// decision "Typographie") : corps et boutons a la meme taille, titres au-
+// dessus. Consommee par `apply_style` ; les echelles intermediaires
+// (TEXT_BTN_FULL, TEXT_BTN_XL, TEXT_LABEL_LG, TEXT_LABEL_XL) restent en place
+// pour les ecrans jusqu'a leur propre tranche de destylisation.
+pub const FONT_BODY: f32 = 14.0;
+pub const FONT_BUTTON: f32 = 14.0;
+pub const FONT_TITLE: f32 = 18.0;
+
+// Echelle typographique (maquette : gros titres, corps lisible). Le style
+// global n'utilise plus TEXT_HEADING (voir FONT_TITLE ci-dessus) ; reserve
+// pour les ecrans le temps de leur propre tranche de destylisation.
+#[allow(dead_code)]
 pub const TEXT_HEADING: f32 = 32.0;
 pub const TEXT_BODY: f32 = 18.0;
 pub const TEXT_SMALL: f32 = 13.0;
@@ -251,5 +295,36 @@ mod tests {
         assert!(BTN_H_MD < BTN_H_LG);
         // Le rayon standard est plus petit que le rayon elargi.
         assert!(RADIUS < RADIUS_LG);
+    }
+
+    #[test]
+    fn bg_est_le_fond_quasi_noir_du_prd() {
+        // #0A0A0A
+        assert_eq!(BG, Color32::from_rgb(10, 10, 10));
+    }
+
+    #[test]
+    fn surface_1_et_surface_2_portent_les_deux_paliers_du_prd() {
+        // #1C1C1C puis #2E2E2E (docs/PRD.md, decision "Palette et jetons").
+        assert_eq!(SURFACE_1, Color32::from_rgb(28, 28, 28));
+        assert_eq!(SURFACE_2, Color32::from_rgb(46, 46, 46));
+        assert_eq!(SURFACE_2, SURFACE);
+        assert_ne!(SURFACE_1, SURFACE_2);
+    }
+
+    #[test]
+    fn cta_est_l_alias_de_role_de_primary() {
+        assert_eq!(CTA, PRIMARY);
+        assert_eq!(CTA, Color32::from_rgb(253, 114, 59));
+    }
+
+    #[test]
+    fn echelle_typographique_a_trois_valeurs_corps_boutons_titres() {
+        // Corps et boutons partagent la meme taille ; les titres dominent.
+        assert_eq!(FONT_BODY, 14.0);
+        assert_eq!(FONT_BUTTON, 14.0);
+        assert_eq!(FONT_TITLE, 18.0);
+        assert_eq!(FONT_BODY, FONT_BUTTON);
+        assert!(FONT_BODY < FONT_TITLE);
     }
 }
