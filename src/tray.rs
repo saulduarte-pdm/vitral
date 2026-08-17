@@ -171,6 +171,49 @@ pub(crate) fn ban_specs(lang: Lang, etats: &[EtatBanEcran]) -> Vec<(usize, Strin
     specs
 }
 
+/// Etat du fond courant d'un ecran actif, utilise pour composer le libelle
+/// de l'item de menu tray "Ajouter aux favoris / Retirer des favoris".
+///
+/// `nom` est le nom de fichier seul (pas le chemin), chaine vide si l'ecran
+/// n'affiche rien actuellement.
+///
+/// Derive `Clone, PartialEq, Debug` : meme motif que `EtatBanEcran`, compare
+/// par valeur un cache pour eviter tout appel au menu natif quand rien n'a
+/// change (voir `src/app_update.rs`).
+#[allow(dead_code)]
+#[derive(Clone, PartialEq, Debug)]
+pub(crate) struct EtatFavoriEcran {
+    pub ecran: usize,
+    pub nom: String,
+    pub deja_favori: bool,
+}
+
+/// Calcule les items de menu "Ajouter aux favoris / Retirer des favoris"
+/// attendus pour les ecrans actifs donnes.
+///
+/// Fonction pure (testable), STRICTEMENT calquee sur `ban_specs` : prefixe
+/// traduit (`TraySeekEcranPrefixe`, reutilise), numero d'ecran, suffixe
+/// traduit selon l'etat de favori (`TrayFavoriSuffixe` ou
+/// `TrayRetirerFavoriSuffixe`), puis le nom de fichier tronque a 24
+/// caracteres. Si `nom` est vide, le libelle est `trim_end` pour ne pas
+/// laisser d'espace parasite en fin de chaine.
+#[allow(dead_code)]
+pub(crate) fn favoris_specs(lang: Lang, etats: &[EtatFavoriEcran]) -> Vec<(usize, String)> {
+    let prefixe = tr(lang, TrKey::TraySeekEcranPrefixe);
+    let mut specs = Vec::with_capacity(etats.len());
+    for etat in etats {
+        let suffixe = if etat.deja_favori {
+            tr(lang, TrKey::TrayRetirerFavoriSuffixe)
+        } else {
+            tr(lang, TrKey::TrayFavoriSuffixe)
+        };
+        let nom_tronque = tronquer_nom(&etat.nom, 24);
+        let label = format!("{prefixe} {}{suffixe}{nom_tronque}", etat.ecran + 1);
+        specs.push((etat.ecran, label.trim_end().to_owned()));
+    }
+    specs
+}
+
 /// Historique d'un ecran, utilise pour composer le sous-menu tray "Fond
 /// precedent" etendu (lot 4).
 ///
@@ -1415,6 +1458,78 @@ mod ban_specs_tests {
         let attendu = "é".repeat(24);
         assert_eq!(resultat, format!("{attendu}..."));
         assert_eq!(resultat.chars().count(), 27); // 24 + "..."
+    }
+}
+
+#[cfg(test)]
+mod favoris_specs_tests {
+    use super::{favoris_specs, EtatFavoriEcran};
+    use crate::i18n::Lang;
+
+    #[test]
+    fn liste_vide_renvoie_vec_vide() {
+        assert!(favoris_specs(Lang::Fr, &[]).is_empty());
+        assert!(favoris_specs(Lang::En, &[]).is_empty());
+    }
+
+    #[test]
+    fn deux_ecrans_un_favori_fr() {
+        let etats = vec![
+            EtatFavoriEcran {
+                ecran: 0,
+                nom: "photo.jpg".to_owned(),
+                deja_favori: false,
+            },
+            EtatFavoriEcran {
+                ecran: 1,
+                nom: "video.mp4".to_owned(),
+                deja_favori: true,
+            },
+        ];
+        let specs = favoris_specs(Lang::Fr, &etats);
+        assert_eq!(
+            specs,
+            vec![
+                (0, "Écran 1 : ajouter aux favoris photo.jpg".to_owned()),
+                (1, "Écran 2 : retirer des favoris video.mp4".to_owned()),
+            ]
+        );
+    }
+
+    #[test]
+    fn deux_ecrans_un_favori_en() {
+        let etats = vec![
+            EtatFavoriEcran {
+                ecran: 0,
+                nom: "photo.jpg".to_owned(),
+                deja_favori: false,
+            },
+            EtatFavoriEcran {
+                ecran: 1,
+                nom: "video.mp4".to_owned(),
+                deja_favori: true,
+            },
+        ];
+        let specs = favoris_specs(Lang::En, &etats);
+        assert_eq!(
+            specs,
+            vec![
+                (0, "Screen 1: add to favourites photo.jpg".to_owned()),
+                (1, "Screen 2: remove from favourites video.mp4".to_owned()),
+            ]
+        );
+    }
+
+    #[test]
+    fn nom_vide_sans_espace_final() {
+        let etats = vec![EtatFavoriEcran {
+            ecran: 0,
+            nom: String::new(),
+            deja_favori: false,
+        }];
+        let specs = favoris_specs(Lang::Fr, &etats);
+        assert_eq!(specs, vec![(0, "Écran 1 : ajouter aux favoris".to_owned())]);
+        assert!(!specs[0].1.ends_with(' '));
     }
 }
 

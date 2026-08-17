@@ -91,6 +91,8 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::TraySeekPlus10Suffixe => ": +10 min",
         TrKey::TrayBanSuffixe => ": ban ",
         TrKey::TrayDebanSuffixe => ": unban ",
+        TrKey::TrayFavoriSuffixe => ": add to favourites ",
+        TrKey::TrayRetirerFavoriSuffixe => ": remove from favourites ",
         TrKey::TrayHistoriqueSuffixe => ": previous",
         TrKey::TrayProfilsSousMenu => "Profiles",
         TrKey::TrayTooltipProchainFondPrefixe => "next wallpaper at ",

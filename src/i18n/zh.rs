@@ -91,6 +91,8 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::TraySeekPlus10Suffixe => "：+10 分",
         TrKey::TrayBanSuffixe => "：封禁\u{3000}",
         TrKey::TrayDebanSuffixe => "：解禁\u{3000}",
+        TrKey::TrayFavoriSuffixe => "：加入收藏\u{3000}",
+        TrKey::TrayRetirerFavoriSuffixe => "：取消收藏\u{3000}",
         TrKey::TrayHistoriqueSuffixe => "：历史记录",
         TrKey::TrayProfilsSousMenu => "配置",
         TrKey::TrayTooltipProchainFondPrefixe => "下一张壁纸于 ",

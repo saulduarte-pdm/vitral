@@ -30,6 +30,13 @@ pub struct State {
     /// deja persistee pour servir au prochain lancement.
     #[serde(default)]
     pub amorce: Vec<PathBuf>,
+    /// Favoris : chemins marques comme favoris par l'utilisateur, quel que
+    /// soit le profil actif au moment du marquage. Liste GLOBALE (pas par
+    /// profil), comme `seen` et `unreadable` -- coherent avec le fait que le
+    /// profil virtuel Favoris (voir `Config::favoris_actif`) n'est pas une
+    /// entree de `config.profils` et n'a donc pas de portee propre.
+    #[serde(default)]
+    pub favoris: Vec<PathBuf>,
 }
 
 impl State {
@@ -71,11 +78,31 @@ mod tests {
             seen: vec![PathBuf::from("C:/a/x.jpg"), PathBuf::from("D:/b/y.png")],
             unreadable: vec![PathBuf::from("C:/a/casse.webp")],
             amorce: vec![PathBuf::from("C:/a/prochaine.jpg")],
+            favoris: vec![PathBuf::from("C:/a/favori.jpg")],
         };
         state.save(&path).unwrap();
         let loaded = State::load(&path);
         assert_eq!(state, loaded);
         assert_eq!(loaded.amorce, vec![PathBuf::from("C:/a/prochaine.jpg")]);
+        assert_eq!(loaded.favoris, vec![PathBuf::from("C:/a/favori.jpg")]);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn json_sans_champ_favoris_migre_vers_vide_sans_perdre_les_autres_champs() {
+        // Ancien etat (anterieur au chantier favoris) : champ absent -> vide,
+        // sans perdre seen, unreadable ni amorce.
+        let path = temp_path("migr_favoris");
+        std::fs::write(
+            &path,
+            r#"{"seen":["C:/a/x.jpg"],"unreadable":["C:/a/y.webp"],"amorce":["C:/a/z.jpg"]}"#,
+        )
+        .unwrap();
+        let loaded = State::load(&path);
+        assert_eq!(loaded.seen, vec![PathBuf::from("C:/a/x.jpg")]);
+        assert_eq!(loaded.unreadable, vec![PathBuf::from("C:/a/y.webp")]);
+        assert_eq!(loaded.amorce, vec![PathBuf::from("C:/a/z.jpg")]);
+        assert!(loaded.favoris.is_empty());
         let _ = std::fs::remove_file(&path);
     }
 
@@ -142,6 +169,7 @@ mod tests {
             seen: vec![PathBuf::from("C:/a/x.jpg"), PathBuf::from("D:/b/y.png")],
             unreadable: vec![PathBuf::from("C:/a/casse.webp")],
             amorce: vec![PathBuf::from("C:/a/prochaine.jpg")],
+            favoris: vec![PathBuf::from("C:/a/favori.jpg")],
         };
         original.save(&path).unwrap();
         let json = std::fs::read_to_string(&path).unwrap();

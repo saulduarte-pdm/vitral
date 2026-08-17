@@ -82,6 +82,39 @@ pub(crate) fn etats_ban_ecrans(
         .collect()
 }
 
+/// Calcule l'etat du fond courant de chaque ecran actif, pour composer les
+/// libelles du menu tray "Ajouter aux favoris / Retirer des favoris"
+/// (`crate::tray::favoris_specs`).
+///
+/// Fonction pure (testable sans disque ni `App`), calquee sur
+/// `etats_ban_ecrans`. Pour chaque ecran actif, lit `courants[ecran]` :
+/// chaine vide ou index hors borne donne un `nom` vide et `deja_favori` a
+/// faux. Sinon le nom de fichier est extrait (`file_name`, conversion
+/// lossy) et `deja_favori` determine via `crate::favoris::est_favori`.
+#[allow(dead_code)]
+pub(crate) fn etats_favoris_ecrans(
+    actifs: &[usize],
+    courants: &[PathBuf],
+    favoris: &[PathBuf],
+) -> Vec<crate::tray::EtatFavoriEcran> {
+    actifs
+        .iter()
+        .map(|&ecran| {
+            let courant = courants.get(ecran);
+            let nom = courant
+                .and_then(|p| p.file_name())
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let deja_favori = courant.is_some_and(|p| crate::favoris::est_favori(favoris, p));
+            crate::tray::EtatFavoriEcran {
+                ecran,
+                nom,
+                deja_favori,
+            }
+        })
+        .collect()
+}
+
 /// Profondeur maximale de l'historique par ecran (lot 4, historique etendu
 /// du menu tray). En memoire seulement, non persiste.
 pub(crate) const HISTORIQUE_MAX: usize = 5;
@@ -1167,6 +1200,36 @@ impl App {
         }
     }
 
+    /// Bascule ajouter/retirer des favoris du fond courant de l'ecran
+    /// `screen`, sur clic de l'item de menu tray correspondant.
+    ///
+    /// Lit le fond courant via `current_batch`, determine `deja_favori` via
+    /// `crate::favoris::est_favori`, puis delegue a `crate::favoris::basculer`
+    /// (fonction pure, testee separement). Contrairement au bannissement,
+    /// mettre un media en favori n'affecte jamais l'affichage : pas de
+    /// remplacement de fond, pas de video tuee, c'est une pure annotation.
+    /// Journalise l'action dans tous les cas, meme style que
+    /// `basculer_ban_ecran`. Ne persiste que si l'action n'est pas `Rien`.
+    #[allow(dead_code)]
+    pub(crate) fn basculer_favori_ecran(&mut self, screen: usize) {
+        // Ecran hors borne et chemin vide (convention d'ecran noir) sont le
+        // meme cas : `basculer` rend `Rien` sur un chemin vide.
+        let courant = self.current_batch.get(screen).cloned().unwrap_or_default();
+        match crate::favoris::basculer(&mut self.state.favoris, &courant) {
+            crate::favoris::ActionFavori::Rien => {
+                diag::log(&format!("tray favori ignore: ecran {screen} sans fond"));
+            }
+            crate::favoris::ActionFavori::Ajouter => {
+                diag::log(&format!("tray favori: ajouter ecran {screen}"));
+                self.persist_state();
+            }
+            crate::favoris::ActionFavori::Retirer => {
+                diag::log(&format!("tray favori: retirer ecran {screen}"));
+                self.persist_state();
+            }
+        }
+    }
+
     /// Envoie `path` a la Corbeille et retire l'image de la rotation.
     pub(crate) fn recycle(&mut self, path: PathBuf, screen: usize, kind: ReviewKind) {
         // Si la video en cours de lecture est celle qu'on envoie a la Corbeille, la tuer.
@@ -1390,6 +1453,41 @@ mod etats_ban_ecrans_tests {
             etats.iter().map(|e| e.nom.clone()).collect::<Vec<_>>(),
             vec!["c.jpg".to_owned(), "a.jpg".to_owned(), "b.jpg".to_owned()]
         );
+    }
+}
+
+#[cfg(test)]
+mod etats_favoris_ecrans_tests {
+    use super::etats_favoris_ecrans;
+    use std::path::PathBuf;
+
+    #[test]
+    fn aucun_ecran_actif() {
+        let etats = etats_favoris_ecrans(&[], &[], &[]);
+        assert!(etats.is_empty());
+    }
+
+    #[test]
+    fn ecran_sans_fond() {
+        let courants = vec![PathBuf::new()];
+        let etats = etats_favoris_ecrans(&[0], &courants, &[]);
+        assert_eq!(etats.len(), 1);
+        assert_eq!(etats[0].ecran, 0);
+        assert_eq!(etats[0].nom, "");
+        assert!(!etats[0].deja_favori);
+    }
+
+    #[test]
+    fn deux_ecrans_un_favori() {
+        let path_a = PathBuf::from("C:/images/a.jpg");
+        let path_b = PathBuf::from("C:/images/b.jpg");
+        let courants = vec![path_a.clone(), path_b.clone()];
+        let favoris = vec![path_a.clone()];
+        let etats = etats_favoris_ecrans(&[0, 1], &courants, &favoris);
+        assert_eq!(etats[0].nom, "a.jpg");
+        assert!(etats[0].deja_favori);
+        assert_eq!(etats[1].nom, "b.jpg");
+        assert!(!etats[1].deja_favori);
     }
 }
 

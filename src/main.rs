@@ -17,6 +17,7 @@ mod app_update;
 mod config;
 mod diag;
 mod ds;
+mod favoris;
 mod folders;
 mod hotkeys;
 mod i18n;

@@ -91,6 +91,8 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::TraySeekPlus10Suffixe => ": +10 मि",
         TrKey::TrayBanSuffixe => ": प्रतिबंधित करें ",
         TrKey::TrayDebanSuffixe => ": प्रतिबंध हटाएँ ",
+        TrKey::TrayFavoriSuffixe => ": पसंदीदा में जोड़ें ",
+        TrKey::TrayRetirerFavoriSuffixe => ": पसंदीदा से हटाएँ ",
         TrKey::TrayHistoriqueSuffixe => ": पिछले",
         TrKey::TrayProfilsSousMenu => "प्रोफ़ाइल",
         TrKey::TrayTooltipProchainFondPrefixe => "अगला वॉलपेपर ",

@@ -170,6 +170,9 @@ pub enum TrKey {
     // --- Menu tray : bannir/debannir le fond courant d'un ecran ---
     TrayBanSuffixe,
     TrayDebanSuffixe,
+    // --- Chantier favoris : marquer/demarquer le fond courant d'un ecran ---
+    TrayFavoriSuffixe,
+    TrayRetirerFavoriSuffixe,
     // --- Lot 4 (chantier tray) : sous-menu "Fond precedent" etendu par ecran ---
     TrayHistoriqueSuffixe,
     // --- Chantier profils (lot 3a) : libelle du sous-menu tray "Profils" ---
@@ -333,6 +336,8 @@ impl TrKey {
         TrKey::TraySeekPlus10Suffixe,
         TrKey::TrayBanSuffixe,
         TrKey::TrayDebanSuffixe,
+        TrKey::TrayFavoriSuffixe,
+        TrKey::TrayRetirerFavoriSuffixe,
         TrKey::TrayHistoriqueSuffixe,
         TrKey::TrayTooltipProchainFondPrefixe,
         TrKey::TrayTooltipRotationActive,
