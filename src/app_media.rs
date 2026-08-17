@@ -155,16 +155,37 @@ pub(crate) fn historique_entree_disparue(chemin: &Path, existe: &impl Fn(&Path) 
 /// Fonction pure (testable sans disque ni `App`), calquee sur
 /// `etats_ban_ecrans`. Pour chaque ecran actif, produit une entree avec la
 /// liste des medias connus dans `historique[ecran]` (vide si l'ecran n'a pas
-/// encore d'historique ou depasse la longueur du vecteur).
+/// encore d'historique ou depasse la longueur du vecteur). Chaque media porte
+/// en plus son etat de favori (`favoris::est_favori`, sur `favoris`) et son
+/// etat de bannissement (meme regle que `etats_ban_ecrans` : appartenance a
+/// `bannis`) -- necessaires pour que `Tray::set_historique` compose le
+/// sous-menu d'actions de chaque entree (Ajouter/Retirer des favoris,
+/// Bannir/Debannir).
 pub(crate) fn etats_historique(
     actifs: &[usize],
     historique: &[Vec<PathBuf>],
+    favoris: &[PathBuf],
+    bannis: &[PathBuf],
 ) -> Vec<crate::tray::EntreeHistorique> {
     actifs
         .iter()
-        .map(|&ecran| crate::tray::EntreeHistorique {
-            ecran,
-            medias: historique.get(ecran).cloned().unwrap_or_default(),
+        .map(|&ecran| {
+            let medias = historique
+                .get(ecran)
+                .cloned()
+                .unwrap_or_default()
+                .into_iter()
+                .map(|chemin| {
+                    let deja_favori = crate::favoris::est_favori(favoris, &chemin);
+                    let deja_banni = bannis.contains(&chemin);
+                    crate::tray::MediaHistorique {
+                        chemin,
+                        deja_favori,
+                        deja_banni,
+                    }
+                })
+                .collect();
+            crate::tray::EntreeHistorique { ecran, medias }
         })
         .collect()
 }
@@ -1416,11 +1437,20 @@ mod historique_entree_disparue_tests {
 #[cfg(test)]
 mod etats_historique_tests {
     use super::etats_historique;
+    use crate::tray::MediaHistorique;
     use std::path::PathBuf;
+
+    fn media(chemin: &str) -> MediaHistorique {
+        MediaHistorique {
+            chemin: PathBuf::from(chemin),
+            deja_favori: false,
+            deja_banni: false,
+        }
+    }
 
     #[test]
     fn ecran_sans_historique() {
-        let entrees = etats_historique(&[0], &[]);
+        let entrees = etats_historique(&[0], &[], &[], &[]);
         assert_eq!(entrees.len(), 1);
         assert_eq!(entrees[0].ecran, 0);
         assert!(entrees[0].medias.is_empty());
@@ -1429,13 +1459,10 @@ mod etats_historique_tests {
     #[test]
     fn ecran_avec_historique() {
         let historique = vec![vec![PathBuf::from("a.jpg"), PathBuf::from("b.jpg")]];
-        let entrees = etats_historique(&[0], &historique);
+        let entrees = etats_historique(&[0], &historique, &[], &[]);
         assert_eq!(entrees.len(), 1);
         assert_eq!(entrees[0].ecran, 0);
-        assert_eq!(
-            entrees[0].medias,
-            vec![PathBuf::from("a.jpg"), PathBuf::from("b.jpg")]
-        );
+        assert_eq!(entrees[0].medias, vec![media("a.jpg"), media("b.jpg")]);
     }
 
     #[test]
@@ -1445,12 +1472,50 @@ mod etats_historique_tests {
             vec![PathBuf::from("x.jpg")],
             vec![PathBuf::from("c.jpg")],
         ];
-        let entrees = etats_historique(&[0, 2], &historique);
+        let entrees = etats_historique(&[0, 2], &historique, &[], &[]);
         assert_eq!(entrees.len(), 2);
         assert_eq!(entrees[0].ecran, 0);
-        assert_eq!(entrees[0].medias, vec![PathBuf::from("a.jpg")]);
+        assert_eq!(entrees[0].medias, vec![media("a.jpg")]);
         assert_eq!(entrees[1].ecran, 2);
-        assert_eq!(entrees[1].medias, vec![PathBuf::from("c.jpg")]);
+        assert_eq!(entrees[1].medias, vec![media("c.jpg")]);
+    }
+
+    #[test]
+    fn media_favori_marque_deja_favori() {
+        let historique = vec![vec![PathBuf::from("a.jpg")]];
+        let favoris = vec![PathBuf::from("a.jpg")];
+        let entrees = etats_historique(&[0], &historique, &favoris, &[]);
+        assert!(entrees[0].medias[0].deja_favori);
+        assert!(!entrees[0].medias[0].deja_banni);
+    }
+
+    #[test]
+    fn media_banni_marque_deja_banni() {
+        let historique = vec![vec![PathBuf::from("a.jpg")]];
+        let bannis = vec![PathBuf::from("a.jpg")];
+        let entrees = etats_historique(&[0], &historique, &[], &bannis);
+        assert!(!entrees[0].medias[0].deja_favori);
+        assert!(entrees[0].medias[0].deja_banni);
+    }
+
+    #[test]
+    fn media_ni_favori_ni_banni() {
+        let historique = vec![vec![PathBuf::from("a.jpg")]];
+        let entrees = etats_historique(&[0], &historique, &[], &[]);
+        assert!(!entrees[0].medias[0].deja_favori);
+        assert!(!entrees[0].medias[0].deja_banni);
+    }
+
+    #[test]
+    fn etats_independants_par_media() {
+        let historique = vec![vec![PathBuf::from("a.jpg"), PathBuf::from("b.jpg")]];
+        let favoris = vec![PathBuf::from("a.jpg")];
+        let bannis = vec![PathBuf::from("b.jpg")];
+        let entrees = etats_historique(&[0], &historique, &favoris, &bannis);
+        assert!(entrees[0].medias[0].deja_favori);
+        assert!(!entrees[0].medias[0].deja_banni);
+        assert!(!entrees[0].medias[1].deja_favori);
+        assert!(entrees[0].medias[1].deja_banni);
     }
 }
 

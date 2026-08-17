@@ -68,14 +68,19 @@ pub enum TrayAction {
     ToggleBan {
         screen: usize,
     },
-    /// Repose un media de l'historique sur un ecran precis (0-based).
+    /// Action sur une entree de l'historique d'un ecran (0-based) : afficher,
+    /// bascule favori, bascule ban, ou ouvrir l'emplacement (chantier actions
+    /// rapides historique, lot 6b).
     ///
     /// Le chemin est porte par l'action plutot qu'un indice dans
     /// l'historique : un rafraichissement du menu entre l'ouverture et le
-    /// clic ne peut ainsi jamais reposer le mauvais media.
+    /// clic ne peut ainsi jamais agir sur le mauvais media. `action` precise
+    /// laquelle des quatre actions du sous-menu d'entree a ete cliquee (voir
+    /// `ActionHistorique`).
     Historique {
         screen: usize,
         chemin: PathBuf,
+        action: ActionHistorique,
     },
     /// Bascule vers la cible de profil donnee (sous-lot 3b, puis profil
     /// virtuel Favoris au lot 4c-c).
@@ -238,6 +243,18 @@ pub(crate) fn favoris_specs(lang: Lang, etats: &[EtatFavoriEcran]) -> Vec<(usize
     specs
 }
 
+/// Un media de l'historique d'un ecran, avec son etat de favori et de
+/// bannissement -- necessaires pour que le sous-menu d'actions d'une entree
+/// (voir `actions_historique_specs`) choisisse entre "Ajouter aux favoris" /
+/// "Retirer des favoris" et entre "Bannir" / "Debannir" sans nouvel appel au
+/// menu natif.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub(crate) struct MediaHistorique {
+    pub chemin: PathBuf,
+    pub deja_favori: bool,
+    pub deja_banni: bool,
+}
+
 /// Historique d'un ecran, utilise pour composer le sous-menu tray "Fond
 /// precedent" etendu (lot 4).
 ///
@@ -248,13 +265,16 @@ pub(crate) fn favoris_specs(lang: Lang, etats: &[EtatFavoriEcran]) -> Vec<(usize
 #[derive(Clone, PartialEq, Debug)]
 pub(crate) struct EntreeHistorique {
     pub ecran: usize,
-    pub medias: Vec<PathBuf>,
+    pub medias: Vec<MediaHistorique>,
 }
 
 /// Sous-menu "Fond precedent" etendu calcule pour un ecran : indice d'ecran,
-/// libelle du sous-menu, puis ses enfants (chemin, nom tronque). Alias pour
-/// eviter un type de retour illisible sur `historique_specs`.
-pub(crate) type SpecsHistorique = Vec<(usize, String, Vec<(PathBuf, String)>)>;
+/// libelle du sous-menu, puis ses enfants (chemin, nom tronque, etat favori,
+/// etat banni). Les deux etats sont transmis a `actions_historique_specs` par
+/// l'appelant (`Tray::set_historique`/`Tray::rebuild_items_ecrans`) pour
+/// construire le sous-menu d'actions de chaque entree. Alias pour eviter un
+/// type de retour illisible sur `historique_specs`.
+pub(crate) type SpecsHistorique = Vec<(usize, String, Vec<(PathBuf, String, bool, bool)>)>;
 
 /// Calcule les sous-menus "Fond precedent" etendus attendus pour les ecrans
 /// actifs donnes.
@@ -262,10 +282,11 @@ pub(crate) type SpecsHistorique = Vec<(usize, String, Vec<(PathBuf, String)>)>;
 /// Fonction pure (testable), meme composition par segments que `seek_specs`
 /// et `ban_specs` : le libelle du sous-menu est le prefixe traduit
 /// (`TraySeekEcranPrefixe`, reutilise), le numero d'ecran, puis le suffixe
-/// traduit `TrayHistoriqueSuffixe`. Chaque enfant du sous-menu est le couple
-/// (chemin, nom de fichier tronque a 24 caracteres via `tronquer_nom`) ; un
-/// chemin sans nom de fichier retombe sur son affichage complet tronque,
-/// comme le fait deja `apply_previous` pour ses messages d'erreur.
+/// traduit `TrayHistoriqueSuffixe`. Chaque enfant du sous-menu est le tuple
+/// (chemin, nom de fichier tronque a 24 caracteres via `tronquer_nom`, etat
+/// favori, etat banni) ; un chemin sans nom de fichier retombe sur son
+/// affichage complet tronque, comme le fait deja `apply_previous` pour ses
+/// messages d'erreur.
 ///
 /// Ne filtre rien : un ecran a l'historique vide produit une entree avec une
 /// liste d'enfants vide -- c'est `Tray::set_historique` qui grise le
@@ -276,15 +297,21 @@ pub(crate) fn historique_specs(lang: Lang, entrees: &[EntreeHistorique]) -> Spec
     let mut specs = Vec::with_capacity(entrees.len());
     for entree in entrees {
         let label = format!("{prefixe} {}{suffixe}", entree.ecran + 1);
-        let enfants: Vec<(PathBuf, String)> = entree
+        let enfants: Vec<(PathBuf, String, bool, bool)> = entree
             .medias
             .iter()
-            .map(|chemin| {
-                let nom = chemin
+            .map(|media| {
+                let nom = media
+                    .chemin
                     .file_name()
                     .map(|n| n.to_string_lossy().into_owned())
-                    .unwrap_or_else(|| chemin.display().to_string());
-                (chemin.clone(), tronquer_nom(&nom, 24))
+                    .unwrap_or_else(|| media.chemin.display().to_string());
+                (
+                    media.chemin.clone(),
+                    tronquer_nom(&nom, 24),
+                    media.deja_favori,
+                    media.deja_banni,
+                )
             })
             .collect();
         specs.push((entree.ecran, label, enfants));
@@ -342,11 +369,7 @@ pub(crate) fn profil_specs(
 }
 
 /// Action portee par une entree du sous-menu d'actions d'une entree
-/// d'historique (chantier actions rapides historique, lot 6a).
-///
-/// `#[allow(dead_code)]` : noyau pur livre par ce lot, pas encore cable dans
-/// `Tray` (voir le lot suivant).
-#[allow(dead_code)]
+/// d'historique (chantier actions rapides historique).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub(crate) enum ActionHistorique {
     Afficher,
@@ -355,8 +378,13 @@ pub(crate) enum ActionHistorique {
     OuvrirEmplacement,
 }
 
+/// Identifiant d'un item d'action de sous-menu historique : (id du menu,
+/// index ecran 0-based, chemin du media, action portee). Alias pour eviter
+/// un type de retour/champ illisible (`hist_ids`,
+/// `Tray::construire_entree_historique`).
+type IdActionHistorique = (MenuId, usize, PathBuf, ActionHistorique);
+
 /// Une entree calculee du sous-menu d'actions d'une entree d'historique.
-#[allow(dead_code)]
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub(crate) struct SpecActionHistorique {
     pub libelle: String,
@@ -384,9 +412,6 @@ pub(crate) struct SpecActionHistorique {
 /// rafraichissement au lieu de simplement les retexter en place (voir
 /// `ban_specs` et `favoris_specs`, meme motif au niveau des items par ecran).
 ///
-/// `#[allow(dead_code)]` : noyau pur livre par ce lot, pas encore appele (le
-/// cablage du sous-menu est le lot suivant).
-#[allow(dead_code)]
 pub(crate) fn actions_historique_specs(
     lang: Lang,
     deja_favori: bool,
@@ -513,21 +538,27 @@ pub struct Tray {
     /// l'ordre d'insertion (positions SEEK_INSERT_POS + seek_items.len() +
     /// ban_items.len(), ...). Un sous-menu par ecran actif.
     hist_submenus: Vec<Submenu>,
-    /// Items enfants de chaque sous-menu de `hist_submenus` (meme index),
-    /// dans l'ordre du plus recent au plus ancien. Conserves pour pouvoir les
-    /// retirer un a un du `Submenu` avant d'y ajouter les nouveaux enfants
-    /// (voir `set_historique`).
-    hist_children: Vec<Vec<IconMenuItem>>,
-    /// Icone des enfants de sous-menu historique, reutilisee a chaque
-    /// reconstruction (meme motif que `icone_seek`).
+    /// Sous-menus d'ENTREE de chaque sous-menu de `hist_submenus` (meme
+    /// index), dans l'ordre du plus recent au plus ancien : un par media de
+    /// l'historique, portant les quatre items d'action (Afficher, Favori,
+    /// Ban, Ouvrir l'emplacement). Conserves pour pouvoir les retirer un a un
+    /// du `Submenu` d'ecran avant d'y ajouter les nouveaux (voir
+    /// `set_historique`). Leurs items d'action ne sont pas conserves a part :
+    /// ils disparaissent avec leur sous-menu d'entree parent.
+    hist_children: Vec<Vec<Submenu>>,
+    /// Icone des sous-menus d'entree historique. Muda ne pose pas d'icone sur
+    /// un `Submenu` (seul `IconMenuItem` en a une) : cette icone est donc
+    /// reportee sur l'item d'action "Afficher" de chaque entree, le plus
+    /// proche en usage de l'ancien item plat qui la portait.
     icone_historique: tray_icon::menu::Icon,
-    /// Identifiants des enfants de sous-menu historique : (id, index ecran
-    /// 0-based, chemin du media). Meme motif que `seek_ids`/`ban_ids`,
-    /// partage avec le handler de `install_handler`. Le chemin est porte ici
-    /// (et non recalcule a partir d'un indice) pour que le clic reste
-    /// coherent meme si l'historique a tourne entre l'ouverture du menu et le
-    /// clic.
-    hist_ids: Arc<Mutex<Vec<(MenuId, usize, PathBuf)>>>,
+    /// Identifiants des items d'action de sous-menu historique : (id, index
+    /// ecran 0-based, chemin du media, action portee). Quatre entrees par
+    /// media (voir `actions_historique_specs`). Meme motif que
+    /// `seek_ids`/`ban_ids`, partage avec le handler de `install_handler`. Le
+    /// chemin est porte ici (et non recalcule a partir d'un indice) pour que
+    /// le clic reste coherent meme si l'historique a tourne entre
+    /// l'ouverture du menu et le clic.
+    hist_ids: Arc<Mutex<Vec<IdActionHistorique>>>,
     /// Derniers etats d'historique connus (un par ecran actif), memorises
     /// pour que `rebuild_items_ecrans` puisse recomposer les sous-menus d'un
     /// ecran deja connu lors d'une reconstruction declenchee par un
@@ -682,8 +713,8 @@ impl Tray {
             })
             .collect();
         let mut hist_submenus: Vec<Submenu> = Vec::new();
-        let mut hist_children: Vec<Vec<IconMenuItem>> = Vec::new();
-        let hist_ids: Vec<(MenuId, usize, PathBuf)> = Vec::new();
+        let mut hist_children: Vec<Vec<Submenu>> = Vec::new();
+        let hist_ids: Vec<IdActionHistorique> = Vec::new();
         for (_ecran, label, enfants) in historique_specs(lang, &entrees_hist_init) {
             let submenu = Submenu::new(label, !enfants.is_empty());
             hist_submenus.push(submenu);
@@ -938,18 +969,22 @@ impl Tray {
                     .map(|&(_, screen)| screen)
             } {
                 Some(TrayAction::ToggleBan { screen })
-            } else if let Some((screen, chemin)) = {
+            } else if let Some((screen, chemin, action)) = {
                 // Meme motif exact que seek_ids/ban_ids ci-dessus : verrou
                 // tres court, recherche lineaire, relache avant tout
-                // traitement. Le chemin est clone (pas Copy) avant de
-                // relacher le verrou.
+                // traitement. Le chemin et l'action sont clones (pas Copy)
+                // avant de relacher le verrou.
                 let guard = hist_ids.lock().unwrap();
                 guard
                     .iter()
-                    .find(|(id, _, _)| *id == ev.id)
-                    .map(|(_, screen, chemin)| (*screen, chemin.clone()))
+                    .find(|(id, _, _, _)| *id == ev.id)
+                    .map(|(_, screen, chemin, action)| (*screen, chemin.clone(), action.clone()))
             } {
-                Some(TrayAction::Historique { screen, chemin })
+                Some(TrayAction::Historique {
+                    screen,
+                    chemin,
+                    action,
+                })
             } else if let Some(screen) = {
                 // Meme motif exact que ban_ids ci-dessus : verrou tres court,
                 // recherche lineaire, relache avant tout traitement.
@@ -1285,19 +1320,26 @@ impl Tray {
             })
             .collect();
         let mut nouveaux_hist_submenus: Vec<Submenu> = Vec::new();
-        let mut nouveaux_hist_children: Vec<Vec<IconMenuItem>> = Vec::new();
-        let mut nouveaux_hist_ids: Vec<(MenuId, usize, PathBuf)> = Vec::new();
+        let mut nouveaux_hist_children: Vec<Vec<Submenu>> = Vec::new();
+        let mut nouveaux_hist_ids: Vec<IdActionHistorique> = Vec::new();
         for (ecran, label, enfants) in historique_specs(lang, &nouvelles_entrees_hist) {
             let submenu = Submenu::new(label, !enfants.is_empty());
-            let mut children_items: Vec<IconMenuItem> = Vec::new();
-            for (chemin, nom) in enfants {
-                let item = IconMenuItem::new(nom, true, Some(self.icone_historique.clone()), None);
-                let _ = submenu.append(&item as &dyn tray_icon::menu::IsMenuItem);
-                nouveaux_hist_ids.push((item.id().clone(), ecran, chemin));
-                children_items.push(item);
+            let mut children_submenus: Vec<Submenu> = Vec::new();
+            for (chemin, nom, deja_favori, deja_banni) in enfants {
+                let (entree_submenu, mut ids) = self.construire_entree_historique(
+                    lang,
+                    ecran,
+                    chemin,
+                    nom,
+                    deja_favori,
+                    deja_banni,
+                );
+                let _ = submenu.append(&entree_submenu as &dyn tray_icon::menu::IsMenuItem);
+                nouveaux_hist_ids.append(&mut ids);
+                children_submenus.push(entree_submenu);
             }
             nouveaux_hist_submenus.push(submenu);
-            nouveaux_hist_children.push(children_items);
+            nouveaux_hist_children.push(children_submenus);
         }
 
         // Quatrieme groupe : items favoris. Meme composition que les etats
@@ -1410,25 +1452,67 @@ impl Tray {
             return;
         }
         let specs = historique_specs(lang, entrees);
-        let mut nouveaux_hist_ids: Vec<(MenuId, usize, PathBuf)> = Vec::new();
+        let mut nouveaux_hist_ids: Vec<IdActionHistorique> = Vec::new();
         for (i, (ecran, label, enfants)) in specs.into_iter().enumerate() {
             let submenu = &self.hist_submenus[i];
             submenu.set_text(&label);
             for ancien in self.hist_children[i].drain(..) {
                 let _ = submenu.remove(&ancien as &dyn tray_icon::menu::IsMenuItem);
             }
-            let mut nouveaux_enfants: Vec<IconMenuItem> = Vec::new();
+            let mut nouveaux_enfants: Vec<Submenu> = Vec::new();
             let vide = enfants.is_empty();
-            for (chemin, nom) in enfants {
-                let item = IconMenuItem::new(nom, true, Some(self.icone_historique.clone()), None);
-                let _ = submenu.append(&item as &dyn tray_icon::menu::IsMenuItem);
-                nouveaux_hist_ids.push((item.id().clone(), ecran, chemin));
-                nouveaux_enfants.push(item);
+            for (chemin, nom, deja_favori, deja_banni) in enfants {
+                let (entree_submenu, mut ids) = self.construire_entree_historique(
+                    lang,
+                    ecran,
+                    chemin,
+                    nom,
+                    deja_favori,
+                    deja_banni,
+                );
+                let _ = submenu.append(&entree_submenu as &dyn tray_icon::menu::IsMenuItem);
+                nouveaux_hist_ids.append(&mut ids);
+                nouveaux_enfants.push(entree_submenu);
             }
             submenu.set_enabled(!vide);
             self.hist_children[i] = nouveaux_enfants;
         }
         *self.hist_ids.lock().unwrap() = nouveaux_hist_ids;
+    }
+
+    /// Construit le sous-menu d'ENTREE d'un media d'historique : ses quatre
+    /// items d'action (Afficher, Favori, Ban, Ouvrir l'emplacement, voir
+    /// `actions_historique_specs`), partage par `rebuild_items_ecrans` et
+    /// `set_historique` pour ne jamais dupliquer cette construction.
+    ///
+    /// Renvoie le sous-menu ainsi que les identifiants de ses quatre items
+    /// (id, ecran, chemin, action portee) a fusionner dans `hist_ids`.
+    ///
+    /// Icone : muda ne permet pas de poser une icone sur un `Submenu` -- voir
+    /// le commentaire du champ `icone_historique`. Elle est donc posee sur
+    /// l'item "Afficher" uniquement.
+    fn construire_entree_historique(
+        &self,
+        lang: Lang,
+        ecran: usize,
+        chemin: PathBuf,
+        nom: String,
+        deja_favori: bool,
+        deja_banni: bool,
+    ) -> (Submenu, Vec<IdActionHistorique>) {
+        let entree_submenu = Submenu::new(nom, true);
+        let mut ids = Vec::with_capacity(4);
+        for spec in actions_historique_specs(lang, deja_favori, deja_banni) {
+            let icone = if spec.action == ActionHistorique::Afficher {
+                Some(self.icone_historique.clone())
+            } else {
+                None
+            };
+            let item = IconMenuItem::new(spec.libelle, true, icone, None);
+            let _ = entree_submenu.append(&item as &dyn tray_icon::menu::IsMenuItem);
+            ids.push((item.id().clone(), ecran, chemin.clone(), spec.action));
+        }
+        (entree_submenu, ids)
     }
 
     /// Met a jour EN PLACE le libelle du sous-menu Profils et ses enfants
@@ -1831,9 +1915,17 @@ mod favoris_specs_tests {
 
 #[cfg(test)]
 mod historique_specs_tests {
-    use super::{historique_specs, tronquer_nom, EntreeHistorique};
+    use super::{historique_specs, tronquer_nom, EntreeHistorique, MediaHistorique};
     use crate::i18n::Lang;
     use std::path::PathBuf;
+
+    fn media(chemin: &str) -> MediaHistorique {
+        MediaHistorique {
+            chemin: PathBuf::from(chemin),
+            deja_favori: false,
+            deja_banni: false,
+        }
+    }
 
     #[test]
     fn liste_vide_renvoie_vec_vide() {
@@ -1845,9 +1937,9 @@ mod historique_specs_tests {
         let entrees = vec![EntreeHistorique {
             ecran: 0,
             medias: vec![
-                PathBuf::from("C:/images/a.jpg"),
-                PathBuf::from("C:/images/b.jpg"),
-                PathBuf::from("C:/images/c.jpg"),
+                media("C:/images/a.jpg"),
+                media("C:/images/b.jpg"),
+                media("C:/images/c.jpg"),
             ],
         }];
         let specs = historique_specs(Lang::Fr, &entrees);
@@ -1858,9 +1950,24 @@ mod historique_specs_tests {
         assert_eq!(
             enfants,
             &vec![
-                (PathBuf::from("C:/images/a.jpg"), "a.jpg".to_owned()),
-                (PathBuf::from("C:/images/b.jpg"), "b.jpg".to_owned()),
-                (PathBuf::from("C:/images/c.jpg"), "c.jpg".to_owned()),
+                (
+                    PathBuf::from("C:/images/a.jpg"),
+                    "a.jpg".to_owned(),
+                    false,
+                    false
+                ),
+                (
+                    PathBuf::from("C:/images/b.jpg"),
+                    "b.jpg".to_owned(),
+                    false,
+                    false
+                ),
+                (
+                    PathBuf::from("C:/images/c.jpg"),
+                    "c.jpg".to_owned(),
+                    false,
+                    false
+                ),
             ]
         );
     }
@@ -1885,7 +1992,11 @@ mod historique_specs_tests {
         let chemin = PathBuf::from(format!("C:/images/{nom_long}"));
         let entrees = vec![EntreeHistorique {
             ecran: 0,
-            medias: vec![chemin.clone()],
+            medias: vec![MediaHistorique {
+                chemin: chemin.clone(),
+                deja_favori: false,
+                deja_banni: false,
+            }],
         }];
         let specs = historique_specs(Lang::Fr, &entrees);
         let (_, _, enfants) = &specs[0];
@@ -1900,7 +2011,11 @@ mod historique_specs_tests {
         let chemin = PathBuf::from("C:/");
         let entrees = vec![EntreeHistorique {
             ecran: 0,
-            medias: vec![chemin.clone()],
+            medias: vec![MediaHistorique {
+                chemin: chemin.clone(),
+                deja_favori: false,
+                deja_banni: false,
+            }],
         }];
         let specs = historique_specs(Lang::Fr, &entrees);
         let (_, _, enfants) = &specs[0];
@@ -1916,11 +2031,11 @@ mod historique_specs_tests {
         let entrees = vec![
             EntreeHistorique {
                 ecran: 0,
-                medias: vec![PathBuf::from("a.jpg")],
+                medias: vec![media("a.jpg")],
             },
             EntreeHistorique {
                 ecran: 2,
-                medias: vec![PathBuf::from("c.jpg")],
+                medias: vec![media("c.jpg")],
             },
         ];
         let specs = historique_specs(Lang::En, &entrees);
@@ -1929,6 +2044,59 @@ mod historique_specs_tests {
         assert_eq!(specs[0].1, "Screen 1: previous");
         assert_eq!(specs[1].0, 2);
         assert_eq!(specs[1].1, "Screen 3: previous");
+    }
+
+    #[test]
+    fn etat_favori_transmis_a_lenfant() {
+        let entrees = vec![EntreeHistorique {
+            ecran: 0,
+            medias: vec![MediaHistorique {
+                chemin: PathBuf::from("a.jpg"),
+                deja_favori: true,
+                deja_banni: false,
+            }],
+        }];
+        let specs = historique_specs(Lang::Fr, &entrees);
+        let (_, _, enfants) = &specs[0];
+        assert!(enfants[0].2);
+        assert!(!enfants[0].3);
+    }
+
+    #[test]
+    fn etat_banni_transmis_a_lenfant() {
+        let entrees = vec![EntreeHistorique {
+            ecran: 0,
+            medias: vec![MediaHistorique {
+                chemin: PathBuf::from("a.jpg"),
+                deja_favori: false,
+                deja_banni: true,
+            }],
+        }];
+        let specs = historique_specs(Lang::Fr, &entrees);
+        let (_, _, enfants) = &specs[0];
+        assert!(!enfants[0].2);
+        assert!(enfants[0].3);
+    }
+
+    #[test]
+    fn etats_independants_par_media() {
+        let entrees = vec![EntreeHistorique {
+            ecran: 0,
+            medias: vec![
+                MediaHistorique {
+                    chemin: PathBuf::from("a.jpg"),
+                    deja_favori: true,
+                    deja_banni: true,
+                },
+                media("b.jpg"),
+            ],
+        }];
+        let specs = historique_specs(Lang::Fr, &entrees);
+        let (_, _, enfants) = &specs[0];
+        assert!(enfants[0].2);
+        assert!(enfants[0].3);
+        assert!(!enfants[1].2);
+        assert!(!enfants[1].3);
     }
 }
 

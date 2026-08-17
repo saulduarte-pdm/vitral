@@ -345,9 +345,62 @@ impl eframe::App for App {
                 tray::TrayAction::ToggleBan { screen } => {
                     self.basculer_ban_ecran(screen);
                 }
-                tray::TrayAction::Historique { screen, chemin } => {
-                    self.action_historique(screen, &chemin);
-                }
+                tray::TrayAction::Historique {
+                    screen,
+                    chemin,
+                    action,
+                } => match action {
+                    tray::ActionHistorique::Afficher => {
+                        self.action_historique(screen, &chemin);
+                    }
+                    tray::ActionHistorique::Favori => {
+                        crate::favoris::basculer(&mut self.state.favoris, &chemin);
+                        self.persist_state();
+                    }
+                    tray::ActionHistorique::Ban => {
+                        let deja_banni = self.config.banned.contains(&chemin);
+                        // Une video EN COURS DE LECTURE est la seule qui doit
+                        // etre remplacee a l'ecran : la bannir tue sa session
+                        // mpv (App::ban), un fond banni juste affiche (image,
+                        // ou video pas encore/plus jouee) reste visible sans
+                        // remplacement (clic annulable, voir EffetBan).
+                        let ecran_video = self
+                            .videos
+                            .iter()
+                            .find(|v| v.path == chemin)
+                            .map(|v| v.screen);
+                        let est_video_en_cours = ecran_video.is_some();
+                        match crate::app_media::decider_action_ban(
+                            Some(chemin.as_path()),
+                            deja_banni,
+                            est_video_en_cours,
+                        ) {
+                            crate::app_media::ActionBan::Rien => {
+                                diag::log("tray historique ban ignore: chemin vide");
+                            }
+                            crate::app_media::ActionBan::Debannir => {
+                                self.debannir(&chemin);
+                            }
+                            crate::app_media::ActionBan::Bannir(effet) => {
+                                let ecran_cible = ecran_video.unwrap_or(0);
+                                self.ban(chemin.clone(), ecran_cible, effet);
+                            }
+                        }
+                    }
+                    tray::ActionHistorique::OuvrirEmplacement => {
+                        if crate::app_media::historique_entree_disparue(
+                            &chemin,
+                            &|p: &std::path::Path| p.exists(),
+                        ) {
+                            diag::log(&format!(
+                                "tray historique ouvrir emplacement ignore: fichier disparu {}",
+                                chemin.display()
+                            ));
+                        } else {
+                            crate::shellops::reveal_in_explorer(&chemin);
+                        }
+                    }
+                },
                 tray::TrayAction::Favori { ecran } => {
                     self.basculer_favori_ecran(ecran);
                 }
@@ -532,8 +585,13 @@ impl eframe::App for App {
         // medias affiches par ecran actif, lot 4 du chantier tray). Meme
         // motif exact que le bloc ban ci-dessus : recalcul bon marche a
         // chaque frame, comparaison au cache avant tout appel au menu natif.
-        let entrees_hist = crate::app_media::etats_historique(&actifs, &self.historique);
-        let cache_hist: Vec<(usize, Vec<std::path::PathBuf>)> = entrees_hist
+        let entrees_hist = crate::app_media::etats_historique(
+            &actifs,
+            &self.historique,
+            &self.state.favoris,
+            &self.config.banned,
+        );
+        let cache_hist: Vec<(usize, Vec<tray::MediaHistorique>)> = entrees_hist
             .iter()
             .map(|e| (e.ecran, e.medias.clone()))
             .collect();

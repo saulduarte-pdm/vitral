@@ -232,12 +232,15 @@ struct App {
     /// identique pendant plusieurs frames entre deux rotations).
     tray_ban_envoye: Option<Vec<(usize, String, bool)>>,
     /// Derniers etats d'historique envoyes au tray (ecran, medias du plus
-    /// recent au plus ancien) pour les sous-menus "Fond precedent" etendus.
-    /// Meme motif que `tray_ban_envoye` : evite tout appel au menu natif
-    /// quand rien n'a change. Invalide au changement de langue comme
-    /// `tray_ban_envoye`, sinon le libelle du sous-menu resterait dans
-    /// l'ancienne langue.
-    tray_hist_envoye: Option<Vec<(usize, Vec<PathBuf>)>>,
+    /// recent au plus ancien, chacun avec son etat de favori et de
+    /// bannissement) pour les sous-menus "Fond precedent" etendus. Meme
+    /// motif que `tray_ban_envoye` : evite tout appel au menu natif quand
+    /// rien n'a change -- y compris quand seul l'etat favori/banni d'un
+    /// media a change, sans quoi le sous-menu d'actions garderait un libelle
+    /// perime ("Ajouter aux favoris" apres un ajout). Invalide au changement
+    /// de langue comme `tray_ban_envoye`, sinon le libelle du sous-menu
+    /// resterait dans l'ancienne langue.
+    tray_hist_envoye: Option<Vec<(usize, Vec<tray::MediaHistorique>)>>,
     /// Dernier etat du sous-menu Profils envoye au tray (libelle, est_actif)
     /// pour chaque profil, dans l'ordre de `config.profils` (sous-lot 3b).
     /// Meme motif que `tray_hist_envoye` : evite tout appel au menu natif

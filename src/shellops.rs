@@ -95,10 +95,6 @@ pub fn argument_select(path: &Path) -> String {
 /// est documente comme un comportement connu de cet executable) : le code de
 /// retour n'est donc jamais traite comme une erreur ici. Seul un echec de
 /// LANCEMENT du processus (executable introuvable, etc.) est journalise.
-///
-/// `#[allow(dead_code)]` : livree par ce lot, pas encore appelee (le cablage
-/// du sous-menu d'actions d'historique est le lot suivant).
-#[allow(dead_code)]
 pub fn reveal_in_explorer(path: &Path) {
     let arg = argument_select(path);
     if let Err(e) = std::process::Command::new("explorer.exe").arg(arg).spawn() {
