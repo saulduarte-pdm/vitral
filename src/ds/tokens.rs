@@ -159,6 +159,9 @@ pub const TEXT_SMALL: f32 = 13.0;
 pub const TEXT_BTN_FULL: f32 = 22.0;
 // Texte du bouton principal Demarrer/Arreter : encore plus grand que les
 // autres boutons pleine largeur (action centrale de l'app).
+// Plus consomme par button_primary_full (Phase 6, passe a FONT_BUTTON) ;
+// reserve jusqu'a suppression definitive si aucun autre ecran n'y revient.
+#[allow(dead_code)]
 pub const TEXT_BTN_XL: f32 = 26.0;
 // Libelles forts des cartes compactes (Ecran N, Theme), plus grands que le corps.
 // Plus consomme par le label "Ecran N" du bas de fenetre (Phase 4, passe a

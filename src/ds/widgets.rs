@@ -1,9 +1,9 @@
 use egui::{Color32, Response, RichText, Ui};
 
 use crate::ds::tokens::{
-    accent_font, ACCENT, BTN_H_LG, BTN_H_MD, COLOR_EMPTY, COLOR_ERROR, COLOR_WARNING, LABEL_SLOT_W,
-    PRIMARY, PRIMARY_ACTIVE, PRIMARY_HOVER, PRIMARY_INERTE, RADIUS, RADIUS_LG, TEXT_BODY,
-    TEXT_BTN_FULL, TEXT_BTN_XL, TEXT_SUR_PRIMARY_INERTE,
+    accent_font, ACCENT, BTN_H_LG, BTN_H_MD, COLOR_EMPTY, COLOR_ERROR, COLOR_WARNING, FONT_BUTTON,
+    LABEL_SLOT_W, PRIMARY, PRIMARY_ACTIVE, PRIMARY_HOVER, PRIMARY_INERTE, RADIUS, RADIUS_LG,
+    TEXT_BODY, TEXT_BTN_FULL, TEXT_SUR_PRIMARY_INERTE,
 };
 
 /// Libelle fort (famille accent) dans un slot de largeur fixe `LABEL_SLOT_W`,
@@ -343,8 +343,8 @@ pub fn add_button_centered(ui: &mut Ui, w: f32, h: f32, bouton: egui::Button<'_>
 }
 
 /// Bouton pleine largeur en couleur primaire (orange), glyphe Lucide + texte
-/// blanc centre agrandi (TEXT_BTN_XL : Demarrer/Arreter, action centrale).
-/// Hauteur BTN_H_LG, coins arrondis RADIUS_LG.
+/// blanc centre (FONT_BUTTON : Demarrer/Arreter, action centrale).
+/// Hauteur BTN_H_LG, coins arrondis RADIUS.
 /// Peint a la main : dans une galley unique le glyphe Lucide suit ses propres
 /// metriques de fonte et flotte trop haut par rapport au texte ; ici il est
 /// descendu de `GLYPH_PRIMARY_DY` (compensation OPTIQUE calibree visuellement,
@@ -394,8 +394,8 @@ pub fn button_primary_full(ui: &mut Ui, glyph: char, text: &str, actif: bool) ->
             response.is_pointer_button_down_on(),
         );
         ui.painter()
-            .rect_filled(rect, egui::Rounding::same(RADIUS_LG), fond);
-        let font = egui::FontId::proportional(TEXT_BTN_XL);
+            .rect_filled(rect, egui::Rounding::same(RADIUS), fond);
+        let font = egui::FontId::proportional(FONT_BUTTON);
         let couleur_texte = if actif {
             egui::Color32::WHITE
         } else {
@@ -485,7 +485,7 @@ pub fn button_icon_text_centered(
             }
         };
         ui.painter()
-            .rect_filled(rect, egui::Rounding::same(RADIUS_LG), bg);
+            .rect_filled(rect, egui::Rounding::same(RADIUS), bg);
         let font_id = egui::TextStyle::Button.resolve(ui.style());
         let galley = ui
             .painter()
