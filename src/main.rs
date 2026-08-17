@@ -237,6 +237,11 @@ struct App {
     /// profil deja actif ne changerait pas notre etat et laisserait l'item
     /// decoche sans cette invalidation forcee.
     tray_profils_envoye: Option<Vec<(String, bool)>>,
+    /// Derniers etats de favori envoyes au tray (un `EtatFavoriEcran` par
+    /// ecran actif) pour les items "Ajouter/Retirer des favoris", compares
+    /// par valeur. Invalide au changement de langue comme
+    /// `tray_ban_envoye`/`tray_hist_envoye` (les suffixes sont traduits).
+    tray_favoris_envoye: Option<Vec<tray::EtatFavoriEcran>>,
     /// Resultat partage de la verification d'integrite de mpv.exe (voir
     /// `mpv_integrite`). Le hachage SHA256 de mpv.exe (~40 Mo) coute 100 a
     /// 200 ms : contrainte de sobriete (cible MAO), il est donc calcule une
@@ -408,6 +413,7 @@ impl App {
             tray_ban_envoye: None,
             tray_hist_envoye: None,
             tray_profils_envoye: None,
+            tray_favoris_envoye: None,
             integrite_mpv: mpv_integrite::nouveau_resultat_partage(),
             integrite_mpv_lancee: false,
             hwnd: None,

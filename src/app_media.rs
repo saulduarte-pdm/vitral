@@ -91,7 +91,6 @@ pub(crate) fn etats_ban_ecrans(
 /// chaine vide ou index hors borne donne un `nom` vide et `deja_favori` a
 /// faux. Sinon le nom de fichier est extrait (`file_name`, conversion
 /// lossy) et `deja_favori` determine via `crate::favoris::est_favori`.
-#[allow(dead_code)]
 pub(crate) fn etats_favoris_ecrans(
     actifs: &[usize],
     courants: &[PathBuf],
@@ -1210,7 +1209,6 @@ impl App {
     /// remplacement de fond, pas de video tuee, c'est une pure annotation.
     /// Journalise l'action dans tous les cas, meme style que
     /// `basculer_ban_ecran`. Ne persiste que si l'action n'est pas `Rien`.
-    #[allow(dead_code)]
     pub(crate) fn basculer_favori_ecran(&mut self, screen: usize) {
         // Ecran hors borne et chemin vide (convention d'ecran noir) sont le
         // meme cas : `basculer` rend `Rien` sur un chemin vide.

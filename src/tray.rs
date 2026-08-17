@@ -69,6 +69,12 @@ pub enum TrayAction {
     Profil {
         nom: String,
     },
+    /// Bascule ajouter/retirer des favoris du fond courant de l'ecran donne
+    /// (indice 0-based). Voir `App::basculer_favori_ecran` pour la decision
+    /// d'action. Meme motif que `ToggleBan`.
+    Favori {
+        ecran: usize,
+    },
 }
 
 /// Calcule les items de seek attendus pour les ecrans actifs donnes.
@@ -180,7 +186,6 @@ pub(crate) fn ban_specs(lang: Lang, etats: &[EtatBanEcran]) -> Vec<(usize, Strin
 /// Derive `Clone, PartialEq, Debug` : meme motif que `EtatBanEcran`, compare
 /// par valeur un cache pour eviter tout appel au menu natif quand rien n'a
 /// change (voir `src/app_update.rs`).
-#[allow(dead_code)]
 #[derive(Clone, PartialEq, Debug)]
 pub(crate) struct EtatFavoriEcran {
     pub ecran: usize,
@@ -197,7 +202,6 @@ pub(crate) struct EtatFavoriEcran {
 /// `TrayRetirerFavoriSuffixe`), puis le nom de fichier tronque a 24
 /// caracteres. Si `nom` est vide, le libelle est `trim_end` pour ne pas
 /// laisser d'espace parasite en fin de chaine.
-#[allow(dead_code)]
 pub(crate) fn favoris_specs(lang: Lang, etats: &[EtatFavoriEcran]) -> Vec<(usize, String)> {
     let prefixe = tr(lang, TrKey::TraySeekEcranPrefixe);
     let mut specs = Vec::with_capacity(etats.len());
@@ -309,8 +313,11 @@ struct SharedState {
 /// ecran actif), qui varie avec le nombre d'ecrans actifs. Un TROISIEME
 /// groupe, les sous-menus historique, s'insere juste APRES le dernier item
 /// ban (position `SEEK_INSERT_POS + seek_items.len() + ban_items.len()`),
-/// meme regle : un sous-menu par ecran actif, pas de position fixe. Voir
-/// `rebuild_items_ecrans`.
+/// meme regle : un sous-menu par ecran actif, pas de position fixe. Un
+/// QUATRIEME groupe, les items favoris, s'insere juste APRES le dernier
+/// sous-menu historique (position `SEEK_INSERT_POS + seek_items.len() +
+/// ban_items.len() + hist_submenus.len()`), meme regle encore : un item par
+/// ecran actif, pas de position fixe. Voir `rebuild_items_ecrans`.
 const SEEK_INSERT_POS: usize = 7;
 
 /// Icone tray et son menu.
@@ -396,6 +403,26 @@ pub struct Tray {
     /// changement d'ecrans actifs ou de langue, sans que l'appelant ait a les
     /// redonner. Mis a jour par `set_historique` et par `rebuild_items_ecrans`.
     entrees_hist: Vec<EntreeHistorique>,
+    /// Items de menu "Ajouter aux favoris / Retirer des favoris" actuellement
+    /// dans le menu, dans l'ordre d'insertion (positions SEEK_INSERT_POS +
+    /// seek_items.len() + ban_items.len() + hist_submenus.len(), ...). Un
+    /// item par ecran actif, meme motif exact que `ban_items`.
+    favoris_items: Vec<IconMenuItem>,
+    /// Icones des items favoris, reutilisees a chaque reconstruction :
+    /// "favori" (pas encore favori) ou "retirer-favori" (deja favori), selon
+    /// l'etat. Meme motif que `icone_bannir`/`icone_debannir`.
+    icone_favori: tray_icon::menu::Icon,
+    icone_retirer_favori: tray_icon::menu::Icon,
+    /// Identifiants des items favoris : (id, index ecran 0-based). Meme motif
+    /// que `ban_ids`, partage avec le handler de `install_handler`.
+    favoris_ids: Arc<Mutex<Vec<(MenuId, usize)>>>,
+    /// Derniers etats de favori connus (un par ecran actif), memorises pour
+    /// que `rebuild_items_ecrans` puisse recomposer les libelles/icones d'un
+    /// ecran deja connu lors d'une reconstruction declenchee par un
+    /// changement d'ecrans actifs ou de langue, sans que l'appelant ait a les
+    /// redonner. Mis a jour par `set_favoris_etats` et par
+    /// `rebuild_items_ecrans`. Meme motif que `etats_ban`.
+    etats_favoris: Vec<EtatFavoriEcran>,
     /// Sous-menu "Profils" (sous-lot 3b) : UNIQUE, ne depend pas des ecrans
     /// (contrairement aux sous-menus historique). Cree vide et desactive
     /// dans `Tray::new`, rempli par `set_profils`.
@@ -531,6 +558,28 @@ impl Tray {
             hist_children.push(Vec::new());
         }
 
+        // Construction dynamique des items favoris pour les memes ecrans
+        // actifs. Aucun etat de favori connu a ce stade (corrige a la
+        // premiere frame par `set_favoris_etats`) : nom vide, pas favori.
+        // Meme motif exact que la construction des items ban ci-dessus.
+        let icone_favori = charger_icone_menu("favori", sombre);
+        let icone_retirer_favori = charger_icone_menu("retirer-favori", sombre);
+        let etats_favoris_init: Vec<EtatFavoriEcran> = ecrans_seek
+            .iter()
+            .map(|&ecran| EtatFavoriEcran {
+                ecran,
+                nom: String::new(),
+                deja_favori: false,
+            })
+            .collect();
+        let mut favoris_items: Vec<IconMenuItem> = Vec::new();
+        let mut favoris_ids: Vec<(MenuId, usize)> = Vec::new();
+        for (ecran, label) in favoris_specs(lang, &etats_favoris_init) {
+            let item = IconMenuItem::new(label, true, Some(icone_favori.clone()), None);
+            favoris_ids.push((item.id().clone(), ecran));
+            favoris_items.push(item);
+        }
+
         // Sous-menu "Profils" (sous-lot 3b) : cree vide et desactive, aucun
         // profil connu a ce stade. Corrige a la premiere frame par
         // `set_profils`. Contrairement aux sous-menus historique, ce
@@ -609,6 +658,12 @@ impl Tray {
             menu.append_items(&[submenu as &dyn tray_icon::menu::IsMenuItem])
                 .ok()?;
         }
+        // Items favoris par ecran, juste apres les sous-menus historique
+        // (meme ordre d'ecrans).
+        for item in &favoris_items {
+            menu.append_items(&[item as &dyn tray_icon::menu::IsMenuItem])
+                .ok()?;
+        }
         menu.append_items(&[
             &PredefinedMenuItem::separator(),
             &profils_submenu,
@@ -666,6 +721,11 @@ impl Tray {
             icone_historique,
             hist_ids: Arc::new(Mutex::new(hist_ids)),
             entrees_hist: entrees_hist_init,
+            favoris_items,
+            icone_favori,
+            icone_retirer_favori,
+            favoris_ids: Arc::new(Mutex::new(favoris_ids)),
+            etats_favoris: etats_favoris_init,
             profils_submenu,
             profil_children,
             profil_ids: Arc::new(Mutex::new(profil_ids)),
@@ -710,6 +770,7 @@ impl Tray {
         let seek_ids = self.seek_ids.clone();
         let ban_ids = self.ban_ids.clone();
         let hist_ids = self.hist_ids.clone();
+        let favoris_ids = self.favoris_ids.clone();
         let profil_ids = self.profil_ids.clone();
         let pause_id = self.pause_id.clone();
         let review_id = self.review_id.clone();
@@ -757,6 +818,16 @@ impl Tray {
                     .map(|(_, screen, chemin)| (*screen, chemin.clone()))
             } {
                 Some(TrayAction::Historique { screen, chemin })
+            } else if let Some(screen) = {
+                // Meme motif exact que ban_ids ci-dessus : verrou tres court,
+                // recherche lineaire, relache avant tout traitement.
+                let guard = favoris_ids.lock().unwrap();
+                guard
+                    .iter()
+                    .find(|(id, _)| *id == ev.id)
+                    .map(|&(_, screen)| screen)
+            } {
+                Some(TrayAction::Favori { ecran: screen })
             } else if let Some(nom) = {
                 // Meme motif exact que seek_ids/ban_ids/hist_ids ci-dessus :
                 // verrou tres court, recherche lineaire, relache avant tout
@@ -920,6 +991,35 @@ impl Tray {
         }
     }
 
+    /// Met a jour les libelles ET les icones des items favoris DEJA PRESENTS
+    /// dans le menu, sans reconstruire celui-ci (contrairement a
+    /// `rebuild_items_ecrans`). STRICTEMENT calque sur `set_ban_etats` : voir
+    /// son commentaire pour le detail du raisonnement (cout d'une
+    /// reconstruction complete a chaque rotation, piege de la comparaison par
+    /// longueur seule plutot que par indices d'ecran).
+    pub fn set_favoris_etats(&mut self, lang: Lang, etats: &[EtatFavoriEcran]) {
+        self.etats_favoris = etats.to_vec();
+        let memes_ecrans = etats.len() == self.favoris_items.len()
+            && etats.len() == self.ecrans_seek.len()
+            && etats
+                .iter()
+                .zip(&self.ecrans_seek)
+                .all(|(e, &ecran)| e.ecran == ecran);
+        if !memes_ecrans {
+            return;
+        }
+        let labels = favoris_specs(lang, etats);
+        for i in 0..self.favoris_items.len() {
+            self.favoris_items[i].set_text(labels[i].1.clone());
+            let icone = if etats[i].deja_favori {
+                self.icone_retirer_favori.clone()
+            } else {
+                self.icone_favori.clone()
+            };
+            self.favoris_items[i].set_icon(Some(icone));
+        }
+    }
+
     /// Retexte tous les items conserves dans la nouvelle langue et reconstruit
     /// les items de seek (meme liste d'ecrans, nouveaux libelles). A appeler
     /// par `App::update` quand la langue effective change ; l'appelant doit
@@ -965,19 +1065,22 @@ impl Tray {
             .set_tooltip(Some(Self::tooltip_texte(self.last_running, None, lang)));
     }
 
-    /// Corps commun de reconstruction des items de seek ET ban, partage par
-    /// `set_ecrans_actifs` (memes ecrans, langue inchangee) et `set_lang`
-    /// (memes ecrans, nouvelle langue).
+    /// Corps commun de reconstruction des QUATRE groupes d'items par ecran
+    /// (seek, ban, historique, favoris), partage par `set_ecrans_actifs`
+    /// (memes ecrans, langue inchangee) et `set_lang` (memes ecrans, nouvelle
+    /// langue).
     ///
-    /// Retire du menu TOUS les items seek PUIS TOUS les items ban, reconstruit
-    /// les items seek depuis `seek_specs` et les items ban depuis `ban_specs`
-    /// (en composant les etats : pour chaque ecran de `actifs`, l'etat
-    /// memorise dans `self.etats_ban` s'il existe, sinon un etat a nom vide
-    /// et `deja_banni` faux), puis reinsere d'abord les items seek a
-    /// `SEEK_INSERT_POS + i`, ensuite les items ban a
-    /// `SEEK_INSERT_POS + seek_items.len() + j`. Le nombre d'items ban suit
-    /// le nombre d'items seek (3 par ecran actif) : pas de constante fixe,
-    /// voir le commentaire de `SEEK_INSERT_POS`.
+    /// Retire du menu TOUS les items seek, PUIS tous les items ban, PUIS tous
+    /// les sous-menus historique, PUIS tous les items favoris ; reconstruit
+    /// chaque groupe depuis sa fonction `*_specs` (en composant les etats :
+    /// pour chaque ecran de `actifs`, l'etat memorise dans le champ dedie
+    /// s'il existe, sinon un etat par defaut), puis reinsere dans l'ordre :
+    /// items seek a `SEEK_INSERT_POS + i`, items ban a `SEEK_INSERT_POS +
+    /// seek_items.len() + j`, sous-menus historique a `... + ban_items.len()
+    /// + k`, items favoris a `... + hist_submenus.len() + m`. Le nombre
+    /// d'items de chaque groupe suit celui des items de seek (un par ecran
+    /// actif, sauf seek qui en a trois) : pas de constante fixe, voir le
+    /// commentaire de `SEEK_INSERT_POS`.
     fn rebuild_items_ecrans(&mut self, lang: Lang, actifs: &[usize]) {
         for item in &self.seek_items {
             let _ = self.menu.remove(item as &dyn tray_icon::menu::IsMenuItem);
@@ -989,6 +1092,9 @@ impl Tray {
             let _ = self
                 .menu
                 .remove(submenu as &dyn tray_icon::menu::IsMenuItem);
+        }
+        for item in &self.favoris_items {
+            let _ = self.menu.remove(item as &dyn tray_icon::menu::IsMenuItem);
         }
 
         let mut nouveaux_seek_items: Vec<IconMenuItem> = Vec::new();
@@ -1062,6 +1168,40 @@ impl Tray {
             nouveaux_hist_children.push(children_items);
         }
 
+        // Quatrieme groupe : items favoris. Meme composition que les etats
+        // ban ci-dessus : pour chaque ecran de `actifs`, l'etat memorise dans
+        // `self.etats_favoris` s'il existe, sinon un etat a nom vide et
+        // `deja_favori` faux.
+        let nouveaux_etats_favoris: Vec<EtatFavoriEcran> = actifs
+            .iter()
+            .map(|&ecran| {
+                self.etats_favoris
+                    .iter()
+                    .find(|e| e.ecran == ecran)
+                    .cloned()
+                    .unwrap_or(EtatFavoriEcran {
+                        ecran,
+                        nom: String::new(),
+                        deja_favori: false,
+                    })
+            })
+            .collect();
+        let mut nouveaux_favoris_items: Vec<IconMenuItem> = Vec::new();
+        let mut nouveaux_favoris_ids: Vec<(MenuId, usize)> = Vec::new();
+        for (etat, (ecran, label)) in nouveaux_etats_favoris
+            .iter()
+            .zip(favoris_specs(lang, &nouveaux_etats_favoris))
+        {
+            let icone = if etat.deja_favori {
+                self.icone_retirer_favori.clone()
+            } else {
+                self.icone_favori.clone()
+            };
+            let item = IconMenuItem::new(label, true, Some(icone), None);
+            nouveaux_favoris_ids.push((item.id().clone(), ecran));
+            nouveaux_favoris_items.push(item);
+        }
+
         for (offset, item) in nouveaux_seek_items.iter().enumerate() {
             let _ = self.menu.insert(
                 item as &dyn tray_icon::menu::IsMenuItem,
@@ -1082,16 +1222,26 @@ impl Tray {
                 hist_insert_base + offset,
             );
         }
+        let favoris_insert_base = hist_insert_base + nouveaux_hist_submenus.len();
+        for (offset, item) in nouveaux_favoris_items.iter().enumerate() {
+            let _ = self.menu.insert(
+                item as &dyn tray_icon::menu::IsMenuItem,
+                favoris_insert_base + offset,
+            );
+        }
 
         *self.seek_ids.lock().unwrap() = nouveaux_seek_ids;
         *self.ban_ids.lock().unwrap() = nouveaux_ban_ids;
         *self.hist_ids.lock().unwrap() = nouveaux_hist_ids;
+        *self.favoris_ids.lock().unwrap() = nouveaux_favoris_ids;
         self.seek_items = nouveaux_seek_items;
         self.ban_items = nouveaux_ban_items;
         self.etats_ban = nouveaux_etats_ban;
         self.hist_submenus = nouveaux_hist_submenus;
         self.hist_children = nouveaux_hist_children;
         self.entrees_hist = nouvelles_entrees_hist;
+        self.favoris_items = nouveaux_favoris_items;
+        self.etats_favoris = nouveaux_etats_favoris;
         self.ecrans_seek = actifs.to_vec();
         self.lang_seek = lang;
     }
@@ -1204,9 +1354,9 @@ fn make_icon(paused: bool) -> Icon {
 /// Maquette stitch : les actions de lecture sont ORANGE, les actions
 /// utilitaires (seek, revoir, dossiers) VIOLETTES, memes couleurs dans les
 /// deux themes (fichiers -color-16). L'icone applicative ("app") est en
-/// couleurs natives. ecran-noir, quitter, bannir et debannir restent
-/// monochromes et suivent le theme : `sombre` true -> -light-16 (glyphe
-/// clair), false -> -dark-16 (glyphe fonce).
+/// couleurs natives. ecran-noir, quitter, bannir, debannir, favori et
+/// retirer-favori restent monochromes et suivent le theme : `sombre` true ->
+/// -light-16 (glyphe clair), false -> -dark-16 (glyphe fonce).
 fn charger_icone_menu(nom: &str, sombre: bool) -> tray_icon::menu::Icon {
     // Les variantes de chaque icone sont embarquees a la compilation.
     // On ne peut pas construire le chemin dynamiquement avec include_bytes! ;
@@ -1231,6 +1381,12 @@ fn charger_icone_menu(nom: &str, sombre: bool) -> tray_icon::menu::Icon {
         "bannir" => include_bytes!("../assets/menu/bannir-dark-16.rgba").to_vec(),
         "debannir" if sombre => include_bytes!("../assets/menu/debannir-light-16.rgba").to_vec(),
         "debannir" => include_bytes!("../assets/menu/debannir-dark-16.rgba").to_vec(),
+        "favori" if sombre => include_bytes!("../assets/menu/favori-light-16.rgba").to_vec(),
+        "favori" => include_bytes!("../assets/menu/favori-dark-16.rgba").to_vec(),
+        "retirer-favori" if sombre => {
+            include_bytes!("../assets/menu/retirer-favori-light-16.rgba").to_vec()
+        }
+        "retirer-favori" => include_bytes!("../assets/menu/retirer-favori-dark-16.rgba").to_vec(),
         _ => vec![0u8; 1024],
     };
     tray_icon::menu::Icon::from_rgba(rgba, 16, 16).expect("icone menu valide")

@@ -348,6 +348,9 @@ impl eframe::App for App {
                 tray::TrayAction::Historique { screen, chemin } => {
                     self.action_historique(screen, &chemin);
                 }
+                tray::TrayAction::Favori { ecran } => {
+                    self.basculer_favori_ecran(ecran);
+                }
                 tray::TrayAction::Profil { nom } => {
                     self.basculer_profil(&nom);
                     // Piege muda/Windows : un CheckMenuItem coche/decoche SA
@@ -475,6 +478,9 @@ impl eframe::App for App {
             // defaut est traduit (TrKey::ProfilDefaut), il resterait sinon
             // dans l'ancienne langue.
             self.tray_profils_envoye = None;
+            // Idem pour les libelles favoris : ils portent des mots traduits
+            // (TrayFavoriSuffixe/TrayRetirerFavoriSuffixe), meme motif.
+            self.tray_favoris_envoye = None;
         }
 
         // Mise a jour de l'icone et du tooltip tray si l'etat a change.
@@ -530,6 +536,22 @@ impl eframe::App for App {
                 t.set_historique(self.lang, &entrees_hist);
             }
             self.tray_hist_envoye = Some(cache_hist);
+        }
+
+        // Mise a jour des libelles/icones favoris du menu tray (fond courant
+        // de chaque ecran actif). Meme motif exact que le bloc ban ci-dessus :
+        // recalcul bon marche a chaque frame, comparaison au cache avant tout
+        // appel au menu natif.
+        let etats_favoris = crate::app_media::etats_favoris_ecrans(
+            &actifs,
+            &self.current_batch,
+            &self.state.favoris,
+        );
+        if self.tray_favoris_envoye.as_ref() != Some(&etats_favoris) {
+            if let Some(t) = self.tray.as_mut() {
+                t.set_favoris_etats(self.lang, &etats_favoris);
+            }
+            self.tray_favoris_envoye = Some(etats_favoris);
         }
 
         // Mise a jour du sous-menu Profils (sous-lot 3b). Meme motif exact

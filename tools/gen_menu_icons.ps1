@@ -38,6 +38,7 @@ $vertVif     = RGB 0x4A 0xDE 0x80;  $vertFonce   = RGB 0x16 0xA3 0x4A
 $orangeVif   = RGB 0xFB 0x92 0x3C;  $orangeFonce = RGB 0xEA 0x58 0x0C
 $rougeVif    = RGB 0xF8 0x71 0x71;  $rougeFonce  = RGB 0xDC 0x26 0x26
 $grisClair   = RGB 0xE8 0xE8 0xE8;  $grisFonce   = RGB 0x40 0x40 0x40
+$jauneVif    = RGB 0xFA 0xCC 0x15;  $jauneFonce  = RGB 0xCA 0x8A 0x04
 
 # Mapping : nom du fichier => codepoint unicode Lucide + couleurs par theme
 # Source des codepoints : lucide-icons-1.24.0/src/icon.rs, impl From<Icon> for char
@@ -64,6 +65,10 @@ $mapping = [ordered]@{
     "bannir"   = @{ Glyph = [char]0xe051; Light = $rougeVif;  Dark = $rougeFonce }
     # Undo2     => U+E2A1, vert (action correctrice : annuler l'exclusion)
     "debannir" = @{ Glyph = [char]0xe2a1; Light = $vertVif;   Dark = $vertFonce }
+    # Star      => U+E176, jaune (marquer)
+    "favori"   = @{ Glyph = [char]0xe176; Light = $jauneVif;  Dark = $jauneFonce }
+    # StarOff   => U+E2B0, gris neutre
+    "retirer-favori" = @{ Glyph = [char]0xe2b0; Light = $grisClair; Dark = $grisFonce }
 }
 
 function New-MenuIcon {

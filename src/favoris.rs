@@ -9,14 +9,12 @@
 use std::path::{Path, PathBuf};
 
 /// Vrai si `chemin` figure dans `favoris`.
-#[allow(dead_code)]
 pub(crate) fn est_favori(favoris: &[PathBuf], chemin: &Path) -> bool {
     favoris.iter().any(|p| p == chemin)
 }
 
 /// Action a executer sur la liste des favoris pour le clic sur l'item de menu
 /// tray "Ajouter aux favoris / Retirer des favoris" d'un ecran.
-#[allow(dead_code)]
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(crate) enum ActionFavori {
     /// Aucun fond courant sur cet ecran (ou ecran noir) : rien a faire.
@@ -36,7 +34,6 @@ pub(crate) enum ActionFavori {
 ///
 /// Regles : chemin absent ou vide -> `Rien` ; deja favori -> `Retirer` ;
 /// sinon -> `Ajouter`.
-#[allow(dead_code)]
 pub(crate) fn decider_action_favori(courant: Option<&Path>, deja_favori: bool) -> ActionFavori {
     let Some(chemin) = courant else {
         return ActionFavori::Rien;
@@ -54,7 +51,6 @@ pub(crate) fn decider_action_favori(courant: Option<&Path>, deja_favori: bool) -
 /// ajoute en fin de liste si absent, retire toutes les occurrences si
 /// present, et renvoie l'action effectuee. Ne cree jamais de doublon. Sur un
 /// chemin vide, ne touche a rien et renvoie `Rien`.
-#[allow(dead_code)]
 pub(crate) fn basculer(favoris: &mut Vec<PathBuf>, chemin: &Path) -> ActionFavori {
     if chemin.as_os_str().is_empty() {
         return ActionFavori::Rien;
