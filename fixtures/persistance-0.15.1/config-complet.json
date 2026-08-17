@@ -1,0 +1,51 @@
+{
+  "folders": [
+    "C:\\Users\\Utilisateur\\Pictures\\Fonds",
+    "D:\\Art\\Reference",
+    "D:\\Art\\Paysages"
+  ],
+  "interval_secs": 450,
+  "banned": [
+    "C:\\Users\\Utilisateur\\Pictures\\Fonds\\capture-ecran.png",
+    "D:\\Art\\Reference\\planche-contact.jpg"
+  ],
+  "hotkeys": {
+    "review_current": "super+shift+KeyV",
+    "review_previous": "super+shift+KeyB",
+    "next": "ctrl+alt+KeyN",
+    "previous": "super+shift+KeyP",
+    "pause": "super+shift+Space",
+    "window": "super+shift+KeyW"
+  },
+  "recursive": false,
+  "theme": "Dark",
+  "folder_sort": "Nom",
+  "multi_videos": true,
+  "compact": true,
+  "autoplay": true,
+  "disabled_screens": [
+    1
+  ],
+  "language": "Hi",
+  "start_expanded": true,
+  "profils": [
+    {
+      "nom": "Travail",
+      "folders": [
+        "C:\\Users\\Utilisateur\\Pictures\\Fonds",
+        "D:\\Art\\Reference",
+        "D:\\Art\\Paysages"
+      ]
+    },
+    {
+      "nom": "Detente",
+      "folders": [
+        "E:\\Photos\\Vacances"
+      ]
+    }
+  ],
+  "profil_actif": "Travail",
+  "favoris_actif": false,
+  "pause_plein_ecran": true,
+  "fermer_avec_windows": true
+}

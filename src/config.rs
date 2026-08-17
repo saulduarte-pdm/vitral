@@ -211,6 +211,412 @@ impl Config {
 }
 
 #[cfg(test)]
+mod tests_persistance_0_15_1 {
+    //! Filet de compatibilite persistee (phase 1 du chantier de remise en
+    //! ordre).
+    //!
+    //! Ces tests chargent des `config.json` reels figes en fixtures
+    //! versionnees (`fixtures/persistance-0.15.1/`) et verifient champ par
+    //! champ que le format persiste ne bouge pas. Le regroupement en blocs de
+    //! domaine prevu par les tranches suivantes se fait EN MEMOIRE
+    //! uniquement : ces tests echouent si un nom de champ JSON, une forme ou
+    //! un defaut de migration change.
+    //!
+    //! Le test principal n'est deliberement PAS une comparaison octet pour
+    //! octet : `Config::load` applique des defauts, migre les configs
+    //! anciennes a champs absents et normalise le profil actif
+    //! (`profil::normaliser`). Un fichier ancien parfaitement valide ressort
+    //! donc legitimement different apres reecriture. La comparaison octet pour
+    //! octet n'existe qu'en complement, et seulement sur
+    //! `config-complet.json`, la seule fixture deja au format courant et deja
+    //! normalisee.
+
+    use super::*;
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    /// Racine des fixtures, resolue a la compilation depuis la racine du crate
+    /// pour ne dependre ni du repertoire courant ni de l'emplacement du binaire
+    /// de test.
+    const RACINE_FIXTURES: &str =
+        concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/persistance-0.15.1");
+
+    /// Chemin d'une fixture par son nom de fichier.
+    fn fixture(nom: &str) -> PathBuf {
+        Path::new(RACINE_FIXTURES).join(nom)
+    }
+
+    /// Genere un chemin de fichier temporaire unique (meme motif que le module
+    /// `tests` voisin, duplique parce qu'un module frere n'est pas visible).
+    fn temp_path(tag: &str) -> PathBuf {
+        static COUNTER: AtomicU32 = AtomicU32::new(0);
+        let n = COUNTER.fetch_add(1, Ordering::Relaxed);
+        std::env::temp_dir().join(format!(
+            "wr_persist_cfg_{tag}_{}_{n}.json",
+            std::process::id()
+        ))
+    }
+
+    /// Valeur `Config` attendue pour `config-complet.json`, deja normalisee au
+    /// sens de `profil::normaliser` (`profils` non vide et `profil_actif`
+    /// designant un profil existant), donc invariante par `Config::load`.
+    fn config_complet_attendue() -> Config {
+        Config {
+            folders: vec![
+                PathBuf::from(r"C:\Users\Utilisateur\Pictures\Fonds"),
+                PathBuf::from(r"D:\Art\Reference"),
+                PathBuf::from(r"D:\Art\Paysages"),
+            ],
+            interval_secs: 450,
+            banned: vec![
+                PathBuf::from(r"C:\Users\Utilisateur\Pictures\Fonds\capture-ecran.png"),
+                PathBuf::from(r"D:\Art\Reference\planche-contact.jpg"),
+            ],
+            hotkeys: Hotkeys {
+                review_current: "super+shift+KeyV".into(),
+                review_previous: "super+shift+KeyB".into(),
+                next: "ctrl+alt+KeyN".into(),
+                previous: "super+shift+KeyP".into(),
+                pause: "super+shift+Space".into(),
+                window: "super+shift+KeyW".into(),
+            },
+            recursive: false,
+            theme: ThemeMode::Dark,
+            folder_sort: FolderSort::Nom,
+            multi_videos: true,
+            compact: true,
+            autoplay: true,
+            disabled_screens: vec![1],
+            language: Some(crate::i18n::Lang::Hi),
+            start_expanded: true,
+            profils: vec![
+                crate::profil::Profil {
+                    nom: "Travail".to_string(),
+                    folders: vec![
+                        PathBuf::from(r"C:\Users\Utilisateur\Pictures\Fonds"),
+                        PathBuf::from(r"D:\Art\Reference"),
+                        PathBuf::from(r"D:\Art\Paysages"),
+                    ],
+                },
+                crate::profil::Profil {
+                    nom: "Detente".to_string(),
+                    folders: vec![PathBuf::from(r"E:\Photos\Vacances")],
+                },
+            ],
+            profil_actif: "Travail".to_string(),
+            favoris_actif: false,
+            pause_plein_ecran: true,
+            fermer_avec_windows: true,
+        }
+    }
+
+    // (a) Chaque fixture existe et se charge sans erreur ni panique.
+
+    #[test]
+    fn les_trois_fixtures_existent_et_se_chargent() {
+        for nom in [
+            "config-complet.json",
+            "config-ancien-champs-absents.json",
+            "config-hotkeys-partiels.json",
+        ] {
+            let path = fixture(nom);
+            assert!(path.is_file(), "fixture manquante : {}", path.display());
+            let brut = std::fs::read_to_string(&path).unwrap();
+            // Le fichier doit etre du JSON valide : `Config::load` avale
+            // silencieusement un fichier illisible en rendant le defaut, donc
+            // sans ce controle une fixture corrompue passerait inapercue.
+            serde_json::from_str::<serde_json::Value>(&brut)
+                .unwrap_or_else(|e| panic!("fixture {nom} n'est pas du JSON valide : {e}"));
+            let loaded = Config::load(&path);
+            assert!(
+                loaded.interval_secs >= MIN_INTERVAL_SECS,
+                "fixture {nom} : intervalle non clampe"
+            );
+        }
+    }
+
+    // (b) Assertions semantiques champ par champ sur la fixture complete.
+
+    #[test]
+    fn config_complet_charge_chaque_champ_verbatim() {
+        let loaded = Config::load(&fixture("config-complet.json"));
+        let attendu = config_complet_attendue();
+
+        assert_eq!(loaded.folders, attendu.folders);
+        assert_eq!(loaded.interval_secs, 450);
+        assert_eq!(loaded.banned, attendu.banned);
+        assert_eq!(loaded.hotkeys.review_current, "super+shift+KeyV");
+        assert_eq!(loaded.hotkeys.review_previous, "super+shift+KeyB");
+        assert_eq!(loaded.hotkeys.next, "ctrl+alt+KeyN");
+        assert_eq!(loaded.hotkeys.previous, "super+shift+KeyP");
+        assert_eq!(loaded.hotkeys.pause, "super+shift+Space");
+        assert_eq!(loaded.hotkeys.window, "super+shift+KeyW");
+        assert!(!loaded.recursive);
+        assert_eq!(loaded.theme, ThemeMode::Dark);
+        assert_eq!(loaded.folder_sort, FolderSort::Nom);
+        assert!(loaded.multi_videos);
+        assert!(loaded.compact);
+        assert!(loaded.autoplay);
+        assert_eq!(loaded.disabled_screens, vec![1]);
+        assert_eq!(loaded.language, Some(crate::i18n::Lang::Hi));
+        assert!(loaded.start_expanded);
+        assert_eq!(loaded.profils, attendu.profils);
+        assert_eq!(loaded.profil_actif, "Travail");
+        assert!(!loaded.favoris_actif);
+        assert!(loaded.pause_plein_ecran);
+        assert!(loaded.fermer_avec_windows);
+    }
+
+    #[test]
+    fn config_complet_est_deja_normalisee_donc_invariante_par_load() {
+        // Verification explicite du choix de construction de la fixture :
+        // `profil::normaliser` ne doit RIEN y changer, sans quoi le test
+        // octet pour octet plus bas serait faux pour une mauvaise raison.
+        let loaded = Config::load(&fixture("config-complet.json"));
+        assert_eq!(loaded, config_complet_attendue());
+        let mut renormalisee = loaded.clone();
+        crate::profil::normaliser(&mut renormalisee);
+        assert_eq!(renormalisee, loaded, "la fixture doit deja etre normalisee");
+    }
+
+    // (c) Migration non destructive d'une config tres ancienne.
+
+    #[test]
+    fn config_ancienne_preserve_ses_champs_et_migre_le_reste_vers_les_defauts() {
+        let loaded = Config::load(&fixture("config-ancien-champs-absents.json"));
+
+        // Aucun champ present en entree n'est perdu ni altere.
+        assert_eq!(
+            loaded.folders,
+            vec![
+                PathBuf::from(r"C:\Users\Utilisateur\Pictures\Fonds"),
+                PathBuf::from(r"D:\Art\Reference"),
+            ]
+        );
+        assert_eq!(loaded.interval_secs, 450);
+
+        // Chaque champ ajoute depuis porte son defaut documente.
+        assert_eq!(loaded.banned, Vec::<PathBuf>::new());
+        assert_eq!(loaded.hotkeys, Hotkeys::default());
+        assert!(
+            loaded.recursive,
+            "defaut historique du scan recursif : true"
+        );
+        assert_eq!(loaded.theme, ThemeMode::Auto);
+        assert_eq!(loaded.folder_sort, FolderSort::Ajout);
+        assert!(!loaded.multi_videos);
+        assert!(!loaded.compact);
+        assert!(!loaded.autoplay);
+        assert!(loaded.disabled_screens.is_empty());
+        assert_eq!(loaded.language, None);
+        assert!(!loaded.start_expanded);
+        assert!(!loaded.favoris_actif);
+
+        // `pause_plein_ecran` et `fermer_avec_windows` valent true par defaut,
+        // contrairement a la plupart des booleens de `Config` qui valent false.
+        // Ce n'est pas une incoherence : leurs specs respectives
+        // (docs/specs/2026-07-25-pause-selective-plein-ecran.md et
+        // docs/specs/2026-07-26-gestion-extinction-windows.md) exigent que le
+        // comportement soit ACTIF par defaut, y compris pour les installations
+        // existantes dont le config.json ne contient pas encore le champ.
+        // D'ou les fonctions dediees `default_pause_plein_ecran` et
+        // `default_fermer_avec_windows` plutot que `#[serde(default)]`.
+        assert!(loaded.pause_plein_ecran);
+        assert!(loaded.fermer_avec_windows);
+
+        // `profils`/`profil_actif` absents : `profil::normaliser` cree le profil
+        // par defaut implicite (nom vide) a partir des `folders` charges.
+        assert_eq!(loaded.profils.len(), 1);
+        assert_eq!(loaded.profils[0].nom, "");
+        assert_eq!(loaded.profils[0].folders, loaded.folders);
+        assert_eq!(loaded.profil_actif, "");
+    }
+
+    // (d) Generation intermediaire : hotkeys partiels.
+
+    #[test]
+    fn config_hotkeys_partiels_preserve_les_cles_presentes_et_complete_les_absentes() {
+        let loaded = Config::load(&fixture("config-hotkeys-partiels.json"));
+
+        // Les quatre cles presentes sont conservees verbatim.
+        assert_eq!(loaded.hotkeys.review_current, "ctrl+alt+KeyV");
+        assert_eq!(loaded.hotkeys.review_previous, "ctrl+alt+KeyB");
+        assert_eq!(loaded.hotkeys.next, "ctrl+alt+KeyN");
+        assert_eq!(loaded.hotkeys.pause, "ctrl+alt+Space");
+        // Les deux cles absentes retombent sur le defaut, sans effacer les autres.
+        assert_eq!(loaded.hotkeys.previous, Hotkeys::default().previous);
+        assert_eq!(loaded.hotkeys.window, Hotkeys::default().window);
+
+        // Champs racine presents : conserves.
+        assert_eq!(
+            loaded.folders,
+            vec![
+                PathBuf::from(r"C:\Users\Utilisateur\Pictures\Fonds"),
+                PathBuf::from(r"E:\Photos\Vacances"),
+            ]
+        );
+        assert_eq!(loaded.interval_secs, 900);
+        assert_eq!(
+            loaded.banned,
+            vec![PathBuf::from(r"E:\Photos\Vacances\flou.jpg")]
+        );
+        assert!(
+            !loaded.recursive,
+            "recursive:false present doit etre conserve"
+        );
+        assert_eq!(loaded.theme, ThemeMode::Light);
+
+        // Champs racine absents de cette generation : defauts (cas distincts de
+        // ceux couverts en (c), ou `recursive` et `theme` etaient eux aussi
+        // absents alors qu'ils sont presents ici).
+        assert_eq!(loaded.folder_sort, FolderSort::Ajout);
+        assert!(!loaded.multi_videos);
+        assert!(!loaded.start_expanded);
+        assert!(loaded.pause_plein_ecran);
+        assert!(loaded.fermer_avec_windows);
+        assert_eq!(loaded.profils.len(), 1);
+        assert_eq!(loaded.profil_actif, "");
+    }
+
+    // (e) Cycle sauvegarde -> rechargement, par fixture.
+
+    #[test]
+    fn cycle_save_reload_est_stable_pour_chaque_fixture() {
+        // Egalite SEMANTIQUE normalisee (pas octet pour octet) : le premier
+        // chargement a deja applique defauts, migrations et normalisation, donc
+        // reecrire puis relire doit rendre exactement le meme etat.
+        for nom in [
+            "config-complet.json",
+            "config-ancien-champs-absents.json",
+            "config-hotkeys-partiels.json",
+        ] {
+            let premier = Config::load(&fixture(nom));
+            let temp = temp_path("cycle");
+            premier.save(&temp).unwrap();
+            let recharge = Config::load(&temp);
+            assert_eq!(premier, recharge, "cycle instable pour {nom}");
+            let _ = std::fs::remove_file(&temp);
+        }
+    }
+
+    // (f) Canari sur les noms de champs persistes.
+
+    #[test]
+    fn les_cles_json_de_config_sont_exactement_celles_attendues() {
+        // Ce test doit echouer si un champ est renomme/supprime/deplace. Si le
+        // renommage est intentionnel, mets a jour cette liste ET ajoute un test
+        // de migration pour l'ancien nom.
+        let valeur = serde_json::to_value(config_complet_attendue()).unwrap();
+        let objet = valeur
+            .as_object()
+            .expect("Config doit serialiser en objet JSON");
+        let mut cles: Vec<&str> = objet.keys().map(String::as_str).collect();
+        cles.sort_unstable();
+
+        let mut attendues = vec![
+            "folders",
+            "interval_secs",
+            "banned",
+            "hotkeys",
+            "recursive",
+            "theme",
+            "folder_sort",
+            "multi_videos",
+            "compact",
+            "autoplay",
+            "disabled_screens",
+            "language",
+            "start_expanded",
+            "profils",
+            "profil_actif",
+            "favoris_actif",
+            "pause_plein_ecran",
+            "fermer_avec_windows",
+        ];
+        attendues.sort_unstable();
+        assert_eq!(
+            cles, attendues,
+            "l'ensemble des champs persistes de Config a change"
+        );
+
+        // Meme canari pour l'objet imbrique `hotkeys`.
+        let hk = objet["hotkeys"]
+            .as_object()
+            .expect("hotkeys doit serialiser en objet JSON");
+        let mut cles_hk: Vec<&str> = hk.keys().map(String::as_str).collect();
+        cles_hk.sort_unstable();
+        let mut attendues_hk = vec![
+            "review_current",
+            "review_previous",
+            "next",
+            "previous",
+            "pause",
+            "window",
+        ];
+        attendues_hk.sort_unstable();
+        assert_eq!(
+            cles_hk, attendues_hk,
+            "l'ensemble des champs persistes de Hotkeys a change"
+        );
+
+        // Canari de FORME (pas seulement de nom) sur les valeurs non scalaires :
+        // un regroupement en bloc qui introduirait une imbrication serait
+        // invisible d'un simple controle de cles.
+        assert!(objet["folders"].is_array());
+        assert!(objet["banned"].is_array());
+        assert!(objet["disabled_screens"].is_array());
+        assert!(objet["profils"].is_array());
+        assert!(objet["hotkeys"].is_object());
+        assert!(
+            objet["theme"].is_string(),
+            "ThemeMode doit rester une chaine"
+        );
+        assert!(
+            objet["folder_sort"].is_string(),
+            "FolderSort doit rester une chaine"
+        );
+        assert!(objet["language"].is_string(), "Lang doit rester une chaine");
+        assert!(objet["interval_secs"].is_number());
+        assert!(objet["profil_actif"].is_string());
+        // Chaque profil garde ses deux champs, non imbriques.
+        let premier_profil = objet["profils"][0].as_object().unwrap();
+        let mut cles_profil: Vec<&str> = premier_profil.keys().map(String::as_str).collect();
+        cles_profil.sort_unstable();
+        assert_eq!(cles_profil, vec!["folders", "nom"]);
+    }
+
+    // (g) Comparaison octet pour octet, uniquement sur la fixture normalisee.
+
+    #[test]
+    fn config_complet_se_reecrit_a_l_identique_octet_pour_octet() {
+        // Choix : comparaison OCTET POUR OCTET du contenu, apres normalisation
+        // des seules fins de ligne (CRLF -> LF) et d'un eventuel saut de ligne
+        // final. Motif : `Config::save` ecrit `serde_json::to_string_pretty`
+        // brut (indentation deux espaces, LF, sans saut de ligne final), et la
+        // fixture a ete generee exactement ainsi ; mais le depot est configure
+        // en `core.autocrlf=true`, donc un checkout peut restituer la fixture en
+        // CRLF. Normaliser ces deux points, et eux seuls, garde le test
+        // reellement octet pour octet sur le contenu JSON (ordre des cles,
+        // indentation, echappements compris) sans le rendre fragile a git.
+        // Ce test ne porte que sur `config-complet.json`, seule fixture deja au
+        // format courant et deja normalisee au sens de `profil::normaliser`.
+        let chemin_fixture = fixture("config-complet.json");
+        let loaded = Config::load(&chemin_fixture);
+        let temp = temp_path("octet");
+        loaded.save(&temp).unwrap();
+
+        let normaliser_texte =
+            |s: String| s.replace("\r\n", "\n").trim_end_matches('\n').to_string();
+        let attendu = normaliser_texte(std::fs::read_to_string(&chemin_fixture).unwrap());
+        let obtenu = normaliser_texte(std::fs::read_to_string(&temp).unwrap());
+        assert_eq!(
+            obtenu, attendu,
+            "la reecriture de config-complet.json doit etre identique a la fixture"
+        );
+        let _ = std::fs::remove_file(&temp);
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::sync::atomic::{AtomicU32, Ordering};
