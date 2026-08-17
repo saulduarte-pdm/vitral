@@ -311,26 +311,48 @@ tranche ne doit pas augmenter son décompte de lignes de production.
 
 ---
 
-## Phase 8 : Quota d'icônes par écran
+## Phase 8 : Paramètres — contenu, et quota d'icônes par écran
 
-**User stories** : US-6, US-3
+**User stories** : US-1, US-3, US-6, US-13
 
 ### Ce qu'on livre
 
-Chaque écran de la fenêtre est ramené à au plus une icône d'action principale et trois
-icônes secondaires. Les icônes en excès sont remplacées par leur libellé seul — jamais
-retirées sans libellé, jamais déplacées. Les bitmaps `+1`, `+10`, réinitialisation et
-corbeille comptent dans le quota. Les drapeaux de langue en sont exemptés. Le menu de la
-zone de notification n'est pas touché.
+Deux volets dans la même tranche, le premier préparant le second. `docs/DESIGN.md`
+(session `/design` du 2026-08-17) a identifié que le contenu de la page Paramètres —
+cartes Profils, sept cases à cocher, Écrans, Raccourcis, Bannissements, Intégrité mpv,
+dans `src/ui_parametres.rs`, hors des lignes 25-154 déjà couvertes par l'ossature de la
+Phase 3 — ne relevait d'aucune tranche du plan initial. Plutôt qu'une 20e tranche, ce
+contenu est fusionné ici avec le quota d'icônes : les deux volets balaient déjà tous les
+écrans de la fenêtre, et le contenu Paramètres doit être passé aux jetons avant que son
+quota d'icônes ne soit compté.
+
+Contenu Paramètres : aucune couleur littérale ni forme pilule n'y subsiste (audit
+`docs/DESIGN.md`) — le travail se limite à l'échelle typographique (corps et boutons à
+14, titres à 18) et au rayon 8 partout où un widget resterait sur l'échelle intermédiaire.
+Comportement, commandes, ordre et emplacement inchangés.
+
+Quota d'icônes : chaque écran de la fenêtre est ramené à au plus une icône d'action
+principale et trois icônes secondaires. Les icônes en excès sont remplacées par leur
+libellé seul — jamais retirées sans libellé, jamais déplacées. Les bitmaps `+1`, `+10`,
+réinitialisation et corbeille comptent dans le quota. Les drapeaux de langue en sont
+exemptés. Le menu de la zone de notification n'est pas touché.
 
 ### Critères d'acceptation
 
+- [ ] Aucune valeur de couleur littérale ne subsiste dans le contenu de la page
+      Paramètres (déjà vrai ; cette tranche le vérifie).
+- [ ] Le contenu de la page Paramètres (profils, cases à cocher, écrans, raccourcis,
+      bannissements, intégrité mpv) est à 14 px (corps, boutons) et 18 px (titres).
+- [ ] Aucune forme en pilule ne subsiste dans le contenu de la page Paramètres.
+- [ ] Les commandes de la page Paramètres sont dans le même ordre et au même
+      emplacement qu'en 0.15.1 ; leur comportement est inchangé.
 - [ ] Chaque écran compte au plus une icône d'action principale et trois icônes
       secondaires, bitmaps d'action inclus.
 - [ ] Toute icône supprimée laisse un libellé lisible à la même place.
 - [ ] Aucune commande n'a changé d'écran, de groupe ni de position relative.
 - [ ] Les drapeaux de langue sont tous conservés.
 - [ ] Le menu de la zone de notification est inchangé.
+- [ ] Aucun fichier qui commençait sous 800 lignes ne le dépasse.
 - [ ] La suite de tests existante passe intégralement.
 
 ## Bloquée par
