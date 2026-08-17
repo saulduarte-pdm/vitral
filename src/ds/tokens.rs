@@ -198,10 +198,15 @@ pub const COMPACT_W: f32 = 400.0;
 // cours/precedentes) est ouverte : la largeur reelle s'ajuste a la ligne la
 // plus longue (App::review_needed_w) sans depasser ce plafond ni la zone de
 // travail, pour rester lisible sans espace vide superflu.
-pub const REVIEW_W: f32 = 800.0;
+pub const REVIEW_W: f32 = 640.0;
 // Respiration ajoutee a droite du texte dans la largeur ajustee de la revue.
 pub const REVIEW_SLACK_W: f32 = 8.0;
-pub const WINDOW_MIN_H: f32 = 260.0;
+pub const WINDOW_MIN_H: f32 = 180.0;
+// Largeur minimale contextuelle de la page Parametres (contenu dense : carte
+// Profils, lignes Raccourcis) - s'applique par-dessus COMPACT_W/WINDOW_MIN_W
+// quand cette vue est ouverte, sans modifier ces deux constantes ni la
+// hauteur de fenetre (voir app_update.rs, calcul de `desired`).
+pub const PARAMS_MIN_W: f32 = 560.0;
 pub const TRAY_MARGIN: f32 = 8.0;
 
 // Vertical spacing
@@ -220,14 +225,14 @@ pub const RADIUS: f32 = 8.0;
 pub const RADIUS_LG: f32 = 12.0;
 
 // Hauteur minimale des gros boutons pleine largeur (Demarrer/Arreter, dossiers).
-pub const BTN_H_LG: f32 = 48.0;
+pub const BTN_H_LG: f32 = 38.0;
 
 // Hauteur minimale des boutons de navigation a demi-largeur (Fond suivant, etc.).
-pub const BTN_H_MD: f32 = 44.0;
+pub const BTN_H_MD: f32 = 32.0;
 
 // Scroll area heights
-pub const SCROLL_REVIEW_H: f32 = 160.0;
-pub const SCROLL_BAN_H: f32 = 130.0;
+pub const SCROLL_REVIEW_H: f32 = 112.0;
+pub const SCROLL_BAN_H: f32 = 91.0;
 
 // Widget dimensions
 pub const FILTER_INPUT_W: f32 = 130.0;

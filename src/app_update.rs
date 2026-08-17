@@ -9,7 +9,9 @@
 use std::time::{Duration, Instant};
 
 use crate::diag;
-use crate::ds::{COMPACT_PADDING_H, COMPACT_W, REVIEW_W, TRAY_MARGIN, WINDOW_MIN_H, WINDOW_MIN_W};
+use crate::ds::{
+    COMPACT_PADDING_H, COMPACT_W, PARAMS_MIN_W, REVIEW_W, TRAY_MARGIN, WINDOW_MIN_H, WINDOW_MIN_W,
+};
 use crate::hotkeys;
 use crate::plein_ecran;
 use crate::rotation::indices_ecrans_actifs;
@@ -881,13 +883,28 @@ impl eframe::App for App {
                     base
                 }
             };
+            // Largeur contextuelle de la page Parametres (Phase 9, audit du
+            // 2026-08-17) : carte Profils et lignes Raccourcis ont besoin de
+            // plus de largeur que COMPACT_W/WINDOW_MIN_W ne leur en laissent.
+            // Plancher applique uniquement sur la largeur, jamais sur la
+            // hauteur ni sur COMPACT_W/WINDOW_MIN_W eux-memes.
+            let base_compact = if self.show_settings {
+                COMPACT_W.max(PARAMS_MIN_W)
+            } else {
+                COMPACT_W
+            };
+            let base_etendu = if self.show_settings {
+                WINDOW_MIN_W.max(PARAMS_MIN_W)
+            } else {
+                WINDOW_MIN_W
+            };
             let desired = if self.config.compact {
                 // Mode compact : la fenetre se retracte a la hauteur reellement
                 // occupee par les deux panels (central + bas) plus les marges.
                 let compact_h = (self.central_used_h + self.bottom_used_h + COMPACT_PADDING_H)
                     .min(max_h)
                     .max(WINDOW_MIN_H);
-                egui::vec2(largeur(COMPACT_W), compact_h)
+                egui::vec2(largeur(base_compact), compact_h)
             } else {
                 // Mode etendu : du HAUT au BAS de la zone de travail (retour
                 // utilisateur 2026-07-19), quel que soit le nombre de dossiers.
@@ -897,7 +914,7 @@ impl eframe::App for App {
                 // haut. `desired` etant constant d'une frame a l'autre, un
                 // redimensionnement manuel n'est pas combattu.
                 let etendu_h = (work_h - title_bar_h + bordure).max(WINDOW_MIN_H);
-                egui::vec2(largeur(WINDOW_MIN_W), etendu_h)
+                egui::vec2(largeur(base_etendu), etendu_h)
             };
             let size_stable = Some(desired) == self.last_auto_size;
             if !size_stable {

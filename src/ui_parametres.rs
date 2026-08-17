@@ -220,9 +220,20 @@ impl App {
                         let mut action_nouveau = false;
                         let mut action_renommer = false;
                         let mut action_supprimer = false;
+                        // Deux lignes plutot qu'une (Phase 9, audit de largeur
+                        // du 2026-08-17) : label + champ mesures a 618 px de
+                        // large au pire cas (francais), superieur a toute
+                        // largeur de fenetre envisagee (400/520/560) -- le
+                        // repli sur deux lignes est donc inconditionnel, pas
+                        // une adaptation dynamique a la largeur disponible.
                         ui.horizontal(|ui| {
                             ui.label(tr(self.lang, TrKey::LabelNomProfil));
-                            ui.add(egui::TextEdit::singleline(&mut self.profil_nom_input));
+                            ui.add(
+                                egui::TextEdit::singleline(&mut self.profil_nom_input)
+                                    .desired_width(ui.available_width()),
+                            );
+                        });
+                        ui.horizontal(|ui| {
                             if button_utility(ui, tr(self.lang, TrKey::BtnProfilNouveau)).clicked()
                             {
                                 action_nouveau = true;
