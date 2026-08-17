@@ -121,11 +121,24 @@ pub struct Config {
     /// (`State::favoris`) au lieu du resultat du scan de `folders`, qui reste intact.
     #[serde(default)]
     pub favoris_actif: bool,
+    /// Met en pause la rotation sur le moniteur ou une application est en
+    /// plein ecran (les autres moniteurs continuent normalement). Voir
+    /// docs/specs/2026-07-25-pause-selective-plein-ecran.md.
+    #[serde(default = "default_pause_plein_ecran")]
+    pub pause_plein_ecran: bool,
 }
 
 /// Valeur par defaut du champ `recursive` (vrai) pour les configs anciennes
 /// qui ne contiennent pas encore le champ.
 fn default_recursive() -> bool {
+    true
+}
+
+/// Valeur par defaut du champ `pause_plein_ecran` (vrai) pour les configs
+/// anciennes qui ne contiennent pas encore le champ : la spec exige que ce
+/// comportement soit actif par defaut, y compris pour les configs
+/// existantes.
+fn default_pause_plein_ecran() -> bool {
     true
 }
 
@@ -148,6 +161,7 @@ impl Default for Config {
             profils: Vec::new(),
             profil_actif: String::new(),
             favoris_actif: false,
+            pause_plein_ecran: true,
         }
     }
 }
@@ -220,10 +234,23 @@ mod tests {
             }],
             profil_actif: String::new(),
             favoris_actif: false,
+            pause_plein_ecran: false,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
         assert_eq!(config, loaded);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn config_sans_pause_plein_ecran_migre_vers_true() {
+        // Point important de la spec : une config anterieure au chantier
+        // (champ absent) doit heriter du comportement actif par defaut, pas
+        // du defaut habituel "false" des autres booleens de `Config`.
+        let path = temp_path("pause_plein_ecran_migr");
+        std::fs::write(&path, r#"{"folders":[],"interval_secs":300}"#).unwrap();
+        let loaded = Config::load(&path);
+        assert!(loaded.pause_plein_ecran);
         let _ = std::fs::remove_file(&path);
     }
 
@@ -393,6 +420,7 @@ mod tests {
             profils: Vec::new(),
             profil_actif: String::new(),
             favoris_actif: false,
+            pause_plein_ecran: true,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -429,6 +457,7 @@ mod tests {
             profils: Vec::new(),
             profil_actif: String::new(),
             favoris_actif: false,
+            pause_plein_ecran: true,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -467,6 +496,7 @@ mod tests {
             profils: Vec::new(),
             profil_actif: String::new(),
             favoris_actif: false,
+            pause_plein_ecran: true,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -503,6 +533,7 @@ mod tests {
             profils: Vec::new(),
             profil_actif: String::new(),
             favoris_actif: false,
+            pause_plein_ecran: true,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -539,6 +570,7 @@ mod tests {
             profils: Vec::new(),
             profil_actif: String::new(),
             favoris_actif: false,
+            pause_plein_ecran: true,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);

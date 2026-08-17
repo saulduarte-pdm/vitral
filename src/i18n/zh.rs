@@ -161,5 +161,6 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::TrayActionBannir => "封禁",
         TrKey::TrayActionDebannir => "解禁",
         TrKey::TrayActionOuvrirEmplacement => "打开文件位置",
+        TrKey::LabelPausePleinEcran => "当应用程序全屏时暂停",
     }
 }

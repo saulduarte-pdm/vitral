@@ -25,6 +25,7 @@ mod i18n;
 mod instance;
 mod mpv_integrite;
 mod paths;
+mod plein_ecran;
 mod profil;
 mod refresh;
 mod rotation;

@@ -252,6 +252,9 @@ pub enum TrKey {
     TrayActionBannir,
     TrayActionDebannir,
     TrayActionOuvrirEmplacement,
+    // --- Chantier pause selective plein ecran (lot 7a) : case a cocher des
+    // Parametres ---
+    LabelPausePleinEcran,
 }
 
 impl TrKey {
@@ -415,6 +418,7 @@ impl TrKey {
         TrKey::TrayActionBannir,
         TrKey::TrayActionDebannir,
         TrKey::TrayActionOuvrirEmplacement,
+        TrKey::LabelPausePleinEcran,
     ];
 }
 

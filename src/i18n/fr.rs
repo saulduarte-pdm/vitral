@@ -167,5 +167,6 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::TrayActionBannir => "Bannir",
         TrKey::TrayActionDebannir => "Débannir",
         TrKey::TrayActionOuvrirEmplacement => "Ouvrir l'emplacement",
+        TrKey::LabelPausePleinEcran => "Mettre en pause si une application est en plein écran",
     }
 }
