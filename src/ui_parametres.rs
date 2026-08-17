@@ -199,6 +199,24 @@ impl App {
                                 });
                         });
 
+                        // Case a cocher du profil virtuel "Favoris" (lot 4c-c
+                        // chantier profils) : superpose au profil reel sans
+                        // le remplacer dans l'interface (App::basculer_favoris
+                        // ne touche ni config.folders ni profil_nom_input).
+                        // Meme motif d'emprunt que le reste de la carte :
+                        // action notee en locale, executee apres la closure.
+                        let mut action_favoris: Option<bool> = None;
+                        {
+                            let mut favoris_actif = self.config.favoris_actif;
+                            if setting_checkbox(
+                                ui,
+                                &mut favoris_actif,
+                                tr(self.lang, TrKey::ProfilFavoris),
+                            ) {
+                                action_favoris = Some(favoris_actif);
+                            }
+                        }
+
                         let mut action_nouveau = false;
                         let mut action_renommer = false;
                         let mut action_supprimer = false;
@@ -221,6 +239,9 @@ impl App {
 
                         if let Some(nom) = bascule_vers {
                             self.basculer_profil(&nom);
+                        }
+                        if let Some(actif) = action_favoris {
+                            self.basculer_favoris(actif);
                         }
                         if action_nouveau {
                             let trimme = self.profil_nom_input.trim().to_string();

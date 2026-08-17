@@ -351,17 +351,23 @@ impl eframe::App for App {
                 tray::TrayAction::Favori { ecran } => {
                     self.basculer_favori_ecran(ecran);
                 }
-                tray::TrayAction::Profil { nom } => {
-                    self.basculer_profil(&nom);
+                tray::TrayAction::Profil { cible } => {
+                    match cible {
+                        tray::CibleProfil::Reel(nom) => self.basculer_profil(&nom),
+                        tray::CibleProfil::Favoris => {
+                            self.basculer_favoris(!self.config.favoris_actif)
+                        }
+                    }
                     // Piege muda/Windows : un CheckMenuItem coche/decoche SA
                     // PROPRE case au clic, sans rien demander a l'appli. Si
-                    // l'utilisateur clique sur le profil DEJA actif, notre
-                    // etat ne change pas -> le cache tray_profils_envoye
-                    // reste identique -> set_profils ne serait pas rappele
-                    // -> l'item resterait decoche alors qu'il est actif.
-                    // Invalidation inconditionnelle du cache pour forcer le
-                    // bloc de mise a jour de cette meme frame a recocher
-                    // l'etat correct.
+                    // l'utilisateur clique sur une cible DEJA active (profil
+                    // reel deja actif, ou Favoris deja actif), notre etat ne
+                    // change pas -> le cache tray_profils_envoye reste
+                    // identique -> set_profils ne serait pas rappele -> l'item
+                    // resterait decoche alors qu'il est actif. Invalidation
+                    // inconditionnelle du cache (valable pour les DEUX cibles)
+                    // pour forcer le bloc de mise a jour de cette meme frame a
+                    // recocher l'etat correct.
                     self.tray_profils_envoye = None;
                 }
             }
@@ -559,11 +565,20 @@ impl eframe::App for App {
         // frame, comparaison au cache avant tout appel au menu natif.
         // Contrairement aux blocs seek/ban/historique, ce sous-menu ne
         // depend pas des ecrans actifs.
-        let profils_specs =
-            tray::profil_specs(self.lang, &self.config.profils, &self.config.profil_actif);
+        let profils_specs = tray::profil_specs(
+            self.lang,
+            &self.config.profils,
+            &self.config.profil_actif,
+            self.config.favoris_actif,
+        );
         if self.tray_profils_envoye.as_ref() != Some(&profils_specs) {
             if let Some(t) = self.tray.as_mut() {
-                t.set_profils(self.lang, &self.config.profils, &self.config.profil_actif);
+                t.set_profils(
+                    self.lang,
+                    &self.config.profils,
+                    &self.config.profil_actif,
+                    self.config.favoris_actif,
+                );
             }
             self.tray_profils_envoye = Some(profils_specs);
         }

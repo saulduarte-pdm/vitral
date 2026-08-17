@@ -236,7 +236,7 @@ struct App {
     /// propre case au clic sans le dire a l'appli, donc cliquer sur le
     /// profil deja actif ne changerait pas notre etat et laisserait l'item
     /// decoche sans cette invalidation forcee.
-    tray_profils_envoye: Option<Vec<(String, bool)>>,
+    tray_profils_envoye: Option<Vec<tray::SpecProfil>>,
     /// Derniers etats de favori envoyes au tray (un `EtatFavoriEcran` par
     /// ecran actif) pour les items "Ajouter/Retirer des favoris", compares
     /// par valeur. Invalide au changement de langue comme
@@ -554,12 +554,44 @@ impl App {
     /// nouveaux dossiers.
     pub(crate) fn basculer_profil(&mut self, nom: &str) {
         if profil::basculer(&mut self.config, nom).is_ok() {
+            // Choisir un profil REEL doit SORTIR du mode favoris : sans ce
+            // reset, l'utilisateur choisirait un profil dans l'interface et
+            // rien ne changerait a l'ecran (la rotation resterait sur les
+            // favoris), ce qui est le pire des defauts d'adoption. Doit
+            // precede le post-traitement commun pour que `refresh` reparte
+            // bien en mode normal.
+            self.config.favoris_actif = false;
             self.folder_images.clear();
             self.profil_nom_input = self.config.profil_actif.clone();
             self.persist();
             self.folder_infos_dirty = true;
             self.refresh();
         }
+    }
+
+    /// Bascule l'activation du profil VIRTUEL "Favoris" : point d'entree
+    /// UNIQUE de l'activation/desactivation du mode (voir `src/favoris.rs`
+    /// pour le noyau pur du calcul de playlist, deja branche a `refresh`).
+    /// Sans effet si `actif` est deja l'etat courant.
+    ///
+    /// Applique le MEME post-traitement que `basculer_profil`
+    /// (`folder_images.clear()`, `persist()`, `folder_infos_dirty = true`,
+    /// `refresh()`), avec DEUX exceptions volontaires :
+    /// - ne touche SURTOUT PAS a `config.folders` : c'est tout l'interet du
+    ///   profil virtuel, les dossiers du profil reel doivent survivre intacts
+    ///   a un aller-retour dans le mode favoris ;
+    /// - ne touche pas non plus a `profil_nom_input`, qui continue de
+    ///   designer le profil reel (le mode favoris n'est pas un profil nomme,
+    ///   il se superpose au profil reel sans le remplacer dans l'interface).
+    pub(crate) fn basculer_favoris(&mut self, actif: bool) {
+        if self.config.favoris_actif == actif {
+            return;
+        }
+        self.config.favoris_actif = actif;
+        self.folder_images.clear();
+        self.persist();
+        self.folder_infos_dirty = true;
+        self.refresh();
     }
 
     /// Reconstruit le cache folder_infos depuis folder_images et seen.

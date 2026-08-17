@@ -24,6 +24,25 @@ use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 use crate::i18n::{tr, Lang, TrKey};
 use crate::profil::Profil;
 
+/// Cible d'un clic sur une entree du sous-menu tray "Profils" : soit un
+/// profil REEL identifie par son nom BRUT, soit le profil VIRTUEL "Favoris"
+/// (`Config::favoris_actif`).
+///
+/// Le profil virtuel n'a pas de nom, et un nom sentinelle (par exemple la
+/// chaine "Favoris") serait AMBIGU : rien n'empeche l'utilisateur de nommer
+/// un vrai profil "Favoris". Type dedie plutot qu'une convention de chaine :
+/// le compilateur garantit l'exhaustivite du traitement des deux cibles
+/// (voir le `match` sur `TrayAction::Profil` dans `app_update.rs`).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub(crate) enum CibleProfil {
+    /// Profil virtuel "Favoris" : rotation sur `State::favoris`, dossiers du
+    /// profil reel inchanges.
+    Favoris,
+    /// Profil reel, identifie par son nom BRUT (pas son libelle traduit,
+    /// voir `crate::profil::libelle`).
+    Reel(String),
+}
+
 /// Action issue du menu tray.
 ///
 /// Ne derive plus `Copy` depuis l'ajout de `Historique` (le `PathBuf` qu'elle
@@ -58,16 +77,17 @@ pub enum TrayAction {
         screen: usize,
         chemin: PathBuf,
     },
-    /// Bascule vers le profil de nom donne (sous-lot 3b).
+    /// Bascule vers la cible de profil donnee (sous-lot 3b, puis profil
+    /// virtuel Favoris au lot 4c-c).
     ///
-    /// Le NOM est porte par l'action (pas un indice dans la liste des
-    /// profils) : meme motif que `Historique`, qui porte un chemin plutot
-    /// qu'un indice. Un rafraichissement du sous-menu Profils entre
-    /// l'ouverture du menu et le clic (changement de langue, creation ou
-    /// suppression d'un profil) ne peut ainsi jamais faire basculer vers le
-    /// mauvais profil.
+    /// La CIBLE (voir `CibleProfil`) est portee par l'action (pas un indice
+    /// dans la liste des profils) : meme motif que `Historique`, qui porte
+    /// un chemin plutot qu'un indice. Un rafraichissement du sous-menu
+    /// Profils entre l'ouverture du menu et le clic (changement de langue,
+    /// creation ou suppression d'un profil, bascule du mode favoris) ne peut
+    /// ainsi jamais faire basculer vers la mauvaise cible.
     Profil {
-        nom: String,
+        cible: CibleProfil,
     },
     /// Bascule ajouter/retirer des favoris du fond courant de l'ecran donne
     /// (indice 0-based). Voir `App::basculer_favori_ecran` pour la decision
@@ -272,23 +292,53 @@ pub(crate) fn historique_specs(lang: Lang, entrees: &[EntreeHistorique]) -> Spec
     specs
 }
 
-/// Calcule les couples (libelle, est_actif) du sous-menu tray "Profils",
-/// DANS L'ORDRE de `profils`.
+/// Une entree calculee du sous-menu tray "Profils".
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub(crate) struct SpecProfil {
+    pub libelle: String,
+    pub coche: bool,
+    pub cible: CibleProfil,
+}
+
+/// Calcule les entrees du sous-menu tray "Profils" : d'abord les profils
+/// REELS dans l'ordre de `profils`, PUIS en dernier une entree unique pour
+/// le profil VIRTUEL "Favoris" (lot 4c-c, chantier profils).
 ///
-/// Fonction pure (testable) : le libelle vient de `crate::profil::libelle`
-/// (le profil de nom vide, profil par defaut implicite, s'affiche traduit via
-/// `TrKey::ProfilDefaut`) ; `est_actif` compare `actif` au nom BRUT du
-/// profil, pas a son libelle affiche, car c'est le nom qui l'identifie. Ne
-/// renvoie pas le nom brut : le sous-lot 3b le reprend depuis la meme tranche
-/// `profils` par index.
+/// Fonction pure (testable) : le libelle d'un profil reel vient de
+/// `crate::profil::libelle` (le profil de nom vide, profil par defaut
+/// implicite, s'affiche traduit via `TrKey::ProfilDefaut`) ; le libelle de
+/// l'entree Favoris est `tr(lang, TrKey::ProfilFavoris)`.
 ///
-/// Liste vide -> `Vec` vide. Un `actif` qui ne correspond a aucun profil ne
-/// produit aucun `true`, sans repli implicite.
-pub(crate) fn profil_specs(lang: Lang, profils: &[Profil], actif: &str) -> Vec<(String, bool)> {
-    profils
+/// Cochage EXCLUSIF entre les deux categories : l'entree Favoris est cochee
+/// si et seulement si `favoris_actif` ; un profil reel est coche si et
+/// seulement si son nom egale `actif` ET `favoris_actif` est faux. Le profil
+/// reel reste actif "en arriere-plan" sous le mode favoris (ses dossiers
+/// restent dans `config.folders`, voir `App::basculer_favoris`), mais cocher
+/// les deux a la fois donnerait l'illusion de deux sources simultanees alors
+/// qu'une seule alimente la rotation.
+///
+/// Liste de profils vide -> une seule entree (Favoris). Un `actif` qui ne
+/// correspond a aucun profil ne coche aucun reel, sans repli implicite.
+pub(crate) fn profil_specs(
+    lang: Lang,
+    profils: &[Profil],
+    actif: &str,
+    favoris_actif: bool,
+) -> Vec<SpecProfil> {
+    let mut specs: Vec<SpecProfil> = profils
         .iter()
-        .map(|p| (crate::profil::libelle(p, lang), p.nom == actif))
-        .collect()
+        .map(|p| SpecProfil {
+            libelle: crate::profil::libelle(p, lang),
+            coche: !favoris_actif && p.nom == actif,
+            cible: CibleProfil::Reel(p.nom.clone()),
+        })
+        .collect();
+    specs.push(SpecProfil {
+        libelle: tr(lang, TrKey::ProfilFavoris).to_string(),
+        coche: favoris_actif,
+        cible: CibleProfil::Favoris,
+    });
+    specs
 }
 
 /// Donnees protegees partagees entre le handler tray, le thread waker et `poll()`.
@@ -432,12 +482,13 @@ pub struct Tray {
     /// `Submenu` avant d'y ajouter les nouveaux enfants (voir
     /// `set_profils`), meme motif que `hist_children`.
     profil_children: Vec<CheckMenuItem>,
-    /// Identifiants des enfants du sous-menu Profils : (id, nom BRUT du
-    /// profil). Meme motif que `hist_ids`, partage avec le handler de
-    /// `install_handler`. Le nom brut (pas le libelle traduit) est porte ici
-    /// pour que le clic reste coherent meme si les profils ont change entre
-    /// l'ouverture du menu et le clic.
-    profil_ids: Arc<Mutex<Vec<(MenuId, String)>>>,
+    /// Identifiants des enfants du sous-menu Profils : (id, cible). Meme
+    /// motif que `hist_ids`, partage avec le handler de `install_handler`.
+    /// La cible typee (`CibleProfil`, nom brut pour un profil reel, pas le
+    /// libelle traduit) est portee ici pour que le clic reste coherent meme
+    /// si les profils ou le mode favoris ont change entre l'ouverture du
+    /// menu et le clic.
+    profil_ids: Arc<Mutex<Vec<(MenuId, CibleProfil)>>>,
     pause_id: MenuId,
     review_id: MenuId,
     blackout_id: MenuId,
@@ -586,7 +637,7 @@ impl Tray {
         // sous-menu est UNIQUE (pas un par ecran).
         let profils_submenu = Submenu::new(tr(lang, TrKey::TrayProfilsSousMenu), false);
         let profil_children: Vec<CheckMenuItem> = Vec::new();
-        let profil_ids: Vec<(MenuId, String)> = Vec::new();
+        let profil_ids: Vec<(MenuId, CibleProfil)> = Vec::new();
 
         let pause = IconMenuItem::new(
             tr(lang, TrKey::TrayPause),
@@ -828,7 +879,7 @@ impl Tray {
                     .map(|&(_, screen)| screen)
             } {
                 Some(TrayAction::Favori { ecran: screen })
-            } else if let Some(nom) = {
+            } else if let Some(cible) = {
                 // Meme motif exact que seek_ids/ban_ids/hist_ids ci-dessus :
                 // verrou tres court, recherche lineaire, relache avant tout
                 // traitement.
@@ -836,9 +887,9 @@ impl Tray {
                 guard
                     .iter()
                     .find(|(id, _)| *id == ev.id)
-                    .map(|(_, nom)| nom.clone())
+                    .map(|(_, cible)| cible.clone())
             } {
-                Some(TrayAction::Profil { nom })
+                Some(TrayAction::Profil { cible })
             } else if ev.id == pause_id {
                 Some(TrayAction::Pause)
             } else if ev.id == review_id {
@@ -1300,18 +1351,26 @@ impl Tray {
     }
 
     /// Met a jour EN PLACE le libelle du sous-menu Profils et ses enfants
-    /// (sous-lot 3b). Meme motif que `set_historique` : retexte le
-    /// sous-menu, retire les anciens enfants un a un puis ajoute les
-    /// nouveaux, coche celui qui est actif. Contrairement a
-    /// `set_historique`, ce sous-menu ne depend pas des ecrans : aucune
-    /// condition sur `ecrans_seek` ici.
+    /// (sous-lot 3b, puis profil virtuel Favoris au lot 4c-c). Meme motif que
+    /// `set_historique` : retexte le sous-menu, retire les anciens enfants un
+    /// a un puis ajoute les nouveaux, coche celui qui est actif.
+    /// Contrairement a `set_historique`, ce sous-menu ne depend pas des
+    /// ecrans : aucune condition sur `ecrans_seek` ici.
     ///
-    /// `profil_ids` est rempli avec (id, nom BRUT du profil pris dans
-    /// `profils` au meme index) : c'est ce nom brut qui identifie le profil
-    /// lors du clic, jamais son libelle traduit.
+    /// `profil_ids` est rempli avec (id, cible) au meme index que les
+    /// entrees de `profil_specs` : c'est cette cible typee qui identifie
+    /// l'entree lors du clic, jamais son libelle traduit.
     ///
-    /// Le sous-menu est grise (`set_enabled(false)`) si `profils` est vide.
-    pub fn set_profils(&mut self, lang: Lang, profils: &[Profil], actif: &str) {
+    /// Le sous-menu n'est PLUS JAMAIS grise : `profil_specs` ajoute toujours
+    /// l'entree Favoris en derniere position, la liste de specs n'est donc
+    /// jamais vide meme sans aucun profil reel.
+    pub fn set_profils(
+        &mut self,
+        lang: Lang,
+        profils: &[Profil],
+        actif: &str,
+        favoris_actif: bool,
+    ) {
         self.profils_submenu
             .set_text(tr(lang, TrKey::TrayProfilsSousMenu));
         for ancien in self.profil_children.drain(..) {
@@ -1319,18 +1378,18 @@ impl Tray {
                 .profils_submenu
                 .remove(&ancien as &dyn tray_icon::menu::IsMenuItem);
         }
-        let specs = profil_specs(lang, profils, actif);
+        let specs = profil_specs(lang, profils, actif, favoris_actif);
         let mut nouveaux_enfants: Vec<CheckMenuItem> = Vec::new();
-        let mut nouveaux_ids: Vec<(MenuId, String)> = Vec::new();
-        for ((libelle, est_actif), profil) in specs.into_iter().zip(profils.iter()) {
-            let item = CheckMenuItem::new(libelle, true, est_actif, None);
+        let mut nouveaux_ids: Vec<(MenuId, CibleProfil)> = Vec::new();
+        for spec in specs {
+            let item = CheckMenuItem::new(spec.libelle, true, spec.coche, None);
             let _ = self
                 .profils_submenu
                 .append(&item as &dyn tray_icon::menu::IsMenuItem);
-            nouveaux_ids.push((item.id().clone(), profil.nom.clone()));
+            nouveaux_ids.push((item.id().clone(), spec.cible));
             nouveaux_enfants.push(item);
         }
-        self.profils_submenu.set_enabled(!profils.is_empty());
+        self.profils_submenu.set_enabled(true);
         self.profil_children = nouveaux_enfants;
         *self.profil_ids.lock().unwrap() = nouveaux_ids;
     }
@@ -1794,8 +1853,8 @@ mod historique_specs_tests {
 
 #[cfg(test)]
 mod profil_specs_tests {
-    use super::profil_specs;
-    use crate::i18n::Lang;
+    use super::{profil_specs, CibleProfil};
+    use crate::i18n::{tr, Lang, TrKey};
     use crate::profil::Profil;
 
     fn profil(nom: &str) -> Profil {
@@ -1806,46 +1865,63 @@ mod profil_specs_tests {
     }
 
     #[test]
-    fn liste_vide_renvoie_vec_vide() {
-        assert!(profil_specs(Lang::Fr, &[], "").is_empty());
+    fn liste_vide_donne_une_seule_entree_favoris() {
+        let specs = profil_specs(Lang::Fr, &[], "", false);
+        assert_eq!(specs.len(), 1);
+        assert_eq!(specs[0].cible, CibleProfil::Favoris);
+        assert_eq!(specs[0].libelle, tr(Lang::Fr, TrKey::ProfilFavoris));
+        assert!(!specs[0].coche);
     }
 
     #[test]
-    fn trois_profils_le_deuxieme_actif() {
+    fn ordre_reels_dabord_puis_favoris_en_dernier() {
         let profils = vec![profil("Travail"), profil("Detente"), profil("Voyage")];
-        let specs = profil_specs(Lang::Fr, &profils, "Detente");
-        assert_eq!(
-            specs,
-            vec![
-                ("Travail".to_owned(), false),
-                ("Detente".to_owned(), true),
-                ("Voyage".to_owned(), false),
-            ]
-        );
+        let specs = profil_specs(Lang::Fr, &profils, "Detente", false);
+        assert_eq!(specs.len(), 4);
+        assert_eq!(specs[0].cible, CibleProfil::Reel("Travail".to_owned()));
+        assert_eq!(specs[1].cible, CibleProfil::Reel("Detente".to_owned()));
+        assert_eq!(specs[2].cible, CibleProfil::Reel("Voyage".to_owned()));
+        assert_eq!(specs[3].cible, CibleProfil::Favoris);
     }
 
     #[test]
     fn profil_nom_vide_affiche_le_libelle_traduit_fr() {
         let profils = vec![profil("")];
-        let specs = profil_specs(Lang::Fr, &profils, "");
-        assert_eq!(specs, vec![("Profil par défaut".to_owned(), true)]);
+        let specs = profil_specs(Lang::Fr, &profils, "", false);
+        assert_eq!(specs[0].libelle, "Profil par défaut");
+        assert!(specs[0].coche);
     }
 
     #[test]
     fn profil_nom_vide_affiche_le_libelle_traduit_en() {
         let profils = vec![profil("")];
-        let specs = profil_specs(Lang::En, &profils, "");
-        assert_eq!(specs, vec![("Default profile".to_owned(), true)]);
+        let specs = profil_specs(Lang::En, &profils, "", false);
+        assert_eq!(specs[0].libelle, "Default profile");
+        assert!(specs[0].coche);
     }
 
     #[test]
-    fn actif_sans_correspondance_aucun_vrai() {
+    fn actif_sans_correspondance_aucun_reel_coche() {
         let profils = vec![profil("Travail"), profil("Detente")];
-        let specs = profil_specs(Lang::Fr, &profils, "Inexistant");
-        assert_eq!(
-            specs,
-            vec![("Travail".to_owned(), false), ("Detente".to_owned(), false),]
-        );
-        assert!(specs.iter().all(|(_, actif)| !actif));
+        let specs = profil_specs(Lang::Fr, &profils, "Inexistant", false);
+        assert!(specs[..2].iter().all(|s| !s.coche));
+        assert!(!specs[2].coche);
+    }
+
+    #[test]
+    fn mode_favoris_actif_aucun_reel_coche_et_favoris_coche() {
+        let profils = vec![profil("Travail"), profil("Detente")];
+        let specs = profil_specs(Lang::Fr, &profils, "Travail", true);
+        assert!(specs[..2].iter().all(|s| !s.coche));
+        assert!(specs[2].coche);
+    }
+
+    #[test]
+    fn mode_favoris_inactif_le_reel_actif_est_coche_et_favoris_ne_lest_pas() {
+        let profils = vec![profil("Travail"), profil("Detente")];
+        let specs = profil_specs(Lang::Fr, &profils, "Detente", false);
+        assert!(!specs[0].coche);
+        assert!(specs[1].coche);
+        assert!(!specs[2].coche);
     }
 }
