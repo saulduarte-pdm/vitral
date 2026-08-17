@@ -2,8 +2,8 @@ use egui::{Color32, Response, RichText, Ui};
 
 use crate::ds::tokens::{
     accent_font, ACCENT, BTN_H_LG, BTN_H_MD, COLOR_EMPTY, COLOR_ERROR, COLOR_WARNING, LABEL_SLOT_W,
-    PRIMARY, PRIMARY_ACTIVE, PRIMARY_HOVER, PRIMARY_INERTE, RADIUS_LG, TEXT_BODY, TEXT_BTN_FULL,
-    TEXT_BTN_XL, TEXT_SUR_PRIMARY_INERTE,
+    PRIMARY, PRIMARY_ACTIVE, PRIMARY_HOVER, PRIMARY_INERTE, RADIUS, RADIUS_LG, TEXT_BODY,
+    TEXT_BTN_FULL, TEXT_BTN_XL, TEXT_SUR_PRIMARY_INERTE,
 };
 
 /// Libelle fort (famille accent) dans un slot de largeur fixe `LABEL_SLOT_W`,
@@ -537,32 +537,34 @@ pub fn button_icon_text_centered(
     response
 }
 
-/// Bouton pilule : si selectionne, fond ACCENT et texte blanc ; sinon fond
-/// transparent (pour s'inserer dans la piste d'un selecteur segmente).
-/// Coins arrondis RADIUS_LG.
+/// Option d'un selecteur segmente : si selectionnee, fond ACCENT et texte
+/// blanc ; sinon fond transparent (pour s'inserer dans la piste d'un
+/// selecteur segmente). Coins au rayon unique RADIUS (docs/DESIGN.md, zone
+/// Ossature : plus de forme pilule sur le selecteur de theme).
 pub fn pill_selected(ui: &mut Ui, selected: bool, text: &str) -> Response {
     if selected {
         ui.add(
             egui::Button::new(RichText::new(text).color(egui::Color32::WHITE))
                 .fill(ACCENT)
-                .rounding(egui::Rounding::same(RADIUS_LG)),
+                .rounding(egui::Rounding::same(RADIUS)),
         )
     } else {
         ui.add(
             egui::Button::new(text)
                 .fill(egui::Color32::TRANSPARENT)
                 .stroke(egui::Stroke::NONE)
-                .rounding(egui::Rounding::same(RADIUS_LG)),
+                .rounding(egui::Rounding::same(RADIUS)),
         )
     }
 }
 
-/// Piste d'un selecteur segmente : cadre sombre arrondi qui contient les pilules
-/// (voir `pill_selected`). Reproduit le selecteur de theme de la maquette.
+/// Piste d'un selecteur segmente : cadre sombre au rayon unique RADIUS qui
+/// contient les options (voir `pill_selected`). Reproduit le selecteur de
+/// theme de la maquette, sans forme pilule (docs/DESIGN.md, zone Ossature).
 pub fn segmented_track(ui: &mut Ui, add_contents: impl FnOnce(&mut Ui)) {
     egui::Frame::none()
         .fill(ui.visuals().extreme_bg_color)
-        .rounding(egui::Rounding::same(RADIUS_LG))
+        .rounding(egui::Rounding::same(RADIUS))
         .inner_margin(egui::Margin::same(4.0))
         .show(ui, |ui| {
             ui.horizontal(|ui| add_contents(ui));

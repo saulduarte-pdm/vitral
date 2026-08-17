@@ -41,7 +41,7 @@ impl App {
                                     Icon::ArrowLeft,
                                     tr(self.lang, TrKey::BtnRetour),
                                 ))
-                                .size(TEXT_BTN_FULL),
+                                .size(FONT_BUTTON),
                                 w,
                                 BTN_H_MD,
                             )
@@ -58,7 +58,7 @@ impl App {
                                     Icon::Maximize2,
                                     tr(self.lang, TrKey::BtnVueEtendue),
                                 ))
-                                .size(TEXT_BTN_FULL),
+                                .size(FONT_BUTTON),
                                 w,
                                 BTN_H_MD,
                             )
@@ -76,7 +76,7 @@ impl App {
                             Icon::ArrowLeft,
                             tr(self.lang, TrKey::BtnRetour),
                         ))
-                        .size(TEXT_BTN_FULL),
+                        .size(FONT_BUTTON),
                         ui.available_width(),
                         BTN_H_MD,
                     )
@@ -85,7 +85,8 @@ impl App {
                         self.show_settings = false;
                     }
 
-                    // Carte theme : "Theme :" + segmente pilule Clair/Sombre/Auto.
+                    // Carte theme : "Theme :" + selecteur segmente Clair/Sombre/Auto,
+                    // au rayon unique RADIUS (docs/DESIGN.md, zone Ossature).
                     section_separator(ui);
                     card(ui, |ui| {
                         ui.horizontal(|ui| {
@@ -93,9 +94,9 @@ impl App {
                             let cur = self.config.theme;
                             // Libelle dans la meme colonne fixe que les lignes "Ecran N"
                             // (meme bord gauche, demande utilisateur), piste segmentee a droite.
-                            // Hauteur REELLE de la piste segmentee : pilule (texte Button +
+                            // Hauteur REELLE de la piste segmentee : option (texte Button +
                             // padding) plus la marge interne de la piste (4 px x 2), pour
-                            // centrer le libelle sur les pilules.
+                            // centrer le libelle sur les options.
                             let row_h = ui.text_style_height(&egui::TextStyle::Button)
                                 + 2.0 * ui.spacing().button_padding.y
                                 + 8.0;
@@ -105,7 +106,7 @@ impl App {
                             label_slot_accent(
                                 ui,
                                 tr(self.lang, TrKey::LabelTheme),
-                                TEXT_LABEL_XL,
+                                FONT_TITLE,
                                 row_h,
                                 0.55,
                                 false,

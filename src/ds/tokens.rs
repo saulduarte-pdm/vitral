@@ -156,6 +156,10 @@ pub const TEXT_BTN_XL: f32 = 26.0;
 // Libelles forts des cartes compactes (Ecran N, Theme), plus grands que le corps.
 pub const TEXT_LABEL_LG: f32 = 20.0;
 // Libelle "Theme" seul sur sa ligne : encore plus grand pour meubler l'espace.
+// Plus consomme par le style global ni par la carte Theme (Phase 3, passee a
+// FONT_TITLE) ; reserve aux autres ecrans jusqu'a leur propre tranche de
+// destylisation.
+#[allow(dead_code)]
 pub const TEXT_LABEL_XL: f32 = 24.0;
 // Colonne de libelle a gauche des lignes "Ecran N" et "Theme" : largeur fixe
 // (dessin direct, jamais elargie par le texte) pour que tous les libelles
