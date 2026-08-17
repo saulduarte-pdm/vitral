@@ -5,9 +5,11 @@
 //! cocher, ecrans, raccourcis clavier, bannissements. Extrait de ui.rs sans
 //! changement de comportement.
 
+use crate::app_media;
 use crate::config::{Hotkeys, ThemeMode};
 use crate::ds::*;
 use crate::folders::ordre_bans;
+use crate::historique;
 use crate::hotkeys;
 use crate::i18n::{tr, TrKey};
 use crate::profil;
@@ -264,8 +266,22 @@ impl App {
                             if let Ok(nom_retenu) =
                                 profil::renommer(&mut self.config, &actif, &self.profil_nom_input)
                             {
+                                // Fait suivre l'historique du profil renomme
+                                // sous son nouveau nom (identification par
+                                // nom, voir src/historique.rs). `nom_retenu`
+                                // est le nom REELLEMENT retenu par
+                                // `profil::renommer` (peut differer du nom
+                                // demande, voir `profil::nom_unique`) : c'est
+                                // celui-la, pas `self.profil_nom_input`, qui
+                                // doit servir de nouvelle cle.
+                                historique::renommer(
+                                    &mut self.state.historiques,
+                                    &actif,
+                                    &nom_retenu,
+                                );
                                 self.profil_nom_input = nom_retenu;
                                 self.persist();
+                                self.persist_state();
                             }
                         }
                         if action_supprimer {
@@ -276,9 +292,32 @@ impl App {
                                         tr(self.lang, TrKey::StatutProfilDernier).to_string();
                                 }
                                 Ok(()) => {
+                                    // `profil::supprimer` a deja bascule
+                                    // `config.profil_actif` sur le profil de
+                                    // repli (et recopie ses dossiers) : pas de
+                                    // second appel a `basculer_profil` ici
+                                    // (double bascule), seulement le meme
+                                    // ajustement d'historique que
+                                    // `App::changer_source_historique` --
+                                    // retirer l'entree du profil supprime
+                                    // (relevee AVANT l'appel a
+                                    // `profil::supprimer`, via `actif`) puis
+                                    // charger celui du profil de repli, deja
+                                    // actif dans `self.config`.
+                                    historique::supprimer(&mut self.state.historiques, &actif);
+                                    self.historique = historique::lire(
+                                        &self.state.historiques,
+                                        &historique::cle_courante(
+                                            &self.config.profil_actif,
+                                            self.config.favoris_actif,
+                                        ),
+                                        self.monitor_count as usize,
+                                        app_media::HISTORIQUE_MAX,
+                                    );
                                     self.folder_images.clear();
                                     self.profil_nom_input = self.config.profil_actif.clone();
                                     self.persist();
+                                    self.persist_state();
                                     self.folder_infos_dirty = true;
                                     self.refresh();
                                 }

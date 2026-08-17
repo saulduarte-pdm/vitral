@@ -100,10 +100,21 @@ struct App {
     /// Lot précédemment affiché.
     previous_batch: Vec<PathBuf>,
     /// Historique par ecran des derniers medias affiches, du plus recent au
-    /// plus ancien, borne a `app_media::HISTORIQUE_MAX` entrees. En memoire
-    /// seulement (non persiste dans state.json). Redimensionne aux memes
+    /// plus ancien, borne a `app_media::HISTORIQUE_MAX` entrees. Propre a la
+    /// source active courante (profil reel ou Favoris) : charge depuis
+    /// `state.historiques` a l'ouverture et a chaque bascule de source
+    /// (`App::changer_source_historique`), sauve dans `state.historiques` par
+    /// `persist_state` (voir `src/historique.rs`). Redimensionne aux memes
     /// endroits que `previous_batch` (voir `App::enregistrer_precedent`).
     historique: Vec<Vec<PathBuf>>,
+    /// Vrai quand `historique` a change depuis la derniere `persist_state`
+    /// (pose par `App::enregistrer_precedent` quand elle pousse reellement
+    /// une entree). `apply_batch_on` s'en sert pour declencher `persist_state`
+    /// meme quand ni `seen` ni `unreadable` n'ont change (recyclage d'une
+    /// image deja vue, repose depuis le sous-menu tray). Remis a faux par
+    /// `persist_state` elle-meme : pas de nouveau point d'ecriture disque,
+    /// seulement un drapeau qui elargit une condition existante.
+    historique_dirty: bool,
     /// Lot affiché par le panneau de revue, le cas échéant.
     review: Option<ReviewKind>,
     /// Dimensions des ecrans au moment de l'ouverture de la revue (calcule une seule
@@ -348,6 +359,15 @@ impl App {
         }
         // Capture avant que `config` ne soit deplace dans `Self` ci-dessous.
         let profil_nom_input = config.profil_actif.clone();
+        // Historiques restaures au demarrage (docs/specs/2026-07-25-historique-
+        // par-profil.md) : capture avant que `state` et `config` ne soient
+        // deplaces dans `Self` ci-dessous.
+        let historique_initial = historique::lire(
+            &state.historiques,
+            &historique::cle_courante(&config.profil_actif, config.favoris_actif),
+            monitor_count as usize,
+            app_media::HISTORIQUE_MAX,
+        );
         Self {
             config,
             config_path,
@@ -371,7 +391,8 @@ impl App {
             launch_at_startup,
             current_batch: Vec::new(),
             previous_batch: Vec::new(),
-            historique: Vec::new(),
+            historique: historique_initial,
+            historique_dirty: false,
             review: None,
             review_dims: Vec::new(),
             review_needed_w: None,
@@ -525,6 +546,11 @@ impl App {
         let mut unreadable: Vec<PathBuf> = self.unreadable.iter().cloned().collect();
         unreadable.sort();
         self.state.unreadable = unreadable;
+        // Meme role que les deux recopies ci-dessus, pour l'historique de la
+        // source active courante (voir `App::historique` et `src/historique.rs`).
+        let cle = historique::cle_courante(&self.config.profil_actif, self.config.favoris_actif);
+        historique::ecrire(&mut self.state.historiques, &cle, &self.historique);
+        self.historique_dirty = false;
         if amorce::doit_recalculer(self.playlist.is_some()) {
             if let Some(playlist) = &self.playlist {
                 self.state.amorce = amorce::calculer(playlist, self.monitor_count as usize);
@@ -554,6 +580,12 @@ impl App {
     /// nouveau `profil_actif`), et `refresh` relance le scan asynchrone des
     /// nouveaux dossiers.
     pub(crate) fn basculer_profil(&mut self, nom: &str) {
+        // Cle de l'historique de la source AVANT toute mutation de `config` :
+        // `profil::basculer` change `config.profil_actif` juste apres. La
+        // calculer plus tard ecraserait l'historique de la nouvelle source
+        // avec celui de l'ancienne (voir `App::changer_source_historique`).
+        let cle_avant =
+            historique::cle_courante(&self.config.profil_actif, self.config.favoris_actif);
         if profil::basculer(&mut self.config, nom).is_ok() {
             // Choisir un profil REEL doit SORTIR du mode favoris : sans ce
             // reset, l'utilisateur choisirait un profil dans l'interface et
@@ -565,6 +597,7 @@ impl App {
             self.folder_images.clear();
             self.profil_nom_input = self.config.profil_actif.clone();
             self.persist();
+            self.changer_source_historique(cle_avant);
             self.folder_infos_dirty = true;
             self.refresh();
         }
@@ -588,11 +621,57 @@ impl App {
         if self.config.favoris_actif == actif {
             return;
         }
+        // Meme precaution que dans `basculer_profil` : cle AVANT mutation de
+        // `config.favoris_actif`.
+        let cle_avant =
+            historique::cle_courante(&self.config.profil_actif, self.config.favoris_actif);
         self.config.favoris_actif = actif;
         self.folder_images.clear();
         self.persist();
+        self.changer_source_historique(cle_avant);
         self.folder_infos_dirty = true;
         self.refresh();
+    }
+
+    /// Change la source active de l'historique : sauve `self.historique`
+    /// courant sous `cle_avant` (la cle de la source qui vient d'etre
+    /// quittee), persiste cet etat sur disque, puis recharge dans
+    /// `self.historique` l'historique de la NOUVELLE source active (deduite
+    /// de `self.config`, deja mutee par l'appelant a cet instant).
+    ///
+    /// Coeur du lot historique-par-profil : appelee par `basculer_profil` ET
+    /// `basculer_favoris`, les deux points d'entree uniques d'un changement
+    /// de source active. Ordre impose et pourquoi :
+    /// 1. sauver l'ancien historique en memoire sous `cle_avant` (jamais sous
+    ///    la cle courante de `config`, deja mutee -- ce serait ecrire
+    ///    l'historique de l'ancienne source sous la cle de la nouvelle) ;
+    /// 2. charger le nouveau, via `historique::lire` avec la cle courante
+    ///    (recalculee ICI, apres la mutation de `config`) -- jamais par une
+    ///    construction manuelle, pour beneficier de la mise en forme au
+    ///    nombre d'ecrans courant et a `HISTORIQUE_MAX` ;
+    /// 3. persister SEULEMENT MAINTENANT (`persist_state`).
+    ///
+    /// L'ordre des etapes 2 et 3 n'est pas cosmetique : `persist_state` ecrit
+    /// `self.historique` sous la cle COURANTE, deduite de `config` deja mutee.
+    /// L'appeler avant l'etape 2 ecrirait donc l'historique de l'ANCIENNE
+    /// source sous la cle de la NOUVELLE, que l'etape 2 relirait aussitot --
+    /// le nouveau profil afficherait l'historique de l'ancien, et sur disque.
+    /// C'est precisement le defaut que ce lot corrige. L'entree de `cle_avant`
+    /// ecrite a l'etape 1 est bien sauvegardee elle aussi : `persist_state`
+    /// serialise tout `state.historiques`, pas la seule cle courante.
+    fn changer_source_historique(&mut self, cle_avant: historique::CleHistorique) {
+        let cle_apres =
+            historique::cle_courante(&self.config.profil_actif, self.config.favoris_actif);
+        let avant = std::mem::take(&mut self.historique);
+        self.historique = historique::rebasculer(
+            &mut self.state.historiques,
+            &cle_avant,
+            &avant,
+            &cle_apres,
+            self.monitor_count as usize,
+            app_media::HISTORIQUE_MAX,
+        );
+        self.persist_state();
     }
 
     /// Reconstruit le cache folder_infos depuis folder_images et seen.

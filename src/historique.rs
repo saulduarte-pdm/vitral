@@ -50,7 +50,6 @@ pub struct HistoriqueProfil {
 /// Fonction pure. Le profil de nom vide (profil par defaut implicite) rend
 /// bien `Profil("")` : c'est une cle valide comme une autre, pas un cas
 /// d'erreur.
-#[allow(dead_code)]
 pub fn cle_courante(profil_actif: &str, favoris_actif: bool) -> CleHistorique {
     if favoris_actif {
         CleHistorique::Favoris
@@ -66,7 +65,6 @@ pub fn cle_courante(profil_actif: &str, favoris_actif: bool) -> CleHistorique {
 /// (la tete). Cle absente -> `nb_ecrans` sous-vecteurs vides.
 ///
 /// Fonction pure.
-#[allow(dead_code)]
 pub fn lire(
     historiques: &[HistoriqueProfil],
     cle: &CleHistorique,
@@ -92,7 +90,6 @@ pub fn lire(
 /// des autres cles.
 ///
 /// Fonction pure.
-#[allow(dead_code)]
 pub fn ecrire(
     historiques: &mut Vec<HistoriqueProfil>,
     cle: &CleHistorique,
@@ -117,7 +114,6 @@ pub fn ecrire(
 /// d'entree.
 ///
 /// Fonction pure.
-#[allow(dead_code)]
 pub fn renommer(historiques: &mut Vec<HistoriqueProfil>, ancien: &str, nouveau: &str) {
     let cle_ancien = CleHistorique::Profil(ancien.to_string());
     let Some(pos) = historiques.iter().position(|h| h.cle == cle_ancien) else {
@@ -137,10 +133,35 @@ pub fn renommer(historiques: &mut Vec<HistoriqueProfil>, ancien: &str, nouveau: 
 /// pas d'entree.
 ///
 /// Fonction pure.
-#[allow(dead_code)]
 pub fn supprimer(historiques: &mut Vec<HistoriqueProfil>, nom: &str) {
     let cle = CleHistorique::Profil(nom.to_string());
     historiques.retain(|h| h.cle != cle);
+}
+
+/// Change de source active : range `ecrans_avant` (l'historique en memoire de
+/// la source que l'on quitte) sous `cle_avant`, puis rend l'historique de
+/// `cle_apres`, mis en forme pour `nb_ecrans` et `max`.
+///
+/// Fonction pure. Elle existe pour rendre TESTABLE l'ordre des deux
+/// operations, qui a deja produit un defaut : ranger l'ancien historique sous
+/// la cle de la NOUVELLE source (parce que la cle etait calculee apres la
+/// mutation de la configuration) fait afficher a la nouvelle source
+/// l'historique de l'ancienne, et l'ecrit sur disque. Le seul appelant est
+/// `App::changer_source_historique`, dont la partie restante n'est que de
+/// l'etat (voir `src/main.rs`).
+///
+/// Cas particulier volontaire : `cle_avant == cle_apres` (bascule vers la
+/// source deja active) rend `ecrans_avant` remis en forme, jamais du vide.
+pub fn rebasculer(
+    historiques: &mut Vec<HistoriqueProfil>,
+    cle_avant: &CleHistorique,
+    ecrans_avant: &[Vec<PathBuf>],
+    cle_apres: &CleHistorique,
+    nb_ecrans: usize,
+    max: usize,
+) -> Vec<Vec<PathBuf>> {
+    ecrire(historiques, cle_avant, ecrans_avant);
+    lire(historiques, cle_apres, nb_ecrans, max)
 }
 
 #[cfg(test)]
@@ -149,6 +170,70 @@ mod tests {
 
     fn pb(s: &str) -> PathBuf {
         PathBuf::from(s)
+    }
+
+    // --- rebasculer ---
+
+    #[test]
+    fn rebasculer_ne_remplace_pas_l_historique_de_la_nouvelle_source_par_l_ancien() {
+        // Regression : le defaut trouve a la verification du lot 5b ecrivait
+        // l'historique de la source quittee sous la cle de la nouvelle, qui
+        // etait relue aussitot -- le nouveau profil affichait l'historique de
+        // l'ancien.
+        let mut historiques = vec![HistoriqueProfil {
+            cle: CleHistorique::Profil("B".to_string()),
+            ecrans: vec![vec![pb("C:/b/1.jpg")]],
+        }];
+        let avant = vec![vec![pb("C:/a/1.jpg")]];
+        let charge = rebasculer(
+            &mut historiques,
+            &CleHistorique::Profil("A".to_string()),
+            &avant,
+            &CleHistorique::Profil("B".to_string()),
+            1,
+            5,
+        );
+        assert_eq!(charge, vec![vec![pb("C:/b/1.jpg")]]);
+        // L'ancien a bien ete range sous SA cle, sans ecraser celui de B.
+        assert_eq!(
+            lire(&historiques, &CleHistorique::Profil("A".to_string()), 1, 5),
+            vec![vec![pb("C:/a/1.jpg")]]
+        );
+        assert_eq!(
+            lire(&historiques, &CleHistorique::Profil("B".to_string()), 1, 5),
+            vec![vec![pb("C:/b/1.jpg")]]
+        );
+    }
+
+    #[test]
+    fn rebasculer_vers_une_source_sans_historique_rend_du_vide() {
+        let mut historiques: Vec<HistoriqueProfil> = Vec::new();
+        let avant = vec![vec![pb("C:/a/1.jpg")], vec![pb("C:/a/2.jpg")]];
+        let charge = rebasculer(
+            &mut historiques,
+            &CleHistorique::Profil("A".to_string()),
+            &avant,
+            &CleHistorique::Favoris,
+            2,
+            5,
+        );
+        assert_eq!(charge, vec![Vec::<PathBuf>::new(), Vec::new()]);
+        assert_eq!(historiques.len(), 1);
+    }
+
+    #[test]
+    fn rebasculer_vers_la_meme_cle_conserve_l_historique() {
+        let mut historiques: Vec<HistoriqueProfil> = Vec::new();
+        let avant = vec![vec![pb("C:/a/1.jpg")]];
+        let charge = rebasculer(
+            &mut historiques,
+            &CleHistorique::Favoris,
+            &avant,
+            &CleHistorique::Favoris,
+            1,
+            5,
+        );
+        assert_eq!(charge, vec![vec![pb("C:/a/1.jpg")]]);
     }
 
     // --- cle_courante ---

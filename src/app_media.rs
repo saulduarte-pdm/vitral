@@ -317,7 +317,12 @@ impl App {
     /// hors des limites actuelles du vecteur.
     pub(crate) fn enregistrer_precedent(&mut self, ecran: usize, ancien: PathBuf) {
         if let Some(hist) = self.historique.get_mut(ecran) {
-            pousser_historique(hist, &ancien, HISTORIQUE_MAX);
+            // Meme garde que `pousser_historique` (chemin vide = ecran noir,
+            // jamais pousse) : ne pas marquer `historique_dirty` pour rien.
+            if !ancien.as_os_str().is_empty() {
+                pousser_historique(hist, &ancien, HISTORIQUE_MAX);
+                self.historique_dirty = true;
+            }
         }
         if ecran < self.previous_batch.len() {
             self.previous_batch[ecran] = ancien;
@@ -957,10 +962,13 @@ impl App {
         // rotation et l'AMORCE persistee (les prochains medias poses au
         // demarrage sans attendre le scan, voir src/amorce.rs) resterait figee
         // sur le profil reel. Le lancement suivant poserait donc des fonds
-        // etrangers aux favoris avant de les remplacer.
+        // etrangers aux favoris avant de les remplacer. Le quatrieme terme
+        // couvre l'historique : il peut changer (recyclage d'une image deja
+        // vue) sans que `seen` ni `unreadable` ne bougent.
         if self.seen.len() != seen_before
             || self.unreadable.len() != unreadable_before
             || self.config.favoris_actif
+            || self.historique_dirty
         {
             self.persist_state();
         }
