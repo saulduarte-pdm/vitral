@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use crate::diag;
+use crate::favoris;
 use crate::i18n::{tr, TrKey};
 use crate::mpv_integrite;
 use crate::paths::black_image_path;
@@ -17,6 +18,7 @@ use crate::rotation::{
     MAX_TENTATIVES_TIRAGE,
 };
 use crate::scanner;
+use crate::scanner::Playlist;
 use crate::shellops;
 use crate::video;
 use crate::wallpaper;
@@ -226,6 +228,16 @@ impl App {
     pub(crate) fn ecran_utilisable(&self, i: usize) -> bool {
         wallpaper::monitor_connected(&self.dw, i as u32)
             && !self.config.disabled_screens.contains(&i)
+    }
+
+    /// Point d'entree UNIQUE pour marquer un media comme vu : centralise la
+    /// garde du mode favoris (`favoris::doit_marquer_vu`). En mode favoris,
+    /// n'inscrit rien -- jouer les favoris ne doit pas consommer la
+    /// progression du profil reel (voir `src/favoris.rs`).
+    pub(crate) fn marquer_vu(&mut self, chemin: &Path) {
+        if favoris::doit_marquer_vu(self.config.favoris_actif) {
+            self.seen.insert(chemin.to_path_buf());
+        }
     }
 
     /// Tue la session video sur l'ecran `screen` si elle existe.
@@ -570,7 +582,7 @@ impl App {
                                         "video lancee ecran {ecran}: {nom} duree={duree:?}s"
                                     ));
                                     self.videos.push(session);
-                                    self.seen.insert(chemin.to_path_buf());
+                                    self.marquer_vu(chemin);
                                     self.folder_infos_dirty = true;
                                     if ecran < self.current_batch.len() {
                                         let old = std::mem::replace(
@@ -615,7 +627,7 @@ impl App {
             // Appliquer une image via IDesktopWallpaper (comportement existant inchange).
             match self.poser_fond(ecran as u32, chemin) {
                 Ok(()) => {
-                    self.seen.insert(chemin.to_path_buf());
+                    self.marquer_vu(chemin);
                     self.folder_infos_dirty = true;
                     if ecran < self.current_batch.len() {
                         let old =
@@ -779,6 +791,35 @@ impl App {
             return;
         }
 
+        // Mode favoris : une playlist epuisee est rechargee depuis la liste
+        // globale des favoris au lieu d'arreter la rotation (voir
+        // favoris::doit_recharger). Fait AVANT le tirage plutot que dans la
+        // branche "lot vide" ci-dessous : evite toute recursion, et
+        // l'epuisement n'est ainsi jamais visible de l'utilisateur.
+        // `recharge_favoris_vide` retient si la source rechargee etait vide,
+        // seul cas ou le statut "lot vide" doit parler de favoris plutot que
+        // de stock epuise (voir plus bas).
+        let epuisee_avant_tirage = self
+            .playlist
+            .as_ref()
+            .map(|p| p.is_exhausted())
+            .unwrap_or(true);
+        let mut recharge_favoris_vide = false;
+        if favoris::doit_recharger(self.config.favoris_actif, epuisee_avant_tirage) {
+            let source = favoris::source_playlist(
+                &self.state.favoris,
+                &self.config.banned,
+                &self.unreadable,
+                &|p: &Path| p.exists(),
+            );
+            recharge_favoris_vide = source.is_empty();
+            diag::log(&format!(
+                "mode favoris: playlist epuisee, rechargement ({} favoris retenus)",
+                source.len()
+            ));
+            self.playlist = Some(Playlist::new(source));
+        }
+
         let slots_video = if self.config.multi_videos {
             screens.len()
         } else if self.videos.is_empty() {
@@ -836,7 +877,11 @@ impl App {
                 self.blacken_all_screens();
                 self.running = false;
                 diag::log("running=false cause=epuisement");
-                self.status = tr(self.lang, TrKey::StatutStockEpuise).to_owned();
+                self.status = if recharge_favoris_vide {
+                    tr(self.lang, TrKey::StatutAucunFavori).to_owned()
+                } else {
+                    tr(self.lang, TrKey::StatutStockEpuise).to_owned()
+                };
             } else if !self.videos.is_empty() && !screens.is_empty() {
                 // Des ecrans attendaient un media mais aucun n'a pu etre tire.
                 // NB : si tous les ecrans portent deja une video, `screens` est
@@ -906,7 +951,16 @@ impl App {
         }
         diag::compter("raise", t);
 
-        if self.seen.len() != seen_before || self.unreadable.len() != unreadable_before {
+        // En mode favoris, `seen` ne bouge jamais (voir `marquer_vu`) : sans le
+        // troisieme terme, `persist_state` ne serait plus appelee a chaque
+        // rotation et l'AMORCE persistee (les prochains medias poses au
+        // demarrage sans attendre le scan, voir src/amorce.rs) resterait figee
+        // sur le profil reel. Le lancement suivant poserait donc des fonds
+        // etrangers aux favoris avant de les remplacer.
+        if self.seen.len() != seen_before
+            || self.unreadable.len() != unreadable_before
+            || self.config.favoris_actif
+        {
             self.persist_state();
         }
 
@@ -975,7 +1029,7 @@ impl App {
                     let old = std::mem::replace(&mut self.current_batch[i], path.clone());
                     self.enregistrer_precedent(i, old);
                 }
-                self.seen.insert(path);
+                self.marquer_vu(&path);
                 self.folder_infos_dirty = true;
             }
             Err(wallpaper::SetError::Image(_)) => {

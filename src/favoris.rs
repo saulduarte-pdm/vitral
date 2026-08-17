@@ -75,7 +75,6 @@ pub(crate) fn basculer(favoris: &mut Vec<PathBuf>, chemin: &Path) -> ActionFavor
 ///
 /// Fonction pure (meme motif que `refresh::calculer_avec`) : l'acces disque
 /// est injecte via `fichier_existe`, jamais un appel direct a `Path::exists`.
-#[allow(dead_code)]
 pub(crate) fn source_playlist(
     favoris: &[PathBuf],
     banned: &[PathBuf],
@@ -108,7 +107,6 @@ pub(crate) fn source_playlist(
 /// aucun dossier configure n'est compte nulle part. C'est voulu, cette
 /// fonction alimente des compteurs indexes sur `folders`, pas un libelle
 /// d'affichage qui doit toujours produire un nom.
-#[allow(dead_code)]
 pub(crate) fn attribuer_par_dossier(retenus: &[PathBuf], folders: &[PathBuf]) -> Vec<Vec<PathBuf>> {
     let mut result: Vec<Vec<PathBuf>> = vec![Vec::new(); folders.len()];
     for chemin in retenus {
@@ -131,9 +129,18 @@ pub(crate) fn attribuer_par_dossier(retenus: &[PathBuf], folders: &[PathBuf]) ->
 /// la rotation comme le fait le mode normal (playlist epuisee = rotation en
 /// attente d'un nouveau scan). Vrai seulement si les deux conditions sont
 /// vraies : le mode favoris est actif ET la playlist est epuisee.
-#[allow(dead_code)]
 pub(crate) fn doit_recharger(favoris_actif: bool, playlist_epuisee: bool) -> bool {
     favoris_actif && playlist_epuisee
+}
+
+/// Decide si un media pose sur un ecran doit etre inscrit dans `seen`.
+///
+/// En mode favoris, poser un favori ne doit PAS consommer la progression du
+/// profil reel (voir commentaire du champ `favoris` dans `src/state.rs`) :
+/// jouer ses favoris ne doit rien retirer de `unseen` au prochain retour au
+/// profil normal. Vrai seulement en mode normal.
+pub(crate) fn doit_marquer_vu(favoris_actif: bool) -> bool {
+    !favoris_actif
 }
 
 #[cfg(test)]
@@ -284,6 +291,16 @@ mod tests {
     #[test]
     fn doit_recharger_mode_favoris_playlist_epuisee() {
         assert!(doit_recharger(true, true));
+    }
+
+    #[test]
+    fn doit_marquer_vu_mode_normal() {
+        assert!(doit_marquer_vu(false));
+    }
+
+    #[test]
+    fn doit_marquer_vu_mode_favoris() {
+        assert!(!doit_marquer_vu(true));
     }
 
     #[test]

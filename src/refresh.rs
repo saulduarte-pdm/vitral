@@ -6,6 +6,7 @@
 //! `folders::chemins_a_purger`. Aucun thread n'est cree dans ce module.
 
 use crate::diag;
+use crate::favoris;
 use crate::folders;
 use crate::scanner::scan_folders;
 use std::collections::HashSet;
@@ -21,6 +22,14 @@ pub(crate) struct EntreesRefresh {
     pub(crate) banned: Vec<PathBuf>,
     pub(crate) seen: HashSet<PathBuf>,
     pub(crate) unreadable: HashSet<PathBuf>,
+    /// Liste globale des favoris (voir `State::favoris`), copiee par valeur
+    /// pour traverser le canal vers le thread de calcul, comme les autres
+    /// champs de cette structure.
+    pub(crate) favoris: Vec<PathBuf>,
+    /// Profil virtuel "Favoris" actif (voir `Config::favoris_actif`) : quand
+    /// vrai, `calculer_avec` ignore le scan des dossiers et construit sa
+    /// source depuis `favoris` au lieu de `folders`.
+    pub(crate) favoris_actif: bool,
 }
 
 /// Resultat du calcul de refresh, a appliquer telle quelle sur `App`.
@@ -53,25 +62,58 @@ pub(crate) fn calculer_avec(
     diag::mesure_reinit();
     let t_refresh = std::time::Instant::now();
 
-    // Scan par dossier : conserve la correspondance pour le compteur UI.
-    // On ecarte les bannies et les illisibles : elles ne comptent ni dans le
-    // total affiche, ni dans la rotation. Un dossier dont il ne reste que des
-    // illisibles atteint donc bien "epuise" au lieu de rester bloque.
-    let mut all: Vec<PathBuf> = Vec::new();
-    let t = std::time::Instant::now();
-    let folder_images: Vec<Vec<PathBuf>> = entrees
-        .folders
-        .iter()
-        .map(|folder| {
-            let imgs: Vec<PathBuf> = scan(folder, entrees.recursive)
-                .into_iter()
-                .filter(|p| !entrees.banned.contains(p) && !entrees.unreadable.contains(p))
+    // Mode favoris (Config::favoris_actif) : la source de la rotation est la
+    // liste globale des favoris, pas le scan des dossiers -- aucun appel a
+    // `scan` dans cette branche, c'est le gain principal du mode (voir
+    // favoris::source_playlist). `entrees.seen` est ignore volontairement
+    // (regle documentee dans src/favoris.rs) : un favori deja vu doit quand
+    // meme etre repropose.
+    let (folder_images, unseen, total): (Vec<Vec<PathBuf>>, Vec<PathBuf>, usize) =
+        if entrees.favoris_actif {
+            let t = std::time::Instant::now();
+            let source = favoris::source_playlist(
+                &entrees.favoris,
+                &entrees.banned,
+                &entrees.unreadable,
+                fichier_existe,
+            );
+            diag::compter("source_favoris", t);
+            let folder_images = favoris::attribuer_par_dossier(&source, &entrees.folders);
+            let total = source.len();
+            (folder_images, source, total)
+        } else {
+            // Scan par dossier : conserve la correspondance pour le compteur
+            // UI. On ecarte les bannies et les illisibles : elles ne comptent
+            // ni dans le total affiche, ni dans la rotation. Un dossier dont
+            // il ne reste que des illisibles atteint donc bien "epuise" au
+            // lieu de rester bloque.
+            let mut all: Vec<PathBuf> = Vec::new();
+            let t = std::time::Instant::now();
+            let folder_images: Vec<Vec<PathBuf>> = entrees
+                .folders
+                .iter()
+                .map(|folder| {
+                    let imgs: Vec<PathBuf> = scan(folder, entrees.recursive)
+                        .into_iter()
+                        .filter(|p| !entrees.banned.contains(p) && !entrees.unreadable.contains(p))
+                        .collect();
+                    all.extend(imgs.iter().cloned());
+                    imgs
+                })
                 .collect();
-            all.extend(imgs.iter().cloned());
-            imgs
-        })
-        .collect();
-    diag::compter("scan_dossiers", t);
+            diag::compter("scan_dossiers", t);
+
+            // Images encore a voir = scannees, non vues.
+            let t = std::time::Instant::now();
+            let unseen: Vec<PathBuf> = all
+                .iter()
+                .filter(|p| !entrees.seen.contains(*p))
+                .cloned()
+                .collect();
+            let total = all.len();
+            diag::compter("playlist", t);
+            (folder_images, unseen, total)
+        };
 
     // Purge des chemins disparus dans les trois listes persistantes (bannies,
     // vues, illisibles). Garde-fou disque debranche : une entree n'est retiree
@@ -105,21 +147,19 @@ pub(crate) fn calculer_avec(
         ));
     }
 
-    // Images encore a voir = scannees, non vues. Calcule a partir de
-    // entrees.seen AVANT les purges : equivalent au calcul apres purge, car
-    // toute entree purgee designe un fichier absent du disque, elle ne peut
-    // donc pas figurer dans le resultat du scan (qui ne contient que des
-    // fichiers presents).
-    let t = std::time::Instant::now();
-    let unseen: Vec<PathBuf> = all
-        .iter()
-        .filter(|p| !entrees.seen.contains(*p))
-        .cloned()
-        .collect();
-    let total = all.len();
+    // Note purges : calculees sur entrees.seen/entrees.folders AVANT tout
+    // filtrage, dans les deux modes -- une entree purgee designe un fichier
+    // absent du disque, elle ne peut donc pas figurer dans le resultat du
+    // scan (qui ne contient que des fichiers presents) ni dans la source
+    // favoris (filtree par fichier_existe).
     let remaining = unseen.len();
-    diag::compter("playlist", t);
-    diag::log(&format!("refresh: {total} medias, {remaining} non vus"));
+    if entrees.favoris_actif {
+        diag::log(&format!(
+            "refresh (mode favoris): {total} favoris retenus pour la rotation"
+        ));
+    } else {
+        diag::log(&format!("refresh: {total} medias, {remaining} non vus"));
+    }
 
     diag::log_mesures("refresh", t_refresh.elapsed().as_micros());
 
@@ -221,6 +261,7 @@ pub(crate) fn filtrer_unseen(unseen: Vec<PathBuf>, seen: &HashSet<PathBuf>) -> V
 mod tests {
     use super::*;
 
+    /// Fabrique pour le mode normal : favoris vides, mode favoris inactif.
     fn entrees(
         folders: Vec<&str>,
         recursive: bool,
@@ -234,6 +275,24 @@ mod tests {
             banned: banned.into_iter().map(PathBuf::from).collect(),
             seen: seen.into_iter().map(PathBuf::from).collect(),
             unreadable: unreadable.into_iter().map(PathBuf::from).collect(),
+            favoris: Vec::new(),
+            favoris_actif: false,
+        }
+    }
+
+    /// Fabrique pour le mode favoris : memes listes que `entrees`, plus la
+    /// liste globale des favoris et le mode actif.
+    fn entrees_favoris(
+        folders: Vec<&str>,
+        banned: Vec<&str>,
+        seen: Vec<&str>,
+        unreadable: Vec<&str>,
+        favoris: Vec<&str>,
+    ) -> EntreesRefresh {
+        EntreesRefresh {
+            favoris: favoris.into_iter().map(PathBuf::from).collect(),
+            favoris_actif: true,
+            ..entrees(folders, false, banned, seen, unreadable)
         }
     }
 
@@ -412,6 +471,121 @@ mod tests {
         let seen = HashSet::new();
         let r = filtrer_unseen(vec![], &seen);
         assert!(r.is_empty());
+    }
+
+    // --- mode favoris (calculer_avec) ---
+
+    #[test]
+    fn mode_favoris_scan_jamais_appele() {
+        let e = entrees_favoris(vec!["C:/a"], vec![], vec![], vec![], vec!["C:/fav/x.jpg"]);
+        let appels = std::cell::Cell::new(0usize);
+        let scan = |_: &Path, _: bool| -> Vec<PathBuf> {
+            appels.set(appels.get() + 1);
+            vec![PathBuf::from("C:/scan/sentinelle.jpg")]
+        };
+        let r = calculer_avec(&e, &scan, &|_| true, &|_| true);
+        assert_eq!(appels.get(), 0);
+        assert!(!r.unseen.contains(&PathBuf::from("C:/scan/sentinelle.jpg")));
+    }
+
+    #[test]
+    fn mode_favoris_favori_deja_vu_reste_dans_unseen() {
+        // Difference de fond avec le mode normal : en mode favoris, seen est
+        // ignore, sinon un favori (presque toujours deja vu) rendrait la
+        // playlist vide d'emblee.
+        let e = entrees_favoris(
+            vec!["C:/a"],
+            vec![],
+            vec!["C:/fav/x.jpg"],
+            vec![],
+            vec!["C:/fav/x.jpg"],
+        );
+        let scan = |_: &Path, _: bool| -> Vec<PathBuf> { vec![] };
+        let r = calculer_avec(&e, &scan, &|_| true, &|_| true);
+        assert_eq!(r.unseen, vec![PathBuf::from("C:/fav/x.jpg")]);
+        assert_eq!(r.total, 1);
+    }
+
+    #[test]
+    fn mode_favoris_ecarte_banni_illisible_et_absent() {
+        let e = entrees_favoris(
+            vec!["C:/a"],
+            vec!["C:/fav/banni.jpg"],
+            vec![],
+            vec!["C:/fav/illisible.jpg"],
+            vec![
+                "C:/fav/banni.jpg",
+                "C:/fav/illisible.jpg",
+                "C:/fav/absent.jpg",
+                "C:/fav/bon.jpg",
+            ],
+        );
+        let scan = |_: &Path, _: bool| -> Vec<PathBuf> { vec![] };
+        let existe = |p: &Path| p != Path::new("C:/fav/absent.jpg");
+        let r = calculer_avec(&e, &scan, &|_| true, &existe);
+        assert_eq!(r.unseen, vec![PathBuf::from("C:/fav/bon.jpg")]);
+        assert_eq!(r.total, 1);
+    }
+
+    #[test]
+    fn mode_favoris_folder_images_parallele_a_folders_et_rattache_le_bon_dossier() {
+        let e = entrees_favoris(
+            vec!["C:/a", "C:/b"],
+            vec![],
+            vec![],
+            vec![],
+            vec!["C:/b/x.jpg"],
+        );
+        let scan = |_: &Path, _: bool| -> Vec<PathBuf> { vec![] };
+        let r = calculer_avec(&e, &scan, &|_| true, &|_| true);
+        assert_eq!(r.folder_images.len(), 2);
+        assert_eq!(r.folder_images[0], Vec::<PathBuf>::new());
+        assert_eq!(r.folder_images[1], vec![PathBuf::from("C:/b/x.jpg")]);
+    }
+
+    #[test]
+    fn mode_favoris_purges_identiques_au_mode_normal_sur_memes_donnees() {
+        let e_favoris = entrees_favoris(
+            vec!["C:/a"],
+            vec!["C:/a/morte.jpg"],
+            vec!["C:/a/morte.jpg"],
+            vec!["C:/a/morte.jpg"],
+            vec![],
+        );
+        let e_normal = entrees(
+            vec!["C:/a"],
+            false,
+            vec!["C:/a/morte.jpg"],
+            vec!["C:/a/morte.jpg"],
+            vec!["C:/a/morte.jpg"],
+        );
+        let scan = |_: &Path, _: bool| -> Vec<PathBuf> { vec![] };
+        let r_favoris = calculer_avec(&e_favoris, &scan, &|_| true, &|_| false);
+        let r_normal = calculer_avec(&e_normal, &scan, &|_| true, &|_| false);
+        assert_eq!(r_favoris.banned_purge, r_normal.banned_purge);
+        assert_eq!(r_favoris.seen_purge, r_normal.seen_purge);
+        assert_eq!(r_favoris.unreadable_purge, r_normal.unreadable_purge);
+        assert_eq!(
+            r_favoris.banned_purge,
+            vec![PathBuf::from("C:/a/morte.jpg")]
+        );
+    }
+
+    #[test]
+    fn mode_normal_favoris_non_vides_sans_effet() {
+        // Non-regression : favoris_actif faux, une liste de favoris non vide
+        // n'a aucun effet sur le resultat.
+        let mut e = entrees(vec!["C:/a"], false, vec![], vec!["C:/a/vue.jpg"], vec![]);
+        e.favoris = vec![PathBuf::from("C:/fav/x.jpg")];
+        let scan = |_: &Path, _: bool| -> Vec<PathBuf> {
+            vec![
+                PathBuf::from("C:/a/vue.jpg"),
+                PathBuf::from("C:/a/nonvue.jpg"),
+            ]
+        };
+        let r = calculer_avec(&e, &scan, &|_| true, &|_| true);
+        assert_eq!(r.total, 2);
+        assert_eq!(r.unseen, vec![PathBuf::from("C:/a/nonvue.jpg")]);
     }
 
     // --- lancer ---

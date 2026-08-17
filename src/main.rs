@@ -605,6 +605,8 @@ impl App {
             banned: self.config.banned.clone(),
             seen: self.seen.clone(),
             unreadable: self.unreadable.clone(),
+            favoris: self.state.favoris.clone(),
+            favoris_actif: self.config.favoris_actif,
         };
         self.refresh_rx = Some(refresh::lancer(entrees, self.refresh_generation));
         self.status = tr(self.lang, TrKey::StatutScanEnCours).to_owned();
@@ -646,7 +648,14 @@ impl App {
         // et la reception du resultat : `r.unseen` a ete calcule sur un clone
         // de `seen` pris au lancement, une image vue entre-temps (Fond
         // suivant pendant le scan) ne doit pas revenir dans la playlist.
-        let unseen = refresh::filtrer_unseen(r.unseen, &self.seen);
+        // Sans objet en mode favoris : le mode ignore deliberement `seen`
+        // (voir src/favoris.rs), ce filtre retirerait justement les favoris
+        // deja vus qu'on veut au contraire garder.
+        let unseen = if self.config.favoris_actif {
+            r.unseen
+        } else {
+            refresh::filtrer_unseen(r.unseen, &self.seen)
+        };
         let remaining = unseen.len();
         self.playlist = Some(Playlist::new(unseen));
 
@@ -659,7 +668,16 @@ impl App {
         self.folder_infos_dirty = true;
 
         self.status = match rotation_status(total, remaining) {
-            RotationStatus::NoImages => tr(self.lang, TrKey::StatutAucuneImage).to_owned(),
+            RotationStatus::NoImages => {
+                // Mode favoris avec un total de 0 : "aucune image" parlerait
+                // a tort de dossiers scannes, alors que le probleme est
+                // qu'aucun favori n'est marque.
+                if self.config.favoris_actif {
+                    tr(self.lang, TrKey::StatutAucunFavori).to_owned()
+                } else {
+                    tr(self.lang, TrKey::StatutAucuneImage).to_owned()
+                }
+            }
             RotationStatus::AllSeen => tr(self.lang, TrKey::StatutToutesVues).to_owned(),
             RotationStatus::Remaining(n) => {
                 format!("{n}{}", tr(self.lang, TrKey::StatutImagesAVoirSuffixe))
