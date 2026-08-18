@@ -682,7 +682,7 @@ impl App {
     /// Redonne une duree pleine au timer de rotation (nouveau media = nouvel
     /// intervalle complet, y compris apres un "Fond suivant" manuel).
     pub(crate) fn rearm_timer(&mut self) {
-        self.next_tick = Instant::now() + Duration::from_secs(self.config.interval_secs);
+        self.rotation.next_tick = Instant::now() + Duration::from_secs(self.config.interval_secs);
     }
 
     /// Bascule pause/reprise du menu tray et du raccourci clavier associe.
@@ -692,15 +692,15 @@ impl App {
     /// porte l'etat. Mettre en pause quand la rotation est deja arretee n'a
     /// aucun sens : l'action est alors ignoree.
     pub(crate) fn basculer_pause(&mut self) {
-        if !self.running {
+        if !self.rotation.running {
             diag::log("pause ignoree: rotation arretee");
             return;
         }
-        match self.pause_reste.take() {
+        match self.rotation.pause_reste.take() {
             Some(reste) => {
                 // Reprise : le minuteur repart pour le temps qui restait, pas
                 // pour un intervalle complet.
-                self.next_tick = Instant::now() + reste;
+                self.rotation.next_tick = Instant::now() + reste;
                 // Une session dont l'ecran est gele par la pause SELECTIVE
                 // plein ecran reste en pause : la degeler ici la ferait
                 // repartir le temps d'une frame, jusqu'a ce que la
@@ -708,7 +708,7 @@ impl App {
                 for v in &self.videos {
                     if !plein_ecran::doit_pauser_ecran(
                         self.config.pause_plein_ecran,
-                        self.ecran_plein_ecran,
+                        self.rotation.ecran_plein_ecran,
                         v.screen,
                     ) {
                         v.set_pause(false);
@@ -717,7 +717,11 @@ impl App {
                 diag::log("pause=false cause=tray/hotkey pause");
             }
             None => {
-                self.pause_reste = Some(self.next_tick.saturating_duration_since(Instant::now()));
+                self.rotation.pause_reste = Some(
+                    self.rotation
+                        .next_tick
+                        .saturating_duration_since(Instant::now()),
+                );
                 for v in &self.videos {
                     v.set_pause(true);
                 }
@@ -735,14 +739,14 @@ impl App {
     /// l'etat de pause survivait le minuteur resterait gele alors que la
     /// nouvelle video tournerait, malgre l'utilisateur qui se croit en pause.
     pub(crate) fn sortir_de_pause(&mut self) {
-        if self.pause_reste.take().is_some() {
+        if self.rotation.pause_reste.take().is_some() {
             // Seules les sessions reellement en pause recoivent la commande :
             // les autres (video lancee juste avant l'appel) sont deja en
             // lecture, leur envoyer set_pause(false) serait un aller-retour
             // IPC inutile. Meme garde que `basculer_pause` pour la pause
             // SELECTIVE plein ecran : un ecran gele le reste.
             let option_pause = self.config.pause_plein_ecran;
-            let ecran_gele = self.ecran_plein_ecran;
+            let ecran_gele = self.rotation.ecran_plein_ecran;
             for v in self
                 .videos
                 .iter()
@@ -851,7 +855,7 @@ impl App {
         screens.retain(|&e| {
             !plein_ecran::doit_pauser_ecran(
                 self.config.pause_plein_ecran,
-                self.ecran_plein_ecran,
+                self.rotation.ecran_plein_ecran,
                 e,
             )
         });
@@ -955,7 +959,7 @@ impl App {
             // ici) des que la sortie du plein ecran libere l'ecran gele.
             if epuisee && self.videos.is_empty() && !geles_par_pause_selective {
                 self.blacken_all_screens();
-                self.running = false;
+                self.rotation.running = false;
                 diag::log("running=false cause=epuisement");
                 self.status = if recharge_favoris_vide {
                     tr(self.lang, TrKey::StatutAucunFavori).to_owned()

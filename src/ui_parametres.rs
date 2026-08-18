@@ -419,7 +419,7 @@ impl App {
                                 tr(self.lang, TrKey::LabelFermerAvecWindows),
                             ) {
                                 self.config.fermer_avec_windows = fermer_avec_windows;
-                                self.extinction.definir_option(fermer_avec_windows);
+                                self.rotation.extinction.definir_option(fermer_avec_windows);
                                 self.persist();
                             }
                         }

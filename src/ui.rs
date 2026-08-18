@@ -311,7 +311,7 @@ impl App {
     pub(crate) fn largeur_champ_intervalle(&self, ui: &egui::Ui) -> f32 {
         let g = ui.fonts(|f| {
             f.layout_no_wrap(
-                self.interval_input.clone(),
+                self.rotation.interval_input.clone(),
                 egui::FontId::proportional(STAT_TEXT_SIZE),
                 egui::Color32::WHITE,
             )
@@ -324,18 +324,18 @@ impl App {
     /// donc le bas de l'ecriture s'aligne sur les textes voisins.
     pub(crate) fn ui_champ_intervalle(&mut self, ui: &mut egui::Ui, field_w: f32) {
         let resp = ui.add(
-            egui::TextEdit::singleline(&mut self.interval_input)
+            egui::TextEdit::singleline(&mut self.rotation.interval_input)
                 .desired_width(field_w)
                 .font(egui::FontId::proportional(STAT_TEXT_SIZE))
                 .margin(egui::Margin::symmetric(5.0, 0.0))
                 .horizontal_align(egui::Align::Center),
         );
         if resp.lost_focus() {
-            if let Ok(v) = self.interval_input.parse::<u64>() {
+            if let Ok(v) = self.rotation.interval_input.parse::<u64>() {
                 self.config.interval_secs = v.max(MIN_INTERVAL_SECS);
             }
             // Resynchronise toujours le champ sur la valeur reelle.
-            self.interval_input = self.config.interval_secs.to_string();
+            self.rotation.interval_input = self.config.interval_secs.to_string();
             self.persist();
         }
     }

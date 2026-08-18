@@ -16,6 +16,7 @@ mod app_historique;
 mod app_media;
 mod app_profils;
 mod app_review;
+mod app_rotation;
 mod app_update;
 mod config;
 mod diag;
@@ -52,7 +53,7 @@ use config::{Config, ThemeMode};
 use scanner::Playlist;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
 use windows::Win32::UI::Shell::IDesktopWallpaper;
 
@@ -60,6 +61,7 @@ use app_historique::HistoriqueState;
 use app_profils::ProfilsState;
 pub(crate) use app_review::ReviewKind;
 use app_review::ReviewState;
+use app_rotation::RotationState;
 
 use crate::ds::*;
 use crate::folders::FolderInfo;
@@ -94,10 +96,7 @@ struct App {
     /// Vrai quand le cache folder_infos doit etre recalcule (mutation de seen
     /// ou de folder_images depuis le dernier calcul).
     folder_infos_dirty: bool,
-    running: bool,
-    next_tick: Instant,
     status: String,
-    interval_input: String,
     launch_at_startup: bool,
     /// Lot actuellement affiché (un chemin par moniteur).
     current_batch: Vec<PathBuf>,
@@ -133,26 +132,6 @@ struct App {
     /// Page Parametres affichee a la place des panneaux habituels (non persiste,
     /// toujours false a l'ouverture de l'application).
     show_settings: bool,
-    /// Vrai a l'init si `config.autoplay` est actif et que des dossiers sont
-    /// configures : consomme au debut de la premiere frame de `update` pour
-    /// demarrer la rotation (replique exactement l'action du bouton Demarrer).
-    wants_autoplay: bool,
-    /// Bascule demandee par le bouton Demarrer/Arreter et pas encore executee.
-    ///
-    /// La pose des fonds (COM) et le lancement de mpv gelent le thread UI
-    /// pendant environ deux secondes (mesure au journal). Executee dans la
-    /// frame du clic, cette attente commencait AVANT que le bouton n'ait ete
-    /// repeint : l'utilisateur ne voyait rien changer, croyait son clic perdu
-    /// et recliquait, ce qui rebasculait l'etat. Le travail est donc repousse
-    /// le temps qu'une frame portant le nouveau libelle soit presentee.
-    pending_bascule: Option<bool>,
-    /// Nombre de frames peintes depuis l'armement de `pending_bascule`.
-    pending_frames: u8,
-    /// Instant jusqu'auquel le bouton Demarrer/Arreter reste inerte apres une
-    /// bascule. Couvre la remise en file par Windows des clics d'insistance
-    /// emis pendant le gel : ils sont delivres a la frame suivante, une fois
-    /// le travail fini, et rebasculeraient l'etat sans ce delai de grace.
-    bascule_inerte_jusqu_a: Option<Instant>,
     /// Icone de zone de notification (None si creation echoue).
     tray: Option<tray::Tray>,
     /// Vrai quand l'utilisateur a demande a quitter (autorise la fermeture).
@@ -237,44 +216,13 @@ struct App {
     /// de reconnaitre un resultat perime (scan superseede par un plus recent)
     /// via `refresh::resultat_utilisable`.
     refresh_generation: u64,
-    /// Vrai quand la bascule Demarrer doit enchainer `apply_next` +
-    /// `rearm_timer` des que le scan en cours aura livre son resultat (premier
-    /// demarrage avec playlist vide, `executer_bascule` ne peut plus attendre
-    /// le resultat synchroniquement).
-    demarrage_apres_refresh: bool,
-    /// Horodatage du lancement du scan de fond declenche par `executer_bascule`,
-    /// pose uniquement quand ce lancement fait partie d'une bascule Demarrer.
-    /// Sert uniquement a journaliser la duree d'attente reelle (`refresh
-    /// asynchrone: attente=..ms`) a la reception du resultat dans `update` ;
-    /// champ hors de la liste imposee par le lot 2, ajoute par necessite (le
-    /// point de mesure et le point de reception sont dans des frames
-    /// differentes, un Instant local ne survivrait pas).
-    refresh_lance_a: Option<Instant>,
-    /// Etat de pause du menu tray. `Some(d)` : en pause, il restait `d` avant
-    /// le prochain fond au moment de la mise en pause (le minuteur en repartira
-    /// pour cette meme duree a la reprise, pas pour un intervalle complet).
-    /// `None` : pas en pause. `running` reste vrai pendant une pause (ce n'est
-    /// pas un arret) : c'est ce champ, pas `running`, qui suspend le minuteur.
-    pause_reste: Option<Duration>,
     /// Bloc de domaine profils/favoris (saisie UI et caches tray du profil
     /// actif et du profil virtuel Favoris), voir `app_profils::ProfilsState`.
     pub(crate) profils_state: ProfilsState,
-    /// Dernier resultat de la sonde de pause selective plein ecran (voir
-    /// `sonde_plein_ecran::ecran_en_plein_ecran`) : indice de l'ecran couvert
-    /// par une fenetre en plein ecran, ou `None` si aucun ecran ne l'est, ou
-    /// si l'option `config.pause_plein_ecran` est desactivee.
-    ecran_plein_ecran: Option<usize>,
-    /// Horodatage de la derniere sonde de plein ecran, pour limiter sa
-    /// cadence a `plein_ecran::CADENCE_SONDE` (machine de MAO : aucune
-    /// activite inutile a chaque frame, voir en-tete de ce fichier).
-    derniere_sonde_plein_ecran: Instant,
-    /// Signal partage avec le thread d'ecoute `WM_QUERYENDSESSION` (voir
-    /// `extinction.rs`). L'option `config.fermer_avec_windows` y est
-    /// refletee (`definir_option`) a la construction et a chaque changement
-    /// dans les Parametres ; `app_update::update` consomme `est_demandee()`
-    /// pour declencher `action_quitter` avant de signaler la fin du
-    /// nettoyage.
-    extinction: std::sync::Arc<extinction::SignalExtinction>,
+    /// Bloc de domaine rotation (pilotage temporel et transitions du cycle :
+    /// minuterie, bascule, pause selective plein ecran, extinction), voir
+    /// `app_rotation::RotationState`.
+    pub(crate) rotation: RotationState,
 }
 
 impl From<ThemeMode> for egui::ThemePreference {
@@ -354,13 +302,10 @@ impl App {
             folder_images: Vec::new(),
             folder_infos: Vec::new(),
             folder_infos_dirty: true,
-            running: false,
-            next_tick: Instant::now(),
             status: format!(
                 "{monitor_count}{}",
                 tr(lang, TrKey::StatutEcransDetectesSuffixe)
             ),
-            interval_input,
             launch_at_startup,
             current_batch: Vec::new(),
             previous_batch: Vec::new(),
@@ -382,10 +327,6 @@ impl App {
             confirm_remove_all: false,
             show_filter: false,
             show_settings: false,
-            wants_autoplay,
-            pending_bascule: None,
-            pending_frames: 0,
-            bascule_inerte_jusqu_a: None,
             tray: tray::Tray::new(monitor_count as usize, lang),
             quitting: false,
             hidden: start_hidden,
@@ -411,19 +352,28 @@ impl App {
             hwnd: None,
             refresh_rx: None,
             refresh_generation: 0,
-            demarrage_apres_refresh: false,
-            refresh_lance_a: None,
-            pause_reste: None,
             profils_state: ProfilsState {
                 profil_nom_input,
                 ..ProfilsState::default()
             },
-            ecran_plein_ecran: None,
-            // Decale d'une cadence pleine dans le passe : la premiere frame
-            // sonde immediatement au lieu d'attendre une seconde apres le
-            // lancement.
-            derniere_sonde_plein_ecran: Instant::now() - plein_ecran::CADENCE_SONDE,
-            extinction: signal_extinction,
+            rotation: RotationState {
+                running: false,
+                next_tick: Instant::now(),
+                interval_input,
+                pause_reste: None,
+                pending_bascule: None,
+                pending_frames: 0,
+                bascule_inerte_jusqu_a: None,
+                demarrage_apres_refresh: false,
+                refresh_lance_a: None,
+                wants_autoplay,
+                ecran_plein_ecran: None,
+                // Decale d'une cadence pleine dans le passe : la premiere frame
+                // sonde immediatement au lieu d'attendre une seconde apres le
+                // lancement.
+                derniere_sonde_plein_ecran: Instant::now() - plein_ecran::CADENCE_SONDE,
+                extinction: signal_extinction,
+            },
         }
     }
 
@@ -464,7 +414,7 @@ impl App {
     /// ferme la fenetre. `cause` alimente le log de diagnostic pour distinguer
     /// l'origine du clic.
     pub(crate) fn action_quitter(&mut self, ctx: &egui::Context, cause: &str) {
-        self.running = false;
+        self.rotation.running = false;
         diag::log(&format!("running=false cause={cause}"));
         // Noircir AVANT de tuer les videos (meme ordre que Blackout) : le noir
         // se pose sous les hotes mpv encore vivants, leur destruction revele
@@ -936,7 +886,10 @@ fn main() -> eframe::Result<()> {
             // Ecoute WM_QUERYENDSESSION/WM_ENDSESSION (extinction propre,
             // docs/specs/2026-07-26-gestion-extinction-windows.md) : demarree
             // une seule fois ici, ou le contexte egui est disponible.
-            extinction::ecouter(std::sync::Arc::clone(&app.extinction), cc.egui_ctx.clone());
+            extinction::ecouter(
+                std::sync::Arc::clone(&app.rotation.extinction),
+                cc.egui_ctx.clone(),
+            );
             // Pre-chauffage du scan (docs/specs/2026-08-15-latence-demarrage-
             // thread-ui.md) : le lot 2 a sorti refresh() du thread UI, donc le
             // clic sur Demarrer repond en 4 ms, mais le premier fond

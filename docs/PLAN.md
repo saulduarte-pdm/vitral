@@ -698,7 +698,22 @@ livré, et on consigne le résultat.
 
 ## Journal des exceptions
 
-Rien à ce jour.
+**Phase 13 — Bloc rotation.**
+
+- Fichiers : `src/app_update.rs` et `src/app_media.rs`.
+- Écart :
+  - `src/app_update.rs` : 1039 → 1053 lignes de production (+14).
+  - `src/app_media.rs` : 1399 → 1403 lignes de production (+4).
+- Cause : migration structurelle obligatoire des accès plats vers
+  `self.rotation.<champ>`, dont les replis `rustfmt` ajoutent des lignes.
+- Justification : aucune logique, aucun ordre du cycle et aucun comportement
+  n'a changé ; les alternatives examinées (nom `rotation` plus court, alias,
+  variables locales, fusion de code et suppression de blancs) sont soit
+  insuffisantes, soit contraires au périmètre ou au style du projet.
+- Remédiation planifiée :
+  - Phase 14 pour la réduction structurelle de `app_update.rs` ;
+  - future phase Média pour `app_media.rs`.
+- Portée : exception limitée à ces deux écarts et à cette migration.
 
 Toute déviation aux décisions architecturales est consignée ici avec sa justification.
 Cas prévu au découpage : deux domaines appariés dans une même tranche parce que les

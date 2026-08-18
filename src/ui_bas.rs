@@ -25,7 +25,7 @@ impl App {
             section_separator(ui);
 
             // 3. Bouton Demarrer/Arreter : pleine largeur, orange, texte blanc centre.
-            let (glyphe_toggle, texte_toggle) = if self.running {
+            let (glyphe_toggle, texte_toggle) = if self.rotation.running {
                 (Icon::Square, tr(self.lang, TrKey::BtnArreter))
             } else {
                 (Icon::Play, tr(self.lang, TrKey::BtnDemarrer))
@@ -40,13 +40,13 @@ impl App {
                 // ARME ici et s'executera une fois cette frame presentee --
                 // sans quoi le clic ne produit aucun signal visible et parait
                 // perdu (voir App::pending_bascule).
-                self.running = !self.running;
+                self.rotation.running = !self.rotation.running;
                 crate::diag::log(&format!(
                     "running={} cause=bouton demarrer/arreter",
-                    self.running
+                    self.rotation.running
                 ));
-                self.pending_bascule = Some(self.running);
-                self.pending_frames = 0;
+                self.rotation.pending_bascule = Some(self.rotation.running);
+                self.rotation.pending_frames = 0;
                 ctx.request_repaint();
             }
 

@@ -54,8 +54,9 @@ impl App {
     /// Vrai quand le bouton Demarrer/Arreter accepte un clic : aucune bascule
     /// en attente et delai de grace ecoule.
     pub(crate) fn bascule_disponible(&self) -> bool {
-        self.pending_bascule.is_none()
+        self.rotation.pending_bascule.is_none()
             && self
+                .rotation
                 .bascule_inerte_jusqu_a
                 .is_none_or(|fin| Instant::now() >= fin)
     }
@@ -140,8 +141,9 @@ impl App {
                 // desarmer demarrage_apres_refresh dans ce cas, la reception
                 // du scan remplacerait aussitot les fonds qui viennent
                 // d'apparaitre (voir amorce::demarrage_apres_scan).
-                self.demarrage_apres_refresh = crate::amorce::demarrage_apres_scan(amorce_posee);
-                self.refresh_lance_a = Some(t_bascule);
+                self.rotation.demarrage_apres_refresh =
+                    crate::amorce::demarrage_apres_scan(amorce_posee);
+                self.rotation.refresh_lance_a = Some(t_bascule);
                 // Ce qui reste a la charge du thread UI dans cette branche
                 // n'est PAS nul : `refresh()` clone `seen` (des dizaines de
                 // milliers d'entrees) avant de partir en tache de fond. C'est
@@ -175,8 +177,8 @@ impl App {
             // fond doit gagner. Sans cela, le resultat du scan arriverait apres
             // et lancerait la rotation alors que l'utilisateur vient de
             // l'arreter (running faux, ecrans noircis juste en dessous).
-            self.demarrage_apres_refresh = false;
-            self.refresh_lance_a = None;
+            self.rotation.demarrage_apres_refresh = false;
+            self.rotation.refresh_lance_a = None;
             // Arreter = ecrans au noir, images statiques comprises ; noircir
             // AVANT de tuer les videos (meme ordre que Blackout).
             self.blacken_all_screens();
@@ -195,9 +197,9 @@ impl eframe::App for App {
         // nettoyage complet : la procedure de fenetre d'ecoute attend ce
         // signal (ou son propre delai maximum) avant de repondre a Windows,
         // sans quoi Windows pourrait tuer le process au milieu du nettoyage.
-        if self.extinction.est_demandee() && !self.quitting {
+        if self.rotation.extinction.est_demandee() && !self.quitting {
             self.action_quitter(ctx, "extinction windows");
-            self.extinction.signaler_nettoyage_termine();
+            self.rotation.extinction.signaler_nettoyage_termine();
         }
 
         // Reception du resultat d'un scan de fond (refresh::lancer, lot 2 de
@@ -211,14 +213,14 @@ impl eframe::App for App {
                 self.refresh_rx = None;
                 if crate::refresh::resultat_utilisable(generation, self.refresh_generation) {
                     self.appliquer_refresh(resultat);
-                    if let Some(lance_a) = self.refresh_lance_a.take() {
+                    if let Some(lance_a) = self.rotation.refresh_lance_a.take() {
                         diag::log(&format!(
                             "refresh asynchrone: attente={}ms",
                             lance_a.elapsed().as_millis()
                         ));
                     }
-                    if self.demarrage_apres_refresh {
-                        self.demarrage_apres_refresh = false;
+                    if self.rotation.demarrage_apres_refresh {
+                        self.rotation.demarrage_apres_refresh = false;
                         self.apply_next();
                         self.rearm_timer();
                     }
@@ -226,7 +228,7 @@ impl eframe::App for App {
                     // Resultat perime (une demande plus recente a remplace le
                     // Receiver) : rien a appliquer, l'etat courant reflete deja
                     // le scan le plus recent en cours ou termine.
-                    self.refresh_lance_a = None;
+                    self.rotation.refresh_lance_a = None;
                 }
             } else {
                 // Scan toujours en cours : sans ce reveil, egui ne repeint pas
@@ -240,15 +242,15 @@ impl eframe::App for App {
         // frame complete (peinte ET presentee) avec le nouveau libelle avant
         // de lancer le travail lourd, qui gele l'interface le temps de poser
         // les fonds et de lancer mpv.
-        if let Some(demarrer) = self.pending_bascule {
-            if bascule_prete(self.pending_frames) {
-                self.pending_bascule = None;
-                self.pending_frames = 0;
+        if let Some(demarrer) = self.rotation.pending_bascule {
+            if bascule_prete(self.rotation.pending_frames) {
+                self.rotation.pending_bascule = None;
+                self.rotation.pending_frames = 0;
                 self.executer_bascule(demarrer);
-                self.bascule_inerte_jusqu_a = Some(Instant::now() + BASCULE_GRACE);
+                self.rotation.bascule_inerte_jusqu_a = Some(Instant::now() + BASCULE_GRACE);
                 ctx.request_repaint_after(BASCULE_GRACE);
             } else {
-                self.pending_frames = self.pending_frames.saturating_add(1);
+                self.rotation.pending_frames = self.rotation.pending_frames.saturating_add(1);
                 ctx.request_repaint();
             }
         }
@@ -272,9 +274,9 @@ impl eframe::App for App {
         // Auto-play au lancement : consomme le drapeau une seule fois, a la
         // premiere frame, en repliquant exactement l'action du bouton
         // Demarrer/Arreter (voir ui_panneau_bas).
-        if self.wants_autoplay {
-            self.wants_autoplay = false;
-            self.running = true;
+        if self.rotation.wants_autoplay {
+            self.rotation.wants_autoplay = false;
+            self.rotation.running = true;
             diag::log("running=true cause=autoplay");
             self.executer_bascule(true);
         }
@@ -318,12 +320,15 @@ impl eframe::App for App {
                     self.seek_video_on(screen, secs);
                 }
                 tray::TrayAction::StartStop => {
-                    self.running = !self.running;
-                    diag::log(&format!("running={} cause=tray startstop", self.running));
+                    self.rotation.running = !self.rotation.running;
+                    diag::log(&format!(
+                        "running={} cause=tray startstop",
+                        self.rotation.running
+                    ));
                     // Execution immediate : le menu tray est un menu Win32, il
                     // se ferme de lui-meme au clic et n'a donc pas le probleme
                     // d'absence de retour visuel du bouton de la fenetre.
-                    self.executer_bascule(self.running);
+                    self.executer_bascule(self.rotation.running);
                 }
                 tray::TrayAction::Pause => {
                     self.basculer_pause();
@@ -342,7 +347,7 @@ impl eframe::App for App {
                     // tick du au meme moment re-applique un lot dans cette
                     // meme frame (le bloc timer tourne apres ce dispatch) et
                     // annule l'ecran noir juste avant de quitter.
-                    self.running = false;
+                    self.rotation.running = false;
                     diag::log("running=false cause=blackout");
                     // Noircir AVANT de tuer les videos : le noir se pose
                     // derriere les fenetres hotes encore visibles, leur
@@ -513,22 +518,22 @@ impl eframe::App for App {
             // Option desactivee : ne jamais sonder, et oublier tout etat
             // memorise -- sinon un ecran resterait fige indefiniment apres
             // que l'utilisateur a decoche l'option.
-            if self.ecran_plein_ecran.is_some() {
+            if self.rotation.ecran_plein_ecran.is_some() {
                 diag::log("plein ecran: option desactivee, sortie de pause selective");
             }
-            self.ecran_plein_ecran = None;
+            self.rotation.ecran_plein_ecran = None;
         } else {
-            let ecoule = Instant::now().duration_since(self.derniere_sonde_plein_ecran);
+            let ecoule = Instant::now().duration_since(self.rotation.derniere_sonde_plein_ecran);
             if plein_ecran::doit_sonder(self.config.pause_plein_ecran, ecoule) {
-                self.derniere_sonde_plein_ecran = Instant::now();
+                self.rotation.derniere_sonde_plein_ecran = Instant::now();
                 let n = self.monitor_count as usize;
                 let nouveau = sonde_plein_ecran::ecran_en_plein_ecran(&self.dw, n);
-                if nouveau != self.ecran_plein_ecran {
+                if nouveau != self.rotation.ecran_plein_ecran {
                     // Journalise uniquement les TRANSITIONS (jamais l'etat a
                     // chaque sonde) : target/release/diagnostic.log est la
                     // principale source de preuve du projet et doit rester
                     // lisible.
-                    match (self.ecran_plein_ecran, nouveau) {
+                    match (self.rotation.ecran_plein_ecran, nouveau) {
                         (None, Some(e)) => {
                             diag::log(&format!("plein ecran: entree en pause selective ecran {e}"))
                         }
@@ -540,7 +545,7 @@ impl eframe::App for App {
                         )),
                         (None, None) => {}
                     }
-                    self.ecran_plein_ecran = nouveau;
+                    self.rotation.ecran_plein_ecran = nouveau;
                 }
             }
         }
@@ -550,14 +555,14 @@ impl eframe::App for App {
         // `plein_ecran::doit_pauser_ecran`), recalcule et applique de facon
         // IDEMPOTENTE (n'envoie la commande que si l'etat voulu differe de
         // `v.en_pause()`, evite un aller-retour IPC a chaque frame). Ne
-        // touche JAMAIS `self.pause_reste` ici : c'est l'inverse, la pause
+        // touche JAMAIS `self.rotation.pause_reste` ici : c'est l'inverse, la pause
         // globale entre dans le calcul de l'etat voulu, pas le contraire
         // (etats independants, decision C de la spec).
         for v in &self.videos {
-            let voulu = self.pause_reste.is_some()
+            let voulu = self.rotation.pause_reste.is_some()
                 || plein_ecran::doit_pauser_ecran(
                     self.config.pause_plein_ecran,
-                    self.ecran_plein_ecran,
+                    self.rotation.ecran_plein_ecran,
                     v.screen,
                 );
             if voulu != v.en_pause() {
@@ -571,10 +576,10 @@ impl eframe::App for App {
         // de sortie), ni pendant une pause (le minuteur est gele, voir
         // `pause_reste`).
         if timer_doit_tirer(
-            self.running,
-            self.pause_reste.is_some(),
+            self.rotation.running,
+            self.rotation.pause_reste.is_some(),
             self.quitting,
-            Instant::now() >= self.next_tick,
+            Instant::now() >= self.rotation.next_tick,
         ) {
             self.apply_next();
             self.rearm_timer();
@@ -625,19 +630,25 @@ impl eframe::App for App {
         // On compare (running, next_tick, en_pause) : tout changement de
         // bascule, de rearmement du timer ou de pause est couvert sans
         // toucher aux blocs individuels.
-        let en_pause = self.pause_reste.is_some();
-        if self.tray_state_envoye != Some((self.running, self.next_tick, en_pause)) {
+        let en_pause = self.rotation.pause_reste.is_some();
+        if self.tray_state_envoye
+            != Some((self.rotation.running, self.rotation.next_tick, en_pause))
+        {
             if let Some(t) = self.tray.as_mut() {
-                let prochain = if self.running && !en_pause {
-                    let remaining = self.next_tick.saturating_duration_since(Instant::now());
+                let prochain = if self.rotation.running && !en_pause {
+                    let remaining = self
+                        .rotation
+                        .next_tick
+                        .saturating_duration_since(Instant::now());
                     Some(heure_locale_dans(remaining.as_secs()))
                 } else {
                     None
                 };
-                t.set_state(self.running, prochain, self.lang);
+                t.set_state(self.rotation.running, prochain, self.lang);
                 t.set_pause(en_pause, self.lang);
             }
-            self.tray_state_envoye = Some((self.running, self.next_tick, en_pause));
+            self.tray_state_envoye =
+                Some((self.rotation.running, self.rotation.next_tick, en_pause));
         }
 
         // Mise a jour des libelles/icones ban du menu tray (fond courant de
@@ -726,8 +737,11 @@ impl eframe::App for App {
         // Les raccourcis et le menu tray réveillent la boucle en cross-thread,
         // donc la réactivité reste intacte malgré l'absence de réveil périodique.
         // Pendant une pause, le minuteur est gele : aucun reveil a programmer.
-        if self.running && self.pause_reste.is_none() {
-            let remaining = self.next_tick.saturating_duration_since(Instant::now());
+        if self.rotation.running && self.rotation.pause_reste.is_none() {
+            let remaining = self
+                .rotation
+                .next_tick
+                .saturating_duration_since(Instant::now());
             ctx.request_repaint_after(remaining);
         }
 
@@ -797,7 +811,7 @@ impl eframe::App for App {
                 // l'utilisateur se croit en pause. On fige les sessions
                 // nouvellement lancees ; celles deja en pause sont ignorees
                 // pour eviter un aller-retour IPC inutile.
-                if self.pause_reste.is_some() {
+                if self.rotation.pause_reste.is_some() {
                     for v in self.videos.iter().filter(|v| !v.en_pause()) {
                         v.set_pause(true);
                     }
