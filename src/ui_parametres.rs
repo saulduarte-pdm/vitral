@@ -229,8 +229,10 @@ impl App {
                         ui.horizontal(|ui| {
                             ui.label(tr(self.lang, TrKey::LabelNomProfil));
                             ui.add(
-                                egui::TextEdit::singleline(&mut self.profil_nom_input)
-                                    .desired_width(ui.available_width()),
+                                egui::TextEdit::singleline(
+                                    &mut self.profils_state.profil_nom_input,
+                                )
+                                .desired_width(ui.available_width()),
                             );
                         });
                         ui.horizontal(|ui| {
@@ -255,7 +257,7 @@ impl App {
                             self.basculer_favoris(actif);
                         }
                         if action_nouveau {
-                            let trimme = self.profil_nom_input.trim().to_string();
+                            let trimme = self.profils_state.profil_nom_input.trim().to_string();
                             let defaut =
                                 tr(self.lang, TrKey::ProfilNouveauNomParDefaut).to_string();
                             let nom_souhaite = if trimme.is_empty() { &defaut } else { &trimme };
@@ -272,23 +274,25 @@ impl App {
                         }
                         if action_renommer {
                             let actif = self.config.profil_actif.clone();
-                            if let Ok(nom_retenu) =
-                                profil::renommer(&mut self.config, &actif, &self.profil_nom_input)
-                            {
+                            if let Ok(nom_retenu) = profil::renommer(
+                                &mut self.config,
+                                &actif,
+                                &self.profils_state.profil_nom_input,
+                            ) {
                                 // Fait suivre l'historique du profil renomme
                                 // sous son nouveau nom (identification par
                                 // nom, voir src/historique.rs). `nom_retenu`
                                 // est le nom REELLEMENT retenu par
                                 // `profil::renommer` (peut differer du nom
                                 // demande, voir `profil::nom_unique`) : c'est
-                                // celui-la, pas `self.profil_nom_input`, qui
+                                // celui-la, pas `self.profils_state.profil_nom_input`, qui
                                 // doit servir de nouvelle cle.
                                 historique::renommer(
                                     &mut self.state.historiques,
                                     &actif,
                                     &nom_retenu,
                                 );
-                                self.profil_nom_input = nom_retenu;
+                                self.profils_state.profil_nom_input = nom_retenu;
                                 self.persist();
                                 self.persist_state();
                             }
@@ -324,7 +328,8 @@ impl App {
                                         app_media::HISTORIQUE_MAX,
                                     );
                                     self.folder_images.clear();
-                                    self.profil_nom_input = self.config.profil_actif.clone();
+                                    self.profils_state.profil_nom_input =
+                                        self.config.profil_actif.clone();
                                     self.persist();
                                     self.persist_state();
                                     self.folder_infos_dirty = true;

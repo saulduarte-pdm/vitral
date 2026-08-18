@@ -436,7 +436,7 @@ impl eframe::App for App {
                     // inconditionnelle du cache (valable pour les DEUX cibles)
                     // pour forcer le bloc de mise a jour de cette meme frame a
                     // recocher l'etat correct.
-                    self.tray_profils_envoye = None;
+                    self.profils_state.tray_profils_envoye = None;
                 }
             }
         }
@@ -615,10 +615,10 @@ impl eframe::App for App {
             // Idem pour le sous-menu Profils : le libelle du profil par
             // defaut est traduit (TrKey::ProfilDefaut), il resterait sinon
             // dans l'ancienne langue.
-            self.tray_profils_envoye = None;
+            self.profils_state.tray_profils_envoye = None;
             // Idem pour les libelles favoris : ils portent des mots traduits
             // (TrayFavoriSuffixe/TrayRetirerFavoriSuffixe), meme motif.
-            self.tray_favoris_envoye = None;
+            self.profils_state.tray_favoris_envoye = None;
         }
 
         // Mise a jour de l'icone et du tooltip tray si l'etat a change.
@@ -690,11 +690,11 @@ impl eframe::App for App {
             &self.current_batch,
             &self.state.favoris,
         );
-        if self.tray_favoris_envoye.as_ref() != Some(&etats_favoris) {
+        if self.profils_state.tray_favoris_envoye.as_ref() != Some(&etats_favoris) {
             if let Some(t) = self.tray.as_mut() {
                 t.set_favoris_etats(self.lang, &etats_favoris);
             }
-            self.tray_favoris_envoye = Some(etats_favoris);
+            self.profils_state.tray_favoris_envoye = Some(etats_favoris);
         }
 
         // Mise a jour du sous-menu Profils (sous-lot 3b). Meme motif exact
@@ -708,7 +708,7 @@ impl eframe::App for App {
             &self.config.profil_actif,
             self.config.favoris_actif,
         );
-        if self.tray_profils_envoye.as_ref() != Some(&profils_specs) {
+        if self.profils_state.tray_profils_envoye.as_ref() != Some(&profils_specs) {
             if let Some(t) = self.tray.as_mut() {
                 t.set_profils(
                     self.lang,
@@ -717,7 +717,7 @@ impl eframe::App for App {
                     self.config.favoris_actif,
                 );
             }
-            self.tray_profils_envoye = Some(profils_specs);
+            self.profils_state.tray_profils_envoye = Some(profils_specs);
         }
 
         // Sommeil réel : egui est event-driven. En rotation, on programme un

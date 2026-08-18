@@ -14,6 +14,7 @@ pub(crate) const APP_NAME: &str = "Vitral";
 mod amorce;
 mod app_historique;
 mod app_media;
+mod app_profils;
 mod app_review;
 mod app_update;
 mod config;
@@ -56,6 +57,7 @@ use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTME
 use windows::Win32::UI::Shell::IDesktopWallpaper;
 
 use app_historique::HistoriqueState;
+use app_profils::ProfilsState;
 pub(crate) use app_review::ReviewKind;
 use app_review::ReviewState;
 
@@ -208,22 +210,6 @@ struct App {
     /// quand rien n'a change (le fond courant d'un ecran peut rester
     /// identique pendant plusieurs frames entre deux rotations).
     tray_ban_envoye: Option<Vec<(usize, String, bool)>>,
-    /// Dernier etat du sous-menu Profils envoye au tray (libelle, est_actif)
-    /// pour chaque profil, dans l'ordre de `config.profils` (sous-lot 3b).
-    /// Meme motif que `tray_hist_envoye` : evite tout appel au menu natif
-    /// quand rien n'a change. Invalide au changement de langue comme
-    /// `tray_hist_envoye` (le libelle du profil par defaut est traduit), et
-    /// aussi de facon inconditionnelle apres un clic sur `TrayAction::Profil`
-    /// (voir `app_update.rs`) : un `CheckMenuItem` de muda coche/decoche sa
-    /// propre case au clic sans le dire a l'appli, donc cliquer sur le
-    /// profil deja actif ne changerait pas notre etat et laisserait l'item
-    /// decoche sans cette invalidation forcee.
-    tray_profils_envoye: Option<Vec<tray::SpecProfil>>,
-    /// Derniers etats de favori envoyes au tray (un `EtatFavoriEcran` par
-    /// ecran actif) pour les items "Ajouter/Retirer des favoris", compares
-    /// par valeur. Invalide au changement de langue comme
-    /// `tray_ban_envoye`/`tray_hist_envoye` (les suffixes sont traduits).
-    tray_favoris_envoye: Option<Vec<tray::EtatFavoriEcran>>,
     /// Resultat partage de la verification d'integrite de mpv.exe (voir
     /// `mpv_integrite`). Le hachage SHA256 de mpv.exe (~40 Mo) coute 100 a
     /// 200 ms : contrainte de sobriete (cible MAO), il est donc calcule une
@@ -270,10 +256,9 @@ struct App {
     /// `None` : pas en pause. `running` reste vrai pendant une pause (ce n'est
     /// pas un arret) : c'est ce champ, pas `running`, qui suspend le minuteur.
     pause_reste: Option<Duration>,
-    /// Contenu du champ de nom de la carte Profils (page Parametres). Nom
-    /// BRUT (chaine vide pour le profil par defaut implicite), pas le libelle
-    /// traduit (voir `profil::libelle`).
-    profil_nom_input: String,
+    /// Bloc de domaine profils/favoris (saisie UI et caches tray du profil
+    /// actif et du profil virtuel Favoris), voir `app_profils::ProfilsState`.
+    pub(crate) profils_state: ProfilsState,
     /// Dernier resultat de la sonde de pause selective plein ecran (voir
     /// `sonde_plein_ecran::ecran_en_plein_ecran`) : indice de l'ecran couvert
     /// par une fenetre en plein ecran, ou `None` si aucun ecran ne l'est, ou
@@ -421,8 +406,6 @@ impl App {
             lang,
             tray_lang_envoyee: None,
             tray_ban_envoye: None,
-            tray_profils_envoye: None,
-            tray_favoris_envoye: None,
             integrite_mpv: mpv_integrite::nouveau_resultat_partage(),
             integrite_mpv_lancee: false,
             hwnd: None,
@@ -431,7 +414,10 @@ impl App {
             demarrage_apres_refresh: false,
             refresh_lance_a: None,
             pause_reste: None,
-            profil_nom_input,
+            profils_state: ProfilsState {
+                profil_nom_input,
+                ..ProfilsState::default()
+            },
             ecran_plein_ecran: None,
             // Decale d'une cadence pleine dans le passe : la premiere frame
             // sonde immediatement au lieu d'attendre une seconde apres le
@@ -592,7 +578,7 @@ impl App {
             // bien en mode normal.
             self.config.favoris_actif = false;
             self.folder_images.clear();
-            self.profil_nom_input = self.config.profil_actif.clone();
+            self.profils_state.profil_nom_input = self.config.profil_actif.clone();
             self.persist();
             self.changer_source_historique(cle_avant);
             self.folder_infos_dirty = true;
