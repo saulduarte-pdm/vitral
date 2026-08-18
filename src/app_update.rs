@@ -112,8 +112,8 @@ impl App {
                     if self.previous_batch.len() != n {
                         self.previous_batch.resize(n, std::path::PathBuf::new());
                     }
-                    if self.historique.len() != n {
-                        self.historique.resize(n, Vec::new());
+                    if self.historique_state.historique.len() != n {
+                        self.historique_state.historique.resize(n, Vec::new());
                     }
                     for (ecran, chemin) in &lot {
                         if self.apply_media_on(*ecran, chemin).is_none() {
@@ -611,7 +611,7 @@ impl eframe::App for App {
             self.tray_ban_envoye = None;
             // Idem pour les libelles des sous-menus historique
             // (TrayHistoriqueSuffixe), meme motif.
-            self.tray_hist_envoye = None;
+            self.historique_state.tray_hist_envoye = None;
             // Idem pour le sous-menu Profils : le libelle du profil par
             // defaut est traduit (TrKey::ProfilDefaut), il resterait sinon
             // dans l'ancienne langue.
@@ -666,7 +666,7 @@ impl eframe::App for App {
         // chaque frame, comparaison au cache avant tout appel au menu natif.
         let entrees_hist = crate::app_media::etats_historique(
             &actifs,
-            &self.historique,
+            &self.historique_state.historique,
             &self.state.favoris,
             &self.config.banned,
         );
@@ -674,11 +674,11 @@ impl eframe::App for App {
             .iter()
             .map(|e| (e.ecran, e.medias.clone()))
             .collect();
-        if self.tray_hist_envoye.as_ref() != Some(&cache_hist) {
+        if self.historique_state.tray_hist_envoye.as_ref() != Some(&cache_hist) {
             if let Some(t) = self.tray.as_mut() {
                 t.set_historique(self.lang, &entrees_hist);
             }
-            self.tray_hist_envoye = Some(cache_hist);
+            self.historique_state.tray_hist_envoye = Some(cache_hist);
         }
 
         // Mise a jour des libelles/icones favoris du menu tray (fond courant

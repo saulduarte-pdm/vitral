@@ -314,7 +314,7 @@ impl App {
                                     // charger celui du profil de repli, deja
                                     // actif dans `self.config`.
                                     historique::supprimer(&mut self.state.historiques, &actif);
-                                    self.historique = historique::lire(
+                                    self.historique_state.historique = historique::lire(
                                         &self.state.historiques,
                                         &historique::cle_courante(
                                             &self.config.profil_actif,

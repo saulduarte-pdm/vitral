@@ -338,12 +338,12 @@ impl App {
     /// (comportement strictement inchange) : rien n'est ecrit si `ecran` est
     /// hors des limites actuelles du vecteur.
     pub(crate) fn enregistrer_precedent(&mut self, ecran: usize, ancien: PathBuf) {
-        if let Some(hist) = self.historique.get_mut(ecran) {
+        if let Some(hist) = self.historique_state.historique.get_mut(ecran) {
             // Meme garde que `pousser_historique` (chemin vide = ecran noir,
             // jamais pousse) : ne pas marquer `historique_dirty` pour rien.
             if !ancien.as_os_str().is_empty() {
                 pousser_historique(hist, &ancien, HISTORIQUE_MAX);
-                self.historique_dirty = true;
+                self.historique_state.historique_dirty = true;
             }
         }
         if ecran < self.previous_batch.len() {
@@ -477,8 +477,8 @@ impl App {
         if self.previous_batch.len() < n {
             self.previous_batch.resize(n, PathBuf::new());
         }
-        if self.historique.len() < n {
-            self.historique.resize(n, Vec::new());
+        if self.historique_state.historique.len() < n {
+            self.historique_state.historique.resize(n, Vec::new());
         }
         // Pose GLOBALE (identifiant de moniteur NULL) : tous les ecrans
         // recoivent le noir en un seul appel shell, fondus DWM simultanes,
@@ -785,8 +785,8 @@ impl App {
         if self.previous_batch.len() != n {
             self.previous_batch.resize(n, PathBuf::new());
         }
-        if self.historique.len() != n {
-            self.historique.resize(n, Vec::new());
+        if self.historique_state.historique.len() != n {
+            self.historique_state.historique.resize(n, Vec::new());
         }
 
         // Extraire les sessions terminees SANS les detruire : leur fenetre
@@ -1042,7 +1042,7 @@ impl App {
         if self.seen.len() != seen_before
             || self.unreadable.len() != unreadable_before
             || self.config.favoris_actif
-            || self.historique_dirty
+            || self.historique_state.historique_dirty
         {
             self.persist_state();
         }
@@ -1217,7 +1217,7 @@ impl App {
             return;
         }
         if historique_entree_disparue(chemin, &|p: &Path| p.exists()) {
-            if let Some(hist) = self.historique.get_mut(ecran) {
+            if let Some(hist) = self.historique_state.historique.get_mut(ecran) {
                 hist.retain(|p| p != chemin);
             }
             let nom = chemin

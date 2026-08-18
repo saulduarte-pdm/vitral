@@ -12,6 +12,7 @@
 pub(crate) const APP_NAME: &str = "Vitral";
 
 mod amorce;
+mod app_historique;
 mod app_media;
 mod app_review;
 mod app_update;
@@ -54,6 +55,7 @@ use std::time::{Duration, Instant};
 use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
 use windows::Win32::UI::Shell::IDesktopWallpaper;
 
+use app_historique::HistoriqueState;
 pub(crate) use app_review::ReviewKind;
 use app_review::ReviewState;
 
@@ -99,22 +101,10 @@ struct App {
     current_batch: Vec<PathBuf>,
     /// Lot précédemment affiché.
     previous_batch: Vec<PathBuf>,
-    /// Historique par ecran des derniers medias affiches, du plus recent au
-    /// plus ancien, borne a `app_media::HISTORIQUE_MAX` entrees. Propre a la
-    /// source active courante (profil reel ou Favoris) : charge depuis
-    /// `state.historiques` a l'ouverture et a chaque bascule de source
-    /// (`App::changer_source_historique`), sauve dans `state.historiques` par
-    /// `persist_state` (voir `src/historique.rs`). Redimensionne aux memes
-    /// endroits que `previous_batch` (voir `App::enregistrer_precedent`).
-    historique: Vec<Vec<PathBuf>>,
-    /// Vrai quand `historique` a change depuis la derniere `persist_state`
-    /// (pose par `App::enregistrer_precedent` quand elle pousse reellement
-    /// une entree). `apply_batch_on` s'en sert pour declencher `persist_state`
-    /// meme quand ni `seen` ni `unreadable` n'ont change (recyclage d'une
-    /// image deja vue, repose depuis le sous-menu tray). Remis a faux par
-    /// `persist_state` elle-meme : pas de nouveau point d'ecriture disque,
-    /// seulement un drapeau qui elargit une condition existante.
-    historique_dirty: bool,
+    /// Bloc de domaine historique (etat en memoire de l'historique par
+    /// profil et du cache tray qu'il alimente), voir
+    /// `app_historique::HistoriqueState`.
+    historique_state: HistoriqueState,
     /// Bloc de domaine revue (etat de rendu du panneau de revue detaillee),
     /// voir `app_review::ReviewState`.
     review_state: ReviewState,
@@ -218,16 +208,6 @@ struct App {
     /// quand rien n'a change (le fond courant d'un ecran peut rester
     /// identique pendant plusieurs frames entre deux rotations).
     tray_ban_envoye: Option<Vec<(usize, String, bool)>>,
-    /// Derniers etats d'historique envoyes au tray (ecran, medias du plus
-    /// recent au plus ancien, chacun avec son etat de favori et de
-    /// bannissement) pour les sous-menus "Fond precedent" etendus. Meme
-    /// motif que `tray_ban_envoye` : evite tout appel au menu natif quand
-    /// rien n'a change -- y compris quand seul l'etat favori/banni d'un
-    /// media a change, sans quoi le sous-menu d'actions garderait un libelle
-    /// perime ("Ajouter aux favoris" apres un ajout). Invalide au changement
-    /// de langue comme `tray_ban_envoye`, sinon le libelle du sous-menu
-    /// resterait dans l'ancienne langue.
-    tray_hist_envoye: Option<Vec<(usize, Vec<tray::MediaHistorique>)>>,
     /// Dernier etat du sous-menu Profils envoye au tray (libelle, est_actif)
     /// pour chaque profil, dans l'ordre de `config.profils` (sous-lot 3b).
     /// Meme motif que `tray_hist_envoye` : evite tout appel au menu natif
@@ -399,8 +379,11 @@ impl App {
             launch_at_startup,
             current_batch: Vec::new(),
             previous_batch: Vec::new(),
-            historique: historique_initial,
-            historique_dirty: false,
+            historique_state: HistoriqueState {
+                historique: historique_initial,
+                historique_dirty: false,
+                ..HistoriqueState::default()
+            },
             review_state: ReviewState::default(),
             hotkeys: hk,
             hotkey_conflicts,
@@ -438,7 +421,6 @@ impl App {
             lang,
             tray_lang_envoyee: None,
             tray_ban_envoye: None,
-            tray_hist_envoye: None,
             tray_profils_envoye: None,
             tray_favoris_envoye: None,
             integrite_mpv: mpv_integrite::nouveau_resultat_partage(),
@@ -560,8 +542,12 @@ impl App {
         // Meme role que les deux recopies ci-dessus, pour l'historique de la
         // source active courante (voir `App::historique` et `src/historique.rs`).
         let cle = historique::cle_courante(&self.config.profil_actif, self.config.favoris_actif);
-        historique::ecrire(&mut self.state.historiques, &cle, &self.historique);
-        self.historique_dirty = false;
+        historique::ecrire(
+            &mut self.state.historiques,
+            &cle,
+            &self.historique_state.historique,
+        );
+        self.historique_state.historique_dirty = false;
         if amorce::doit_recalculer(self.playlist.is_some()) {
             if let Some(playlist) = &self.playlist {
                 self.state.amorce = amorce::calculer(playlist, self.monitor_count as usize);
@@ -673,8 +659,8 @@ impl App {
     fn changer_source_historique(&mut self, cle_avant: historique::CleHistorique) {
         let cle_apres =
             historique::cle_courante(&self.config.profil_actif, self.config.favoris_actif);
-        let avant = std::mem::take(&mut self.historique);
-        self.historique = historique::rebasculer(
+        let avant = std::mem::take(&mut self.historique_state.historique);
+        self.historique_state.historique = historique::rebasculer(
             &mut self.state.historiques,
             &cle_avant,
             &avant,
