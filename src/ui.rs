@@ -50,7 +50,7 @@ impl App {
     pub(crate) fn action_tout_retirer(&mut self) {
         let n = self.config.folders.len();
         self.config.folders.clear();
-        self.folder_images.clear();
+        self.media.folder_images.clear();
         crate::profil::synchroniser_actif(&mut self.config);
         self.persist();
         self.refresh();
@@ -65,9 +65,9 @@ impl App {
     /// depuis le lot 2, le statut pose ici sera ecrase par le statut de
     /// rotation a la reception du resultat. Voulu, pas de contournement.
     pub(crate) fn action_reset_cycle(&mut self) {
-        self.seen.clear();
-        self.folder_infos_dirty = true;
-        self.unreadable.clear();
+        self.media.seen.clear();
+        self.media.folder_infos_dirty = true;
+        self.media.unreadable.clear();
         self.persist_state();
         self.refresh();
         self.status = tr(self.lang, TrKey::StatutCycleReinitialise).into();

@@ -1,0 +1,118 @@
+//! Etapes de bookkeeping fenetre : resolution du HWND, autoplay, handlers,
+//! reveil d'instance, fermeture/minimisation, capture de touche.
+
+use crate::diag;
+use crate::hotkeys;
+use crate::App;
+
+pub(in crate::app_update) fn resoudre_hwnd(app: &mut App, frame: &mut eframe::Frame) {
+    // Resolution du HWND Win32, une seule fois : degrade silencieusement
+    // (reste a None) si le backend ne fournit pas de RawWindowHandle::Win32
+    // (voir App::hwnd). Des que connu, applique l'etat masque/visible
+    // courant : au demarrage --tray la fenetre nait masquee sans passer
+    // par hide_to_tray, il faut donc appliquer le style ici.
+    if app.hwnd.is_none() {
+        use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+        if let Ok(handle) = frame.window_handle() {
+            if let RawWindowHandle::Win32(h) = handle.as_raw() {
+                let hwnd_raw = h.hwnd.get();
+                app.hwnd = Some(hwnd_raw);
+                crate::window::appliquer_ex_style_masquage(hwnd_raw, app.hidden);
+            }
+        }
+    }
+}
+
+pub(in crate::app_update) fn autoplay(app: &mut App) {
+    // Auto-play au lancement : consomme le drapeau une seule fois, a la
+    // premiere frame, en repliquant exactement l'action du bouton
+    // Demarrer/Arreter (voir ui_panneau_bas).
+    if app.rotation.wants_autoplay {
+        app.rotation.wants_autoplay = false;
+        app.rotation.running = true;
+        diag::log("running=true cause=autoplay");
+        super::bascule::executer_bascule(app, true);
+    }
+}
+
+pub(in crate::app_update) fn installer_handlers(app: &mut App, ctx: &egui::Context) {
+    // Installe les handlers une seule fois (OnceCell interne).
+    // NB : fontes et style sont installes dans la closure de run_native,
+    // avant la premiere frame (voir main).
+    if !app.hotkey_handler_set {
+        if let Some(mgr) = app.hotkeys.as_ref() {
+            mgr.install_handler(ctx.clone());
+        }
+        if let Some(t) = app.tray.as_ref() {
+            t.install_handler(ctx.clone());
+        }
+        app.instance.install_waker(ctx.clone());
+        app.hotkey_handler_set = true;
+    }
+}
+
+pub(in crate::app_update) fn reveil_instance(app: &mut App, ctx: &egui::Context) {
+    // Reveil demande par une seconde instance : ramener la fenetre.
+    if app.instance.take_show_request() {
+        app.show_from_tray(ctx);
+    }
+}
+
+pub(in crate::app_update) fn fermeture_minimisation(app: &mut App, ctx: &egui::Context) {
+    // Fermeture (X) ou minimisation -> masquer dans le tray (sauf si on quitte).
+    if ctx.input(|i| i.viewport().close_requested()) && !app.quitting {
+        ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+        app.hide_to_tray(ctx);
+    }
+    if !app.hidden && ctx.input(|i| i.viewport().minimized == Some(true)) {
+        ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+        app.hide_to_tray(ctx);
+    }
+}
+
+pub(in crate::app_update) fn capture_touche(app: &mut App, ctx: &egui::Context) {
+    // Capture de touche pour redéfinir un raccourci : lit la prochaine
+    // Event::Key pressée et construit la chaîne combo.
+    if app.capturing.is_some() {
+        let pressed_code: Option<&'static str> = ctx.input(|i| {
+            i.events.iter().find_map(|e| match e {
+                egui::Event::Key {
+                    key, pressed: true, ..
+                } => hotkeys::egui_key_to_code(*key),
+                _ => None,
+            })
+        });
+        if let Some(code) = pressed_code {
+            let combo = hotkeys::build_combo_str(
+                app.capture_ctrl,
+                app.capture_alt,
+                app.capture_shift,
+                app.capture_win,
+                code,
+            );
+            if let Some(action) = app.capturing.take() {
+                match action {
+                    hotkeys::HotkeyAction::ReviewCurrent => {
+                        app.config.hotkeys.review_current = combo;
+                    }
+                    hotkeys::HotkeyAction::ReviewPrevious => {
+                        app.config.hotkeys.review_previous = combo;
+                    }
+                    hotkeys::HotkeyAction::Next => {
+                        app.config.hotkeys.next = combo;
+                    }
+                    hotkeys::HotkeyAction::Previous => {
+                        app.config.hotkeys.previous = combo;
+                    }
+                    hotkeys::HotkeyAction::Pause => {
+                        app.config.hotkeys.pause = combo;
+                    }
+                    hotkeys::HotkeyAction::ToggleWindow => {
+                        app.config.hotkeys.window = combo;
+                    }
+                }
+                app.reapply_hotkeys();
+            }
+        }
+    }
+}

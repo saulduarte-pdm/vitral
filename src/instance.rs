@@ -151,3 +151,25 @@ pub fn acquire() -> InstanceState {
         }),
     })
 }
+
+#[cfg(test)]
+impl Primary {
+    /// Handles anonymes (aucun nom Win32) : ne peut jamais entrer en
+    /// collision avec le mutex nomme global `Local\Vitral_SingleInstance`
+    /// utilise par une instance reelle de l'application en cours
+    /// d'execution. Reserve aux tests qui doivent construire un `App`
+    /// (voir `app_update::tests_support::fixture_test`).
+    pub(crate) fn dummy_pour_tests() -> Self {
+        // SAFETY : CreateMutexW avec nom = PCWSTR::null() cree un objet
+        // prive au process, sans risque de collision inter-process.
+        let mutex = unsafe { CreateMutexW(None, false, windows::core::PCWSTR::null()) }
+            .expect("mutex anonyme de test");
+        Self {
+            mutex,
+            event: None,
+            shared: Arc::new(Shared {
+                show_requested: Mutex::new(false),
+            }),
+        }
+    }
+}

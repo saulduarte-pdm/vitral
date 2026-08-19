@@ -14,6 +14,7 @@ pub(crate) const APP_NAME: &str = "Vitral";
 mod amorce;
 mod app_historique;
 mod app_media;
+mod app_media_state;
 mod app_profils;
 mod app_review;
 mod app_rotation;
@@ -55,9 +56,9 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
-use windows::Win32::UI::Shell::IDesktopWallpaper;
 
 use app_historique::HistoriqueState;
+use app_media_state::MediaState;
 use app_profils::ProfilsState;
 pub(crate) use app_review::ReviewKind;
 use app_review::ReviewState;
@@ -75,33 +76,12 @@ use window::OFFSCREEN_POS;
 struct App {
     config: Config,
     config_path: PathBuf,
-    dw: IDesktopWallpaper,
-    monitor_count: u32,
-    playlist: Option<Playlist>,
     /// Historique persiste des images deja affichees.
     state: state::State,
     /// Chemin du fichier d'etat (a cote de l'executable).
     state_path: PathBuf,
-    /// Ensemble en memoire des images vues, pour des tests d'appartenance O(1).
-    seen: HashSet<PathBuf>,
-    /// Ensemble en memoire des images que le shell n'a pas su appliquer (illisibles).
-    /// Exclues du compteur et de la rotation jusqu'a une reinitialisation complete.
-    unreadable: HashSet<PathBuf>,
-    /// Images non bannies scannees par dossier (parallele a config.folders),
-    /// rempli au refresh ; sert au compteur vues/total sans relecture disque.
-    folder_images: Vec<Vec<PathBuf>>,
-    /// Cache des infos par dossier (vues/total) calcule une seule fois par frame
-    /// quand folder_infos_dirty est vrai. Evite le double recomptage par frame.
-    folder_infos: Vec<FolderInfo>,
-    /// Vrai quand le cache folder_infos doit etre recalcule (mutation de seen
-    /// ou de folder_images depuis le dernier calcul).
-    folder_infos_dirty: bool,
     status: String,
     launch_at_startup: bool,
-    /// Lot actuellement affiché (un chemin par moniteur).
-    current_batch: Vec<PathBuf>,
-    /// Lot précédemment affiché.
-    previous_batch: Vec<PathBuf>,
     /// Bloc de domaine historique (etat en memoire de l'historique par
     /// profil et du cache tray qu'il alimente), voir
     /// `app_historique::HistoriqueState`.
@@ -164,8 +144,6 @@ struct App {
     /// Garde mono-instance : conserve les handles vivants et reveille la fenetre
     /// quand une seconde instance est lancee.
     instance: instance::Primary,
-    /// Sessions video actives (au plus une par ecran ; vide si aucune video ne tourne).
-    videos: Vec<video::VideoSession>,
     /// Dernier etat envoye au tray (running, next_tick, en_pause). Evite les
     /// appels set_icon/set_tooltip a chaque frame quand rien n'a change.
     tray_state_envoye: Option<(bool, Instant, bool)>,
@@ -189,33 +167,12 @@ struct App {
     /// quand rien n'a change (le fond courant d'un ecran peut rester
     /// identique pendant plusieurs frames entre deux rotations).
     tray_ban_envoye: Option<Vec<(usize, String, bool)>>,
-    /// Resultat partage de la verification d'integrite de mpv.exe (voir
-    /// `mpv_integrite`). Le hachage SHA256 de mpv.exe (~40 Mo) coute 100 a
-    /// 200 ms : contrainte de sobriete (cible MAO), il est donc calcule une
-    /// seule fois par execution, dans un thread de fond declenche au premier
-    /// lancement video (`app_media::apply_media_on`), jamais sur le chemin
-    /// chaud ni a chaque frame. `None` tant qu'aucune video n'a encore ete
-    /// lancee. La page Parametres consulte ce champ sans jamais declencher
-    /// le calcul elle-meme.
-    integrite_mpv: mpv_integrite::ResultatPartage,
-    /// Vrai des que le thread de verification d'integrite de mpv.exe a ete
-    /// lance : garde-fou pour n'en lancer qu'un seul par execution, meme si
-    /// plusieurs videos demarrent successivement (un ecran, puis un autre).
-    integrite_mpv_lancee: bool,
     /// HWND Win32 de la fenetre principale, resolu une seule fois a partir du
     /// `raw_window_handle` fourni par eframe (voir `update`). Stocke en isize
     /// (meme convention que `hwnd_raw` dans video.rs/workerw.rs) pour rester
     /// Send-neutre. None tant que non resolu, ou si le backend ne fournit pas
     /// un handle Win32 (degrade silencieusement : voir `appliquer_ex_style_masquage`).
     hwnd: Option<isize>,
-    /// Canal de reception du resultat de refresh en cours (lot 2, docs/specs/
-    /// 2026-08-15-latence-demarrage-thread-ui.md) : `None` quand aucun scan
-    /// n'est en vol. Vide en `try_recv()` a chaque frame par `update`.
-    refresh_rx: Option<std::sync::mpsc::Receiver<(u64, refresh::ResultatRefresh)>>,
-    /// Numero de generation incremente a chaque appel de `refresh()`. Permet
-    /// de reconnaitre un resultat perime (scan superseede par un plus recent)
-    /// via `refresh::resultat_utilisable`.
-    refresh_generation: u64,
     /// Bloc de domaine profils/favoris (saisie UI et caches tray du profil
     /// actif et du profil virtuel Favoris), voir `app_profils::ProfilsState`.
     pub(crate) profils_state: ProfilsState,
@@ -223,6 +180,10 @@ struct App {
     /// minuterie, bascule, pause selective plein ecran, extinction), voir
     /// `app_rotation::RotationState`.
     pub(crate) rotation: RotationState,
+    /// Bloc de domaine media (contenu a faire tourner, sessions video,
+    /// caches de scan, integrite mpv, handle COM d'ancrage bureau), voir
+    /// `app_media_state::MediaState`.
+    pub(crate) media: MediaState,
 }
 
 impl From<ThemeMode> for egui::ThemePreference {
@@ -292,23 +253,13 @@ impl App {
         Self {
             config,
             config_path,
-            dw,
-            monitor_count,
-            playlist: None,
             state,
             state_path,
-            seen,
-            unreadable,
-            folder_images: Vec::new(),
-            folder_infos: Vec::new(),
-            folder_infos_dirty: true,
             status: format!(
                 "{monitor_count}{}",
                 tr(lang, TrKey::StatutEcransDetectesSuffixe)
             ),
             launch_at_startup,
-            current_batch: Vec::new(),
-            previous_batch: Vec::new(),
             historique_state: HistoriqueState {
                 historique: historique_initial,
                 historique_dirty: false,
@@ -340,18 +291,13 @@ impl App {
             bottom_used_h: 0.0,
             central_used_h: 0.0,
             instance,
-            videos: Vec::new(),
             tray_state_envoye: None,
             tray_ecrans_envoyes: None,
             stitch_tex: None,
             lang,
             tray_lang_envoyee: None,
             tray_ban_envoye: None,
-            integrite_mpv: mpv_integrite::nouveau_resultat_partage(),
-            integrite_mpv_lancee: false,
             hwnd: None,
-            refresh_rx: None,
-            refresh_generation: 0,
             profils_state: ProfilsState {
                 profil_nom_input,
                 ..ProfilsState::default()
@@ -373,6 +319,23 @@ impl App {
                 // lancement.
                 derniere_sonde_plein_ecran: Instant::now() - plein_ecran::CADENCE_SONDE,
                 extinction: signal_extinction,
+            },
+            media: MediaState {
+                dw,
+                monitor_count,
+                playlist: None,
+                seen,
+                unreadable,
+                folder_images: Vec::new(),
+                folder_infos: Vec::new(),
+                folder_infos_dirty: true,
+                current_batch: Vec::new(),
+                previous_batch: Vec::new(),
+                refresh_rx: None,
+                refresh_generation: 0,
+                videos: Vec::new(),
+                integrite_mpv: mpv_integrite::nouveau_resultat_partage(),
+                integrite_mpv_lancee: false,
             },
         }
     }
@@ -453,7 +416,7 @@ impl App {
                 self.persist();
                 // Nouveau dossier visible immediatement dans la liste (0/0
                 // tant que Rafraichir n'a pas scanne) : invalider le cache.
-                self.folder_infos_dirty = true;
+                self.media.folder_infos_dirty = true;
             }
         }
     }
@@ -469,10 +432,10 @@ impl App {
     /// aucune playlist n'est chargee (au demarrage, et lors de la pose de
     /// l'amorce elle-meme), l'amorce persistee est laissee telle quelle.
     pub(crate) fn persist_state(&mut self) {
-        let mut seen: Vec<PathBuf> = self.seen.iter().cloned().collect();
+        let mut seen: Vec<PathBuf> = self.media.seen.iter().cloned().collect();
         seen.sort();
         self.state.seen = seen;
-        let mut unreadable: Vec<PathBuf> = self.unreadable.iter().cloned().collect();
+        let mut unreadable: Vec<PathBuf> = self.media.unreadable.iter().cloned().collect();
         unreadable.sort();
         self.state.unreadable = unreadable;
         // Meme role que les deux recopies ci-dessus, pour l'historique de la
@@ -484,9 +447,9 @@ impl App {
             &self.historique_state.historique,
         );
         self.historique_state.historique_dirty = false;
-        if amorce::doit_recalculer(self.playlist.is_some()) {
-            if let Some(playlist) = &self.playlist {
-                self.state.amorce = amorce::calculer(playlist, self.monitor_count as usize);
+        if amorce::doit_recalculer(self.media.playlist.is_some()) {
+            if let Some(playlist) = &self.media.playlist {
+                self.state.amorce = amorce::calculer(playlist, self.media.monitor_count as usize);
             }
         }
         if let Err(e) = self.state.save(&self.state_path) {
@@ -527,11 +490,11 @@ impl App {
             // precede le post-traitement commun pour que `refresh` reparte
             // bien en mode normal.
             self.config.favoris_actif = false;
-            self.folder_images.clear();
+            self.media.folder_images.clear();
             self.profils_state.profil_nom_input = self.config.profil_actif.clone();
             self.persist();
             self.changer_source_historique(cle_avant);
-            self.folder_infos_dirty = true;
+            self.media.folder_infos_dirty = true;
             self.refresh();
         }
     }
@@ -559,10 +522,10 @@ impl App {
         let cle_avant =
             historique::cle_courante(&self.config.profil_actif, self.config.favoris_actif);
         self.config.favoris_actif = actif;
-        self.folder_images.clear();
+        self.media.folder_images.clear();
         self.persist();
         self.changer_source_historique(cle_avant);
-        self.folder_infos_dirty = true;
+        self.media.folder_infos_dirty = true;
         self.refresh();
     }
 
@@ -601,7 +564,7 @@ impl App {
             &cle_avant,
             &avant,
             &cle_apres,
-            self.monitor_count as usize,
+            self.media.monitor_count as usize,
             app_media::HISTORIQUE_MAX,
         );
         self.persist_state();
@@ -610,16 +573,16 @@ impl App {
     /// Reconstruit le cache folder_infos depuis folder_images et seen.
     /// Appelee au debut d'update() quand folder_infos_dirty est vrai.
     pub(crate) fn rebuild_folder_infos(&mut self) {
-        self.folder_infos = self
+        self.media.folder_infos = self
             .config
             .folders
             .iter()
             .enumerate()
             .map(|(i, f)| {
-                let images = self.folder_images.get(i);
+                let images = self.media.folder_images.get(i);
                 let total = images.map(|v| v.len()).unwrap_or(0);
                 let vues = images
-                    .map(|v| v.iter().filter(|p| self.seen.contains(*p)).count())
+                    .map(|v| v.iter().filter(|p| self.media.seen.contains(*p)).count())
                     .unwrap_or(0);
                 FolderInfo {
                     chemin: f.display().to_string(),
@@ -628,7 +591,7 @@ impl App {
                 }
             })
             .collect();
-        self.folder_infos_dirty = false;
+        self.media.folder_infos_dirty = false;
     }
 
     /// Arme un (re)scan des dossiers en tache de fond et retourne aussitot.
@@ -643,23 +606,23 @@ impl App {
     /// resultat de l'ancien scan sera ignore par la generation (voir
     /// `refresh::resultat_utilisable`).
     pub(crate) fn refresh(&mut self) {
-        self.refresh_generation = self.refresh_generation.wrapping_add(1);
+        self.media.refresh_generation = self.media.refresh_generation.wrapping_add(1);
         let entrees = refresh::EntreesRefresh {
             folders: self.config.folders.clone(),
             recursive: self.config.recursive,
             banned: self.config.banned.clone(),
-            seen: self.seen.clone(),
-            unreadable: self.unreadable.clone(),
+            seen: self.media.seen.clone(),
+            unreadable: self.media.unreadable.clone(),
             favoris: self.state.favoris.clone(),
             favoris_actif: self.config.favoris_actif,
         };
-        self.refresh_rx = Some(refresh::lancer(entrees, self.refresh_generation));
+        self.media.refresh_rx = Some(refresh::lancer(entrees, self.media.refresh_generation));
         self.status = tr(self.lang, TrKey::StatutScanEnCours).to_owned();
     }
 
     /// Applique a `App` le resultat d'un calcul de refresh (voir `refresh::calculer`).
     pub(crate) fn appliquer_refresh(&mut self, r: refresh::ResultatRefresh) {
-        self.folder_images = r.folder_images;
+        self.media.folder_images = r.folder_images;
 
         let banned_changed = !r.banned_purge.is_empty();
         if banned_changed {
@@ -668,12 +631,12 @@ impl App {
 
         let seen_changed = !r.seen_purge.is_empty();
         for p in &r.seen_purge {
-            self.seen.remove(p);
+            self.media.seen.remove(p);
         }
 
         let unreadable_changed = !r.unreadable_purge.is_empty();
         for p in &r.unreadable_purge {
-            self.unreadable.remove(p);
+            self.media.unreadable.remove(p);
         }
 
         let t = std::time::Instant::now();
@@ -685,7 +648,7 @@ impl App {
         }
         diag::compter("persist", t);
         if seen_changed {
-            self.folder_infos_dirty = true;
+            self.media.folder_infos_dirty = true;
         }
 
         let total = r.total;
@@ -699,10 +662,10 @@ impl App {
         let unseen = if self.config.favoris_actif {
             r.unseen
         } else {
-            refresh::filtrer_unseen(r.unseen, &self.seen)
+            refresh::filtrer_unseen(r.unseen, &self.media.seen)
         };
         let remaining = unseen.len();
-        self.playlist = Some(Playlist::new(unseen));
+        self.media.playlist = Some(Playlist::new(unseen));
 
         // Ne rien poser sur les ecrans ici : un ecran noir volontaire
         // (epuisement, Blackout) doit rester noir pendant un Rafraichir ou un
@@ -710,7 +673,7 @@ impl App {
         // reellement applique (voir apply_batch_on).
 
         // folder_images et seen ont pu changer : invalider le cache.
-        self.folder_infos_dirty = true;
+        self.media.folder_infos_dirty = true;
 
         self.status = match rotation_status(total, remaining) {
             RotationStatus::NoImages => {
@@ -736,7 +699,7 @@ impl App {
     pub(crate) fn compute_review_dims(&self, n: usize) -> Vec<String> {
         (0..n)
             .map(|i| {
-                wallpaper::monitor_rect(&self.dw, i as u32)
+                wallpaper::monitor_rect(&self.media.dw, i as u32)
                     .map(|r| format!("{}x{}", r.right - r.left, r.bottom - r.top))
                     .unwrap_or_default()
             })
@@ -777,12 +740,14 @@ impl App {
         use hotkeys::HotkeyAction::*;
         match action {
             ReviewCurrent => {
-                self.review_state.review_dims = self.compute_review_dims(self.current_batch.len());
+                self.review_state.review_dims =
+                    self.compute_review_dims(self.media.current_batch.len());
                 self.review_state.review = Some(ReviewKind::Current);
                 ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
             }
             ReviewPrevious => {
-                self.review_state.review_dims = self.compute_review_dims(self.previous_batch.len());
+                self.review_state.review_dims =
+                    self.compute_review_dims(self.media.previous_batch.len());
                 self.review_state.review = Some(ReviewKind::Previous);
             }
             Next => {
@@ -807,7 +772,7 @@ impl App {
     /// Avance la lecture de la video sur l'ecran `screen` de `secs` secondes
     /// (best effort, no-op si aucune session ne tourne sur cet ecran).
     pub(crate) fn seek_video_on(&self, screen: usize, secs: i64) {
-        for v in &self.videos {
+        for v in &self.media.videos {
             if v.screen == screen {
                 v.seek(secs);
             }

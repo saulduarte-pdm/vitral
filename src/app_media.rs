@@ -237,10 +237,10 @@ impl App {
     /// est attendue et son hote detruit. Les arrets mpv se recouvrent au lieu
     /// de s'enchainer, les hotes tombent quasi simultanement.
     pub(crate) fn kill_all_videos(&mut self) {
-        for v in self.videos.iter_mut() {
+        for v in self.media.videos.iter_mut() {
             v.terminate();
         }
-        for mut v in self.videos.drain(..) {
+        for mut v in self.media.videos.drain(..) {
             v.kill();
         }
     }
@@ -249,7 +249,7 @@ impl App {
     /// (verification COM du shell) ET non exclu manuellement par
     /// l'utilisateur via `config.disabled_screens`.
     pub(crate) fn ecran_utilisable(&self, i: usize) -> bool {
-        wallpaper::monitor_connected(&self.dw, i as u32)
+        wallpaper::monitor_connected(&self.media.dw, i as u32)
             && !self.config.disabled_screens.contains(&i)
     }
 
@@ -259,7 +259,7 @@ impl App {
     /// progression du profil reel (voir `src/favoris.rs`).
     pub(crate) fn marquer_vu(&mut self, chemin: &Path) {
         if favoris::doit_marquer_vu(self.config.favoris_actif) {
-            self.seen.insert(chemin.to_path_buf());
+            self.media.seen.insert(chemin.to_path_buf());
         }
     }
 
@@ -268,8 +268,8 @@ impl App {
     /// Note : swap_remove est utilise pour l'efficacite ; l'ordre du Vec n'est
     /// pas significatif.
     pub(crate) fn kill_video_on_screen(&mut self, screen: usize) {
-        if let Some(pos) = self.videos.iter().position(|v| v.screen == screen) {
-            let mut session = self.videos.swap_remove(pos);
+        if let Some(pos) = self.media.videos.iter().position(|v| v.screen == screen) {
+            let mut session = self.media.videos.swap_remove(pos);
             session.kill();
         }
     }
@@ -294,13 +294,13 @@ impl App {
         chemin: &Path,
     ) -> Result<(), wallpaper::SetError> {
         let t = std::time::Instant::now();
-        let pose_res = wallpaper::set_wallpaper(&self.dw, ecran, chemin);
+        let pose_res = wallpaper::set_wallpaper(&self.media.dw, ecran, chemin);
         diag::compter("set_wallpaper", t);
         pose_res?;
 
         let chemin_pose = chemin.to_string_lossy().into_owned();
         let t = std::time::Instant::now();
-        let relu_res = wallpaper::get_wallpaper(&self.dw, ecran);
+        let relu_res = wallpaper::get_wallpaper(&self.media.dw, ecran);
         diag::compter("get_wallpaper", t);
         let verifie = match relu_res {
             Ok(relu) => wallpaper::meme_chemin(&relu, &chemin_pose),
@@ -315,9 +315,9 @@ impl App {
         ));
         match wallpaper::create_desktop_wallpaper() {
             Ok((dw, monitor_count)) => {
-                self.dw = dw;
-                self.monitor_count = monitor_count;
-                wallpaper::set_wallpaper(&self.dw, ecran, chemin)
+                self.media.dw = dw;
+                self.media.monitor_count = monitor_count;
+                wallpaper::set_wallpaper(&self.media.dw, ecran, chemin)
             }
             Err(e) => {
                 diag::log(&format!(
@@ -346,8 +346,8 @@ impl App {
                 self.historique_state.historique_dirty = true;
             }
         }
-        if ecran < self.previous_batch.len() {
-            self.previous_batch[ecran] = ancien;
+        if ecran < self.media.previous_batch.len() {
+            self.media.previous_batch[ecran] = ancien;
         }
     }
 
@@ -363,12 +363,13 @@ impl App {
             return;
         };
         for &ecran in ecrans {
-            if ecran >= self.current_batch.len() || self.current_batch[ecran].as_os_str().is_empty()
+            if ecran >= self.media.current_batch.len()
+                || self.media.current_batch[ecran].as_os_str().is_empty()
             {
                 continue;
             }
             if self.poser_fond(ecran as u32, &noir).is_ok() {
-                let old = std::mem::replace(&mut self.current_batch[ecran], PathBuf::new());
+                let old = std::mem::replace(&mut self.media.current_batch[ecran], PathBuf::new());
                 self.enregistrer_precedent(ecran, old);
             }
         }
@@ -382,7 +383,7 @@ impl App {
     /// Ne touche ni au tirage ni au curseur de la playlist : ce n'est pas une
     /// rotation, seulement un rattrapage visuel le temps que le cycle normal
     /// reprenne. Pour chaque ecran de `ecrans`, dans l'ordre :
-    /// - les candidats sont les images de `self.folder_images` (aplati), hors
+    /// - les candidats sont les images de `self.media.folder_images` (aplati), hors
     ///   `config.banned` et `unreadable` ;
     /// - les exclusions sont les chemins deja affiches dans `current_batch`
     ///   (hors entrees vides qui marquent un ecran deja noir), pour ne pas
@@ -411,8 +412,9 @@ impl App {
         // thread qui peint l'interface.
         let bannis: std::collections::HashSet<&Path> =
             self.config.banned.iter().map(|p| p.as_path()).collect();
-        let illisibles = &self.unreadable;
+        let illisibles = &self.media.unreadable;
         let candidats: Vec<PathBuf> = self
+            .media
             .folder_images
             .iter()
             .flatten()
@@ -426,6 +428,7 @@ impl App {
 
         for &ecran in ecrans {
             let mut exclues: Vec<PathBuf> = self
+                .media
                 .current_batch
                 .iter()
                 .filter(|p| !p.as_os_str().is_empty())
@@ -470,12 +473,12 @@ impl App {
         let Some(noir) = black_image_path() else {
             return;
         };
-        let n = self.monitor_count as usize;
-        if self.current_batch.len() < n {
-            self.current_batch.resize(n, PathBuf::new());
+        let n = self.media.monitor_count as usize;
+        if self.media.current_batch.len() < n {
+            self.media.current_batch.resize(n, PathBuf::new());
         }
-        if self.previous_batch.len() < n {
-            self.previous_batch.resize(n, PathBuf::new());
+        if self.media.previous_batch.len() < n {
+            self.media.previous_batch.resize(n, PathBuf::new());
         }
         if self.historique_state.historique.len() < n {
             self.historique_state.historique.resize(n, Vec::new());
@@ -486,7 +489,7 @@ impl App {
         // Meme garde-fou que poser_fond : si le shell n'a pas applique la
         // pose (instance IDesktopWallpaper orpheline, verifiee sur l'ecran
         // 0), l'instance est recreee et la pose rejouee une seule fois.
-        if wallpaper::set_wallpaper_all(&self.dw, &noir).is_err() {
+        if wallpaper::set_wallpaper_all(&self.media.dw, &noir).is_err() {
             return;
         }
         // Verifier via GetWallpaper(NULL), le miroir de la pose globale :
@@ -494,7 +497,7 @@ impl App {
         // encore renvoyer l'ancien chemin et declencher a tort la recreation
         // COM + re-pose (latence et fondu relance constates au Quitter).
         let noir_str = noir.to_string_lossy().into_owned();
-        let verifie = match wallpaper::get_wallpaper_all(&self.dw) {
+        let verifie = match wallpaper::get_wallpaper_all(&self.media.dw) {
             Ok(relu) => wallpaper::meme_chemin(&relu, &noir_str),
             Err(_) => false,
         };
@@ -502,9 +505,9 @@ impl App {
             diag::log("set_wallpaper_all sans effet: recreation de l'instance IDesktopWallpaper");
             match wallpaper::create_desktop_wallpaper() {
                 Ok((dw, monitor_count)) => {
-                    self.dw = dw;
-                    self.monitor_count = monitor_count;
-                    if wallpaper::set_wallpaper_all(&self.dw, &noir).is_err() {
+                    self.media.dw = dw;
+                    self.media.monitor_count = monitor_count;
+                    if wallpaper::set_wallpaper_all(&self.media.dw, &noir).is_err() {
                         return;
                     }
                 }
@@ -513,9 +516,9 @@ impl App {
                 }
             }
         }
-        for ecran in 0..self.monitor_count as usize {
-            if ecran < self.current_batch.len() {
-                let old = std::mem::replace(&mut self.current_batch[ecran], PathBuf::new());
+        for ecran in 0..self.media.monitor_count as usize {
+            if ecran < self.media.current_batch.len() {
+                let old = std::mem::replace(&mut self.media.current_batch[ecran], PathBuf::new());
                 self.enregistrer_precedent(ecran, old);
             }
         }
@@ -550,9 +553,9 @@ impl App {
             // est lance puis on continue immediatement sans attendre son
             // resultat.
             if let Some(mpv_exe) = &mpv {
-                if !self.integrite_mpv_lancee {
-                    self.integrite_mpv_lancee = true;
-                    let partage = self.integrite_mpv.clone();
+                if !self.media.integrite_mpv_lancee {
+                    self.media.integrite_mpv_lancee = true;
+                    let partage = self.media.integrite_mpv.clone();
                     let chemin_mpv = mpv_exe.clone();
                     std::thread::spawn(move || {
                         let calcule = mpv_integrite::calculer_sha256(&chemin_mpv);
@@ -583,7 +586,7 @@ impl App {
                 }
             }
             let t = std::time::Instant::now();
-            let rect = wallpaper::monitor_rect(&self.dw, ecran as u32);
+            let rect = wallpaper::monitor_rect(&self.media.dw, ecran as u32);
             diag::compter("monitor_rect", t);
             match (mpv, rect) {
                 (Some(mpv_exe), Ok(rect)) => {
@@ -609,12 +612,12 @@ impl App {
                                     diag::log(&format!(
                                         "video lancee ecran {ecran}: {nom} duree={duree:?}s"
                                     ));
-                                    self.videos.push(session);
+                                    self.media.videos.push(session);
                                     self.marquer_vu(chemin);
-                                    self.folder_infos_dirty = true;
-                                    if ecran < self.current_batch.len() {
+                                    self.media.folder_infos_dirty = true;
+                                    if ecran < self.media.current_batch.len() {
                                         let old = std::mem::replace(
-                                            &mut self.current_batch[ecran],
+                                            &mut self.media.current_batch[ecran],
                                             chemin.to_path_buf(),
                                         );
                                         self.enregistrer_precedent(ecran, old);
@@ -640,7 +643,7 @@ impl App {
                     }
                 }
                 (None, _) => {
-                    self.unreadable.insert(chemin.to_path_buf());
+                    self.media.unreadable.insert(chemin.to_path_buf());
                     let msg = tr(self.lang, TrKey::ErreurMpvIntrouvable);
                     diag::log(&format!("video echec ecran {ecran}: {msg}"));
                     Some(msg.into())
@@ -656,16 +659,18 @@ impl App {
             match self.poser_fond(ecran as u32, chemin) {
                 Ok(()) => {
                     self.marquer_vu(chemin);
-                    self.folder_infos_dirty = true;
-                    if ecran < self.current_batch.len() {
-                        let old =
-                            std::mem::replace(&mut self.current_batch[ecran], chemin.to_path_buf());
+                    self.media.folder_infos_dirty = true;
+                    if ecran < self.media.current_batch.len() {
+                        let old = std::mem::replace(
+                            &mut self.media.current_batch[ecran],
+                            chemin.to_path_buf(),
+                        );
                         self.enregistrer_precedent(ecran, old);
                     }
                     None
                 }
                 Err(wallpaper::SetError::Image(e)) => {
-                    self.unreadable.insert(chemin.to_path_buf());
+                    self.media.unreadable.insert(chemin.to_path_buf());
                     Some(e.to_string())
                 }
                 Err(wallpaper::SetError::Monitor(e)) => Some(e.to_string()),
@@ -705,7 +710,7 @@ impl App {
                 // plein ecran reste en pause : la degeler ici la ferait
                 // repartir le temps d'une frame, jusqu'a ce que la
                 // reconciliation d'`update` la regele (video qui sursaute).
-                for v in &self.videos {
+                for v in &self.media.videos {
                     if !plein_ecran::doit_pauser_ecran(
                         self.config.pause_plein_ecran,
                         self.rotation.ecran_plein_ecran,
@@ -722,7 +727,7 @@ impl App {
                         .next_tick
                         .saturating_duration_since(Instant::now()),
                 );
-                for v in &self.videos {
+                for v in &self.media.videos {
                     v.set_pause(true);
                 }
                 diag::log("pause=true cause=tray/hotkey pause");
@@ -748,6 +753,7 @@ impl App {
             let option_pause = self.config.pause_plein_ecran;
             let ecran_gele = self.rotation.ecran_plein_ecran;
             for v in self
+                .media
                 .videos
                 .iter()
                 .filter(|v| v.en_pause())
@@ -775,19 +781,19 @@ impl App {
         // rallume/rebranche) : on relit le nombre de moniteurs a chaque rotation
         // plutot que de se fier au compte fige au demarrage.
         let t = std::time::Instant::now();
-        let n_res = wallpaper::monitor_count(&self.dw);
+        let n_res = wallpaper::monitor_count(&self.media.dw);
         diag::compter("monitor_count", t);
         if let Ok(n) = n_res {
-            self.monitor_count = n;
+            self.media.monitor_count = n;
         }
 
         // Redimensionner current_batch, previous_batch et historique si monitor_count a change.
-        let n = self.monitor_count as usize;
-        if self.current_batch.len() != n {
-            self.current_batch.resize(n, PathBuf::new());
+        let n = self.media.monitor_count as usize;
+        if self.media.current_batch.len() != n {
+            self.media.current_batch.resize(n, PathBuf::new());
         }
-        if self.previous_batch.len() != n {
-            self.previous_batch.resize(n, PathBuf::new());
+        if self.media.previous_batch.len() != n {
+            self.media.previous_batch.resize(n, PathBuf::new());
         }
         if self.historique_state.historique.len() != n {
             self.historique_state.historique.resize(n, Vec::new());
@@ -801,9 +807,9 @@ impl App {
         // fois le lot applique.
         let mut terminees: Vec<video::VideoSession> = Vec::new();
         let mut i = 0;
-        while i < self.videos.len() {
-            if self.videos[i].finished_success().is_some() {
-                terminees.push(self.videos.swap_remove(i));
+        while i < self.media.videos.len() {
+            if self.media.videos[i].finished_success().is_some() {
+                terminees.push(self.media.videos.swap_remove(i));
             } else {
                 i += 1;
             }
@@ -813,7 +819,7 @@ impl App {
             // try_wait met le statut en cache : ce second appel est fiable.
             let succes = v.finished_success().unwrap_or(false);
             if video::failed_fast(succes, v.elapsed()) {
-                self.unreadable.insert(v.path.clone());
+                self.media.unreadable.insert(v.path.clone());
                 self.persist_state();
                 let nom = v
                     .path
@@ -829,7 +835,7 @@ impl App {
 
         // Les ecrans portant une video encore active sont exclus du lot de ce tick.
         let ecrans_video: std::collections::HashSet<usize> =
-            self.videos.iter().map(|v| v.screen).collect();
+            self.media.videos.iter().map(|v| v.screen).collect();
         let mut screens = ecrans_du_lot(n, &ecrans_video, restrict);
         // Les moniteurs debranches/eteints restent comptes par le shell mais
         // n'ont plus de rectangle : les sauter sans message d'erreur. Les
@@ -861,7 +867,7 @@ impl App {
         });
         let geles_par_pause_selective = screens.len() < geles_avant;
 
-        if self.playlist.is_none() {
+        if self.media.playlist.is_none() {
             diag::log_mesures("apply_batch", t_total.elapsed().as_micros());
             return;
         }
@@ -875,6 +881,7 @@ impl App {
         // seul cas ou le statut "lot vide" doit parler de favoris plutot que
         // de stock epuise (voir plus bas).
         let epuisee_avant_tirage = self
+            .media
             .playlist
             .as_ref()
             .map(|p| p.is_exhausted())
@@ -884,7 +891,7 @@ impl App {
             let source = favoris::source_playlist(
                 &self.state.favoris,
                 &self.config.banned,
-                &self.unreadable,
+                &self.media.unreadable,
                 &|p: &Path| p.exists(),
             );
             recharge_favoris_vide = source.is_empty();
@@ -892,12 +899,12 @@ impl App {
                 "mode favoris: playlist epuisee, rechargement ({} favoris retenus)",
                 source.len()
             ));
-            self.playlist = Some(Playlist::new(source));
+            self.media.playlist = Some(Playlist::new(source));
         }
 
         let slots_video = if self.config.multi_videos {
             screens.len()
-        } else if self.videos.is_empty() {
+        } else if self.media.videos.is_empty() {
             1
         } else {
             0
@@ -906,7 +913,7 @@ impl App {
         let t = std::time::Instant::now();
         let lot = {
             // Emprunt mutable de la playlist limite a ce bloc.
-            let playlist_ref = self.playlist.as_mut().unwrap();
+            let playlist_ref = self.media.playlist.as_mut().unwrap();
             let mut draw = |accepte_video: bool| -> Option<PathBuf> {
                 // Predicat bon marche : ne teste que le type de media, jamais
                 // le disque (la playlist peut contenir des dizaines de
@@ -940,11 +947,12 @@ impl App {
         //   de la video.
         if lot.is_empty() {
             let epuisee = self
+                .media
                 .playlist
                 .as_ref()
                 .map(|p| p.is_exhausted())
                 .unwrap_or(true);
-            let videos_actives = !self.videos.is_empty();
+            let videos_actives = !self.media.videos.is_empty();
             diag::log(&format!(
                 "lot vide: epuisee={epuisee} videos_actives={videos_actives} geles_par_pause_selective={geles_par_pause_selective}"
             ));
@@ -957,7 +965,7 @@ impl App {
             // par ailleurs epuisee : la rotation reprendra d'elle-meme (le
             // minuteur est rearme par l'appelant quel que soit le chemin pris
             // ici) des que la sortie du plein ecran libere l'ecran gele.
-            if epuisee && self.videos.is_empty() && !geles_par_pause_selective {
+            if epuisee && self.media.videos.is_empty() && !geles_par_pause_selective {
                 self.blacken_all_screens();
                 self.rotation.running = false;
                 diag::log("running=false cause=epuisement");
@@ -966,7 +974,7 @@ impl App {
                 } else {
                     tr(self.lang, TrKey::StatutStockEpuise).to_owned()
                 };
-            } else if !self.videos.is_empty() && !screens.is_empty() {
+            } else if !self.media.videos.is_empty() && !screens.is_empty() {
                 // Des ecrans attendaient un media mais aucun n'a pu etre tire.
                 // NB : si tous les ecrans portent deja une video, `screens` est
                 // vide et on ne touche pas au statut (rien n'a ete demande).
@@ -988,8 +996,8 @@ impl App {
         // Appliquer le lot : images via IDesktopWallpaper, video via mpv+WorkerW.
         let mut last_err: Option<String> = None;
         let mut nb_echecs = 0usize;
-        let seen_before = self.seen.len();
-        let unreadable_before = self.unreadable.len();
+        let seen_before = self.media.seen.len();
+        let unreadable_before = self.media.unreadable.len();
 
         for (ecran, chemin) in &lot {
             if let Some(err) = self.apply_media_on(*ecran, chemin) {
@@ -1023,14 +1031,14 @@ impl App {
         // le reactiver revele directement les nouvelles images. Idempotent,
         // et jamais atteint par un simple Rafraichir (qui n'applique rien).
         let t = std::time::Instant::now();
-        let _ = wallpaper::restore_wallpaper(&self.dw);
+        let _ = wallpaper::restore_wallpaper(&self.media.dw);
         diag::compter("restore_wallpaper", t);
 
         // Re-affirmer immediatement le z-order des fenetres video : chaque
         // set_wallpaper ci-dessus peut faire recreer le WorkerW du fond
         // au-dessus d'elles (le reveil a 250 ms de update couvre le reste).
         let t = std::time::Instant::now();
-        for v in &self.videos {
+        for v in &self.media.videos {
             v.raise();
         }
         diag::compter("raise", t);
@@ -1043,8 +1051,8 @@ impl App {
         // etrangers aux favoris avant de les remplacer. Le quatrieme terme
         // couvre l'historique : il peut changer (recyclage d'une image deja
         // vue) sans que `seen` ni `unreadable` ne bougent.
-        if self.seen.len() != seen_before
-            || self.unreadable.len() != unreadable_before
+        if self.media.seen.len() != seen_before
+            || self.media.unreadable.len() != unreadable_before
             || self.config.favoris_actif
             || self.historique_state.historique_dirty
         {
@@ -1062,11 +1070,12 @@ impl App {
         } else if let Some(msg) = video_illisible {
             msg
         } else if self
+            .media
             .playlist
             .as_ref()
             .map(|p| p.is_exhausted())
             .unwrap_or(true)
-            && self.videos.is_empty()
+            && self.media.videos.is_empty()
         {
             tr(self.lang, TrKey::StatutDernieresImages).to_owned()
         } else {
@@ -1081,7 +1090,7 @@ impl App {
     /// restent tirables plus tard, aucun push_back). Marque l'image vue et
     /// persiste l'historique. Sans image disponible, ne fait rien.
     pub(crate) fn replace_on_screen(&mut self, i: usize) {
-        let Some(pl) = self.playlist.as_mut() else {
+        let Some(pl) = self.media.playlist.as_mut() else {
             return;
         };
 
@@ -1112,15 +1121,15 @@ impl App {
                 // Basculer l'ancienne valeur dans previous_batch/historique
                 // avant d'ecrire la nouvelle, via enregistrer_precedent
                 // (meme point d'entree que apply_media_on et blacken_screens).
-                if i < self.current_batch.len() {
-                    let old = std::mem::replace(&mut self.current_batch[i], path.clone());
+                if i < self.media.current_batch.len() {
+                    let old = std::mem::replace(&mut self.media.current_batch[i], path.clone());
                     self.enregistrer_precedent(i, old);
                 }
                 self.marquer_vu(&path);
-                self.folder_infos_dirty = true;
+                self.media.folder_infos_dirty = true;
             }
             Err(wallpaper::SetError::Image(_)) => {
-                self.unreadable.insert(path);
+                self.media.unreadable.insert(path);
             }
             Err(wallpaper::SetError::Monitor(_)) => {
                 // Topologie transitoire : l'image n'est ni vue ni exclue.
@@ -1153,7 +1162,7 @@ impl App {
     /// reversible : un second appui a "Fond precedent" re-applique ce qui etait
     /// affiche avant le premier appui, revenant ainsi au lot d'origine.
     pub(crate) fn apply_previous(&mut self) {
-        let mut lot = lot_precedent(&self.previous_batch);
+        let mut lot = lot_precedent(&self.media.previous_batch);
         // Meme filtre que la rotation : un moniteur debranche/eteint ou un
         // ecran exclu manuellement est saute sans message d'erreur.
         lot.retain(|(ecran, _)| self.ecran_utilisable(*ecran));
@@ -1162,8 +1171,8 @@ impl App {
             return;
         }
         self.kill_all_videos();
-        let seen_before = self.seen.len();
-        let unreadable_before = self.unreadable.len();
+        let seen_before = self.media.seen.len();
+        let unreadable_before = self.media.unreadable.len();
         let mut last_err: Option<String> = None;
         let mut nb_echecs = 0usize;
         for (ecran, chemin) in lot {
@@ -1181,10 +1190,11 @@ impl App {
             }
         }
         // Re-affirmer le z-order des fenetres video.
-        for v in &self.videos {
+        for v in &self.media.videos {
             v.raise();
         }
-        if self.seen.len() != seen_before || self.unreadable.len() != unreadable_before {
+        if self.media.seen.len() != seen_before || self.media.unreadable.len() != unreadable_before
+        {
             self.persist_state();
         }
         self.status = if let Some(dernier) = last_err {
@@ -1254,7 +1264,7 @@ impl App {
             )
         });
         // Re-affirmer le z-order des fenetres video, meme motif qu'apply_previous.
-        for v in &self.videos {
+        for v in &self.media.videos {
             v.raise();
         }
         self.status = if let Some(err) = last_err {
@@ -1268,17 +1278,17 @@ impl App {
     /// Bannit `path` (exclu durablement, fichier intact).
     pub(crate) fn ban(&mut self, path: PathBuf, screen: usize, effet: EffetBan) {
         // Si la video en cours de lecture est celle qu'on bannit, la tuer d'abord.
-        if let Some(pos) = self.videos.iter().position(|v| v.path == path) {
-            let ecran = self.videos[pos].screen;
+        if let Some(pos) = self.media.videos.iter().position(|v| v.path == path) {
+            let ecran = self.media.videos[pos].screen;
             self.kill_video_on_screen(ecran);
         }
         if !self.config.banned.contains(&path) {
             self.config.banned.push(path.clone());
             self.persist();
         }
-        self.seen.remove(&path);
-        self.folder_infos_dirty = true;
-        if let Some(pl) = self.playlist.as_mut() {
+        self.media.seen.remove(&path);
+        self.media.folder_infos_dirty = true;
+        if let Some(pl) = self.media.playlist.as_mut() {
             pl.remove(&path);
         }
         if effet == EffetBan::Remplacer {
@@ -1298,7 +1308,7 @@ impl App {
         if let Some(i) = self.config.banned.iter().position(|p| p == path) {
             self.config.banned.remove(i);
             self.persist();
-            self.folder_infos_dirty = true;
+            self.media.folder_infos_dirty = true;
             self.refresh();
             self.status = tr(self.lang, TrKey::StatutImageDebannie).to_owned();
         }
@@ -1314,7 +1324,7 @@ impl App {
     /// l'action dans tous les cas : `target/release/diagnostic.log` est la
     /// source de preuve du projet pour tout bug de comportement.
     pub(crate) fn basculer_ban_ecran(&mut self, screen: usize) {
-        let courant = self.current_batch.get(screen).cloned();
+        let courant = self.media.current_batch.get(screen).cloned();
         let deja_banni = courant
             .as_ref()
             .is_some_and(|p| self.config.banned.contains(p));
@@ -1353,7 +1363,12 @@ impl App {
     pub(crate) fn basculer_favori_ecran(&mut self, screen: usize) {
         // Ecran hors borne et chemin vide (convention d'ecran noir) sont le
         // meme cas : `basculer` rend `Rien` sur un chemin vide.
-        let courant = self.current_batch.get(screen).cloned().unwrap_or_default();
+        let courant = self
+            .media
+            .current_batch
+            .get(screen)
+            .cloned()
+            .unwrap_or_default();
         match crate::favoris::basculer(&mut self.state.favoris, &courant) {
             crate::favoris::ActionFavori::Rien => {
                 diag::log(&format!("tray favori ignore: ecran {screen} sans fond"));
@@ -1372,15 +1387,15 @@ impl App {
     /// Envoie `path` a la Corbeille et retire l'image de la rotation.
     pub(crate) fn recycle(&mut self, path: PathBuf, screen: usize, kind: ReviewKind) {
         // Si la video en cours de lecture est celle qu'on envoie a la Corbeille, la tuer.
-        if let Some(pos) = self.videos.iter().position(|v| v.path == path) {
-            let ecran = self.videos[pos].screen;
+        if let Some(pos) = self.media.videos.iter().position(|v| v.path == path) {
+            let ecran = self.media.videos[pos].screen;
             self.kill_video_on_screen(ecran);
         }
         match shellops::recycle(&path) {
             Ok(()) => {
-                self.seen.remove(&path);
-                self.folder_infos_dirty = true;
-                if let Some(pl) = self.playlist.as_mut() {
+                self.media.seen.remove(&path);
+                self.media.folder_infos_dirty = true;
+                if let Some(pl) = self.media.playlist.as_mut() {
                     pl.remove(&path);
                 }
                 if kind == ReviewKind::Current {

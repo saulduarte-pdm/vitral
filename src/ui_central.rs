@@ -165,12 +165,13 @@ impl App {
 
                 // Synthese et tri : utilise le cache folder_infos.
                 let compteurs: Vec<(usize, usize)> = self
+                    .media
                     .folder_infos
                     .iter()
                     .map(|fi| (fi.vues, fi.total))
                     .collect();
                 let ordre = ordre_dossiers(
-                    &self.folder_infos,
+                    &self.media.folder_infos,
                     self.config.folder_sort,
                     &self.filter_input,
                 );
@@ -425,7 +426,7 @@ impl App {
                             // en debut de frame, jamais de recompte par image ici).
                             // scanned : vrai si folder_images contient une entree pour
                             // ce dossier (cache rempli apres le 1er refresh).
-                            let scanned = self.folder_images.get(idx).is_some();
+                            let scanned = self.media.folder_images.get(idx).is_some();
                             let (seen, total) = compteurs.get(idx).copied().unwrap_or((0, 0));
                             let full = f.display().to_string();
                             // Nom du dossier : composant final du chemin, repli sur le chemin complet.
@@ -510,19 +511,19 @@ impl App {
                 if let Some(i) = to_remove {
                     self.config.folders.remove(i);
                     // Garder le cache aligne sur la liste des dossiers.
-                    if i < self.folder_images.len() {
-                        self.folder_images.remove(i);
+                    if i < self.media.folder_images.len() {
+                        self.media.folder_images.remove(i);
                     }
                     crate::profil::synchroniser_actif(&mut self.config);
                     self.persist();
                     self.refresh();
                 }
                 if let Some(i) = reset_folder {
-                    if let Some(images) = self.folder_images.get(i) {
+                    if let Some(images) = self.media.folder_images.get(i) {
                         for p in images.clone() {
-                            self.seen.remove(&p);
+                            self.media.seen.remove(&p);
                         }
-                        self.folder_infos_dirty = true;
+                        self.media.folder_infos_dirty = true;
                     }
                     self.persist_state();
                     self.refresh();

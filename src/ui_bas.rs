@@ -19,7 +19,9 @@ impl App {
         // dependent (revue, carte Prolonger, carte de statut), pour eviter un
         // appel COM par ligne et par frame.
         let ecrans_actifs: Vec<usize> =
-            indices_ecrans_actifs(self.monitor_count as usize, |i| self.ecran_utilisable(i));
+            indices_ecrans_actifs(self.media.monitor_count as usize, |i| {
+                self.ecran_utilisable(i)
+            });
         // REGLE EGUI : TopBottomPanel doit etre declare AVANT le CentralPanel.
         egui::TopBottomPanel::bottom("panneau_bas").show(ctx, |ui| {
             section_separator(ui);
@@ -96,7 +98,7 @@ impl App {
                     .clicked()
                     {
                         self.review_state.review_dims =
-                            self.compute_review_dims(self.previous_batch.len());
+                            self.compute_review_dims(self.media.previous_batch.len());
                         self.review_state.review = Some(ReviewKind::Previous);
                     }
                     if button_neutral_sized(
@@ -108,7 +110,7 @@ impl App {
                     .clicked()
                     {
                         self.review_state.review_dims =
-                            self.compute_review_dims(self.current_batch.len());
+                            self.compute_review_dims(self.media.current_batch.len());
                         self.review_state.review = Some(ReviewKind::Current);
                     }
                 });
@@ -117,8 +119,8 @@ impl App {
             // Section de revue detaillee : inchangee.
             if let Some(kind) = self.review_state.review {
                 let batch = match kind {
-                    ReviewKind::Current => self.current_batch.clone(),
-                    ReviewKind::Previous => self.previous_batch.clone(),
+                    ReviewKind::Current => self.media.current_batch.clone(),
+                    ReviewKind::Previous => self.media.previous_batch.clone(),
                 };
                 // Largeur necessaire recalculee a chaque frame (le lot peut
                 // changer revue ouverte) : max-accumulee ligne par ligne
@@ -135,6 +137,7 @@ impl App {
                     std::path::PathBuf,
                     (bool, bool, bool),
                 > = self
+                    .media
                     .videos
                     .iter()
                     .map(|v| {
@@ -327,7 +330,7 @@ impl App {
                 });
                 // Appliquer le seek en dehors de la boucle et du closure egui.
                 if let Some((seek_path, secs)) = seek_pending {
-                    if let Some(session) = self.videos.iter().find(|v| v.path == seek_path) {
+                    if let Some(session) = self.media.videos.iter().find(|v| v.path == seek_path) {
                         session.seek(secs);
                     }
                 }
@@ -353,7 +356,8 @@ impl App {
                 let chemins: Vec<Option<std::path::PathBuf>> = ecrans_actifs
                     .iter()
                     .map(|&i| {
-                        self.videos
+                        self.media
+                            .videos
                             .iter()
                             .find(|v| v.screen == i)
                             .map(|v| v.path.clone())
@@ -371,7 +375,8 @@ impl App {
                 let seek_ok: Vec<(bool, bool, bool)> = ecrans_actifs
                     .iter()
                     .map(|&i| {
-                        self.videos
+                        self.media
+                            .videos
                             .iter()
                             .find(|v| v.screen == i)
                             .map(|v| {

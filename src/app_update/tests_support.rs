@@ -1,0 +1,149 @@
+//! Infrastructure de test du cycle `app_update` : trace thread-locale de
+//! l'ordre reel des six etapes nommees, et construction d'une `App` minimale
+//! pour le test d'ordre (`tests_ordre_cycle` dans `mod.rs`).
+//!
+//! Module entierement `#[cfg(test)]` (voir la declaration dans `mod.rs`) :
+//! absent du binaire release, n'ajoute donc rien au compte de lignes de
+//! production de `app_update`.
+
+use std::cell::RefCell;
+use std::collections::HashSet;
+use std::time::Instant;
+
+use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
+
+use crate::app_historique::HistoriqueState;
+use crate::app_media_state::MediaState;
+use crate::app_profils::ProfilsState;
+use crate::app_review::ReviewState;
+use crate::app_rotation::RotationState;
+use crate::{config::Config, extinction, i18n, instance, mpv_integrite, plein_ecran, state, App};
+
+thread_local! {
+    static TRACE: RefCell<Vec<&'static str>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Remet la trace a zero. A appeler en tete de chaque test qui l'utilise.
+pub(in crate::app_update) fn reset_trace() {
+    TRACE.with(|t| t.borrow_mut().clear());
+}
+
+/// Enregistre le passage d'une des six etapes nommees du cycle. Appelee
+/// exclusivement par les six hooks #[cfg(test)] en premiere ligne des
+/// fonctions de production (extinction, rafraichissement, bascule,
+/// minuterie, videos, mise_en_page).
+pub(in crate::app_update) fn trace_etape(nom: &'static str) {
+    TRACE.with(|t| t.borrow_mut().push(nom));
+}
+
+/// Lit la trace accumulee, pour l'assertion finale du test d'ordre.
+pub(in crate::app_update) fn lire_trace() -> Vec<&'static str> {
+    TRACE.with(|t| t.borrow().clone())
+}
+
+/// App minimal pour les tests d'ordre du cycle : pas de fenetre, pas de
+/// tray, pas de raccourcis, pas de video, chemins temporaires uniques par
+/// test (jamais config.json/state.json de l'utilisateur).
+pub(in crate::app_update) fn fixture_test() -> App {
+    static COMPTEUR_FIXTURE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let n = COMPTEUR_FIXTURE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let suffixe = format!("{}_{}", std::process::id(), n);
+    let dossier_temp = std::env::temp_dir();
+
+    // COM en STA : chaque thread de test du harness `cargo test` est
+    // distinct du thread `main` qui l'initialise habituellement (voir
+    // `main()`). CoInitializeEx est idempotent par thread (renvoie S_FALSE
+    // si deja initialise sur ce thread) ; l'erreur est ignoree
+    // volontairement, seul `create_desktop_wallpaper` ci-dessous doit faire
+    // echouer le test si COM reste indisponible.
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+    }
+
+    let (dw, monitor_count) = crate::wallpaper::create_desktop_wallpaper()
+        .expect("COM IDesktopWallpaper indisponible pour le test d'ordre du cycle");
+
+    App {
+        config: Config::default(),
+        config_path: dossier_temp.join(format!("vitral_test_config_{suffixe}.json")),
+        state: state::State::default(),
+        state_path: dossier_temp.join(format!("vitral_test_state_{suffixe}.json")),
+        status: String::new(),
+        launch_at_startup: false,
+        historique_state: HistoriqueState::default(),
+        review_state: ReviewState::default(),
+        hotkeys: None,
+        hotkey_conflicts: Vec::new(),
+        hotkey_handler_set: false,
+        capturing: None,
+        capture_ctrl: false,
+        capture_alt: false,
+        capture_shift: false,
+        capture_win: false,
+        filter_input: String::new(),
+        confirm_remove_all: false,
+        show_filter: false,
+        show_settings: false,
+        tray: None,
+        quitting: false,
+        hidden: true,
+        wants_tray_anchor: false,
+        tray_anchor_frames: 0,
+        wants_clamp: false,
+        clamp_anchor_br: None,
+        last_auto_size: None,
+        bottom_used_h: 0.0,
+        central_used_h: 0.0,
+        instance: instance::Primary::dummy_pour_tests(),
+        tray_state_envoye: None,
+        tray_ecrans_envoyes: None,
+        stitch_tex: None,
+        lang: i18n::Lang::Fr,
+        tray_lang_envoyee: None,
+        tray_ban_envoye: None,
+        hwnd: None,
+        profils_state: ProfilsState::default(),
+        rotation: RotationState {
+            running: false,
+            next_tick: Instant::now(),
+            interval_input: String::new(),
+            pause_reste: None,
+            pending_bascule: None,
+            pending_frames: 0,
+            bascule_inerte_jusqu_a: None,
+            demarrage_apres_refresh: false,
+            refresh_lance_a: None,
+            wants_autoplay: false,
+            ecran_plein_ecran: None,
+            derniere_sonde_plein_ecran: Instant::now() - plein_ecran::CADENCE_SONDE,
+            extinction: std::sync::Arc::new(extinction::SignalExtinction::new()),
+        },
+        media: MediaState {
+            dw,
+            monitor_count,
+            playlist: None,
+            seen: HashSet::new(),
+            unreadable: HashSet::new(),
+            folder_images: Vec::new(),
+            folder_infos: Vec::new(),
+            folder_infos_dirty: false,
+            current_batch: Vec::new(),
+            previous_batch: Vec::new(),
+            refresh_rx: None,
+            refresh_generation: 0,
+            videos: Vec::new(),
+            integrite_mpv: mpv_integrite::nouveau_resultat_partage(),
+            integrite_mpv_lancee: false,
+        },
+    }
+}
+
+/// Prealable identique a celui applique en production (voir la closure de
+/// run_native dans main()) avant la premiere frame egui : les fontes
+/// doivent etre installees, faute de quoi la famille "accent" utilisee par
+/// les panneaux de mise_en_page ferait paniquer egui.
+pub(in crate::app_update) fn preparer_contexte_egui(ctx: &egui::Context, lang: i18n::Lang) {
+    crate::ds::install_fonts(ctx, lang);
+    crate::ds::apply_style(ctx);
+    ctx.begin_pass(egui::RawInput::default());
+}

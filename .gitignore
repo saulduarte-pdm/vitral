@@ -53,3 +53,9 @@ code_export*.md
 
 # graft's local graph cache — regenerable, not committed (run `graft build`).
 graft/
+
+# Outillage local des agents IA : specifique a la machine, non versionne.
+.agents/
+.mcp.json
+skills-lock.json
+.ignore

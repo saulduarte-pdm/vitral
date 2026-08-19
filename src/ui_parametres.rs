@@ -324,15 +324,15 @@ impl App {
                                             &self.config.profil_actif,
                                             self.config.favoris_actif,
                                         ),
-                                        self.monitor_count as usize,
+                                        self.media.monitor_count as usize,
                                         app_media::HISTORIQUE_MAX,
                                     );
-                                    self.folder_images.clear();
+                                    self.media.folder_images.clear();
                                     self.profils_state.profil_nom_input =
                                         self.config.profil_actif.clone();
                                     self.persist();
                                     self.persist_state();
-                                    self.folder_infos_dirty = true;
+                                    self.media.folder_infos_dirty = true;
                                     self.refresh();
                                 }
                                 Err(profil::ErreurProfil::Inconnu) => {}
@@ -436,7 +436,7 @@ impl App {
                                 .strong(),
                         );
                         ui.add_space(SPACING_XS);
-                        let n = self.monitor_count as usize;
+                        let n = self.media.monitor_count as usize;
                         let mut a_persister = false;
                         let mut ecran_desactive: Option<usize> = None;
                         for i in 0..n {
@@ -671,6 +671,7 @@ impl App {
                     // resultat puis on relache immediatement le mutex.
                     section_separator(ui);
                     let resultat = self
+                        .media
                         .integrite_mpv
                         .try_lock()
                         .ok()
