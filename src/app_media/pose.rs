@@ -1,0 +1,402 @@
+use std::path::{Path, PathBuf};
+
+use crate::diag;
+use crate::favoris;
+use crate::i18n::{tr, TrKey};
+use crate::mpv_integrite;
+use crate::paths::black_image_path;
+use crate::rotation::{tirer_existant, MAX_TENTATIVES_TIRAGE};
+use crate::scanner;
+use crate::shellops;
+use crate::video;
+use crate::wallpaper;
+use crate::workerw;
+use crate::App;
+
+use super::decisions::{pousser_historique, HISTORIQUE_MAX};
+
+impl App {
+    /// Un ecran est utilisable pour la rotation s'il est connecte/allume
+    /// (verification COM du shell) ET non exclu manuellement par
+    /// l'utilisateur via `config.disabled_screens`.
+    pub(crate) fn ecran_utilisable(&self, i: usize) -> bool {
+        wallpaper::monitor_connected(&self.media.dw, i as u32)
+            && !self.config.disabled_screens.contains(&i)
+    }
+
+    /// Point d'entree UNIQUE pour marquer un media comme vu : centralise la
+    /// garde du mode favoris (`favoris::doit_marquer_vu`). En mode favoris,
+    /// n'inscrit rien -- jouer les favoris ne doit pas consommer la
+    /// progression du profil reel (voir `src/favoris.rs`).
+    fn marquer_vu(&mut self, chemin: &Path) {
+        if favoris::doit_marquer_vu(self.config.favoris_actif) {
+            self.media.seen.insert(chemin.to_path_buf());
+        }
+    }
+
+    /// Pose `chemin` sur `ecran` puis verifie aupres du shell que la pose a
+    /// reellement pris effet.
+    ///
+    /// Contexte : une instance `IDesktopWallpaper` peut devenir orpheline
+    /// apres plusieurs heures d'execution -- `SetWallpaper` renvoie alors
+    /// S_OK sans que Windows n'applique quoi que ce soit. Sans cette
+    /// verification, l'ecran concerne resterait fige indefiniment (par
+    /// exemple sur l'image noire) sans que rien ne le signale. Si la
+    /// verification detecte un chemin different (ou GetWallpaper en echec),
+    /// l'instance COM est recreee et la pose rejouee une seule fois : pas de
+    /// boucle, pas de deuxieme verification.
+    ///
+    /// Un echec de VERIFICATION n'est jamais transforme en erreur : seule la
+    /// pose (initiale ou rejouee) peut faire remonter un `SetError`.
+    fn poser_fond(&mut self, ecran: u32, chemin: &Path) -> Result<(), wallpaper::SetError> {
+        let t = std::time::Instant::now();
+        let pose_res = wallpaper::set_wallpaper(&self.media.dw, ecran, chemin);
+        diag::compter("set_wallpaper", t);
+        pose_res?;
+
+        let chemin_pose = chemin.to_string_lossy().into_owned();
+        let t = std::time::Instant::now();
+        let relu_res = wallpaper::get_wallpaper(&self.media.dw, ecran);
+        diag::compter("get_wallpaper", t);
+        let verifie = match relu_res {
+            Ok(relu) => wallpaper::meme_chemin(&relu, &chemin_pose),
+            Err(_) => false,
+        };
+        if verifie {
+            return Ok(());
+        }
+
+        diag::log(&format!(
+            "set_wallpaper sans effet ecran {ecran}: recreation de l'instance IDesktopWallpaper"
+        ));
+        match wallpaper::create_desktop_wallpaper() {
+            Ok((dw, monitor_count)) => {
+                self.media.dw = dw;
+                self.media.monitor_count = monitor_count;
+                wallpaper::set_wallpaper(&self.media.dw, ecran, chemin)
+            }
+            Err(e) => {
+                diag::log(&format!(
+                    "recreation IDesktopWallpaper echouee ecran {ecran}: {e}"
+                ));
+                Ok(())
+            }
+        }
+    }
+
+    /// Enregistre `ancien` comme fond precedent de `ecran`, en tenant a jour
+    /// EN MEME TEMPS `previous_batch` (pour "Fond precedent") et `historique`
+    /// (pour le sous-menu tray etendu, lot 4). Point d'entree UNIQUE de ces
+    /// deux ecritures : tout code qui vient d'evincer `current_batch[ecran]`
+    /// doit passer par ici plutot que d'ecrire `previous_batch` directement.
+    ///
+    /// Meme garde de borne qu'avant l'extraction pour `previous_batch`
+    /// (comportement strictement inchange) : rien n'est ecrit si `ecran` est
+    /// hors des limites actuelles du vecteur.
+    fn enregistrer_precedent(&mut self, ecran: usize, ancien: PathBuf) {
+        if let Some(hist) = self.historique_state.historique.get_mut(ecran) {
+            // Meme garde que `pousser_historique` (chemin vide = ecran noir,
+            // jamais pousse) : ne pas marquer `historique_dirty` pour rien.
+            if !ancien.as_os_str().is_empty() {
+                pousser_historique(hist, &ancien, HISTORIQUE_MAX);
+                self.historique_state.historique_dirty = true;
+            }
+        }
+        if ecran < self.media.previous_batch.len() {
+            self.media.previous_batch[ecran] = ancien;
+        }
+    }
+
+    /// Passe au noir chaque ecran de `ecrans` qui affiche encore un media.
+    ///
+    /// Utilise quand le stock est epuise pour ces ecrans (typiquement pendant
+    /// une longue video) : l'ecran ne doit pas rester fige sur sa derniere
+    /// image. Le chemin vide dans current_batch marque un ecran deja noir
+    /// (meme convention qu'au demarrage), ce qui rend l'appel idempotent et
+    /// evite de re-poser le noir a chaque tick.
+    pub(super) fn blacken_screens(&mut self, ecrans: &[usize]) {
+        let Some(noir) = black_image_path() else {
+            return;
+        };
+        for &ecran in ecrans {
+            if ecran >= self.media.current_batch.len()
+                || self.media.current_batch[ecran].as_os_str().is_empty()
+            {
+                continue;
+            }
+            if self.poser_fond(ecran as u32, &noir).is_ok() {
+                let old = std::mem::replace(&mut self.media.current_batch[ecran], PathBuf::new());
+                self.enregistrer_precedent(ecran, old);
+            }
+        }
+    }
+
+    /// Passe TOUS les ecrans au noir en posant l'image noire sur chacun.
+    ///
+    /// Contrairement a Enable(false) -- un etat volatil que Windows annule
+    /// (nouvelle instance IDesktopWallpaper au lancement suivant, transitions)
+    /// en re-affichant les dernieres images memorisees -- une image noire
+    /// posee comme fond est un etat persistant : l'ecran reste noir apres
+    /// redemarrage de l'app comme de la session.
+    pub(crate) fn blacken_all_screens(&mut self) {
+        let Some(noir) = black_image_path() else {
+            return;
+        };
+        let n = self.media.monitor_count as usize;
+        if self.media.current_batch.len() < n {
+            self.media.current_batch.resize(n, PathBuf::new());
+        }
+        if self.media.previous_batch.len() < n {
+            self.media.previous_batch.resize(n, PathBuf::new());
+        }
+        if self.historique_state.historique.len() < n {
+            self.historique_state.historique.resize(n, Vec::new());
+        }
+        // Pose GLOBALE (identifiant de moniteur NULL) : tous les ecrans
+        // recoivent le noir en un seul appel shell, fondus DWM simultanes,
+        // au lieu d'une boucle par ecran qui les echelonne visiblement.
+        // Meme garde-fou que poser_fond : si le shell n'a pas applique la
+        // pose (instance IDesktopWallpaper orpheline, verifiee sur l'ecran
+        // 0), l'instance est recreee et la pose rejouee une seule fois.
+        if wallpaper::set_wallpaper_all(&self.media.dw, &noir).is_err() {
+            return;
+        }
+        // Verifier via GetWallpaper(NULL), le miroir de la pose globale :
+        // relire le slot d'un moniteur precis juste apres une pose NULL peut
+        // encore renvoyer l'ancien chemin et declencher a tort la recreation
+        // COM + re-pose (latence et fondu relance constates au Quitter).
+        let noir_str = noir.to_string_lossy().into_owned();
+        let verifie = match wallpaper::get_wallpaper_all(&self.media.dw) {
+            Ok(relu) => wallpaper::meme_chemin(&relu, &noir_str),
+            Err(_) => false,
+        };
+        if !verifie {
+            diag::log("set_wallpaper_all sans effet: recreation de l'instance IDesktopWallpaper");
+            match wallpaper::create_desktop_wallpaper() {
+                Ok((dw, monitor_count)) => {
+                    self.media.dw = dw;
+                    self.media.monitor_count = monitor_count;
+                    if wallpaper::set_wallpaper_all(&self.media.dw, &noir).is_err() {
+                        return;
+                    }
+                }
+                Err(e) => {
+                    diag::log(&format!("recreation IDesktopWallpaper echouee: {e}"));
+                }
+            }
+        }
+        for ecran in 0..self.media.monitor_count as usize {
+            if ecran < self.media.current_batch.len() {
+                let old = std::mem::replace(&mut self.media.current_batch[ecran], PathBuf::new());
+                self.enregistrer_precedent(ecran, old);
+            }
+        }
+    }
+
+    /// Applique un media (image ou video) sur l'ecran `ecran`.
+    ///
+    /// Gere les deux branches (video via mpv+WorkerW, image via IDesktopWallpaper)
+    /// avec la meme tenue de seen/current_batch/previous_batch/unreadable
+    /// qu'avant l'extraction. Renvoie Some(message) en cas d'echec, None si succes.
+    pub(crate) fn apply_media_on(
+        &mut self,
+        ecran: usize,
+        chemin: &std::path::Path,
+    ) -> Option<String> {
+        if scanner::is_video(chemin) {
+            // Poser le noir comme fond STATIQUE de l'ecran avant de creer
+            // l'hote : explorer recree le WorkerW du fond de facon
+            // asynchrone (chaque set_wallpaper, creation d'hote) et le
+            // reinsere au-dessus des hotes ; le hook re-raise en quelques
+            // ms mais une ou deux frames passent. Avec un fond statique
+            // noir, ces revelations transitoires sont invisibles au lieu
+            // de flasher l'ancienne image restee sous la video.
+            if let Some(noir) = black_image_path() {
+                let _ = self.poser_fond(ecran as u32, &noir);
+            }
+            // Lancer la video via mpv + WorkerW.
+            let mpv = video::mpv_path();
+            // Verification d'integrite de mpv.exe (P4) : declenchee une seule
+            // fois par execution, au premier lancement video, dans un thread
+            // de fond. Ne bloque jamais le lancement de la video : le thread
+            // est lance puis on continue immediatement sans attendre son
+            // resultat.
+            if let Some(mpv_exe) = &mpv {
+                if !self.media.integrite_mpv_lancee {
+                    self.media.integrite_mpv_lancee = true;
+                    let partage = self.media.integrite_mpv.clone();
+                    let chemin_mpv = mpv_exe.clone();
+                    std::thread::spawn(move || {
+                        let calcule = mpv_integrite::calculer_sha256(&chemin_mpv);
+                        let etat = mpv_integrite::evaluer(
+                            mpv_integrite::empreinte_attendue(),
+                            calcule.as_deref(),
+                        );
+                        match etat {
+                            mpv_integrite::EtatIntegriteMpv::Conforme => {
+                                diag::log("integrite mpv.exe: conforme a l'empreinte de reference");
+                            }
+                            mpv_integrite::EtatIntegriteMpv::NonConforme => {
+                                diag::log(
+                                    "ALERTE integrite mpv.exe: empreinte differente de la reference (fichier remplace) ; video lancee quand meme",
+                                );
+                            }
+                            mpv_integrite::EtatIntegriteMpv::Inconnu => {
+                                diag::log("integrite mpv.exe: aucune empreinte de reference (build depuis les sources)");
+                            }
+                            mpv_integrite::EtatIntegriteMpv::Indisponible => {
+                                diag::log("integrite mpv.exe: verification indisponible (echec de lecture/hachage)");
+                            }
+                        }
+                        if let Ok(mut guard) = partage.lock() {
+                            *guard = Some((etat, calcule));
+                        }
+                    });
+                }
+            }
+            let t = std::time::Instant::now();
+            let rect = wallpaper::monitor_rect(&self.media.dw, ecran as u32);
+            diag::compter("monitor_rect", t);
+            match (mpv, rect) {
+                (Some(mpv_exe), Ok(rect)) => {
+                    let t = std::time::Instant::now();
+                    let host_res = workerw::create_host(rect);
+                    diag::compter("create_host", t);
+                    match host_res {
+                        Ok(host) => {
+                            // Un appel COM par lancement de video, cout marginal.
+                            let t = std::time::Instant::now();
+                            let duree = shellops::media_duration_secs(chemin);
+                            diag::compter("duree_shell", t);
+                            let t = std::time::Instant::now();
+                            let spawn_res =
+                                video::VideoSession::spawn(&mpv_exe, chemin, host, ecran, duree);
+                            diag::compter("spawn_mpv", t);
+                            match spawn_res {
+                                Ok(session) => {
+                                    let nom = chemin
+                                        .file_name()
+                                        .map(|n| n.to_string_lossy().into_owned())
+                                        .unwrap_or_default();
+                                    diag::log(&format!(
+                                        "video lancee ecran {ecran}: {nom} duree={duree:?}s"
+                                    ));
+                                    self.media.videos.push(session);
+                                    self.marquer_vu(chemin);
+                                    self.media.folder_infos_dirty = true;
+                                    if ecran < self.media.current_batch.len() {
+                                        let old = std::mem::replace(
+                                            &mut self.media.current_batch[ecran],
+                                            chemin.to_path_buf(),
+                                        );
+                                        self.enregistrer_precedent(ecran, old);
+                                    }
+                                    None
+                                }
+                                Err(e) => {
+                                    workerw::destroy_host(host);
+                                    let msg = format!(
+                                        "{}{e}",
+                                        tr(self.lang, TrKey::PrefixeLancementMpvEchoue)
+                                    );
+                                    diag::log(&format!("video echec ecran {ecran}: {msg}"));
+                                    Some(msg)
+                                }
+                            }
+                        }
+                        Err(e) => {
+                            let msg = format!("{}{e}", tr(self.lang, TrKey::PrefixeWorkerWEchoue));
+                            diag::log(&format!("video echec ecran {ecran}: {msg}"));
+                            Some(msg)
+                        }
+                    }
+                }
+                (None, _) => {
+                    self.media.unreadable.insert(chemin.to_path_buf());
+                    let msg = tr(self.lang, TrKey::ErreurMpvIntrouvable);
+                    diag::log(&format!("video echec ecran {ecran}: {msg}"));
+                    Some(msg.into())
+                }
+                (_, Err(e)) => {
+                    let msg = format!("{}{e}", tr(self.lang, TrKey::PrefixeMonitorRectEchoue));
+                    diag::log(&format!("video echec ecran {ecran}: {msg}"));
+                    Some(msg)
+                }
+            }
+        } else {
+            // Appliquer une image via IDesktopWallpaper (comportement existant inchange).
+            match self.poser_fond(ecran as u32, chemin) {
+                Ok(()) => {
+                    self.marquer_vu(chemin);
+                    self.media.folder_infos_dirty = true;
+                    if ecran < self.media.current_batch.len() {
+                        let old = std::mem::replace(
+                            &mut self.media.current_batch[ecran],
+                            chemin.to_path_buf(),
+                        );
+                        self.enregistrer_precedent(ecran, old);
+                    }
+                    None
+                }
+                Err(wallpaper::SetError::Image(e)) => {
+                    self.media.unreadable.insert(chemin.to_path_buf());
+                    Some(e.to_string())
+                }
+                Err(wallpaper::SetError::Monitor(e)) => Some(e.to_string()),
+            }
+        }
+    }
+
+    /// Tire une nouvelle image (pas une video) pour l'ecran `i` et l'applique.
+    /// Les videos rencontrees sont laissees en place dans la playlist (elles
+    /// restent tirables plus tard, aucun push_back). Marque l'image vue et
+    /// persiste l'historique. Sans image disponible, ne fait rien.
+    pub(super) fn replace_on_screen(&mut self, i: usize) {
+        let Some(pl) = self.media.playlist.as_mut() else {
+            return;
+        };
+
+        // Predicat bon marche : ne teste que le type de media, jamais le
+        // disque. L'existence n'est verifiee que sur le seul chemin retenu.
+        let predicat = |p: &Path| !scanner::is_video(p);
+        let mut tirage_brut = || -> Option<PathBuf> { pl.next_matching(&predicat) };
+        let existe = |p: &Path| p.exists();
+        let mut disparu = |p: &Path| {
+            diag::log(&format!(
+                "fichier disparu retire du tirage: {}",
+                p.display()
+            ))
+        };
+        let chemin_retenu = tirer_existant(
+            &mut tirage_brut,
+            &existe,
+            &mut disparu,
+            MAX_TENTATIVES_TIRAGE,
+        );
+
+        let Some(path) = chemin_retenu else {
+            return;
+        };
+
+        match self.poser_fond(i as u32, &path) {
+            Ok(()) => {
+                // Basculer l'ancienne valeur dans previous_batch/historique
+                // avant d'ecrire la nouvelle, via enregistrer_precedent
+                // (meme point d'entree que apply_media_on et blacken_screens).
+                if i < self.media.current_batch.len() {
+                    let old = std::mem::replace(&mut self.media.current_batch[i], path.clone());
+                    self.enregistrer_precedent(i, old);
+                }
+                self.marquer_vu(&path);
+                self.media.folder_infos_dirty = true;
+            }
+            Err(wallpaper::SetError::Image(_)) => {
+                self.media.unreadable.insert(path);
+            }
+            Err(wallpaper::SetError::Monitor(_)) => {
+                // Topologie transitoire : l'image n'est ni vue ni exclue.
+            }
+        }
+        self.persist_state();
+    }
+}
