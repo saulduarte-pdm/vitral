@@ -566,8 +566,8 @@ impl App {
                 // Largeur de chaque colonne = max(titre, controle), plus une
                 // marge de securite (l'arrondi de peinture des glyphes peut
                 // depasser la mesure galley d'un pixel et tronquer le titre).
-                let w_demarrage = mesure(ui, lbl_demarrage, TEXT_SMALL).max(w_etat_demarrage) + 6.0;
-                let w_intervalle = mesure(ui, lbl_intervalle, TEXT_SMALL)
+                let w_demarrage = mesure(ui, lbl_demarrage, FONT_BODY).max(w_etat_demarrage) + 6.0;
+                let w_intervalle = mesure(ui, lbl_intervalle, FONT_BODY)
                     .max(field_w + ui.spacing().item_spacing.x + s_w)
                     + 6.0;
                 // Marge horizontale interne des badges (largeur totale d'un
@@ -575,14 +575,14 @@ impl App {
                 let marge_badge = 8.0;
                 // Hauteur de la rangee de titre ; le controle occupe le reste
                 // de BTN_H_MD pour que les badges s'alignent sur Parametres.
-                let titre_h = TEXT_SMALL + 5.0;
+                let titre_h = FONT_BODY + 5.0;
                 ui.allocate_ui_with_layout(
                     egui::vec2(ui.available_width(), BTN_H_MD),
                     egui::Layout::right_to_left(egui::Align::Min),
                     |ui| {
                         // Titres a l'intensite des libelles de boutons (couleur
                         // de texte normale), taille reduite.
-                        let titre = |t: &str| egui::RichText::new(t).size(TEXT_SMALL);
+                        let titre = |t: &str| egui::RichText::new(t).size(FONT_BODY);
                         // Rangee de titre de hauteur FIXE (meme principe que la
                         // carte de statut) : titres alignes entre badges.
                         let zone_titre = |ui: &mut egui::Ui, w: f32, t: egui::RichText| {
