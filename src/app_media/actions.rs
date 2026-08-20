@@ -50,7 +50,8 @@ impl App {
             diag::log(&format!(
                 "tray historique ignore: ecran {ecran} indisponible"
             ));
-            self.status = tr(self.lang, TrKey::StatutHistoriqueEcranIndisponible).to_owned();
+            self.interface.status =
+                tr(self.lang, TrKey::StatutHistoriqueEcranIndisponible).to_owned();
             return;
         }
         if historique_entree_disparue(chemin, &|p: &Path| p.exists()) {
@@ -61,7 +62,7 @@ impl App {
                 .file_name()
                 .map(|n| n.to_string_lossy().into_owned())
                 .unwrap_or_else(|| chemin.display().to_string());
-            self.status = format!(
+            self.interface.status = format!(
                 "{}{nom}",
                 tr(self.lang, TrKey::PrefixeHistoriqueFichierDisparu)
             );
@@ -90,7 +91,7 @@ impl App {
         for v in &self.media.videos {
             v.raise();
         }
-        self.status = if let Some(err) = last_err {
+        self.interface.status = if let Some(err) = last_err {
             err
         } else {
             tr(self.lang, TrKey::StatutFondsAppliques).to_owned()
@@ -119,7 +120,7 @@ impl App {
         } else {
             self.persist_state();
         }
-        self.status = tr(self.lang, TrKey::StatutImageBannie).to_owned();
+        self.interface.status = tr(self.lang, TrKey::StatutImageBannie).to_owned();
     }
 
     /// Debannit `path` (le retire de la liste des bannissements) si elle y
@@ -133,7 +134,7 @@ impl App {
             self.persist();
             self.media.folder_infos_dirty = true;
             self.refresh();
-            self.status = tr(self.lang, TrKey::StatutImageDebannie).to_owned();
+            self.interface.status = tr(self.lang, TrKey::StatutImageDebannie).to_owned();
         }
     }
 
@@ -226,9 +227,13 @@ impl App {
                 } else {
                     self.persist_state();
                 }
-                self.status = tr(self.lang, TrKey::StatutImageEnvoyeeCorbeille).to_owned();
+                self.interface.status =
+                    tr(self.lang, TrKey::StatutImageEnvoyeeCorbeille).to_owned();
             }
-            Err(e) => self.status = format!("{}{e}", tr(self.lang, TrKey::PrefixeErreurCorbeille)),
+            Err(e) => {
+                self.interface.status =
+                    format!("{}{e}", tr(self.lang, TrKey::PrefixeErreurCorbeille))
+            }
         }
     }
 }

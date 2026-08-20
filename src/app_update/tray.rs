@@ -69,7 +69,7 @@ pub(in crate::app_update) fn dispatcher_tray(app: &mut App, ctx: &egui::Context)
                 // destruction revele alors du noir (pas l'ancienne image).
                 app.blacken_all_screens();
                 app.kill_all_videos();
-                app.quitting = true;
+                app.interface.quitting = true;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }
             tray::TrayAction::Quit => {

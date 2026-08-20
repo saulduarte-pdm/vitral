@@ -1,7 +1,7 @@
 //! Page Parametres de l'interface (`App::ui_page_parametres`).
 //!
 //! Remplace les panneaux habituels (panneau du bas + panneau central) quand
-//! `self.show_settings` est vrai : bouton Retour, carte Theme, cases a
+//! `self.interface.show_settings` est vrai : bouton Retour, carte Theme, cases a
 //! cocher, ecrans, raccourcis clavier, bannissements. Extrait de ui.rs sans
 //! changement de comportement.
 
@@ -17,7 +17,7 @@ use crate::{shellops, App};
 
 impl App {
     /// Affiche la page Parametres, en remplacement des panneaux habituels
-    /// (panneau du bas + panneau central) quand `self.show_settings` est vrai.
+    /// (panneau du bas + panneau central) quand `self.interface.show_settings` est vrai.
     /// Un unique CentralPanel avec ScrollArea verticale, de haut en bas :
     /// bouton Retour, carte Theme, quatre cases a cocher, liste Raccourcis,
     /// liste Bannissements. Logique interne inchangee (deplacee depuis
@@ -47,7 +47,7 @@ impl App {
                             )
                             .clicked()
                             {
-                                self.show_settings = false;
+                                self.interface.show_settings = false;
                             }
                             // Reste sur la page Parametres (retour utilisateur) :
                             // seule la fenetre bascule en gabarit etendu, Retour
@@ -63,8 +63,8 @@ impl App {
                             {
                                 self.config.compact = false;
                                 self.persist();
-                                self.last_auto_size = None;
-                                self.wants_tray_anchor = true;
+                                self.interface.last_auto_size = None;
+                                self.interface.wants_tray_anchor = true;
                             }
                         });
                     } else if button_neutral_sized(
@@ -79,7 +79,7 @@ impl App {
                     )
                     .clicked()
                     {
-                        self.show_settings = false;
+                        self.interface.show_settings = false;
                     }
 
                     // Carte theme : "Theme :" + selecteur segmente Clair/Sombre/Auto,
@@ -301,7 +301,7 @@ impl App {
                             let actif = self.config.profil_actif.clone();
                             match profil::supprimer(&mut self.config, &actif) {
                                 Err(profil::ErreurProfil::DernierProfil) => {
-                                    self.status =
+                                    self.interface.status =
                                         tr(self.lang, TrKey::StatutProfilDernier).to_string();
                                 }
                                 Ok(()) => {
@@ -371,7 +371,7 @@ impl App {
                         }
                         if setting_checkbox(
                             ui,
-                            &mut self.launch_at_startup,
+                            &mut self.interface.launch_at_startup,
                             tr(self.lang, TrKey::TooltipLancerDemarrage),
                         ) {
                             self.apply_startup_setting();
@@ -659,7 +659,7 @@ impl App {
                                 self.refresh();
                             }
                             Err(e) => {
-                                self.status =
+                                self.interface.status =
                                     format!("{}{e}", tr(self.lang, TrKey::PrefixeErreurCorbeille))
                             }
                         }

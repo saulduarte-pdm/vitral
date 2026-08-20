@@ -11,7 +11,7 @@ use crate::{shellops, App, ReviewKind};
 
 impl App {
     /// Affiche le panneau du bas (commandes, revue, prolonger, statut, raccourcis,
-    /// bannissements, options, theme). Capture la hauteur dans `self.bottom_used_h`.
+    /// bannissements, options, theme). Capture la hauteur dans `self.interface.bottom_used_h`.
     pub(crate) fn ui_panneau_bas(&mut self, ctx: &egui::Context) {
         self.ensure_stitch_textures(ctx);
         // Ecrans reellement actifs (connectes) parmi les monitor_count comptes
@@ -640,7 +640,7 @@ impl App {
                         )
                         .clicked()
                         {
-                            self.show_settings = true;
+                            self.interface.show_settings = true;
                         }
                         // Badge demarrage (bord gauche) : titre + glyphe Power
                         // cliquable (bouton transparent, comme dans la carte de
@@ -658,13 +658,13 @@ impl App {
                                             egui::Direction::TopDown,
                                         ),
                                         |ui| {
-                                            let couleur = if self.launch_at_startup {
+                                            let couleur = if self.interface.launch_at_startup {
                                                 ACCENT
                                             } else {
                                                 ui.visuals().weak_text_color()
                                             };
                                             ui.spacing_mut().button_padding = egui::vec2(0.0, 0.0);
-                                            let libelle_etat = if self.launch_at_startup {
+                                            let libelle_etat = if self.interface.launch_at_startup {
                                                 tr(self.lang, TrKey::LabelDemarrageActif)
                                             } else {
                                                 tr(self.lang, TrKey::LabelDemarrageDesactive)
@@ -695,7 +695,7 @@ impl App {
                 );
             }
             if toggle_startup {
-                self.launch_at_startup = !self.launch_at_startup;
+                self.interface.launch_at_startup = !self.interface.launch_at_startup;
                 self.apply_startup_setting();
             }
 
@@ -726,11 +726,11 @@ impl App {
             // sobre, demande utilisateur).
             if !self.config.compact {
                 section_separator(ui);
-                ui.label(&self.status);
+                ui.label(&self.interface.status);
             }
             // Capture apres le dernier widget : min_rect.height() = hauteur du
             // contenu du panneau, independante de la taille de la fenetre.
-            self.bottom_used_h = ui.min_rect().height();
+            self.interface.bottom_used_h = ui.min_rect().height();
         });
     }
 }

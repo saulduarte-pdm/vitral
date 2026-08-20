@@ -11,13 +11,13 @@ pub(in crate::app_update) fn resoudre_hwnd(app: &mut App, frame: &mut eframe::Fr
     // (voir App::hwnd). Des que connu, applique l'etat masque/visible
     // courant : au demarrage --tray la fenetre nait masquee sans passer
     // par hide_to_tray, il faut donc appliquer le style ici.
-    if app.hwnd.is_none() {
+    if app.interface.hwnd.is_none() {
         use raw_window_handle::{HasWindowHandle, RawWindowHandle};
         if let Ok(handle) = frame.window_handle() {
             if let RawWindowHandle::Win32(h) = handle.as_raw() {
                 let hwnd_raw = h.hwnd.get();
-                app.hwnd = Some(hwnd_raw);
-                crate::window::appliquer_ex_style_masquage(hwnd_raw, app.hidden);
+                app.interface.hwnd = Some(hwnd_raw);
+                crate::window::appliquer_ex_style_masquage(hwnd_raw, app.interface.hidden);
             }
         }
     }
@@ -60,11 +60,11 @@ pub(in crate::app_update) fn reveil_instance(app: &mut App, ctx: &egui::Context)
 
 pub(in crate::app_update) fn fermeture_minimisation(app: &mut App, ctx: &egui::Context) {
     // Fermeture (X) ou minimisation -> masquer dans le tray (sauf si on quitte).
-    if ctx.input(|i| i.viewport().close_requested()) && !app.quitting {
+    if ctx.input(|i| i.viewport().close_requested()) && !app.interface.quitting {
         ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
         app.hide_to_tray(ctx);
     }
-    if !app.hidden && ctx.input(|i| i.viewport().minimized == Some(true)) {
+    if !app.interface.hidden && ctx.input(|i| i.viewport().minimized == Some(true)) {
         ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
         app.hide_to_tray(ctx);
     }

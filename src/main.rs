@@ -13,6 +13,7 @@ pub(crate) const APP_NAME: &str = "Vitral";
 
 mod amorce;
 mod app_historique;
+mod app_interface;
 mod app_media;
 mod app_media_state;
 mod app_profils;
@@ -58,6 +59,7 @@ use std::time::Instant;
 use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
 
 use app_historique::HistoriqueState;
+use app_interface::InterfaceState;
 use app_media_state::MediaState;
 use app_profils::ProfilsState;
 pub(crate) use app_review::ReviewKind;
@@ -80,8 +82,6 @@ struct App {
     state: state::State,
     /// Chemin du fichier d'etat (a cote de l'executable).
     state_path: PathBuf,
-    status: String,
-    launch_at_startup: bool,
     /// Bloc de domaine historique (etat en memoire de l'historique par
     /// profil et du cache tray qu'il alimente), voir
     /// `app_historique::HistoriqueState`.
@@ -103,44 +103,8 @@ struct App {
     capture_shift: bool,
     /// Touche Windows / Super (non remontée par egui, gérée via case à cocher).
     capture_win: bool,
-    /// Filtre textuel de la liste des dossiers (non persiste).
-    filter_input: String,
-    /// Confirmation en attente pour "Tout retirer" (les dossiers).
-    confirm_remove_all: bool,
-    /// Panneau tri+filtre visible (bascule par le bouton Filtrer, non persiste).
-    show_filter: bool,
-    /// Page Parametres affichee a la place des panneaux habituels (non persiste,
-    /// toujours false a l'ouverture de l'application).
-    show_settings: bool,
     /// Icone de zone de notification (None si creation echoue).
     tray: Option<tray::Tray>,
-    /// Vrai quand l'utilisateur a demande a quitter (autorise la fermeture).
-    quitting: bool,
-    /// Vrai quand la fenetre est "masquee" (deplacee hors ecran). eframe ne tourne
-    /// pas la boucle d'une fenetre reellement cachee (Visible(false)) : on garde
-    /// donc la fenetre visible mais hors ecran pour que rotation et menu tray
-    /// continuent de fonctionner en arriere-plan.
-    hidden: bool,
-    wants_tray_anchor: bool,
-    /// Frames passees a attendre que l'ancrage tray soit effectivement
-    /// observe (voir `ancrage_atteint`). Garde-fou : au-dela de
-    /// TRAY_ANCHOR_MAX_FRAMES, on rend la main meme si l'OS n'a pas applique
-    /// la position demandee.
-    tray_anchor_frames: u8,
-    /// Vrai apres un auto-resize : une fois la taille stabilisee, replace la
-    /// fenetre dans la zone de travail (une section depliee en mode compact
-    /// agrandit la fenetre vers le bas, qui sortirait sinon sous la barre des
-    /// taches).
-    wants_clamp: bool,
-    /// Coin bas-droit (outer, points logiques) memorise au debut d'un
-    /// auto-resize, restitue une fois la taille stabilisee : la fenetre
-    /// grandit et retrecit par le haut et par la gauche, son coin bas-droit
-    /// restant pose au meme endroit (au-dessus de la barre des taches, cote
-    /// tray).
-    clamp_anchor_br: Option<egui::Pos2>,
-    last_auto_size: Option<egui::Vec2>,
-    bottom_used_h: f32,
-    central_used_h: f32,
     /// Garde mono-instance : conserve les handles vivants et reveille la fenetre
     /// quand une seconde instance est lancee.
     instance: instance::Primary,
@@ -150,9 +114,6 @@ struct App {
     /// Derniers ecrans actifs envoyes au tray pour les items de seek. Evite de
     /// reconstruire le menu a chaque frame quand rien n'a change.
     tray_ecrans_envoyes: Option<Vec<usize>>,
-    /// Textures bitmap stitch (icone appli + icones +1/+10 min). None avant le premier
-    /// rendu (egui::Context requis pour creer les textures).
-    stitch_tex: Option<ui::StitchTextures>,
     /// Langue effective de l'interface : config.language si deja choisie,
     /// sinon locale systeme detectee au demarrage. Source unique pour l'UI et
     /// le tray, mise a jour par le selecteur de langue.
@@ -167,12 +128,6 @@ struct App {
     /// quand rien n'a change (le fond courant d'un ecran peut rester
     /// identique pendant plusieurs frames entre deux rotations).
     tray_ban_envoye: Option<Vec<(usize, String, bool)>>,
-    /// HWND Win32 de la fenetre principale, resolu une seule fois a partir du
-    /// `raw_window_handle` fourni par eframe (voir `update`). Stocke en isize
-    /// (meme convention que `hwnd_raw` dans video.rs/workerw.rs) pour rester
-    /// Send-neutre. None tant que non resolu, ou si le backend ne fournit pas
-    /// un handle Win32 (degrade silencieusement : voir `appliquer_ex_style_masquage`).
-    hwnd: Option<isize>,
     /// Bloc de domaine profils/favoris (saisie UI et caches tray du profil
     /// actif et du profil virtuel Favoris), voir `app_profils::ProfilsState`.
     pub(crate) profils_state: ProfilsState,
@@ -184,6 +139,9 @@ struct App {
     /// caches de scan, integrite mpv, handle COM d'ancrage bureau), voir
     /// `app_media_state::MediaState`.
     pub(crate) media: MediaState,
+    /// Bloc de domaine interface (fenetre, mise en page et panneaux), voir
+    /// `app_interface::InterfaceState`.
+    pub(crate) interface: InterfaceState,
 }
 
 impl From<ThemeMode> for egui::ThemePreference {
@@ -255,11 +213,6 @@ impl App {
             config_path,
             state,
             state_path,
-            status: format!(
-                "{monitor_count}{}",
-                tr(lang, TrKey::StatutEcransDetectesSuffixe)
-            ),
-            launch_at_startup,
             historique_state: HistoriqueState {
                 historique: historique_initial,
                 historique_dirty: false,
@@ -274,30 +227,13 @@ impl App {
             capture_alt: false,
             capture_shift: true,
             capture_win: true,
-            filter_input: String::new(),
-            confirm_remove_all: false,
-            show_filter: false,
-            show_settings: false,
             tray: tray::Tray::new(monitor_count as usize, lang),
-            quitting: false,
-            hidden: start_hidden,
-            // Lancement normal (fenetre visible) : ancrer en bas a droite,
-            // comme une ouverture depuis le tray (choix utilisateur 2026-07-10).
-            wants_tray_anchor: !start_hidden,
-            tray_anchor_frames: 0,
-            wants_clamp: false,
-            clamp_anchor_br: None,
-            last_auto_size: None,
-            bottom_used_h: 0.0,
-            central_used_h: 0.0,
             instance,
             tray_state_envoye: None,
             tray_ecrans_envoyes: None,
-            stitch_tex: None,
             lang,
             tray_lang_envoyee: None,
             tray_ban_envoye: None,
-            hwnd: None,
             profils_state: ProfilsState {
                 profil_nom_input,
                 ..ProfilsState::default()
@@ -337,6 +273,30 @@ impl App {
                 integrite_mpv: mpv_integrite::nouveau_resultat_partage(),
                 integrite_mpv_lancee: false,
             },
+            interface: InterfaceState {
+                status: format!(
+                    "{monitor_count}{}",
+                    tr(lang, TrKey::StatutEcransDetectesSuffixe)
+                ),
+                launch_at_startup,
+                filter_input: String::new(),
+                confirm_remove_all: false,
+                show_filter: false,
+                show_settings: false,
+                quitting: false,
+                hidden: start_hidden,
+                // Lancement normal (fenetre visible) : ancrer en bas a droite,
+                // comme une ouverture depuis le tray (choix utilisateur 2026-07-10).
+                wants_tray_anchor: !start_hidden,
+                tray_anchor_frames: 0,
+                wants_clamp: false,
+                clamp_anchor_br: None,
+                last_auto_size: None,
+                bottom_used_h: 0.0,
+                central_used_h: 0.0,
+                stitch_tex: None,
+                hwnd: None,
+            },
         }
     }
 
@@ -344,12 +304,12 @@ impl App {
     /// contrairement a un vrai masquage qui figerait rotation et menu tray).
     pub(crate) fn hide_to_tray(&mut self, ctx: &egui::Context) {
         ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(OFFSCREEN_POS));
-        self.hidden = true;
+        self.interface.hidden = true;
         // Retire la fenetre d'Alt+Tab et de la barre des taches pendant qu'elle
         // est masquee (voir window::appliquer_ex_style_masquage). Position deja
         // envoyee hors ecran ci-dessus : la danse ShowWindow interne n'est donc
         // pas visible.
-        if let Some(hwnd) = self.hwnd {
+        if let Some(hwnd) = self.interface.hwnd {
             window::appliquer_ex_style_masquage(hwnd, true);
         }
     }
@@ -358,17 +318,17 @@ impl App {
     pub(crate) fn show_from_tray(&mut self, ctx: &egui::Context) {
         // Redevient une fenetre normale (Alt+Tab, barre des taches) AVANT de
         // prendre le focus : voir window::appliquer_ex_style_masquage.
-        if let Some(hwnd) = self.hwnd {
+        if let Some(hwnd) = self.interface.hwnd {
             window::appliquer_ex_style_masquage(hwnd, false);
         }
         ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
-        self.hidden = false;
-        self.last_auto_size = None;
+        self.interface.hidden = false;
+        self.interface.last_auto_size = None;
         // OuterPosition differe jusqu'a ce que l'auto-sizing ait stabilise la taille
         // (wants_tray_anchor = true). Si on positionnait ici, la taille courante
         // (hors-ecran) pourrait ne pas correspondre a la taille finale.
-        self.wants_tray_anchor = true;
-        self.tray_anchor_frames = 0;
+        self.interface.wants_tray_anchor = true;
+        self.interface.tray_anchor_frames = 0;
     }
 
     /// Logique commune de fermeture demandee par l'utilisateur (bouton Quitter
@@ -385,7 +345,7 @@ impl App {
         // (noir.png sur les ecrans video, derniere image sur les autres).
         self.blacken_all_screens();
         self.kill_all_videos();
-        self.quitting = true;
+        self.interface.quitting = true;
         ctx.send_viewport_cmd(egui::ViewportCommand::Close);
     }
 
@@ -453,14 +413,16 @@ impl App {
             }
         }
         if let Err(e) = self.state.save(&self.state_path) {
-            self.status = format!("{}{e}", tr(self.lang, TrKey::PrefixeErreurSauvegardeEtat));
+            self.interface.status =
+                format!("{}{e}", tr(self.lang, TrKey::PrefixeErreurSauvegardeEtat));
         }
     }
 
     /// Sauvegarde la config et signale tout echec dans la barre de statut.
     fn persist(&mut self) {
         if let Err(e) = self.config.save(&self.config_path) {
-            self.status = format!("{}{e}", tr(self.lang, TrKey::PrefixeErreurSauvegardeConfig));
+            self.interface.status =
+                format!("{}{e}", tr(self.lang, TrKey::PrefixeErreurSauvegardeConfig));
         }
     }
 
@@ -617,7 +579,7 @@ impl App {
             favoris_actif: self.config.favoris_actif,
         };
         self.media.refresh_rx = Some(refresh::lancer(entrees, self.media.refresh_generation));
-        self.status = tr(self.lang, TrKey::StatutScanEnCours).to_owned();
+        self.interface.status = tr(self.lang, TrKey::StatutScanEnCours).to_owned();
     }
 
     /// Applique a `App` le resultat d'un calcul de refresh (voir `refresh::calculer`).
@@ -675,7 +637,7 @@ impl App {
         // folder_images et seen ont pu changer : invalider le cache.
         self.media.folder_infos_dirty = true;
 
-        self.status = match rotation_status(total, remaining) {
+        self.interface.status = match rotation_status(total, remaining) {
             RotationStatus::NoImages => {
                 // Mode favoris avec un total de 0 : "aucune image" parlerait
                 // a tort de dossiers scannes, alors que le probleme est
@@ -760,7 +722,7 @@ impl App {
                 self.basculer_pause();
             }
             ToggleWindow => {
-                if self.hidden {
+                if self.interface.hidden {
                     self.show_from_tray(ctx);
                 } else {
                     self.hide_to_tray(ctx);

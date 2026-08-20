@@ -54,8 +54,9 @@ impl App {
         crate::profil::synchroniser_actif(&mut self.config);
         self.persist();
         self.refresh();
-        self.status = format!("{n}{}", tr(self.lang, TrKey::StatutDossiersRetiresSuffixe));
-        self.confirm_remove_all = false;
+        self.interface.status =
+            format!("{n}{}", tr(self.lang, TrKey::StatutDossiersRetiresSuffixe));
+        self.interface.confirm_remove_all = false;
     }
 
     /// Logique metier "Reinitialiser le cycle" : vide seen/unreadable, persiste,
@@ -70,24 +71,25 @@ impl App {
         self.media.unreadable.clear();
         self.persist_state();
         self.refresh();
-        self.status = tr(self.lang, TrKey::StatutCycleReinitialise).into();
+        self.interface.status = tr(self.lang, TrKey::StatutCycleReinitialise).into();
     }
 
     /// Applique l'etat courant de `launch_at_startup` au registre Windows et met a
     /// jour le statut ; resynchronise le drapeau sur le registre en cas d'erreur.
     pub(crate) fn apply_startup_setting(&mut self) {
-        match startup::set_enabled(self.launch_at_startup) {
+        match startup::set_enabled(self.interface.launch_at_startup) {
             Ok(()) => {
-                self.status = if self.launch_at_startup {
+                self.interface.status = if self.interface.launch_at_startup {
                     tr(self.lang, TrKey::StatutDemarrageActive).into()
                 } else {
                     tr(self.lang, TrKey::StatutDemarrageDesactive).into()
                 };
             }
             Err(e) => {
-                self.status = format!("{}{e}", tr(self.lang, TrKey::PrefixeErreurDemarrageAuto));
+                self.interface.status =
+                    format!("{}{e}", tr(self.lang, TrKey::PrefixeErreurDemarrageAuto));
                 // Resynchronise sur l'etat reel du registre.
-                self.launch_at_startup = startup::is_enabled();
+                self.interface.launch_at_startup = startup::is_enabled();
             }
         }
     }
@@ -95,7 +97,7 @@ impl App {
     /// Cree les trois textures bitmap stitch UNE SEULE FOIS (a la premiere frame).
     /// Sans effet apres la premiere initialisation.
     pub(crate) fn ensure_stitch_textures(&mut self, ctx: &egui::Context) {
-        if self.stitch_tex.is_some() {
+        if self.interface.stitch_tex.is_some() {
             return;
         }
         let app_icon = ctx.load_texture(
@@ -173,7 +175,7 @@ impl App {
                 (lang, tex)
             })
             .collect();
-        self.stitch_tex = Some(StitchTextures {
+        self.interface.stitch_tex = Some(StitchTextures {
             app_icon,
             plus1,
             plus10,
@@ -203,6 +205,7 @@ impl App {
         drapeau: egui::Vec2,
     ) {
         let icon_courant = self
+            .interface
             .stitch_tex
             .as_ref()
             .and_then(|t| t.flag(self.lang))
@@ -234,7 +237,11 @@ impl App {
                 ui.spacing_mut().button_padding = egui::vec2(2.0, 2.0);
                 ui.spacing_mut().item_spacing.y = 2.0;
                 for lang in crate::i18n::Lang::TOUTES.iter().copied() {
-                    let tex = self.stitch_tex.as_ref().and_then(|t| t.flag(lang));
+                    let tex = self
+                        .interface
+                        .stitch_tex
+                        .as_ref()
+                        .and_then(|t| t.flag(lang));
                     let clic = match tex {
                         Some(id) => {
                             let img = egui::load::SizedTexture::new(id, egui::vec2(24.0, 16.0));

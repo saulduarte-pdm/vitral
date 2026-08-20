@@ -45,7 +45,7 @@ pub(in crate::app_update) fn executer(app: &mut App, ctx: &egui::Context) {
             work_area_rect_pour_point(x, y)
         });
 
-    if app.show_settings {
+    if app.interface.show_settings {
         app.ui_page_parametres(ctx);
     } else {
         app.ui_panneau_bas(ctx);
@@ -53,7 +53,7 @@ pub(in crate::app_update) fn executer(app: &mut App, ctx: &egui::Context) {
     }
 
     let is_maximized = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
-    if !app.hidden && !is_maximized {
+    if !app.interface.hidden && !is_maximized {
         let ppp = ctx.pixels_per_point();
         let bordure = compensation_ancrage(ppp);
         let (work_left, work_top, work_right, work_bottom) = rect_en_logique(work_area, ppp);
@@ -82,12 +82,12 @@ pub(in crate::app_update) fn executer(app: &mut App, ctx: &egui::Context) {
         // plus de largeur que COMPACT_W/WINDOW_MIN_W ne leur en laissent.
         // Plancher applique uniquement sur la largeur, jamais sur la
         // hauteur ni sur COMPACT_W/WINDOW_MIN_W eux-memes.
-        let base_compact = if app.show_settings {
+        let base_compact = if app.interface.show_settings {
             COMPACT_W.max(PARAMS_MIN_W)
         } else {
             COMPACT_W
         };
-        let base_etendu = if app.show_settings {
+        let base_etendu = if app.interface.show_settings {
             WINDOW_MIN_W.max(PARAMS_MIN_W)
         } else {
             WINDOW_MIN_W
@@ -95,9 +95,10 @@ pub(in crate::app_update) fn executer(app: &mut App, ctx: &egui::Context) {
         let desired = if app.config.compact {
             // Mode compact : la fenetre se retracte a la hauteur reellement
             // occupee par les deux panels (central + bas) plus les marges.
-            let compact_h = (app.central_used_h + app.bottom_used_h + COMPACT_PADDING_H)
-                .min(max_h)
-                .max(WINDOW_MIN_H);
+            let compact_h =
+                (app.interface.central_used_h + app.interface.bottom_used_h + COMPACT_PADDING_H)
+                    .min(max_h)
+                    .max(WINDOW_MIN_H);
             egui::vec2(largeur(base_compact), compact_h)
         } else {
             // Mode etendu : du HAUT au BAS de la zone de travail (retour
@@ -110,15 +111,15 @@ pub(in crate::app_update) fn executer(app: &mut App, ctx: &egui::Context) {
             let etendu_h = (work_h - title_bar_h + bordure).max(WINDOW_MIN_H);
             egui::vec2(largeur(base_etendu), etendu_h)
         };
-        let size_stable = Some(desired) == app.last_auto_size;
+        let size_stable = Some(desired) == app.interface.last_auto_size;
         if !size_stable {
             let (outer, inner) = ctx.input(|i| (i.viewport().outer_rect, i.viewport().inner_rect));
-            if !app.wants_clamp {
+            if !app.interface.wants_clamp {
                 // Debut d'une sequence de resize : memorise le coin
                 // bas-droit actuel, il sera restitue une fois la taille
                 // stabilisee.
-                app.clamp_anchor_br = outer.map(|r| r.max);
-                app.wants_clamp = true;
+                app.interface.clamp_anchor_br = outer.map(|r| r.max);
+                app.interface.wants_clamp = true;
             }
             // Position PREDITE envoyee dans la MEME frame que le resize
             // (taille outer estimee = inner desiree + decorations
@@ -128,7 +129,7 @@ pub(in crate::app_update) fn executer(app: &mut App, ctx: &egui::Context) {
             // ci-dessous restent comme correctif si la prediction differe
             // du resultat reel (arrondi DPI, contraintes de l'OS).
             let predicted = predicted_outer_size(desired, outer, inner, title_bar_h);
-            let pos = if app.wants_tray_anchor {
+            let pos = if app.interface.wants_tray_anchor {
                 // Rectangle d'ancrage tray calcule seulement ici : c'est le
                 // seul chemin (avec `tray_anchor_pos` plus bas) qui en a
                 // besoin, pas question de faire cet appel systeme a
@@ -150,7 +151,7 @@ pub(in crate::app_update) fn executer(app: &mut App, ctx: &egui::Context) {
                         predicted,
                         pos_preserving_bottom_right(
                             egui::Rect::from_min_size(o.min, predicted),
-                            app.clamp_anchor_br,
+                            app.interface.clamp_anchor_br,
                         ),
                         bordure,
                     )
@@ -162,8 +163,8 @@ pub(in crate::app_update) fn executer(app: &mut App, ctx: &egui::Context) {
                 }
             }
             ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(desired));
-            app.last_auto_size = Some(desired);
-        } else if app.wants_tray_anchor {
+            app.interface.last_auto_size = Some(desired);
+        } else if app.interface.wants_tray_anchor {
             // Taille stabilisee : outer_rect reflete la vraie hauteur finale.
             // On peut maintenant placer la fenetre avec precision. Le flag
             // n'est rendu que lorsque la position OBSERVEE atteint la cible
@@ -176,23 +177,26 @@ pub(in crate::app_update) fn executer(app: &mut App, ctx: &egui::Context) {
             // la ou l'utilisateur l'avait laissee au lieu du coin bas-droit.
             let pos = tray_anchor_pos(ctx);
             let outer_min = ctx.input(|i| i.viewport().outer_rect).map(|r| r.min);
-            if ancrage_atteint(outer_min, pos) || app.tray_anchor_frames >= TRAY_ANCHOR_MAX_FRAMES {
-                app.wants_tray_anchor = false;
-                app.wants_clamp = false;
-                app.clamp_anchor_br = None;
-                app.tray_anchor_frames = 0;
+            if ancrage_atteint(outer_min, pos)
+                || app.interface.tray_anchor_frames >= TRAY_ANCHOR_MAX_FRAMES
+            {
+                app.interface.wants_tray_anchor = false;
+                app.interface.wants_clamp = false;
+                app.interface.clamp_anchor_br = None;
+                app.interface.tray_anchor_frames = 0;
             } else {
-                app.tray_anchor_frames = app.tray_anchor_frames.saturating_add(1);
+                app.interface.tray_anchor_frames =
+                    app.interface.tray_anchor_frames.saturating_add(1);
                 ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos));
                 // Une frame supplementaire pour verifier que la position a pris.
                 ctx.request_repaint();
             }
-        } else if app.wants_clamp {
+        } else if app.interface.wants_clamp {
             // Auto-resize stabilise (ex : section depliee ou repliee en
             // mode compact, revue ouverte ou fermee) : restitue le coin
             // bas-droit memorise (la fenetre grandit et retrecit par le
             // haut et par la gauche) puis clampe dans la zone de travail.
-            app.wants_clamp = false;
+            app.interface.wants_clamp = false;
             if let Some(outer) = ctx.input(|i| i.viewport().outer_rect) {
                 let pos = clamp_pos_to_work_area(
                     work_left,
@@ -200,14 +204,14 @@ pub(in crate::app_update) fn executer(app: &mut App, ctx: &egui::Context) {
                     work_right,
                     work_bottom,
                     outer.size(),
-                    pos_preserving_bottom_right(outer, app.clamp_anchor_br),
+                    pos_preserving_bottom_right(outer, app.interface.clamp_anchor_br),
                     bordure,
                 );
                 if pos != outer.min {
                     ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos));
                 }
             }
-            app.clamp_anchor_br = None;
+            app.interface.clamp_anchor_br = None;
         }
     }
 }

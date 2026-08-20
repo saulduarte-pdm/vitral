@@ -97,7 +97,7 @@ pub(in crate::app_update) fn executer_etape(app: &mut App) {
     if timer_doit_tirer(
         app.rotation.running,
         app.rotation.pause_reste.is_some(),
-        app.quitting,
+        app.interface.quitting,
         Instant::now() >= app.rotation.next_tick,
     ) {
         app.apply_next();

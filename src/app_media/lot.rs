@@ -313,7 +313,7 @@ impl App {
                 self.blacken_all_screens();
                 self.rotation.running = false;
                 diag::log("running=false cause=epuisement");
-                self.status = if recharge_favoris_vide {
+                self.interface.status = if recharge_favoris_vide {
                     tr(self.lang, TrKey::StatutAucunFavori).to_owned()
                 } else {
                     tr(self.lang, TrKey::StatutStockEpuise).to_owned()
@@ -325,7 +325,7 @@ impl App {
                 // Recyclage d'abord (rejoue une image deja vue) : le noir n'est
                 // plus que le dernier recours, gere par servir_ecrans_affames.
                 let servis = self.servir_ecrans_affames(&screens);
-                self.status = if servis > 0 {
+                self.interface.status = if servis > 0 {
                     tr(self.lang, TrKey::StatutImagesRecyclees).to_owned()
                 } else if epuisee {
                     tr(self.lang, TrKey::StatutPlusImagesStock).to_owned()
@@ -409,7 +409,7 @@ impl App {
             restrict
         ));
 
-        self.status = if let Some(dernier) = last_err {
+        self.interface.status = if let Some(dernier) = last_err {
             format_erreurs_lot(nb_echecs, &dernier, self.lang)
         } else if let Some(msg) = video_illisible {
             msg
@@ -440,7 +440,7 @@ impl App {
         // ecran exclu manuellement est saute sans message d'erreur.
         lot.retain(|(ecran, _)| self.ecran_utilisable(*ecran));
         if lot.is_empty() {
-            self.status = tr(self.lang, TrKey::StatutAucunFondPrecedent).to_owned();
+            self.interface.status = tr(self.lang, TrKey::StatutAucunFondPrecedent).to_owned();
             return;
         }
         self.kill_all_videos();
@@ -470,7 +470,7 @@ impl App {
         {
             self.persist_state();
         }
-        self.status = if let Some(dernier) = last_err {
+        self.interface.status = if let Some(dernier) = last_err {
             format_erreurs_lot(nb_echecs, &dernier, self.lang)
         } else {
             tr(self.lang, TrKey::StatutFondsPrecedentsReappliques).to_owned()

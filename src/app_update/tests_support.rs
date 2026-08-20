@@ -13,6 +13,7 @@ use std::time::Instant;
 use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
 
 use crate::app_historique::HistoriqueState;
+use crate::app_interface::InterfaceState;
 use crate::app_media_state::MediaState;
 use crate::app_profils::ProfilsState;
 use crate::app_review::ReviewState;
@@ -68,8 +69,6 @@ pub(in crate::app_update) fn fixture_test() -> App {
         config_path: dossier_temp.join(format!("vitral_test_config_{suffixe}.json")),
         state: state::State::default(),
         state_path: dossier_temp.join(format!("vitral_test_state_{suffixe}.json")),
-        status: String::new(),
-        launch_at_startup: false,
         historique_state: HistoriqueState::default(),
         review_state: ReviewState::default(),
         hotkeys: None,
@@ -80,28 +79,13 @@ pub(in crate::app_update) fn fixture_test() -> App {
         capture_alt: false,
         capture_shift: false,
         capture_win: false,
-        filter_input: String::new(),
-        confirm_remove_all: false,
-        show_filter: false,
-        show_settings: false,
         tray: None,
-        quitting: false,
-        hidden: true,
-        wants_tray_anchor: false,
-        tray_anchor_frames: 0,
-        wants_clamp: false,
-        clamp_anchor_br: None,
-        last_auto_size: None,
-        bottom_used_h: 0.0,
-        central_used_h: 0.0,
         instance: instance::Primary::dummy_pour_tests(),
         tray_state_envoye: None,
         tray_ecrans_envoyes: None,
-        stitch_tex: None,
         lang: i18n::Lang::Fr,
         tray_lang_envoyee: None,
         tray_ban_envoye: None,
-        hwnd: None,
         profils_state: ProfilsState::default(),
         rotation: RotationState {
             running: false,
@@ -134,6 +118,25 @@ pub(in crate::app_update) fn fixture_test() -> App {
             videos: Vec::new(),
             integrite_mpv: mpv_integrite::nouveau_resultat_partage(),
             integrite_mpv_lancee: false,
+        },
+        interface: InterfaceState {
+            status: String::new(),
+            launch_at_startup: false,
+            filter_input: String::new(),
+            confirm_remove_all: false,
+            show_filter: false,
+            show_settings: false,
+            quitting: false,
+            hidden: true,
+            wants_tray_anchor: false,
+            tray_anchor_frames: 0,
+            wants_clamp: false,
+            clamp_anchor_br: None,
+            last_auto_size: None,
+            bottom_used_h: 0.0,
+            central_used_h: 0.0,
+            stitch_tex: None,
+            hwnd: None,
         },
     }
 }

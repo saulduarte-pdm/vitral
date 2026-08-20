@@ -43,7 +43,7 @@ impl App {
                 let mut clicked = false;
                 ui.horizontal(|ui| {
                     // Vignette : icone applicative nue (sans cadre, choix utilisateur).
-                    if let Some(tex) = self.stitch_tex.as_ref() {
+                    if let Some(tex) = self.interface.stitch_tex.as_ref() {
                         let icon_tex = egui::load::SizedTexture::new(
                             tex.app_icon.id(),
                             egui::vec2(h_btn, h_btn),
@@ -75,8 +75,8 @@ impl App {
                 if clicked {
                     self.config.compact = false;
                     self.persist();
-                    self.last_auto_size = None;
-                    self.wants_tray_anchor = true;
+                    self.interface.last_auto_size = None;
+                    self.interface.wants_tray_anchor = true;
                 }
             } else {
                 // Mode etendu : en-tete centre, icone applicative en grand devant
@@ -134,7 +134,7 @@ impl App {
                                     let total_w =
                                         icon_s + ui.spacing().item_spacing.x + galley.size().x;
                                     ui.add_space(((zone_titre - total_w) / 2.0).max(0.0));
-                                    if let Some(tex) = self.stitch_tex.as_ref() {
+                                    if let Some(tex) = self.interface.stitch_tex.as_ref() {
                                         let icon_tex = egui::load::SizedTexture::new(
                                             tex.app_icon.id(),
                                             egui::vec2(icon_s, icon_s),
@@ -173,7 +173,7 @@ impl App {
                 let ordre = ordre_dossiers(
                     &self.media.folder_infos,
                     self.config.folder_sort,
-                    &self.filter_input,
+                    &self.interface.filter_input,
                 );
 
                 let n_dossiers = compteurs.len();
@@ -213,7 +213,7 @@ impl App {
                             None,
                         ),
                     ];
-                    if !self.filter_input.is_empty() {
+                    if !self.interface.filter_input.is_empty() {
                         chips.push((
                             format!("{n_affiches}/{n_dossiers}"),
                             tr(self.lang, TrKey::ChipAffiches),
@@ -267,7 +267,7 @@ impl App {
                 {
                     let w = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
                     ui.horizontal(|ui| {
-                        if self.confirm_remove_all {
+                        if self.interface.confirm_remove_all {
                             // Mode confirmation : deux boutons (Confirmer / Annuler).
                             if button_neutral_sized(
                                 ui,
@@ -289,7 +289,7 @@ impl App {
                             )
                             .clicked()
                             {
-                                self.confirm_remove_all = false;
+                                self.interface.confirm_remove_all = false;
                             }
                         } else {
                             // Mode normal : Filtrer + Tout supprimer.
@@ -297,7 +297,7 @@ impl App {
                                 egui::RichText::new(tr(self.lang, TrKey::BtnFiltrer))
                                     .color(egui::Color32::WHITE);
                             if button_utility_sized(ui, label_filtrer, w).clicked() {
-                                self.show_filter = !self.show_filter;
+                                self.interface.show_filter = !self.interface.show_filter;
                             }
                             ui.add_enabled_ui(!self.config.folders.is_empty(), |ui| {
                                 if button_neutral_sized(
@@ -309,7 +309,7 @@ impl App {
                                 )
                                 .clicked()
                                 {
-                                    self.confirm_remove_all = true;
+                                    self.interface.confirm_remove_all = true;
                                 }
                             });
                         }
@@ -341,14 +341,14 @@ impl App {
                         if button_utility_sized(ui, label_masquer, w).clicked() {
                             self.config.compact = true;
                             self.persist();
-                            self.last_auto_size = None;
-                            self.wants_tray_anchor = true;
+                            self.interface.last_auto_size = None;
+                            self.interface.wants_tray_anchor = true;
                         }
                     });
                 }
 
                 // Controles tri + filtre : visibles seulement si show_filter est vrai.
-                if self.show_filter {
+                if self.interface.show_filter {
                     ui.horizontal(|ui| {
                         let mut sort_changed = false;
                         let lbl_ordre_ajout = tr(self.lang, TrKey::TriOrdreAjout);
@@ -388,11 +388,11 @@ impl App {
                         }
                         ui.label(tr(self.lang, TrKey::LabelFiltrerDeuxPoints));
                         ui.add(
-                            egui::TextEdit::singleline(&mut self.filter_input)
+                            egui::TextEdit::singleline(&mut self.interface.filter_input)
                                 .desired_width(FILTER_INPUT_W),
                         );
                         if ui.button(tr(self.lang, TrKey::BtnEffacer)).clicked() {
-                            self.filter_input.clear();
+                            self.interface.filter_input.clear();
                         }
                     });
                 }
@@ -410,7 +410,7 @@ impl App {
                     // depuis le passage pleine hauteur) : soustrait panneau bas
                     // et contenu au-dessus de la liste.
                     (work_h - title_bar_h + crate::window::compensation_ancrage(ppp)
-                        - self.bottom_used_h
+                        - self.interface.bottom_used_h
                         - above_list_h)
                         .max(100.0)
                 };
@@ -534,7 +534,7 @@ impl App {
             // place, mesuree par l'avancee du curseur. PIEGE : min_rect().height()
             // ne convient pas ici car CentralPanel fait expand_to_include_rect
             // (max_rect) et son min_rect couvre donc toujours le panneau entier.
-            self.central_used_h = ui.cursor().top() - ui.min_rect().min.y;
+            self.interface.central_used_h = ui.cursor().top() - ui.min_rect().min.y;
         });
     }
 }
