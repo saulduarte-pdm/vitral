@@ -1,21 +1,23 @@
-//! Bloc de domaine interface : fenetre, mise en page et panneaux.
+//! Bloc de domaine interface : fenetre, mise en page, panneaux, zone de
+//! notification, raccourcis globaux et garde mono-instance.
 //!
 //! Frontiere explicite avec les champs et blocs voisins :
-//! - `tray`, `tray_state_envoye`, `tray_ecrans_envoyes`, `tray_lang_envoyee`,
-//!   `tray_ban_envoye`, `lang`, `hotkeys`, `hotkey_conflicts`,
-//!   `hotkey_handler_set`, `capturing`, `capture_ctrl`, `capture_alt`,
-//!   `capture_shift`, `capture_win` restent temporairement a plat sur `App`,
-//!   en attente des lots suivants du meme domaine (tray, langue,
-//!   raccourcis) ;
-//! - `InterfaceState` ne porte que la fenetre, la mise en page et les
-//!   panneaux : statut (`status`), demarrage automatique
-//!   (`launch_at_startup`), filtre et confirmation de la liste des dossiers
-//!   (`filter_input`, `confirm_remove_all`), visibilite des panneaux
-//!   (`show_filter`, `show_settings`), fermeture (`quitting`), masquage
-//!   (`hidden`), ancrage tray (`wants_tray_anchor`, `tray_anchor_frames`),
-//!   auto-resize (`wants_clamp`, `clamp_anchor_br`, `last_auto_size`,
-//!   `bottom_used_h`, `central_used_h`), textures (`stitch_tex`) et handle
-//!   Win32 de la fenetre principale (`hwnd`).
+//! - `lang` reste temporairement a plat sur `App`, en attente du lot suivant
+//!   du meme domaine (langue) ;
+//! - `InterfaceState` porte la fenetre, la mise en page et les panneaux :
+//!   statut (`status`), demarrage automatique (`launch_at_startup`), filtre
+//!   et confirmation de la liste des dossiers (`filter_input`,
+//!   `confirm_remove_all`), visibilite des panneaux (`show_filter`,
+//!   `show_settings`), fermeture (`quitting`), masquage (`hidden`), ancrage
+//!   tray (`wants_tray_anchor`, `tray_anchor_frames`), auto-resize
+//!   (`wants_clamp`, `clamp_anchor_br`, `last_auto_size`, `bottom_used_h`,
+//!   `central_used_h`), textures (`stitch_tex`) et handle Win32 de la
+//!   fenetre principale (`hwnd`) ; la zone de notification (`tray`,
+//!   `tray_state_envoye`, `tray_ecrans_envoyes`, `tray_lang_envoyee`,
+//!   `tray_ban_envoye`) ; les raccourcis globaux (`hotkeys`,
+//!   `hotkey_conflicts`, `hotkey_handler_set`, `capturing`, `capture_ctrl`,
+//!   `capture_alt`, `capture_shift`, `capture_win`) ; et la garde
+//!   mono-instance (`instance`).
 
 /// Etat en memoire de la fenetre, de la mise en page et des panneaux,
 /// regroupe hors de la racine plate de `App`.
@@ -67,4 +69,42 @@ pub(crate) struct InterfaceState {
     /// Send-neutre. None tant que non resolu, ou si le backend ne fournit pas
     /// un handle Win32 (degrade silencieusement : voir `appliquer_ex_style_masquage`).
     pub(crate) hwnd: Option<isize>,
+    // --- Zone de notification ---
+    /// Icone de zone de notification (None si creation echoue).
+    pub(crate) tray: Option<crate::tray::Tray>,
+    /// Dernier etat envoye au tray (running, next_tick, en_pause). Evite les
+    /// appels set_icon/set_tooltip a chaque frame quand rien n'a change.
+    pub(crate) tray_state_envoye: Option<(bool, std::time::Instant, bool)>,
+    /// Derniers ecrans actifs envoyes au tray pour les items de seek. Evite de
+    /// reconstruire le menu a chaque frame quand rien n'a change.
+    pub(crate) tray_ecrans_envoyes: Option<Vec<usize>>,
+    /// Derniere langue envoyee au tray (via `Tray::set_lang`). Meme cache que
+    /// `tray_ecrans_envoyes` : evite de reconstruire le menu tray a chaque
+    /// frame quand la langue n'a pas change.
+    pub(crate) tray_lang_envoyee: Option<crate::i18n::Lang>,
+    /// Derniers etats de bannissement envoyes au tray (ecran, nom tronque non
+    /// applique ici -- nom brut, etat banni) pour les items "Bannir/Debannir".
+    /// Meme motif que `tray_ecrans_envoyes` : evite tout appel au menu natif
+    /// quand rien n'a change (le fond courant d'un ecran peut rester
+    /// identique pendant plusieurs frames entre deux rotations).
+    pub(crate) tray_ban_envoye: Option<Vec<(usize, String, bool)>>,
+    // --- Raccourcis globaux ---
+    /// Gestionnaire de raccourcis globaux (None si init échoue).
+    pub(crate) hotkeys: Option<crate::hotkeys::HotkeyManager>,
+    /// Actions dont l'enregistrement a échoué (conflit ou combo invalide).
+    pub(crate) hotkey_conflicts: Vec<crate::hotkeys::HotkeyAction>,
+    /// Vrai une fois le handler GlobalHotKeyEvent installé (OnceCell).
+    pub(crate) hotkey_handler_set: bool,
+    /// Action en cours de capture (attend la prochaine touche pressée).
+    pub(crate) capturing: Option<crate::hotkeys::HotkeyAction>,
+    /// Modificateurs sélectionnés dans l'UI de capture.
+    pub(crate) capture_ctrl: bool,
+    pub(crate) capture_alt: bool,
+    pub(crate) capture_shift: bool,
+    /// Touche Windows / Super (non remontée par egui, gérée via case à cocher).
+    pub(crate) capture_win: bool,
+    // --- Garde mono-instance ---
+    /// Garde mono-instance : conserve les handles vivants et reveille la fenetre
+    /// quand une seconde instance est lancee.
+    pub(crate) instance: crate::instance::Primary,
 }

@@ -89,45 +89,10 @@ struct App {
     /// Bloc de domaine revue (etat de rendu du panneau de revue detaillee),
     /// voir `app_review::ReviewState`.
     review_state: ReviewState,
-    /// Gestionnaire de raccourcis globaux (None si init échoue).
-    hotkeys: Option<hotkeys::HotkeyManager>,
-    /// Actions dont l'enregistrement a échoué (conflit ou combo invalide).
-    hotkey_conflicts: Vec<hotkeys::HotkeyAction>,
-    /// Vrai une fois le handler GlobalHotKeyEvent installé (OnceCell).
-    hotkey_handler_set: bool,
-    /// Action en cours de capture (attend la prochaine touche pressée).
-    capturing: Option<hotkeys::HotkeyAction>,
-    /// Modificateurs sélectionnés dans l'UI de capture.
-    capture_ctrl: bool,
-    capture_alt: bool,
-    capture_shift: bool,
-    /// Touche Windows / Super (non remontée par egui, gérée via case à cocher).
-    capture_win: bool,
-    /// Icone de zone de notification (None si creation echoue).
-    tray: Option<tray::Tray>,
-    /// Garde mono-instance : conserve les handles vivants et reveille la fenetre
-    /// quand une seconde instance est lancee.
-    instance: instance::Primary,
-    /// Dernier etat envoye au tray (running, next_tick, en_pause). Evite les
-    /// appels set_icon/set_tooltip a chaque frame quand rien n'a change.
-    tray_state_envoye: Option<(bool, Instant, bool)>,
-    /// Derniers ecrans actifs envoyes au tray pour les items de seek. Evite de
-    /// reconstruire le menu a chaque frame quand rien n'a change.
-    tray_ecrans_envoyes: Option<Vec<usize>>,
     /// Langue effective de l'interface : config.language si deja choisie,
     /// sinon locale systeme detectee au demarrage. Source unique pour l'UI et
     /// le tray, mise a jour par le selecteur de langue.
     lang: i18n::Lang,
-    /// Derniere langue envoyee au tray (via `Tray::set_lang`). Meme cache que
-    /// `tray_ecrans_envoyes` : evite de reconstruire le menu tray a chaque
-    /// frame quand la langue n'a pas change.
-    tray_lang_envoyee: Option<i18n::Lang>,
-    /// Derniers etats de bannissement envoyes au tray (ecran, nom tronque non
-    /// applique ici -- nom brut, etat banni) pour les items "Bannir/Debannir".
-    /// Meme motif que `tray_ecrans_envoyes` : evite tout appel au menu natif
-    /// quand rien n'a change (le fond courant d'un ecran peut rester
-    /// identique pendant plusieurs frames entre deux rotations).
-    tray_ban_envoye: Option<Vec<(usize, String, bool)>>,
     /// Bloc de domaine profils/favoris (saisie UI et caches tray du profil
     /// actif et du profil virtuel Favoris), voir `app_profils::ProfilsState`.
     pub(crate) profils_state: ProfilsState,
@@ -219,21 +184,7 @@ impl App {
                 ..HistoriqueState::default()
             },
             review_state: ReviewState::default(),
-            hotkeys: hk,
-            hotkey_conflicts,
-            hotkey_handler_set: false,
-            capturing: None,
-            capture_ctrl: false,
-            capture_alt: false,
-            capture_shift: true,
-            capture_win: true,
-            tray: tray::Tray::new(monitor_count as usize, lang),
-            instance,
-            tray_state_envoye: None,
-            tray_ecrans_envoyes: None,
             lang,
-            tray_lang_envoyee: None,
-            tray_ban_envoye: None,
             profils_state: ProfilsState {
                 profil_nom_input,
                 ..ProfilsState::default()
@@ -296,6 +247,20 @@ impl App {
                 central_used_h: 0.0,
                 stitch_tex: None,
                 hwnd: None,
+                tray: tray::Tray::new(monitor_count as usize, lang),
+                tray_state_envoye: None,
+                tray_ecrans_envoyes: None,
+                tray_lang_envoyee: None,
+                tray_ban_envoye: None,
+                hotkeys: hk,
+                hotkey_conflicts,
+                hotkey_handler_set: false,
+                capturing: None,
+                capture_ctrl: false,
+                capture_alt: false,
+                capture_shift: true,
+                capture_win: true,
+                instance,
             },
         }
     }
@@ -691,8 +656,8 @@ impl App {
 
     /// Réenregistre les raccourcis depuis la config et sauvegarde.
     pub(crate) fn reapply_hotkeys(&mut self) {
-        if let Some(mgr) = self.hotkeys.as_mut() {
-            self.hotkey_conflicts = mgr.apply(&self.config.hotkeys);
+        if let Some(mgr) = self.interface.hotkeys.as_mut() {
+            self.interface.hotkey_conflicts = mgr.apply(&self.config.hotkeys);
         }
         self.persist();
     }

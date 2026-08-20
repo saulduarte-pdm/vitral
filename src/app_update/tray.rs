@@ -12,8 +12,12 @@ use crate::{App, ReviewKind};
 
 pub(in crate::app_update) fn dispatcher_raccourcis(app: &mut App, ctx: &egui::Context) {
     // Draine les raccourcis en attente et dispatch.
-    let actions: Vec<hotkeys::HotkeyAction> =
-        app.hotkeys.as_ref().map(|m| m.poll()).unwrap_or_default();
+    let actions: Vec<hotkeys::HotkeyAction> = app
+        .interface
+        .hotkeys
+        .as_ref()
+        .map(|m| m.poll())
+        .unwrap_or_default();
     for action in actions {
         app.handle_hotkey(action, ctx);
     }
@@ -21,8 +25,12 @@ pub(in crate::app_update) fn dispatcher_raccourcis(app: &mut App, ctx: &egui::Co
 
 pub(in crate::app_update) fn dispatcher_tray(app: &mut App, ctx: &egui::Context) {
     // Draine et dispatch les actions du menu tray.
-    let tray_actions: Vec<tray::TrayAction> =
-        app.tray.as_ref().map(|t| t.poll()).unwrap_or_default();
+    let tray_actions: Vec<tray::TrayAction> = app
+        .interface
+        .tray
+        .as_ref()
+        .map(|t| t.poll())
+        .unwrap_or_default();
     for action in tray_actions {
         match action {
             tray::TrayAction::Next => {
@@ -169,11 +177,11 @@ pub(in crate::app_update) fn sync_ecrans_actifs(app: &mut App) {
     let actifs = indices_ecrans_actifs(app.media.monitor_count as usize, |i| {
         app.ecran_utilisable(i)
     });
-    if app.tray_ecrans_envoyes.as_deref() != Some(actifs.as_slice()) {
-        if let Some(t) = app.tray.as_mut() {
+    if app.interface.tray_ecrans_envoyes.as_deref() != Some(actifs.as_slice()) {
+        if let Some(t) = app.interface.tray.as_mut() {
             t.set_ecrans_actifs(&actifs);
         }
-        app.tray_ecrans_envoyes = Some(actifs.clone());
+        app.interface.tray_ecrans_envoyes = Some(actifs.clone());
     }
 }
 
@@ -184,16 +192,16 @@ pub(in crate::app_update) fn sync_langue(app: &mut App) {
     // connait pas le prochain fond exact (donnee qui vit dans App, pas
     // dans Tray) : on invalide tray_state_envoye pour forcer le
     // set_state qui suit a rafraichir le tooltip avec la bonne heure.
-    if app.tray_lang_envoyee != Some(app.lang) {
-        if let Some(t) = app.tray.as_mut() {
+    if app.interface.tray_lang_envoyee != Some(app.lang) {
+        if let Some(t) = app.interface.tray.as_mut() {
             t.set_lang(app.lang);
         }
-        app.tray_lang_envoyee = Some(app.lang);
-        app.tray_state_envoye = None;
+        app.interface.tray_lang_envoyee = Some(app.lang);
+        app.interface.tray_state_envoye = None;
         // Idem pour les libelles ban : ils portent des mots traduits
         // (TrayBanSuffixe/TrayDebanSuffixe), sinon ils resteraient dans
         // l'ancienne langue jusqu'a la prochaine rotation.
-        app.tray_ban_envoye = None;
+        app.interface.tray_ban_envoye = None;
         // Idem pour les libelles des sous-menus historique
         // (TrayHistoriqueSuffixe), meme motif.
         app.historique_state.tray_hist_envoye = None;
@@ -213,8 +221,10 @@ pub(in crate::app_update) fn sync_etat_icone(app: &mut App) {
     // bascule, de rearmement du timer ou de pause est couvert sans
     // toucher aux blocs individuels.
     let en_pause = app.rotation.pause_reste.is_some();
-    if app.tray_state_envoye != Some((app.rotation.running, app.rotation.next_tick, en_pause)) {
-        if let Some(t) = app.tray.as_mut() {
+    if app.interface.tray_state_envoye
+        != Some((app.rotation.running, app.rotation.next_tick, en_pause))
+    {
+        if let Some(t) = app.interface.tray.as_mut() {
             let prochain = if app.rotation.running && !en_pause {
                 let remaining = app
                     .rotation
@@ -227,7 +237,8 @@ pub(in crate::app_update) fn sync_etat_icone(app: &mut App) {
             t.set_state(app.rotation.running, prochain, app.lang);
             t.set_pause(en_pause, app.lang);
         }
-        app.tray_state_envoye = Some((app.rotation.running, app.rotation.next_tick, en_pause));
+        app.interface.tray_state_envoye =
+            Some((app.rotation.running, app.rotation.next_tick, en_pause));
     }
 }
 
@@ -248,11 +259,11 @@ pub(in crate::app_update) fn sync_ban(app: &mut App) {
         .iter()
         .map(|e| (e.ecran, e.nom.clone(), e.deja_banni))
         .collect();
-    if app.tray_ban_envoye.as_ref() != Some(&cache_ban) {
-        if let Some(t) = app.tray.as_mut() {
+    if app.interface.tray_ban_envoye.as_ref() != Some(&cache_ban) {
+        if let Some(t) = app.interface.tray.as_mut() {
             t.set_ban_etats(app.lang, &etats_ban);
         }
-        app.tray_ban_envoye = Some(cache_ban);
+        app.interface.tray_ban_envoye = Some(cache_ban);
     }
 }
 
@@ -275,7 +286,7 @@ pub(in crate::app_update) fn sync_historique(app: &mut App) {
         .map(|e| (e.ecran, e.medias.clone()))
         .collect();
     if app.historique_state.tray_hist_envoye.as_ref() != Some(&cache_hist) {
-        if let Some(t) = app.tray.as_mut() {
+        if let Some(t) = app.interface.tray.as_mut() {
             t.set_historique(app.lang, &entrees_hist);
         }
         app.historique_state.tray_hist_envoye = Some(cache_hist);
@@ -296,7 +307,7 @@ pub(in crate::app_update) fn sync_favoris(app: &mut App) {
         &app.state.favoris,
     );
     if app.profils_state.tray_favoris_envoye.as_ref() != Some(&etats_favoris) {
-        if let Some(t) = app.tray.as_mut() {
+        if let Some(t) = app.interface.tray.as_mut() {
             t.set_favoris_etats(app.lang, &etats_favoris);
         }
         app.profils_state.tray_favoris_envoye = Some(etats_favoris);
@@ -316,7 +327,7 @@ pub(in crate::app_update) fn sync_profils(app: &mut App) {
         app.config.favoris_actif,
     );
     if app.profils_state.tray_profils_envoye.as_ref() != Some(&profils_specs) {
-        if let Some(t) = app.tray.as_mut() {
+        if let Some(t) = app.interface.tray.as_mut() {
             t.set_profils(
                 app.lang,
                 &app.config.profils,

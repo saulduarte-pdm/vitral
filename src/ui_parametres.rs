@@ -492,10 +492,22 @@ impl App {
                         // Modificateurs communs aux cases de la capture.
                         ui.horizontal(|ui| {
                             ui.label(tr(self.lang, TrKey::LabelModificateurs));
-                            ui.checkbox(&mut self.capture_ctrl, tr(self.lang, TrKey::ModCtrl));
-                            ui.checkbox(&mut self.capture_alt, tr(self.lang, TrKey::ModAlt));
-                            ui.checkbox(&mut self.capture_shift, tr(self.lang, TrKey::ModMaj));
-                            ui.checkbox(&mut self.capture_win, tr(self.lang, TrKey::ModWin));
+                            ui.checkbox(
+                                &mut self.interface.capture_ctrl,
+                                tr(self.lang, TrKey::ModCtrl),
+                            );
+                            ui.checkbox(
+                                &mut self.interface.capture_alt,
+                                tr(self.lang, TrKey::ModAlt),
+                            );
+                            ui.checkbox(
+                                &mut self.interface.capture_shift,
+                                tr(self.lang, TrKey::ModMaj),
+                            );
+                            ui.checkbox(
+                                &mut self.interface.capture_win,
+                                tr(self.lang, TrKey::ModWin),
+                            );
                         });
                         ui.add_space(SPACING_XS);
 
@@ -538,7 +550,7 @@ impl App {
                         let mut set_action: Option<hotkeys::HotkeyAction> = None;
 
                         for ((action, label), combo) in action_defs.iter().zip(combos.iter()) {
-                            let is_conflict = self.hotkey_conflicts.contains(action);
+                            let is_conflict = self.interface.hotkey_conflicts.contains(action);
                             ui.horizontal(|ui| {
                                 ui.label(*label);
                                 if is_conflict {
@@ -554,7 +566,7 @@ impl App {
                                 } else {
                                     ui.label(hotkeys::display_combo(combo));
                                 }
-                                if self.capturing == Some(*action) {
+                                if self.interface.capturing == Some(*action) {
                                     ui.label(tr(self.lang, TrKey::StatutAppuieTouche));
                                 } else if ui
                                     .small_button(icon_label(
@@ -577,7 +589,7 @@ impl App {
                         }
 
                         if let Some(action) = set_action {
-                            self.capturing = Some(action);
+                            self.interface.capturing = Some(action);
                         }
                         if reset {
                             self.config.hotkeys = Hotkeys::default();

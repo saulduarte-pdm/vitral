@@ -39,21 +39,21 @@ pub(in crate::app_update) fn installer_handlers(app: &mut App, ctx: &egui::Conte
     // Installe les handlers une seule fois (OnceCell interne).
     // NB : fontes et style sont installes dans la closure de run_native,
     // avant la premiere frame (voir main).
-    if !app.hotkey_handler_set {
-        if let Some(mgr) = app.hotkeys.as_ref() {
+    if !app.interface.hotkey_handler_set {
+        if let Some(mgr) = app.interface.hotkeys.as_ref() {
             mgr.install_handler(ctx.clone());
         }
-        if let Some(t) = app.tray.as_ref() {
+        if let Some(t) = app.interface.tray.as_ref() {
             t.install_handler(ctx.clone());
         }
-        app.instance.install_waker(ctx.clone());
-        app.hotkey_handler_set = true;
+        app.interface.instance.install_waker(ctx.clone());
+        app.interface.hotkey_handler_set = true;
     }
 }
 
 pub(in crate::app_update) fn reveil_instance(app: &mut App, ctx: &egui::Context) {
     // Reveil demande par une seconde instance : ramener la fenetre.
-    if app.instance.take_show_request() {
+    if app.interface.instance.take_show_request() {
         app.show_from_tray(ctx);
     }
 }
@@ -73,7 +73,7 @@ pub(in crate::app_update) fn fermeture_minimisation(app: &mut App, ctx: &egui::C
 pub(in crate::app_update) fn capture_touche(app: &mut App, ctx: &egui::Context) {
     // Capture de touche pour redéfinir un raccourci : lit la prochaine
     // Event::Key pressée et construit la chaîne combo.
-    if app.capturing.is_some() {
+    if app.interface.capturing.is_some() {
         let pressed_code: Option<&'static str> = ctx.input(|i| {
             i.events.iter().find_map(|e| match e {
                 egui::Event::Key {
@@ -84,13 +84,13 @@ pub(in crate::app_update) fn capture_touche(app: &mut App, ctx: &egui::Context) 
         });
         if let Some(code) = pressed_code {
             let combo = hotkeys::build_combo_str(
-                app.capture_ctrl,
-                app.capture_alt,
-                app.capture_shift,
-                app.capture_win,
+                app.interface.capture_ctrl,
+                app.interface.capture_alt,
+                app.interface.capture_shift,
+                app.interface.capture_win,
                 code,
             );
-            if let Some(action) = app.capturing.take() {
+            if let Some(action) = app.interface.capturing.take() {
                 match action {
                     hotkeys::HotkeyAction::ReviewCurrent => {
                         app.config.hotkeys.review_current = combo;
