@@ -715,6 +715,19 @@ livré, et on consigne le résultat.
   - future phase Média pour `app_media.rs`.
 - Portée : exception limitée à ces deux écarts et à cette migration.
 
+**Phase 19 — Clôture : trois critères de succès non satisfaits.**
+
+- Critères du PRD : 7 (échelle typographique), 8 (Bahnschrift sur le seul mot Vitral),
+  9 (rayon unique de 8).
+- Écart : des tailles hors échelle (13, 16, 22), la famille d'accent sur les libellés de
+  colonne et le rayon `RADIUS_LG` (12) subsistent dans `src/ds/widgets.rs`,
+  `src/ui_bas.rs`, `src/ui.rs`, `src/ui_central.rs` et `src/ui_parametres.rs`.
+- Cause : conversions prévues écran par écran par les Phases 2 à 9, non menées jusqu'au
+  bout. Aucune régression introduite par la Phase 19.
+- Relevé complet, ligne à ligne : `docs/baselines/2026-08-20-cloture-chantier.md`.
+- Remédiation : une tranche de reprise sur les Phases 2 à 9 reste à planifier. Les
+  critères 13 (empreinte au repos) et 14 (six langues) restent à vérifier manuellement.
+
 Toute déviation aux décisions architecturales est consignée ici avec sa justification.
 Cas prévu au découpage : deux domaines appariés dans une même tranche parce que les
 séparer casserait la compilation nettement plus que les migrer ensemble.
