@@ -550,7 +550,7 @@ impl App {
                 let lbl_secondes = tr(self.interface.lang, TrKey::LabelSecondes);
                 let lbl_demarrage = tr(self.interface.lang, TrKey::TitreDemarrage);
                 let lbl_intervalle = tr(self.interface.lang, TrKey::TitreIntervalle);
-                let s_w = mesure(ui, lbl_secondes, STAT_TEXT_SIZE);
+                let s_w = mesure(ui, lbl_secondes, FONT_BODY);
                 // Largeur du plus large des deux textes d'etat du badge
                 // Demarrage (Phase 8 : bouton texte, plus de glyphe Power) :
                 // le badge ne doit pas changer de largeur au clic ni tronquer
@@ -623,8 +623,7 @@ impl App {
                                             );
                                             self.ui_champ_intervalle(ui, field_w);
                                             ui.label(
-                                                egui::RichText::new(lbl_secondes)
-                                                    .size(STAT_TEXT_SIZE),
+                                                egui::RichText::new(lbl_secondes).size(FONT_BODY),
                                             );
                                         },
                                     );

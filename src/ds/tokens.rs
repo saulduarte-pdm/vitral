@@ -190,6 +190,11 @@ pub const TEXT_LABEL_XL: f32 = 24.0;
 pub const LABEL_SLOT_W: f32 = 96.0;
 // Texte des colonnes de la carte de statut (ecrans, dossiers, demarrage),
 // entre Small et Body pour rester lisible sans deborder des colonnes.
+// Plus consomme depuis le 2026-08-20 (lot C de la reprise design, critere de
+// succes 7) : le champ Intervalle et son suffixe "s" etaient ses derniers
+// appelants et sont passes a FONT_BODY. Reserve comme ses voisins ; le PRD
+// exclut la chasse au code mort.
+#[allow(dead_code)]
 pub const STAT_TEXT_SIZE: f32 = 16.0;
 // Glyphe Power de la ligne Parametres / intervalle / demarrage :
 // assez petit pour tenir dans un bouton BTN_H_MD.

@@ -323,7 +323,7 @@ impl App {
         let g = ui.fonts(|f| {
             f.layout_no_wrap(
                 self.rotation.interval_input.clone(),
-                egui::FontId::proportional(STAT_TEXT_SIZE),
+                egui::FontId::proportional(FONT_BODY),
                 egui::Color32::WHITE,
             )
         });
@@ -337,7 +337,7 @@ impl App {
         let resp = ui.add(
             egui::TextEdit::singleline(&mut self.rotation.interval_input)
                 .desired_width(field_w)
-                .font(egui::FontId::proportional(STAT_TEXT_SIZE))
+                .font(egui::FontId::proportional(FONT_BODY))
                 .margin(egui::Margin::symmetric(5.0, 0.0))
                 .horizontal_align(egui::Align::Center),
         );
