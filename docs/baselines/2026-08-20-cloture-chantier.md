@@ -37,7 +37,7 @@ du 2026-08-17.
 | 3 | Decompte des fonctionnalites documentees identique | **Satisfait** |
 | 4 | Config, etat et profils 0.15.1 charges sans perte | **Satisfait** |
 | 5 | Aucune couleur litterale dans les ecrans ni le menu tray | **Satisfait** |
-| 6 | Orange seulement a Demarrer et Arreter | **Satisfait** |
+| 6 | Orange seulement a Demarrer et Arreter | **Non satisfait a la redaction** (voir erratum du 2026-08-20) |
 | 7 | Corps et boutons a 14, titres a 18, sur tous les ecrans | **Non satisfait** |
 | 8 | Bahnschrift sur le seul mot Vitral | **Non satisfait** |
 | 9 | Rayon unique de 8, aucune pilule | **Non satisfait** |
@@ -64,12 +64,46 @@ du 2026-08-17.
   `from_rgb`/`from_rgba` restantes sont les bitmaps d'icones du tray
   (`src/tray/icones.rs`) et les `ColorImage` de `src/ui.rs`, qui sont des
   images, pas des couleurs d'ecran.
-- **6.** L'orange passe exclusivement par les jetons `PRIMARY` et derives, dont
+- **6.** ~~L'orange passe exclusivement par les jetons `PRIMARY` et derives, dont
   la seule consommation hors du systeme de design est l'action Demarrer /
-  Arreter.
+  Arreter.~~ **Conclusion erronee, voir l'erratum ci-dessous.**
 - **10, 11.** Etablis et coches par les Phases 8 et 9, non redemontres ici.
 - **12.** Fichier le plus lourd du depot : `src/ui_parametres.rs`, 766 lignes de
   production. Aucun fichier au-dessus de 800.
+
+### Erratum du 2026-08-20 - critere 6
+
+**Ancienne conclusion, erronee.** Le critere 6 ("L'orange n'apparait qu'aux
+emplacements Demarrer et Arreter") avait ete marque **Satisfait** dans la
+premiere redaction de ce document, au motif que la seule consommation de
+`PRIMARY` hors du systeme de design etait Demarrer / Arreter.
+
+**Cause exacte.** L'inspection ecran par ecran menee lors du scoping de reprise
+a montre que `PRIMARY` atteignait les ecrans par DEUX chemins, pas un :
+
+- `ds::widgets::button_primary_full` -> `src/ui_bas.rs:36`, le bouton
+  Demarrer / Arreter : emploi legitime ;
+- `ds::widgets::button_primary_sized` (`.fill(PRIMARY)`) -> `src/ui_central.rs`,
+  le bouton "Ajouter un dossier" : emploi illegitime, non releve a la premiere
+  lecture.
+
+La verification initiale s'etait arretee au constat qu'aucune couleur litterale
+ne subsistait hors de `src/ds/` (critere 5) sans remonter la chaine des
+appelants de chaque widget peint en `PRIMARY`.
+
+**Ecran touche.** Zone centrale, vue etendue, toolbar 2x2 ligne 1 : le bouton
+"Ajouter un dossier" (glyphe `FolderPlus` + libelle, texte blanc) etait rendu en
+orange de marque `#FD723B`, a cote de "Rafraichir" en bouton neutre.
+
+**Correctif.** `src/ui_central.rs` appelle desormais `button_utility_sized`
+(`.fill(ACCENT)`, violet `#AE72F8`) au lieu de `button_primary_sized`, sans
+changer les dimensions, le texte, l'icone, l'action ni la position du bouton.
+`button_primary_sized` est conserve et marque `#[allow(dead_code)]` comme ses
+voisins : le PRD exclut la chasse au code mort de son perimetre. L'orange est
+desormais strictement reserve a Demarrer / Arreter, conformement a la regle des
+deux couleurs.
+
+**Date de l'erratum.** 2026-08-20, lot G de la reprise design.
 
 ### Ecarts constates
 

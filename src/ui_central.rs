@@ -66,7 +66,7 @@ impl App {
                     )
                     .fill(ACCENT)
                     .min_size(egui::vec2(w, h_btn))
-                    .rounding(egui::Rounding::same(RADIUS_LG));
+                    .rounding(egui::Rounding::same(RADIUS));
                     if add_button_centered(ui, w, h_btn, bouton).clicked() {
                         clicked = true;
                     }
@@ -247,7 +247,7 @@ impl App {
                             tr(self.interface.lang, TrKey::BtnAjouterDossier),
                         ))
                         .color(egui::Color32::WHITE);
-                        if button_primary_sized(ui, label_ajouter, w).clicked() {
+                        if button_utility_sized(ui, label_ajouter, w).clicked() {
                             self.pick_folders();
                         }
                         if button_neutral_sized(

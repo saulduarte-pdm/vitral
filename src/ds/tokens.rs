@@ -152,10 +152,18 @@ pub const FONT_TITLE: f32 = 18.0;
 // pour les ecrans le temps de leur propre tranche de destylisation.
 #[allow(dead_code)]
 pub const TEXT_HEADING: f32 = 32.0;
+// Plus consomme depuis le 2026-08-20 (lot D de la reprise design, critere de
+// succes 7) : `stat_chip` etait son dernier appelant et est passe a FONT_BODY.
+// Reserve comme ses voisins ; le PRD exclut la chasse au code mort.
+#[allow(dead_code)]
 pub const TEXT_BODY: f32 = 18.0;
 pub const TEXT_SMALL: f32 = 13.0;
 // Texte des boutons pleine largeur (Parametres, Quitter, Retour, Vue
 // etendue) : plus grand que le corps pour la lisibilite.
+// Plus consomme depuis le 2026-08-20 (lot B de la reprise design, critere de
+// succes 7) : `button_danger_sized` etait son dernier appelant et est passe a
+// FONT_BUTTON. Reserve comme ses voisins ; le PRD exclut la chasse au code mort.
+#[allow(dead_code)]
 pub const TEXT_BTN_FULL: f32 = 22.0;
 // Texte du bouton principal Demarrer/Arreter : encore plus grand que les
 // autres boutons pleine largeur (action centrale de l'app).
@@ -218,11 +226,12 @@ pub const SPACING_SM: f32 = 6.0;
 #[allow(dead_code)]
 pub const SPACING_MD: f32 = 12.0;
 
-// Rayon de coins unifies (Windows 11)
+// Rayon de coins unifie (Windows 11) : rayon UNIQUE de l'interface, critere de
+// succes 9 du PRD. Un second rayon, elargi a 12, coexistait avec celui-ci pour
+// les cartes et les gros boutons ; il a ete supprime le 2026-08-20 (lot A de la
+// reprise design) apres conversion de ses huit consommateurs. Ne pas en
+// reintroduire un second : la suppression de la constante EST la garde.
 pub const RADIUS: f32 = 8.0;
-
-// Rayon de coins elargi pour les cartes et gros boutons.
-pub const RADIUS_LG: f32 = 12.0;
 
 // Hauteur minimale des gros boutons pleine largeur (Demarrer/Arreter, dossiers).
 pub const BTN_H_LG: f32 = 38.0;
@@ -330,8 +339,10 @@ mod tests {
     fn btn_heights_ordered() {
         // Les boutons MD sont plus petits que les LG.
         assert!(BTN_H_MD < BTN_H_LG);
-        // Le rayon standard est plus petit que le rayon elargi.
-        assert!(RADIUS < RADIUS_LG);
+        // Rayon UNIQUE de l'interface (critere de succes 9 du PRD) : l'ancien
+        // invariant comparait RADIUS au second rayon, elargi a 12, supprime le
+        // 2026-08-20. Il est remplace par la valeur exacte du rayon restant.
+        assert_eq!(RADIUS, 8.0);
     }
 
     #[test]

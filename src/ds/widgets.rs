@@ -1,9 +1,9 @@
 use egui::{Color32, Response, RichText, Ui};
 
 use crate::ds::tokens::{
-    accent_font, ACCENT, BTN_H_LG, BTN_H_MD, COLOR_EMPTY, COLOR_ERROR, COLOR_WARNING, FONT_BUTTON,
-    LABEL_SLOT_W, PRIMARY, PRIMARY_ACTIVE, PRIMARY_HOVER, PRIMARY_INERTE, RADIUS, RADIUS_LG,
-    TEXT_BODY, TEXT_BTN_FULL, TEXT_SUR_PRIMARY_INERTE,
+    accent_font, ACCENT, BTN_H_LG, BTN_H_MD, COLOR_EMPTY, COLOR_ERROR, COLOR_WARNING, FONT_BODY,
+    FONT_BUTTON, LABEL_SLOT_W, PRIMARY, PRIMARY_ACTIVE, PRIMARY_HOVER, PRIMARY_INERTE, RADIUS,
+    TEXT_SUR_PRIMARY_INERTE,
 };
 
 /// Libelle fort (famille accent) dans un slot de largeur fixe `LABEL_SLOT_W`,
@@ -235,16 +235,18 @@ pub fn setting_checkbox(ui: &mut Ui, value: &mut bool, label: &str) -> bool {
 }
 
 /// Chip de statistique : fond faint_bg_color (SURFACE en sombre, gris clair en
-/// clair), coins RADIUS_LG, largeur IMPOSEE `w`
+/// clair), coins RADIUS, largeur IMPOSEE `w`
 /// (marges comprises), contenu "valeur + libelle" centre horizontalement.
 /// La valeur est en couleur forte (ou `value_color` si fourni), le libelle en
 /// couleur de texte normale. Le texte est une seule galley (LayoutJob) pour un
-/// centrage exact et une hauteur identique entre chips.
+/// centrage exact et une hauteur identique entre chips, a `FONT_BODY` (echelle
+/// a trois valeurs, critere de succes 7 du PRD : la chip etait a TEXT_BODY, 18,
+/// jusqu'au 2026-08-20 -- une chip de statut est du corps, pas un titre).
 pub fn stat_chip(ui: &mut Ui, value: &str, label: &str, value_color: Option<Color32>, w: f32) {
     const MARGIN_X: f32 = 10.0;
     let value_fg = value_color.unwrap_or_else(|| ui.visuals().strong_text_color());
     let label_fg = ui.visuals().text_color();
-    let font = egui::FontId::proportional(TEXT_BODY);
+    let font = egui::FontId::proportional(FONT_BODY);
     let mut job = egui::text::LayoutJob::default();
     job.append(
         value,
@@ -267,7 +269,7 @@ pub fn stat_chip(ui: &mut Ui, value: &str, label: &str, value_color: Option<Colo
     let galley = ui.fonts(|f| f.layout_job(job));
     egui::Frame::none()
         .fill(ui.visuals().faint_bg_color)
-        .rounding(egui::Rounding::same(RADIUS_LG))
+        .rounding(egui::Rounding::same(RADIUS))
         .inner_margin(egui::Margin::symmetric(MARGIN_X, 6.0))
         .show(ui, |ui| {
             let inner_w = (w - MARGIN_X * 2.0).max(galley.size().x);
@@ -280,49 +282,56 @@ pub fn stat_chip(ui: &mut Ui, value: &str, label: &str, value_color: Option<Colo
 }
 
 /// Bouton taille explicite (w, h) en couleur primaire (orange), texte blanc centre.
-/// Coins arrondis RADIUS_LG. Modelise sur button_neutral_sized.
+/// Coins arrondis RADIUS. Modelise sur button_neutral_sized.
+///
+/// Plus consomme depuis la reprise design du 2026-08-20 (critere de succes 6 du
+/// PRD) : son seul appelant etait "Ajouter un dossier" (`ui_central.rs`), passe
+/// a `button_utility_sized` parce que l'orange est reserve a Demarrer/Arreter.
+/// Conserve comme ses voisins : le PRD exclut la chasse au code mort.
+#[allow(dead_code)]
 pub fn button_primary_sized(ui: &mut Ui, text: impl Into<egui::WidgetText>, w: f32) -> Response {
     let bouton = egui::Button::new(text)
         .fill(PRIMARY)
         .min_size(egui::vec2(w, BTN_H_MD))
-        .rounding(egui::Rounding::same(RADIUS_LG));
+        .rounding(egui::Rounding::same(RADIUS));
     add_button_centered(ui, w, BTN_H_MD, bouton)
 }
 
 /// Bouton taille explicite (w, h) en couleur d'accent (violet), texte blanc centre.
-/// Coins arrondis RADIUS_LG. Modelise sur button_neutral_sized.
+/// Coins arrondis RADIUS. Modelise sur button_neutral_sized.
 pub fn button_utility_sized(ui: &mut Ui, text: impl Into<egui::WidgetText>, w: f32) -> Response {
     let bouton = egui::Button::new(text)
         .fill(ACCENT)
         .min_size(egui::vec2(w, BTN_H_MD))
-        .rounding(egui::Rounding::same(RADIUS_LG));
+        .rounding(egui::Rounding::same(RADIUS));
     add_button_centered(ui, w, BTN_H_MD, bouton)
 }
 
 /// Bouton taille explicite (w, BTN_H_MD) en couleur d'erreur (rouge), texte
-/// blanc centre agrandi (TEXT_BTN_FULL : utilise pleine largeur). Coins
-/// arrondis RADIUS_LG. Modelise sur button_primary_sized ; reserve aux
+/// blanc centre a `FONT_BUTTON` (echelle a trois valeurs, critere de succes 7
+/// du PRD : le texte etait agrandi a TEXT_BTN_FULL jusqu'au 2026-08-20). Coins
+/// arrondis RADIUS. Modelise sur button_primary_sized ; reserve aux
 /// actions de sortie (Quitter en vue etendue).
 pub fn button_danger_sized(ui: &mut Ui, text: &str, w: f32) -> Response {
     let bouton = egui::Button::new(
         RichText::new(text)
-            .size(TEXT_BTN_FULL)
+            .size(FONT_BUTTON)
             .color(egui::Color32::WHITE),
     )
     .fill(COLOR_ERROR)
     .min_size(egui::vec2(w, BTN_H_MD))
-    .rounding(egui::Rounding::same(RADIUS_LG));
+    .rounding(egui::Rounding::same(RADIUS));
     add_button_centered(ui, w, BTN_H_MD, bouton)
 }
 
 /// Conteneur carte a fond legerement plus clair que le fond de fenetre,
-/// coins arrondis RADIUS_LG, marge interne 12 px, occupant toute la largeur
+/// coins arrondis RADIUS, marge interne 12 px, occupant toute la largeur
 /// disponible. Suit le theme (clair ou sombre) via faint_bg_color.
 pub fn card(ui: &mut egui::Ui, add_contents: impl FnOnce(&mut egui::Ui)) {
     let fill = ui.visuals().faint_bg_color;
     egui::Frame::none()
         .fill(fill)
-        .rounding(egui::Rounding::same(RADIUS_LG))
+        .rounding(egui::Rounding::same(RADIUS))
         .inner_margin(egui::Margin::same(12.0))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
@@ -423,20 +432,20 @@ pub fn button_primary_full(ui: &mut Ui, glyph: char, text: &str, actif: bool) ->
 }
 
 /// Bouton pleine largeur en couleur d'accent (violet), texte blanc centre.
-/// Hauteur minimale BTN_H_LG, coins arrondis RADIUS_LG.
+/// Hauteur minimale BTN_H_LG, coins arrondis RADIUS.
 #[allow(dead_code)]
 pub fn button_utility_full(ui: &mut Ui, text: &str) -> Response {
     let w = ui.available_width();
     let bouton = egui::Button::new(RichText::new(text).color(egui::Color32::WHITE))
         .fill(ACCENT)
         .min_size(egui::vec2(w, BTN_H_LG))
-        .rounding(egui::Rounding::same(RADIUS_LG));
+        .rounding(egui::Rounding::same(RADIUS));
     add_button_centered(ui, w, BTN_H_LG, bouton)
 }
 
 /// Bouton au fond par defaut du theme, texte centre, taille explicite (w, h).
 /// Accepte un WidgetText pour permettre des RichText ou LayoutJob (icone + texte).
-/// Coins arrondis RADIUS_LG.
+/// Coins arrondis RADIUS.
 pub fn button_neutral_sized(
     ui: &mut Ui,
     text: impl Into<egui::WidgetText>,
@@ -445,7 +454,7 @@ pub fn button_neutral_sized(
 ) -> Response {
     let bouton = egui::Button::new(text)
         .min_size(egui::vec2(w, h))
-        .rounding(egui::Rounding::same(RADIUS_LG));
+        .rounding(egui::Rounding::same(RADIUS));
     add_button_centered(ui, w, h, bouton)
 }
 

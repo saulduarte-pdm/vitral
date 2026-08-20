@@ -595,7 +595,8 @@ impl App {
                             );
                         };
                         // Badge sobre au rayon unique RADIUS (docs/DESIGN.md,
-                        // zone Bas de fenetre) : plus de forme pilule (RADIUS_LG).
+                        // zone Bas de fenetre) : plus de forme pilule, qui
+                        // reposait sur l'ancien rayon elargi a 12.
                         let badge = |ui: &mut egui::Ui, contenu: &mut dyn FnMut(&mut egui::Ui)| {
                             egui::Frame::none()
                                 .fill(ui.visuals().widgets.inactive.weak_bg_fill)
