@@ -1,21 +1,24 @@
 use egui::{Color32, Response, RichText, Ui};
 
 use crate::ds::tokens::{
-    accent_font, ACCENT, BTN_H_LG, BTN_H_MD, COLOR_EMPTY, COLOR_ERROR, COLOR_WARNING, FONT_BODY,
-    FONT_BUTTON, LABEL_SLOT_W, PRIMARY, PRIMARY_ACTIVE, PRIMARY_HOVER, PRIMARY_INERTE, RADIUS,
+    ACCENT, BTN_H_LG, BTN_H_MD, COLOR_EMPTY, COLOR_ERROR, COLOR_WARNING, FONT_BODY, FONT_BUTTON,
+    LABEL_SLOT_W, PRIMARY, PRIMARY_ACTIVE, PRIMARY_HOVER, PRIMARY_INERTE, RADIUS,
     TEXT_SUR_PRIMARY_INERTE,
 };
 
-/// Libelle fort (famille accent) dans un slot de largeur fixe `LABEL_SLOT_W`,
-/// aligne a gauche et centre verticalement sur `row_h` avec compensation
-/// OPTIQUE : la famille accent (Bahnschrift) n'a presque pas de jambages, le
-/// centrage geometrique la fait paraitre trop haute ; on la descend de
-/// `size * tweak` (facteur calibre visuellement avec l'utilisateur, ligne
-/// par ligne : 0.2 pour "Ecran N", 0.4 pour "Theme").
+/// Libelle fort dans un slot de largeur fixe `LABEL_SLOT_W`, aligne a gauche et
+/// centre verticalement sur `row_h`, peint directement (voir le corps de la
+/// fonction : rectangle a taille EXACTE, jamais elargi par le rendu du texte).
+/// Le texte est descendu de `size * tweak` sous le centrage geometrique
+/// (compensation OPTIQUE). Les deux valeurs en place chez les appelants (0.15
+/// pour la carte Prolonger, 0.55 pour la carte Theme) ont ete calibrees
+/// visuellement contre la police employee jusqu'au lot F1, puis revalidees
+/// visuellement apres le passage a la pile Proportional : elles sont
+/// conservees.
 /// Si `align_colon` est vrai et que `text` se termine par " :", le ":" est
-/// dessine a une position FIXE (bord droit du slot) au lieu de suivre le texte :
-/// les chiffres de Bahnschrift sont proportionnels ("2" plus large que "1"),
-/// sans cela le ":" se decale d'une ligne "Ecran N" a l'autre.
+/// dessine a une position FIXE au lieu de suivre le texte : les chiffres etant
+/// proportionnels ("2" plus large que "1"), il se decalerait sinon d'une ligne
+/// a l'autre. Les deux appelants passent `false`.
 pub fn label_slot_accent(
     ui: &mut Ui,
     text: &str,
@@ -29,7 +32,7 @@ pub fn label_slot_accent(
     // (sinon la colonne suivante bouge d'une ligne a l'autre selon le DPI).
     let (rect, _) = ui.allocate_exact_size(egui::vec2(LABEL_SLOT_W, row_h), egui::Sense::hover());
     let color = ui.visuals().strong_text_color();
-    let font_id = accent_font(size);
+    let font_id = egui::FontId::proportional(size);
     let (base, colon) = match text.strip_suffix(" :") {
         Some(base) if align_colon => (base, true),
         _ => (text, false),

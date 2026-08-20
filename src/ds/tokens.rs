@@ -1,7 +1,8 @@
 use egui::{Color32, FontFamily, FontId, Rounding, TextStyle};
 
-/// FontId de la famille d'accent (Bahnschrift, voir install_fonts) pour les
-/// libelles forts "Ecran N" et "Theme".
+/// FontId de la famille d'accent (Bahnschrift, voir install_fonts), reservee au
+/// SEUL titre "Vitral" (`src/ui_central.rs`). Elle ne sert plus aux libelles
+/// forts "Ecran N" et "Theme", passes a la police proportionnelle au lot F1.
 pub fn accent_font(size: f32) -> FontId {
     FontId::new(size, FontFamily::Name("accent".into()))
 }
