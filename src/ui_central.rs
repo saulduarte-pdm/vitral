@@ -55,8 +55,10 @@ impl App {
                     // definie dans ui_selecteur_langue).
                     let w_selecteur = 40.0_f32 + ui.spacing().item_spacing.x;
                     let w = (ui.available_width() - w_selecteur).max(0.0);
-                    let libelle_dossiers =
-                        icon_label(Icon::Maximize2, tr(self.lang, TrKey::BtnVueEtendue));
+                    let libelle_dossiers = icon_label(
+                        Icon::Maximize2,
+                        tr(self.interface.lang, TrKey::BtnVueEtendue),
+                    );
                     let bouton = egui::Button::new(
                         egui::RichText::new(&libelle_dossiers)
                             .size(FONT_BUTTON)
@@ -199,24 +201,24 @@ impl App {
                     let mut chips: Vec<(String, &str, Option<egui::Color32>)> = vec![
                         (
                             n_dossiers.to_string(),
-                            tr(self.lang, TrKey::ChipDossiers),
+                            tr(self.interface.lang, TrKey::ChipDossiers),
                             None,
                         ),
                         (
                             n_epuises.to_string(),
-                            tr(self.lang, TrKey::ChipEpuises),
+                            tr(self.interface.lang, TrKey::ChipEpuises),
                             epuises_color,
                         ),
                         (
                             format!("{total_vues}/{total_images}"),
-                            tr(self.lang, TrKey::ChipVues),
+                            tr(self.interface.lang, TrKey::ChipVues),
                             None,
                         ),
                     ];
                     if !self.interface.filter_input.is_empty() {
                         chips.push((
                             format!("{n_affiches}/{n_dossiers}"),
-                            tr(self.lang, TrKey::ChipAffiches),
+                            tr(self.interface.lang, TrKey::ChipAffiches),
                             None,
                         ));
                     }
@@ -242,7 +244,7 @@ impl App {
                     ui.horizontal(|ui| {
                         let label_ajouter = egui::RichText::new(icon_label(
                             Icon::FolderPlus,
-                            tr(self.lang, TrKey::BtnAjouterDossier),
+                            tr(self.interface.lang, TrKey::BtnAjouterDossier),
                         ))
                         .color(egui::Color32::WHITE);
                         if button_primary_sized(ui, label_ajouter, w).clicked() {
@@ -250,7 +252,7 @@ impl App {
                         }
                         if button_neutral_sized(
                             ui,
-                            tr(self.lang, TrKey::BtnRafraichir),
+                            tr(self.interface.lang, TrKey::BtnRafraichir),
                             w,
                             BTN_H_MD,
                         )
@@ -271,8 +273,11 @@ impl App {
                             // Mode confirmation : deux boutons (Confirmer / Annuler).
                             if button_neutral_sized(
                                 ui,
-                                egui::RichText::new(tr(self.lang, TrKey::BtnConfirmerRetraitTout))
-                                    .color(egui::Color32::LIGHT_RED),
+                                egui::RichText::new(tr(
+                                    self.interface.lang,
+                                    TrKey::BtnConfirmerRetraitTout,
+                                ))
+                                .color(egui::Color32::LIGHT_RED),
                                 w,
                                 BTN_H_MD,
                             )
@@ -282,7 +287,7 @@ impl App {
                             }
                             if button_neutral_sized(
                                 ui,
-                                egui::RichText::new(tr(self.lang, TrKey::BtnAnnuler))
+                                egui::RichText::new(tr(self.interface.lang, TrKey::BtnAnnuler))
                                     .color(COLOR_ERROR),
                                 w,
                                 BTN_H_MD,
@@ -294,7 +299,7 @@ impl App {
                         } else {
                             // Mode normal : Filtrer + Tout supprimer.
                             let label_filtrer =
-                                egui::RichText::new(tr(self.lang, TrKey::BtnFiltrer))
+                                egui::RichText::new(tr(self.interface.lang, TrKey::BtnFiltrer))
                                     .color(egui::Color32::WHITE);
                             if button_utility_sized(ui, label_filtrer, w).clicked() {
                                 self.interface.show_filter = !self.interface.show_filter;
@@ -302,8 +307,11 @@ impl App {
                             ui.add_enabled_ui(!self.config.folders.is_empty(), |ui| {
                                 if button_neutral_sized(
                                     ui,
-                                    egui::RichText::new(tr(self.lang, TrKey::BtnToutSupprimer))
-                                        .color(COLOR_ERROR),
+                                    egui::RichText::new(tr(
+                                        self.interface.lang,
+                                        TrKey::BtnToutSupprimer,
+                                    ))
+                                    .color(COLOR_ERROR),
                                     w,
                                     BTN_H_MD,
                                 )
@@ -324,7 +332,7 @@ impl App {
                     ui.horizontal(|ui| {
                         if button_neutral_sized(
                             ui,
-                            tr(self.lang, TrKey::BtnReinitialiserCycle),
+                            tr(self.interface.lang, TrKey::BtnReinitialiserCycle),
                             w,
                             BTN_H_MD,
                         )
@@ -336,7 +344,7 @@ impl App {
                         // va plutot que ce qui disparait (retour utilisateur),
                         // miroir du bouton "Vue étendue" du mode compact.
                         let label_masquer =
-                            egui::RichText::new(tr(self.lang, TrKey::BtnVueCompacte))
+                            egui::RichText::new(tr(self.interface.lang, TrKey::BtnVueCompacte))
                                 .color(egui::Color32::WHITE);
                         if button_utility_sized(ui, label_masquer, w).clicked() {
                             self.config.compact = true;
@@ -351,10 +359,10 @@ impl App {
                 if self.interface.show_filter {
                     ui.horizontal(|ui| {
                         let mut sort_changed = false;
-                        let lbl_ordre_ajout = tr(self.lang, TrKey::TriOrdreAjout);
-                        let lbl_nom = tr(self.lang, TrKey::TriNom);
-                        let lbl_avancement = tr(self.lang, TrKey::TriAvancement);
-                        egui::ComboBox::from_label(tr(self.lang, TrKey::TriLabel))
+                        let lbl_ordre_ajout = tr(self.interface.lang, TrKey::TriOrdreAjout);
+                        let lbl_nom = tr(self.interface.lang, TrKey::TriNom);
+                        let lbl_avancement = tr(self.interface.lang, TrKey::TriAvancement);
+                        egui::ComboBox::from_label(tr(self.interface.lang, TrKey::TriLabel))
                             .selected_text(match self.config.folder_sort {
                                 FolderSort::Ajout => lbl_ordre_ajout,
                                 FolderSort::Nom => lbl_nom,
@@ -386,12 +394,15 @@ impl App {
                         if sort_changed {
                             self.persist();
                         }
-                        ui.label(tr(self.lang, TrKey::LabelFiltrerDeuxPoints));
+                        ui.label(tr(self.interface.lang, TrKey::LabelFiltrerDeuxPoints));
                         ui.add(
                             egui::TextEdit::singleline(&mut self.interface.filter_input)
                                 .desired_width(FILTER_INPUT_W),
                         );
-                        if ui.button(tr(self.lang, TrKey::BtnEffacer)).clicked() {
+                        if ui
+                            .button(tr(self.interface.lang, TrKey::BtnEffacer))
+                            .clicked()
+                        {
                             self.interface.filter_input.clear();
                         }
                     });
@@ -449,7 +460,7 @@ impl App {
                                         // texte ajoute (le bouton n'en portait aucun avant).
                                         if small_button_danger(
                                             ui,
-                                            tr(self.lang, TrKey::BtnSupprimer),
+                                            tr(self.interface.lang, TrKey::BtnSupprimer),
                                         )
                                         .clicked()
                                         {
@@ -461,7 +472,7 @@ impl App {
                                             .add_enabled(
                                                 seen > 0,
                                                 egui::Button::new(tr(
-                                                    self.lang,
+                                                    self.interface.lang,
                                                     TrKey::BtnRecommencer,
                                                 ))
                                                 .small(),
@@ -474,7 +485,7 @@ impl App {
                                         if scanned && total == 0 {
                                             status_label(
                                                 ui,
-                                                tr(self.lang, TrKey::LabelAucuneImage),
+                                                tr(self.interface.lang, TrKey::LabelAucuneImage),
                                                 StatusKind::Empty,
                                             );
                                         } else if total > 0 && seen >= total {
@@ -482,7 +493,7 @@ impl App {
                                                 ui,
                                                 &format!(
                                                     "{}{seen}/{total}",
-                                                    tr(self.lang, TrKey::PrefixeEpuise)
+                                                    tr(self.interface.lang, TrKey::PrefixeEpuise)
                                                 ),
                                                 StatusKind::Warning,
                                             );

@@ -71,7 +71,6 @@ pub(in crate::app_update) fn fixture_test() -> App {
         state_path: dossier_temp.join(format!("vitral_test_state_{suffixe}.json")),
         historique_state: HistoriqueState::default(),
         review_state: ReviewState::default(),
-        lang: i18n::Lang::Fr,
         profils_state: ProfilsState::default(),
         rotation: RotationState {
             running: false,
@@ -106,6 +105,7 @@ pub(in crate::app_update) fn fixture_test() -> App {
             integrite_mpv_lancee: false,
         },
         interface: InterfaceState {
+            lang: i18n::Lang::Fr,
             status: String::new(),
             launch_at_startup: false,
             filter_input: String::new(),

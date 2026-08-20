@@ -69,7 +69,7 @@ mod tests_ordre_cycle {
 
         let mut app = tests_support::fixture_test();
         let ctx = egui::Context::default();
-        tests_support::preparer_contexte_egui(&ctx, app.lang);
+        tests_support::preparer_contexte_egui(&ctx, app.interface.lang);
 
         executer_debut_de_frame(&mut app, &ctx);
         // resoudre_hwnd n'est pas appelee ici : elle necessite un

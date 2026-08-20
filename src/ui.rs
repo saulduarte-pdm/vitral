@@ -54,8 +54,10 @@ impl App {
         crate::profil::synchroniser_actif(&mut self.config);
         self.persist();
         self.refresh();
-        self.interface.status =
-            format!("{n}{}", tr(self.lang, TrKey::StatutDossiersRetiresSuffixe));
+        self.interface.status = format!(
+            "{n}{}",
+            tr(self.interface.lang, TrKey::StatutDossiersRetiresSuffixe)
+        );
         self.interface.confirm_remove_all = false;
     }
 
@@ -71,7 +73,7 @@ impl App {
         self.media.unreadable.clear();
         self.persist_state();
         self.refresh();
-        self.interface.status = tr(self.lang, TrKey::StatutCycleReinitialise).into();
+        self.interface.status = tr(self.interface.lang, TrKey::StatutCycleReinitialise).into();
     }
 
     /// Applique l'etat courant de `launch_at_startup` au registre Windows et met a
@@ -80,14 +82,16 @@ impl App {
         match startup::set_enabled(self.interface.launch_at_startup) {
             Ok(()) => {
                 self.interface.status = if self.interface.launch_at_startup {
-                    tr(self.lang, TrKey::StatutDemarrageActive).into()
+                    tr(self.interface.lang, TrKey::StatutDemarrageActive).into()
                 } else {
-                    tr(self.lang, TrKey::StatutDemarrageDesactive).into()
+                    tr(self.interface.lang, TrKey::StatutDemarrageDesactive).into()
                 };
             }
             Err(e) => {
-                self.interface.status =
-                    format!("{}{e}", tr(self.lang, TrKey::PrefixeErreurDemarrageAuto));
+                self.interface.status = format!(
+                    "{}{e}",
+                    tr(self.interface.lang, TrKey::PrefixeErreurDemarrageAuto)
+                );
                 // Resynchronise sur l'etat reel du registre.
                 self.interface.launch_at_startup = startup::is_enabled();
             }
@@ -208,13 +212,13 @@ impl App {
             .interface
             .stitch_tex
             .as_ref()
-            .and_then(|t| t.flag(self.lang))
+            .and_then(|t| t.flag(self.interface.lang))
             .map(|id| egui::load::SizedTexture::new(id, drapeau));
         // Repli texte si pas de drapeau charge : sinon le bouton serait vide.
         let texte_bouton = if icon_courant.is_some() {
             ""
         } else {
-            self.lang.code()
+            self.interface.lang.code()
         };
         let bouton =
             button_icon_text_centered(ui, largeur, hauteur, icon_courant, None, texte_bouton, true);
@@ -222,7 +226,7 @@ impl App {
         if bouton.clicked() {
             ui.memory_mut(|mem| mem.toggle_popup(popup_id));
         }
-        let avant = self.lang;
+        let avant = self.interface.lang;
         egui::popup::popup_below_widget(
             ui,
             popup_id,
@@ -248,25 +252,25 @@ impl App {
                             ui.add(egui::Button::image(img)).clicked()
                         }
                         None => ui
-                            .selectable_value(&mut self.lang, lang, lang.code())
+                            .selectable_value(&mut self.interface.lang, lang, lang.code())
                             .clicked(),
                     };
                     if clic {
-                        self.lang = lang;
+                        self.interface.lang = lang;
                         ui.memory_mut(|mem| mem.close_popup());
                     }
                 }
             },
         );
-        if self.lang != avant {
-            self.config.language = Some(self.lang);
+        if self.interface.lang != avant {
+            self.config.language = Some(self.interface.lang);
             self.persist();
             // Recharge la fonte non latine pour la nouvelle langue (et libere
             // celle de l'ancienne, absente de la nouvelle FontDefinitions).
             // set_fonts ne prend effet qu'a la frame suivante : acceptable ici,
             // le popup vient de se fermer, il n'y a pas de texte non latin a
             // rendre dans la meme frame.
-            crate::ds::install_fonts(ui.ctx(), self.lang);
+            crate::ds::install_fonts(ui.ctx(), self.interface.lang);
         }
     }
 
@@ -286,7 +290,7 @@ impl App {
             // reste du fichier (ex. Parametres dans ui_bas.rs).
             if button_neutral_sized(
                 ui,
-                egui::RichText::new(tr(self.lang, TrKey::BtnQuitter)).color(COLOR_ERROR),
+                egui::RichText::new(tr(self.interface.lang, TrKey::BtnQuitter)).color(COLOR_ERROR),
                 w,
                 BTN_H_MD,
             )
@@ -301,7 +305,7 @@ impl App {
                 BTN_H_MD,
                 None,
                 None,
-                tr(self.lang, TrKey::BtnReinitialiserCycle),
+                tr(self.interface.lang, TrKey::BtnReinitialiserCycle),
                 true,
             )
             .clicked()

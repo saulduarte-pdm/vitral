@@ -192,11 +192,11 @@ pub(in crate::app_update) fn sync_langue(app: &mut App) {
     // connait pas le prochain fond exact (donnee qui vit dans App, pas
     // dans Tray) : on invalide tray_state_envoye pour forcer le
     // set_state qui suit a rafraichir le tooltip avec la bonne heure.
-    if app.interface.tray_lang_envoyee != Some(app.lang) {
+    if app.interface.tray_lang_envoyee != Some(app.interface.lang) {
         if let Some(t) = app.interface.tray.as_mut() {
-            t.set_lang(app.lang);
+            t.set_lang(app.interface.lang);
         }
-        app.interface.tray_lang_envoyee = Some(app.lang);
+        app.interface.tray_lang_envoyee = Some(app.interface.lang);
         app.interface.tray_state_envoye = None;
         // Idem pour les libelles ban : ils portent des mots traduits
         // (TrayBanSuffixe/TrayDebanSuffixe), sinon ils resteraient dans
@@ -234,8 +234,8 @@ pub(in crate::app_update) fn sync_etat_icone(app: &mut App) {
             } else {
                 None
             };
-            t.set_state(app.rotation.running, prochain, app.lang);
-            t.set_pause(en_pause, app.lang);
+            t.set_state(app.rotation.running, prochain, app.interface.lang);
+            t.set_pause(en_pause, app.interface.lang);
         }
         app.interface.tray_state_envoye =
             Some((app.rotation.running, app.rotation.next_tick, en_pause));
@@ -261,7 +261,7 @@ pub(in crate::app_update) fn sync_ban(app: &mut App) {
         .collect();
     if app.interface.tray_ban_envoye.as_ref() != Some(&cache_ban) {
         if let Some(t) = app.interface.tray.as_mut() {
-            t.set_ban_etats(app.lang, &etats_ban);
+            t.set_ban_etats(app.interface.lang, &etats_ban);
         }
         app.interface.tray_ban_envoye = Some(cache_ban);
     }
@@ -287,7 +287,7 @@ pub(in crate::app_update) fn sync_historique(app: &mut App) {
         .collect();
     if app.historique_state.tray_hist_envoye.as_ref() != Some(&cache_hist) {
         if let Some(t) = app.interface.tray.as_mut() {
-            t.set_historique(app.lang, &entrees_hist);
+            t.set_historique(app.interface.lang, &entrees_hist);
         }
         app.historique_state.tray_hist_envoye = Some(cache_hist);
     }
@@ -308,7 +308,7 @@ pub(in crate::app_update) fn sync_favoris(app: &mut App) {
     );
     if app.profils_state.tray_favoris_envoye.as_ref() != Some(&etats_favoris) {
         if let Some(t) = app.interface.tray.as_mut() {
-            t.set_favoris_etats(app.lang, &etats_favoris);
+            t.set_favoris_etats(app.interface.lang, &etats_favoris);
         }
         app.profils_state.tray_favoris_envoye = Some(etats_favoris);
     }
@@ -321,7 +321,7 @@ pub(in crate::app_update) fn sync_profils(app: &mut App) {
     // Contrairement aux blocs seek/ban/historique, ce sous-menu ne
     // depend pas des ecrans actifs.
     let profils_specs = tray::profil_specs(
-        app.lang,
+        app.interface.lang,
         &app.config.profils,
         &app.config.profil_actif,
         app.config.favoris_actif,
@@ -329,7 +329,7 @@ pub(in crate::app_update) fn sync_profils(app: &mut App) {
     if app.profils_state.tray_profils_envoye.as_ref() != Some(&profils_specs) {
         if let Some(t) = app.interface.tray.as_mut() {
             t.set_profils(
-                app.lang,
+                app.interface.lang,
                 &app.config.profils,
                 &app.config.profil_actif,
                 app.config.favoris_actif,

@@ -39,7 +39,7 @@ impl App {
                                 ui,
                                 egui::RichText::new(icon_label(
                                     Icon::ArrowLeft,
-                                    tr(self.lang, TrKey::BtnRetour),
+                                    tr(self.interface.lang, TrKey::BtnRetour),
                                 ))
                                 .size(FONT_BUTTON),
                                 w,
@@ -54,7 +54,7 @@ impl App {
                             // ramenera ensuite a la vue etendue.
                             if button_neutral_sized(
                                 ui,
-                                egui::RichText::new(tr(self.lang, TrKey::BtnVueEtendue))
+                                egui::RichText::new(tr(self.interface.lang, TrKey::BtnVueEtendue))
                                     .size(FONT_BUTTON),
                                 w,
                                 BTN_H_MD,
@@ -71,7 +71,7 @@ impl App {
                         ui,
                         egui::RichText::new(icon_label(
                             Icon::ArrowLeft,
-                            tr(self.lang, TrKey::BtnRetour),
+                            tr(self.interface.lang, TrKey::BtnRetour),
                         ))
                         .size(FONT_BUTTON),
                         ui.available_width(),
@@ -102,7 +102,7 @@ impl App {
                             ui.add_space(18.0);
                             label_slot_accent(
                                 ui,
-                                tr(self.lang, TrKey::LabelTheme),
+                                tr(self.interface.lang, TrKey::LabelTheme),
                                 FONT_TITLE,
                                 row_h,
                                 0.55,
@@ -115,7 +115,7 @@ impl App {
                                         if pill_selected(
                                             ui,
                                             cur == ThemeMode::Light,
-                                            tr(self.lang, TrKey::PilleClair),
+                                            tr(self.interface.lang, TrKey::PilleClair),
                                         )
                                         .clicked()
                                         {
@@ -125,7 +125,7 @@ impl App {
                                         if pill_selected(
                                             ui,
                                             cur == ThemeMode::Dark,
-                                            tr(self.lang, TrKey::PilleSombre),
+                                            tr(self.interface.lang, TrKey::PilleSombre),
                                         )
                                         .clicked()
                                         {
@@ -135,7 +135,7 @@ impl App {
                                         if pill_selected(
                                             ui,
                                             cur == ThemeMode::Auto,
-                                            tr(self.lang, TrKey::PilleAuto),
+                                            tr(self.interface.lang, TrKey::PilleAuto),
                                         )
                                         .clicked()
                                         {
@@ -166,7 +166,7 @@ impl App {
                             .profils
                             .iter()
                             .find(|p| p.nom == profil_actif_nom)
-                            .map(|p| profil::libelle(p, self.lang))
+                            .map(|p| profil::libelle(p, self.interface.lang))
                             .unwrap_or_default();
                         // Contrainte d'emprunt egui : impossible d'iterer
                         // &self.config.profils et d'appeler &mut self dans la
@@ -178,11 +178,11 @@ impl App {
                             .config
                             .profils
                             .iter()
-                            .map(|p| (p.nom.clone(), profil::libelle(p, self.lang)))
+                            .map(|p| (p.nom.clone(), profil::libelle(p, self.interface.lang)))
                             .collect();
                         let mut bascule_vers: Option<String> = None;
                         ui.horizontal(|ui| {
-                            ui.label(tr(self.lang, TrKey::LabelProfil));
+                            ui.label(tr(self.interface.lang, TrKey::LabelProfil));
                             egui::ComboBox::from_id_salt("profil_actif_combo")
                                 .selected_text(profil_actif_libelle)
                                 .show_ui(ui, |ui| {
@@ -211,7 +211,7 @@ impl App {
                             if setting_checkbox(
                                 ui,
                                 &mut favoris_actif,
-                                tr(self.lang, TrKey::ProfilFavoris),
+                                tr(self.interface.lang, TrKey::ProfilFavoris),
                             ) {
                                 action_favoris = Some(favoris_actif);
                             }
@@ -227,7 +227,7 @@ impl App {
                         // repli sur deux lignes est donc inconditionnel, pas
                         // une adaptation dynamique a la largeur disponible.
                         ui.horizontal(|ui| {
-                            ui.label(tr(self.lang, TrKey::LabelNomProfil));
+                            ui.label(tr(self.interface.lang, TrKey::LabelNomProfil));
                             ui.add(
                                 egui::TextEdit::singleline(
                                     &mut self.profils_state.profil_nom_input,
@@ -236,15 +236,18 @@ impl App {
                             );
                         });
                         ui.horizontal(|ui| {
-                            if button_utility(ui, tr(self.lang, TrKey::BtnProfilNouveau)).clicked()
+                            if button_utility(ui, tr(self.interface.lang, TrKey::BtnProfilNouveau))
+                                .clicked()
                             {
                                 action_nouveau = true;
                             }
-                            if button_utility(ui, tr(self.lang, TrKey::BtnProfilRenommer)).clicked()
+                            if button_utility(ui, tr(self.interface.lang, TrKey::BtnProfilRenommer))
+                                .clicked()
                             {
                                 action_renommer = true;
                             }
-                            if button_danger(ui, tr(self.lang, TrKey::BtnProfilSupprimer)).clicked()
+                            if button_danger(ui, tr(self.interface.lang, TrKey::BtnProfilSupprimer))
+                                .clicked()
                             {
                                 action_supprimer = true;
                             }
@@ -258,8 +261,8 @@ impl App {
                         }
                         if action_nouveau {
                             let trimme = self.profils_state.profil_nom_input.trim().to_string();
-                            let defaut =
-                                tr(self.lang, TrKey::ProfilNouveauNomParDefaut).to_string();
+                            let defaut = tr(self.interface.lang, TrKey::ProfilNouveauNomParDefaut)
+                                .to_string();
                             let nom_souhaite = if trimme.is_empty() { &defaut } else { &trimme };
                             // Un profil cree HERITE des dossiers courants. Le
                             // partir vide faisait basculer sur une playlist vide
@@ -302,7 +305,8 @@ impl App {
                             match profil::supprimer(&mut self.config, &actif) {
                                 Err(profil::ErreurProfil::DernierProfil) => {
                                     self.interface.status =
-                                        tr(self.lang, TrKey::StatutProfilDernier).to_string();
+                                        tr(self.interface.lang, TrKey::StatutProfilDernier)
+                                            .to_string();
                                 }
                                 Ok(()) => {
                                     // `profil::supprimer` a deja bascule
@@ -349,7 +353,7 @@ impl App {
                             if setting_checkbox(
                                 ui,
                                 &mut recursive,
-                                tr(self.lang, TrKey::ChkInclureSousDossiers),
+                                tr(self.interface.lang, TrKey::ChkInclureSousDossiers),
                             ) {
                                 self.config.recursive = recursive;
                                 self.persist();
@@ -361,7 +365,7 @@ impl App {
                             if setting_checkbox(
                                 ui,
                                 &mut multi_videos,
-                                tr(self.lang, TrKey::ChkPlusieursVideos),
+                                tr(self.interface.lang, TrKey::ChkPlusieursVideos),
                             ) {
                                 // Pas de refresh : le quota s'applique au prochain apply_next ;
                                 // les videos deja en cours finissent normalement.
@@ -372,7 +376,7 @@ impl App {
                         if setting_checkbox(
                             ui,
                             &mut self.interface.launch_at_startup,
-                            tr(self.lang, TrKey::TooltipLancerDemarrage),
+                            tr(self.interface.lang, TrKey::TooltipLancerDemarrage),
                         ) {
                             self.apply_startup_setting();
                         }
@@ -381,7 +385,7 @@ impl App {
                             if setting_checkbox(
                                 ui,
                                 &mut autoplay,
-                                tr(self.lang, TrKey::ChkLancerRotationDemarrage),
+                                tr(self.interface.lang, TrKey::ChkLancerRotationDemarrage),
                             ) {
                                 self.config.autoplay = autoplay;
                                 self.persist();
@@ -394,7 +398,7 @@ impl App {
                             if setting_checkbox(
                                 ui,
                                 &mut start_expanded,
-                                tr(self.lang, TrKey::ChkDemarrerVueEtendue),
+                                tr(self.interface.lang, TrKey::ChkDemarrerVueEtendue),
                             ) {
                                 self.config.start_expanded = start_expanded;
                                 self.persist();
@@ -405,7 +409,7 @@ impl App {
                             if setting_checkbox(
                                 ui,
                                 &mut pause_plein_ecran,
-                                tr(self.lang, TrKey::LabelPausePleinEcran),
+                                tr(self.interface.lang, TrKey::LabelPausePleinEcran),
                             ) {
                                 self.config.pause_plein_ecran = pause_plein_ecran;
                                 self.persist();
@@ -416,7 +420,7 @@ impl App {
                             if setting_checkbox(
                                 ui,
                                 &mut fermer_avec_windows,
-                                tr(self.lang, TrKey::LabelFermerAvecWindows),
+                                tr(self.interface.lang, TrKey::LabelFermerAvecWindows),
                             ) {
                                 self.config.fermer_avec_windows = fermer_avec_windows;
                                 self.rotation.extinction.definir_option(fermer_avec_windows);
@@ -431,7 +435,7 @@ impl App {
                     section_separator(ui);
                     card(ui, |ui| {
                         ui.label(
-                            egui::RichText::new(tr(self.lang, TrKey::TitreEcrans))
+                            egui::RichText::new(tr(self.interface.lang, TrKey::TitreEcrans))
                                 .size(FONT_TITLE)
                                 .strong(),
                         );
@@ -455,7 +459,7 @@ impl App {
                                     &mut utilise,
                                     &format!(
                                         "{} {}",
-                                        tr(self.lang, TrKey::ChkUtiliserEcranPrefixe),
+                                        tr(self.interface.lang, TrKey::ChkUtiliserEcranPrefixe),
                                         i + 1
                                     ),
                                 ) {
@@ -484,29 +488,29 @@ impl App {
                     section_separator(ui);
                     card(ui, |ui| {
                         ui.label(
-                            egui::RichText::new(tr(self.lang, TrKey::TitreRaccourcis))
+                            egui::RichText::new(tr(self.interface.lang, TrKey::TitreRaccourcis))
                                 .size(FONT_TITLE)
                                 .strong(),
                         );
                         ui.add_space(SPACING_XS);
                         // Modificateurs communs aux cases de la capture.
                         ui.horizontal(|ui| {
-                            ui.label(tr(self.lang, TrKey::LabelModificateurs));
+                            ui.label(tr(self.interface.lang, TrKey::LabelModificateurs));
                             ui.checkbox(
                                 &mut self.interface.capture_ctrl,
-                                tr(self.lang, TrKey::ModCtrl),
+                                tr(self.interface.lang, TrKey::ModCtrl),
                             );
                             ui.checkbox(
                                 &mut self.interface.capture_alt,
-                                tr(self.lang, TrKey::ModAlt),
+                                tr(self.interface.lang, TrKey::ModAlt),
                             );
                             ui.checkbox(
                                 &mut self.interface.capture_shift,
-                                tr(self.lang, TrKey::ModMaj),
+                                tr(self.interface.lang, TrKey::ModMaj),
                             );
                             ui.checkbox(
                                 &mut self.interface.capture_win,
-                                tr(self.lang, TrKey::ModWin),
+                                tr(self.interface.lang, TrKey::ModWin),
                             );
                         });
                         ui.add_space(SPACING_XS);
@@ -514,27 +518,27 @@ impl App {
                         let action_defs: [(hotkeys::HotkeyAction, &str); 6] = [
                             (
                                 hotkeys::HotkeyAction::ReviewCurrent,
-                                tr(self.lang, TrKey::BtnRevoirEnCours),
+                                tr(self.interface.lang, TrKey::BtnRevoirEnCours),
                             ),
                             (
                                 hotkeys::HotkeyAction::ReviewPrevious,
-                                tr(self.lang, TrKey::ActionRevoirPrecedentes),
+                                tr(self.interface.lang, TrKey::ActionRevoirPrecedentes),
                             ),
                             (
                                 hotkeys::HotkeyAction::Next,
-                                tr(self.lang, TrKey::BtnFondSuivant),
+                                tr(self.interface.lang, TrKey::BtnFondSuivant),
                             ),
                             (
                                 hotkeys::HotkeyAction::Previous,
-                                tr(self.lang, TrKey::BtnFondPrecedent),
+                                tr(self.interface.lang, TrKey::BtnFondPrecedent),
                             ),
                             (
                                 hotkeys::HotkeyAction::Pause,
-                                tr(self.lang, TrKey::ActionPauseReprise),
+                                tr(self.interface.lang, TrKey::ActionPauseReprise),
                             ),
                             (
                                 hotkeys::HotkeyAction::ToggleWindow,
-                                tr(self.lang, TrKey::ActionAfficherMasquerFenetre),
+                                tr(self.interface.lang, TrKey::ActionAfficherMasquerFenetre),
                             ),
                         ];
                         let combos = [
@@ -559,7 +563,7 @@ impl App {
                                         &format!(
                                             "{}{}",
                                             hotkeys::display_combo(combo),
-                                            tr(self.lang, TrKey::SuffixeDejaUtilise)
+                                            tr(self.interface.lang, TrKey::SuffixeDejaUtilise)
                                         ),
                                         StatusKind::Error,
                                     );
@@ -567,11 +571,11 @@ impl App {
                                     ui.label(hotkeys::display_combo(combo));
                                 }
                                 if self.interface.capturing == Some(*action) {
-                                    ui.label(tr(self.lang, TrKey::StatutAppuieTouche));
+                                    ui.label(tr(self.interface.lang, TrKey::StatutAppuieTouche));
                                 } else if ui
                                     .small_button(icon_label(
                                         Icon::Keyboard,
-                                        tr(self.lang, TrKey::BtnDefinirTouche),
+                                        tr(self.interface.lang, TrKey::BtnDefinirTouche),
                                     ))
                                     .clicked()
                                 {
@@ -582,7 +586,7 @@ impl App {
 
                         ui.add_space(SPACING_XS);
                         if ui
-                            .button(tr(self.lang, TrKey::BtnReinitialiserRaccourcis))
+                            .button(tr(self.interface.lang, TrKey::BtnReinitialiserRaccourcis))
                             .clicked()
                         {
                             reset = true;
@@ -601,7 +605,7 @@ impl App {
                     // pour delimiter la zone.
                     section_separator(ui);
                     let n_ban = self.config.banned.len();
-                    let titre_ban = tr(self.lang, TrKey::TitreBannissements);
+                    let titre_ban = tr(self.interface.lang, TrKey::TitreBannissements);
                     let ban_header = if n_ban == 0 {
                         titre_ban.to_string()
                     } else {
@@ -613,7 +617,7 @@ impl App {
                         ui.label(egui::RichText::new(ban_header).size(FONT_TITLE).strong());
                         ui.add_space(SPACING_XS);
                         if self.config.banned.is_empty() {
-                            ui.label(tr(self.lang, TrKey::LabelAucuneImageBannie));
+                            ui.label(tr(self.interface.lang, TrKey::LabelAucuneImageBannie));
                         } else {
                             let ordre = ordre_bans(&self.config.banned);
                             bounded_scroll(ui, "ban_scroll", SCROLL_BAN_H, |ui| {
@@ -630,7 +634,10 @@ impl App {
                                                     ui,
                                                     &icon_label(
                                                         Icon::Trash2,
-                                                        tr(self.lang, TrKey::BtnSupprimer),
+                                                        tr(
+                                                            self.interface.lang,
+                                                            TrKey::BtnSupprimer,
+                                                        ),
                                                     ),
                                                 )
                                                 .clicked()
@@ -638,13 +645,19 @@ impl App {
                                                     to_recycle = Some(idx_reel);
                                                 }
                                                 if ui
-                                                    .small_button(tr(self.lang, TrKey::BtnDebannir))
+                                                    .small_button(tr(
+                                                        self.interface.lang,
+                                                        TrKey::BtnDebannir,
+                                                    ))
                                                     .clicked()
                                                 {
                                                     to_unban = Some(idx_reel);
                                                 }
                                                 if ui
-                                                    .small_button(tr(self.lang, TrKey::BtnOuvrir))
+                                                    .small_button(tr(
+                                                        self.interface.lang,
+                                                        TrKey::BtnOuvrir,
+                                                    ))
                                                     .clicked()
                                                 {
                                                     shellops::open_in_viewer(path);
@@ -671,8 +684,10 @@ impl App {
                                 self.refresh();
                             }
                             Err(e) => {
-                                self.interface.status =
-                                    format!("{}{e}", tr(self.lang, TrKey::PrefixeErreurCorbeille))
+                                self.interface.status = format!(
+                                    "{}{e}",
+                                    tr(self.interface.lang, TrKey::PrefixeErreurCorbeille)
+                                )
                             }
                         }
                     }
@@ -690,48 +705,54 @@ impl App {
                         .and_then(|guard| guard.clone());
                     card(ui, |ui| {
                         ui.label(
-                            egui::RichText::new(tr(self.lang, TrKey::TitreIntegriteMpv))
+                            egui::RichText::new(tr(self.interface.lang, TrKey::TitreIntegriteMpv))
                                 .size(FONT_TITLE)
                                 .strong(),
                         );
                         ui.add_space(SPACING_XS);
                         match resultat {
                             None => {
-                                ui.label(tr(self.lang, TrKey::StatutIntegritePasEncoreVerifiee));
+                                ui.label(tr(
+                                    self.interface.lang,
+                                    TrKey::StatutIntegritePasEncoreVerifiee,
+                                ));
                             }
                             Some((etat, calcule)) => {
                                 let (libelle_etat, key) = match etat {
-                                    crate::mpv_integrite::EtatIntegriteMpv::Conforme => {
-                                        (tr(self.lang, TrKey::StatutIntegriteConforme), None)
-                                    }
+                                    crate::mpv_integrite::EtatIntegriteMpv::Conforme => (
+                                        tr(self.interface.lang, TrKey::StatutIntegriteConforme),
+                                        None,
+                                    ),
                                     crate::mpv_integrite::EtatIntegriteMpv::NonConforme => (
-                                        tr(self.lang, TrKey::StatutIntegriteNonConforme),
+                                        tr(self.interface.lang, TrKey::StatutIntegriteNonConforme),
                                         Some(TrKey::AlerteIntegriteNonConforme),
                                     ),
-                                    crate::mpv_integrite::EtatIntegriteMpv::Inconnu => {
-                                        (tr(self.lang, TrKey::StatutIntegriteInconnu), None)
-                                    }
-                                    crate::mpv_integrite::EtatIntegriteMpv::Indisponible => {
-                                        (tr(self.lang, TrKey::StatutIntegriteIndisponible), None)
-                                    }
+                                    crate::mpv_integrite::EtatIntegriteMpv::Inconnu => (
+                                        tr(self.interface.lang, TrKey::StatutIntegriteInconnu),
+                                        None,
+                                    ),
+                                    crate::mpv_integrite::EtatIntegriteMpv::Indisponible => (
+                                        tr(self.interface.lang, TrKey::StatutIntegriteIndisponible),
+                                        None,
+                                    ),
                                 };
                                 ui.label(libelle_etat);
                                 if let Some(empreinte) = &calcule {
                                     ui.label(format!(
                                         "{}{empreinte}",
-                                        tr(self.lang, TrKey::LabelEmpreinteCalculee)
+                                        tr(self.interface.lang, TrKey::LabelEmpreinteCalculee)
                                     ));
                                 }
                                 if let Some(attendue) = crate::mpv_integrite::empreinte_attendue() {
                                     ui.label(format!(
                                         "{}{attendue}",
-                                        tr(self.lang, TrKey::LabelEmpreinteAttendue)
+                                        tr(self.interface.lang, TrKey::LabelEmpreinteAttendue)
                                     ));
                                 }
                                 if let Some(alerte_key) = key {
                                     ui.add_space(SPACING_XS);
                                     ui.label(
-                                        egui::RichText::new(tr(self.lang, alerte_key))
+                                        egui::RichText::new(tr(self.interface.lang, alerte_key))
                                             .color(COLOR_ERROR)
                                             .strong(),
                                     );

@@ -172,7 +172,7 @@ impl App {
                     .unwrap_or_else(|| v.path.display().to_string());
                 video_illisible = Some(format!(
                     "{}{nom}",
-                    tr(self.lang, TrKey::PrefixeVideoIllisible)
+                    tr(self.interface.lang, TrKey::PrefixeVideoIllisible)
                 ));
             }
         }
@@ -314,9 +314,9 @@ impl App {
                 self.rotation.running = false;
                 diag::log("running=false cause=epuisement");
                 self.interface.status = if recharge_favoris_vide {
-                    tr(self.lang, TrKey::StatutAucunFavori).to_owned()
+                    tr(self.interface.lang, TrKey::StatutAucunFavori).to_owned()
                 } else {
-                    tr(self.lang, TrKey::StatutStockEpuise).to_owned()
+                    tr(self.interface.lang, TrKey::StatutStockEpuise).to_owned()
                 };
             } else if !self.media.videos.is_empty() && !screens.is_empty() {
                 // Des ecrans attendaient un media mais aucun n'a pu etre tire.
@@ -326,11 +326,11 @@ impl App {
                 // plus que le dernier recours, gere par servir_ecrans_affames.
                 let servis = self.servir_ecrans_affames(&screens);
                 self.interface.status = if servis > 0 {
-                    tr(self.lang, TrKey::StatutImagesRecyclees).to_owned()
+                    tr(self.interface.lang, TrKey::StatutImagesRecyclees).to_owned()
                 } else if epuisee {
-                    tr(self.lang, TrKey::StatutPlusImagesStock).to_owned()
+                    tr(self.interface.lang, TrKey::StatutPlusImagesStock).to_owned()
                 } else {
-                    tr(self.lang, TrKey::StatutSeulesVideosRestent).to_owned()
+                    tr(self.interface.lang, TrKey::StatutSeulesVideosRestent).to_owned()
                 };
             }
             diag::log_mesures("apply_batch", t_total.elapsed().as_micros());
@@ -352,7 +352,7 @@ impl App {
                     .unwrap_or_else(|| chemin.display().to_string());
                 last_err = Some(format!(
                     "{}{} ({nom}) : {err}",
-                    tr(self.lang, TrKey::ErreurEcranPrefixe),
+                    tr(self.interface.lang, TrKey::ErreurEcranPrefixe),
                     ecran + 1
                 ));
             }
@@ -410,7 +410,7 @@ impl App {
         ));
 
         self.interface.status = if let Some(dernier) = last_err {
-            format_erreurs_lot(nb_echecs, &dernier, self.lang)
+            format_erreurs_lot(nb_echecs, &dernier, self.interface.lang)
         } else if let Some(msg) = video_illisible {
             msg
         } else if self
@@ -421,9 +421,9 @@ impl App {
             .unwrap_or(true)
             && self.media.videos.is_empty()
         {
-            tr(self.lang, TrKey::StatutDernieresImages).to_owned()
+            tr(self.interface.lang, TrKey::StatutDernieresImages).to_owned()
         } else {
-            tr(self.lang, TrKey::StatutFondsAppliques).to_owned()
+            tr(self.interface.lang, TrKey::StatutFondsAppliques).to_owned()
         };
 
         diag::log_mesures("apply_batch", t_total.elapsed().as_micros());
@@ -440,7 +440,8 @@ impl App {
         // ecran exclu manuellement est saute sans message d'erreur.
         lot.retain(|(ecran, _)| self.ecran_utilisable(*ecran));
         if lot.is_empty() {
-            self.interface.status = tr(self.lang, TrKey::StatutAucunFondPrecedent).to_owned();
+            self.interface.status =
+                tr(self.interface.lang, TrKey::StatutAucunFondPrecedent).to_owned();
             return;
         }
         self.kill_all_videos();
@@ -457,7 +458,7 @@ impl App {
                     .unwrap_or_else(|| chemin.display().to_string());
                 last_err = Some(format!(
                     "{}{} ({nom}) : {err}",
-                    tr(self.lang, TrKey::ErreurEcranPrefixe),
+                    tr(self.interface.lang, TrKey::ErreurEcranPrefixe),
                     ecran + 1
                 ));
             }
@@ -471,9 +472,9 @@ impl App {
             self.persist_state();
         }
         self.interface.status = if let Some(dernier) = last_err {
-            format_erreurs_lot(nb_echecs, &dernier, self.lang)
+            format_erreurs_lot(nb_echecs, &dernier, self.interface.lang)
         } else {
-            tr(self.lang, TrKey::StatutFondsPrecedentsReappliques).to_owned()
+            tr(self.interface.lang, TrKey::StatutFondsPrecedentsReappliques).to_owned()
         };
     }
 }

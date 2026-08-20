@@ -297,7 +297,7 @@ impl App {
                                     workerw::destroy_host(host);
                                     let msg = format!(
                                         "{}{e}",
-                                        tr(self.lang, TrKey::PrefixeLancementMpvEchoue)
+                                        tr(self.interface.lang, TrKey::PrefixeLancementMpvEchoue)
                                     );
                                     diag::log(&format!("video echec ecran {ecran}: {msg}"));
                                     Some(msg)
@@ -305,7 +305,10 @@ impl App {
                             }
                         }
                         Err(e) => {
-                            let msg = format!("{}{e}", tr(self.lang, TrKey::PrefixeWorkerWEchoue));
+                            let msg = format!(
+                                "{}{e}",
+                                tr(self.interface.lang, TrKey::PrefixeWorkerWEchoue)
+                            );
                             diag::log(&format!("video echec ecran {ecran}: {msg}"));
                             Some(msg)
                         }
@@ -313,12 +316,15 @@ impl App {
                 }
                 (None, _) => {
                     self.media.unreadable.insert(chemin.to_path_buf());
-                    let msg = tr(self.lang, TrKey::ErreurMpvIntrouvable);
+                    let msg = tr(self.interface.lang, TrKey::ErreurMpvIntrouvable);
                     diag::log(&format!("video echec ecran {ecran}: {msg}"));
                     Some(msg.into())
                 }
                 (_, Err(e)) => {
-                    let msg = format!("{}{e}", tr(self.lang, TrKey::PrefixeMonitorRectEchoue));
+                    let msg = format!(
+                        "{}{e}",
+                        tr(self.interface.lang, TrKey::PrefixeMonitorRectEchoue)
+                    );
                     diag::log(&format!("video echec ecran {ecran}: {msg}"));
                     Some(msg)
                 }

@@ -1,27 +1,32 @@
-//! Bloc de domaine interface : fenetre, mise en page, panneaux, zone de
-//! notification, raccourcis globaux et garde mono-instance.
+//! Bloc de domaine interface : langue, fenetre, mise en page, panneaux, zone
+//! de notification, raccourcis globaux et garde mono-instance.
 //!
-//! Frontiere explicite avec les champs et blocs voisins :
-//! - `lang` reste temporairement a plat sur `App`, en attente du lot suivant
-//!   du meme domaine (langue) ;
-//! - `InterfaceState` porte la fenetre, la mise en page et les panneaux :
-//!   statut (`status`), demarrage automatique (`launch_at_startup`), filtre
-//!   et confirmation de la liste des dossiers (`filter_input`,
-//!   `confirm_remove_all`), visibilite des panneaux (`show_filter`,
-//!   `show_settings`), fermeture (`quitting`), masquage (`hidden`), ancrage
-//!   tray (`wants_tray_anchor`, `tray_anchor_frames`), auto-resize
-//!   (`wants_clamp`, `clamp_anchor_br`, `last_auto_size`, `bottom_used_h`,
-//!   `central_used_h`), textures (`stitch_tex`) et handle Win32 de la
-//!   fenetre principale (`hwnd`) ; la zone de notification (`tray`,
-//!   `tray_state_envoye`, `tray_ecrans_envoyes`, `tray_lang_envoyee`,
-//!   `tray_ban_envoye`) ; les raccourcis globaux (`hotkeys`,
-//!   `hotkey_conflicts`, `hotkey_handler_set`, `capturing`, `capture_ctrl`,
-//!   `capture_alt`, `capture_shift`, `capture_win`) ; et la garde
-//!   mono-instance (`instance`).
+//! Frontiere explicite avec les champs et blocs voisins : `App` ne porte
+//! plus de champ d'interface a plat, la frontiere se resume desormais a la
+//! racine persistee (`config`, `state`, qui restent sur `App`) et aux cinq
+//! autres blocs de domaine (revue, historique, profils, rotation, media).
+//! `InterfaceState` porte la langue effective (`lang`) ; la fenetre, la mise
+//! en page et les panneaux : statut (`status`), demarrage automatique
+//! (`launch_at_startup`), filtre et confirmation de la liste des dossiers
+//! (`filter_input`, `confirm_remove_all`), visibilite des panneaux
+//! (`show_filter`, `show_settings`), fermeture (`quitting`), masquage
+//! (`hidden`), ancrage tray (`wants_tray_anchor`, `tray_anchor_frames`),
+//! auto-resize (`wants_clamp`, `clamp_anchor_br`, `last_auto_size`,
+//! `bottom_used_h`, `central_used_h`), textures (`stitch_tex`) et handle
+//! Win32 de la fenetre principale (`hwnd`) ; la zone de notification
+//! (`tray`, `tray_state_envoye`, `tray_ecrans_envoyes`, `tray_lang_envoyee`,
+//! `tray_ban_envoye`) ; les raccourcis globaux (`hotkeys`,
+//! `hotkey_conflicts`, `hotkey_handler_set`, `capturing`, `capture_ctrl`,
+//! `capture_alt`, `capture_shift`, `capture_win`) ; et la garde
+//! mono-instance (`instance`).
 
 /// Etat en memoire de la fenetre, de la mise en page et des panneaux,
 /// regroupe hors de la racine plate de `App`.
 pub(crate) struct InterfaceState {
+    /// Langue effective de l'interface : config.language si deja choisie,
+    /// sinon locale systeme detectee au demarrage. Source unique pour l'UI et
+    /// le tray, mise a jour par le selecteur de langue.
+    pub(crate) lang: crate::i18n::Lang,
     pub(crate) status: String,
     pub(crate) launch_at_startup: bool,
     /// Filtre textuel de la liste des dossiers (non persiste).

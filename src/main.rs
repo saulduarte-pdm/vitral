@@ -74,7 +74,10 @@ use paths::{config_path, state_path};
 use rotation::{rotation_status, RotationStatus};
 use window::OFFSCREEN_POS;
 
-/// État de l'application maintenu par egui entre les frames.
+/// État de l'application maintenu par egui entre les frames : assemblage des
+/// six blocs de domaine (revue, historique, profils, rotation, media,
+/// interface) et de la racine persistee (`config`, `config_path`, `state`,
+/// `state_path`) ; ne porte plus aucun champ de domaine a plat.
 struct App {
     config: Config,
     config_path: PathBuf,
@@ -89,10 +92,6 @@ struct App {
     /// Bloc de domaine revue (etat de rendu du panneau de revue detaillee),
     /// voir `app_review::ReviewState`.
     review_state: ReviewState,
-    /// Langue effective de l'interface : config.language si deja choisie,
-    /// sinon locale systeme detectee au demarrage. Source unique pour l'UI et
-    /// le tray, mise a jour par le selecteur de langue.
-    lang: i18n::Lang,
     /// Bloc de domaine profils/favoris (saisie UI et caches tray du profil
     /// actif et du profil virtuel Favoris), voir `app_profils::ProfilsState`.
     pub(crate) profils_state: ProfilsState,
@@ -184,7 +183,6 @@ impl App {
                 ..HistoriqueState::default()
             },
             review_state: ReviewState::default(),
-            lang,
             profils_state: ProfilsState {
                 profil_nom_input,
                 ..ProfilsState::default()
@@ -225,6 +223,7 @@ impl App {
                 integrite_mpv_lancee: false,
             },
             interface: InterfaceState {
+                lang,
                 status: format!(
                     "{monitor_count}{}",
                     tr(lang, TrKey::StatutEcransDetectesSuffixe)
@@ -378,16 +377,20 @@ impl App {
             }
         }
         if let Err(e) = self.state.save(&self.state_path) {
-            self.interface.status =
-                format!("{}{e}", tr(self.lang, TrKey::PrefixeErreurSauvegardeEtat));
+            self.interface.status = format!(
+                "{}{e}",
+                tr(self.interface.lang, TrKey::PrefixeErreurSauvegardeEtat)
+            );
         }
     }
 
     /// Sauvegarde la config et signale tout echec dans la barre de statut.
     fn persist(&mut self) {
         if let Err(e) = self.config.save(&self.config_path) {
-            self.interface.status =
-                format!("{}{e}", tr(self.lang, TrKey::PrefixeErreurSauvegardeConfig));
+            self.interface.status = format!(
+                "{}{e}",
+                tr(self.interface.lang, TrKey::PrefixeErreurSauvegardeConfig)
+            );
         }
     }
 
@@ -544,11 +547,14 @@ impl App {
             favoris_actif: self.config.favoris_actif,
         };
         self.media.refresh_rx = Some(refresh::lancer(entrees, self.media.refresh_generation));
-        self.interface.status = tr(self.lang, TrKey::StatutScanEnCours).to_owned();
+        self.interface.status = tr(self.interface.lang, TrKey::StatutScanEnCours).to_owned();
     }
 
     /// Applique a `App` le resultat d'un calcul de refresh (voir `refresh::calculer`).
     pub(crate) fn appliquer_refresh(&mut self, r: refresh::ResultatRefresh) {
+        // Lecture unique : `Lang` est Copy, `lang` n'est jamais modifie dans
+        // cette fonction (voir contrainte "plafond 800 lignes" du lot lang).
+        let lang = self.interface.lang;
         self.media.folder_images = r.folder_images;
 
         let banned_changed = !r.banned_purge.is_empty();
@@ -608,14 +614,14 @@ impl App {
                 // a tort de dossiers scannes, alors que le probleme est
                 // qu'aucun favori n'est marque.
                 if self.config.favoris_actif {
-                    tr(self.lang, TrKey::StatutAucunFavori).to_owned()
+                    tr(lang, TrKey::StatutAucunFavori).to_owned()
                 } else {
-                    tr(self.lang, TrKey::StatutAucuneImage).to_owned()
+                    tr(lang, TrKey::StatutAucuneImage).to_owned()
                 }
             }
-            RotationStatus::AllSeen => tr(self.lang, TrKey::StatutToutesVues).to_owned(),
+            RotationStatus::AllSeen => tr(lang, TrKey::StatutToutesVues).to_owned(),
             RotationStatus::Remaining(n) => {
-                format!("{n}{}", tr(self.lang, TrKey::StatutImagesAVoirSuffixe))
+                format!("{n}{}", tr(lang, TrKey::StatutImagesAVoirSuffixe))
             }
         };
     }
@@ -770,10 +776,10 @@ fn main() -> eframe::Result<()> {
             // maintenant besoin de la langue (pour charger la fonte non latine, ex.
             // devanagari en hindi), or celle-ci ne vient de la config qu'apres
             // App::new : on construit donc l'app d'abord, puis on installe les
-            // fontes avec app.lang, tout en restant dans cette meme closure, donc
+            // fontes avec app.interface.lang, tout en restant dans cette meme closure, donc
             // toujours avant la premiere frame.
             let mut app = App::new(start_hidden, primary);
-            crate::ds::install_fonts(&cc.egui_ctx, app.lang);
+            crate::ds::install_fonts(&cc.egui_ctx, app.interface.lang);
             crate::ds::apply_style(&cc.egui_ctx);
             // Ecoute WM_QUERYENDSESSION/WM_ENDSESSION (extinction propre,
             // docs/specs/2026-07-26-gestion-extinction-windows.md) : demarree

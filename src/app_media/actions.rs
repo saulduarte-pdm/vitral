@@ -50,8 +50,11 @@ impl App {
             diag::log(&format!(
                 "tray historique ignore: ecran {ecran} indisponible"
             ));
-            self.interface.status =
-                tr(self.lang, TrKey::StatutHistoriqueEcranIndisponible).to_owned();
+            self.interface.status = tr(
+                self.interface.lang,
+                TrKey::StatutHistoriqueEcranIndisponible,
+            )
+            .to_owned();
             return;
         }
         if historique_entree_disparue(chemin, &|p: &Path| p.exists()) {
@@ -64,7 +67,7 @@ impl App {
                 .unwrap_or_else(|| chemin.display().to_string());
             self.interface.status = format!(
                 "{}{nom}",
-                tr(self.lang, TrKey::PrefixeHistoriqueFichierDisparu)
+                tr(self.interface.lang, TrKey::PrefixeHistoriqueFichierDisparu)
             );
             return;
         }
@@ -83,7 +86,7 @@ impl App {
                 .unwrap_or_else(|| chemin.display().to_string());
             format!(
                 "{}{} ({nom}) : {err}",
-                tr(self.lang, TrKey::ErreurEcranPrefixe),
+                tr(self.interface.lang, TrKey::ErreurEcranPrefixe),
                 ecran + 1
             )
         });
@@ -94,7 +97,7 @@ impl App {
         self.interface.status = if let Some(err) = last_err {
             err
         } else {
-            tr(self.lang, TrKey::StatutFondsAppliques).to_owned()
+            tr(self.interface.lang, TrKey::StatutFondsAppliques).to_owned()
         };
         self.rearm_timer();
     }
@@ -120,7 +123,7 @@ impl App {
         } else {
             self.persist_state();
         }
-        self.interface.status = tr(self.lang, TrKey::StatutImageBannie).to_owned();
+        self.interface.status = tr(self.interface.lang, TrKey::StatutImageBannie).to_owned();
     }
 
     /// Debannit `path` (le retire de la liste des bannissements) si elle y
@@ -134,7 +137,7 @@ impl App {
             self.persist();
             self.media.folder_infos_dirty = true;
             self.refresh();
-            self.interface.status = tr(self.lang, TrKey::StatutImageDebannie).to_owned();
+            self.interface.status = tr(self.interface.lang, TrKey::StatutImageDebannie).to_owned();
         }
     }
 
@@ -228,11 +231,13 @@ impl App {
                     self.persist_state();
                 }
                 self.interface.status =
-                    tr(self.lang, TrKey::StatutImageEnvoyeeCorbeille).to_owned();
+                    tr(self.interface.lang, TrKey::StatutImageEnvoyeeCorbeille).to_owned();
             }
             Err(e) => {
-                self.interface.status =
-                    format!("{}{e}", tr(self.lang, TrKey::PrefixeErreurCorbeille))
+                self.interface.status = format!(
+                    "{}{e}",
+                    tr(self.interface.lang, TrKey::PrefixeErreurCorbeille)
+                )
             }
         }
     }

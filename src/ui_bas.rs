@@ -28,9 +28,9 @@ impl App {
 
             // 3. Bouton Demarrer/Arreter : pleine largeur, orange, texte blanc centre.
             let (glyphe_toggle, texte_toggle) = if self.rotation.running {
-                (Icon::Square, tr(self.lang, TrKey::BtnArreter))
+                (Icon::Square, tr(self.interface.lang, TrKey::BtnArreter))
             } else {
-                (Icon::Play, tr(self.lang, TrKey::BtnDemarrer))
+                (Icon::Play, tr(self.interface.lang, TrKey::BtnDemarrer))
             };
             let bascule_active = self.bascule_disponible();
             if button_primary_full(ui, char::from(glyphe_toggle), texte_toggle, bascule_active)
@@ -60,7 +60,7 @@ impl App {
                 ui.horizontal(|ui| {
                     if button_neutral_sized(
                         ui,
-                        egui::RichText::new(tr(self.lang, TrKey::BtnFondPrecedent)),
+                        egui::RichText::new(tr(self.interface.lang, TrKey::BtnFondPrecedent)),
                         w,
                         BTN_H_MD,
                     )
@@ -70,7 +70,7 @@ impl App {
                     }
                     if button_neutral_sized(
                         ui,
-                        egui::RichText::new(tr(self.lang, TrKey::BtnFondSuivant)),
+                        egui::RichText::new(tr(self.interface.lang, TrKey::BtnFondSuivant)),
                         w,
                         BTN_H_MD,
                     )
@@ -91,7 +91,7 @@ impl App {
                 ui.horizontal(|ui| {
                     if button_neutral_sized(
                         ui,
-                        egui::RichText::new(tr(self.lang, TrKey::BtnHistorique)),
+                        egui::RichText::new(tr(self.interface.lang, TrKey::BtnHistorique)),
                         w,
                         BTN_H_MD,
                     )
@@ -103,7 +103,7 @@ impl App {
                     }
                     if button_neutral_sized(
                         ui,
-                        egui::RichText::new(tr(self.lang, TrKey::BtnRevoirEnCours)),
+                        egui::RichText::new(tr(self.interface.lang, TrKey::BtnRevoirEnCours)),
                         w,
                         BTN_H_MD,
                     )
@@ -155,8 +155,8 @@ impl App {
                     .collect();
                 section_separator(ui);
                 ui.label(match kind {
-                    ReviewKind::Current => tr(self.lang, TrKey::TitreImagesEnCours),
-                    ReviewKind::Previous => tr(self.lang, TrKey::TitreImagesPrecedentes),
+                    ReviewKind::Current => tr(self.interface.lang, TrKey::TitreImagesEnCours),
+                    ReviewKind::Previous => tr(self.interface.lang, TrKey::TitreImagesPrecedentes),
                 });
                 // Seek demande pendant la boucle : (chemin, secondes).
                 let mut seek_pending: Option<(std::path::PathBuf, i64)> = None;
@@ -189,7 +189,8 @@ impl App {
                             None
                         };
                         ui.horizontal(|ui| {
-                            let line = review_label(i, path, &self.config.folders, self.lang);
+                            let line =
+                                review_label(i, path, &self.config.folders, self.interface.lang);
                             // Layout droite-a-gauche : les boutons sont ajoutes en
                             // premier (de droite vers la gauche), le libelle prend
                             // la largeur restante et s'elide en pixels.
@@ -209,7 +210,7 @@ impl App {
                                                 .add_enabled(
                                                     ok10,
                                                     egui::Button::new(tr(
-                                                        self.lang,
+                                                        self.interface.lang,
                                                         TrKey::LabelPlus10m,
                                                     ))
                                                     .small(),
@@ -222,7 +223,7 @@ impl App {
                                                 .add_enabled(
                                                     ok1,
                                                     egui::Button::new(tr(
-                                                        self.lang,
+                                                        self.interface.lang,
                                                         TrKey::LabelPlus1m,
                                                     ))
                                                     .small(),
@@ -235,7 +236,7 @@ impl App {
                                                 .add_enabled(
                                                     okrecul,
                                                     egui::Button::new(tr(
-                                                        self.lang,
+                                                        self.interface.lang,
                                                         TrKey::LabelMoins1m,
                                                     ))
                                                     .small(),
@@ -249,7 +250,7 @@ impl App {
                                             ui,
                                             &icon_label(
                                                 Icon::Trash2,
-                                                tr(self.lang, TrKey::BtnCorbeille),
+                                                tr(self.interface.lang, TrKey::BtnCorbeille),
                                             ),
                                         )
                                         .clicked()
@@ -258,7 +259,10 @@ impl App {
                                         }
                                         if small_button_danger(
                                             ui,
-                                            &icon_label(Icon::Ban, tr(self.lang, TrKey::BtnBannir)),
+                                            &icon_label(
+                                                Icon::Ban,
+                                                tr(self.interface.lang, TrKey::BtnBannir),
+                                            ),
                                         )
                                         .clicked()
                                         {
@@ -270,7 +274,7 @@ impl App {
                                             self.ban(path.clone(), i, effet);
                                         }
                                         if ui
-                                            .small_button(tr(self.lang, TrKey::BtnOuvrir))
+                                            .small_button(tr(self.interface.lang, TrKey::BtnOuvrir))
                                             .clicked()
                                         {
                                             shellops::open_in_viewer(path);
@@ -335,7 +339,10 @@ impl App {
                     }
                 }
                 if ui
-                    .button(icon_label(Icon::X, tr(self.lang, TrKey::BtnFermerRevue)))
+                    .button(icon_label(
+                        Icon::X,
+                        tr(self.interface.lang, TrKey::BtnFermerRevue),
+                    ))
                     .clicked()
                 {
                     self.review_state.review = None;
@@ -450,7 +457,7 @@ impl App {
                                     ui.add_enabled_ui(ok10, |ui| {
                                         if small_button_utility(
                                             ui,
-                                            tr(self.lang, TrKey::LabelPlus10m),
+                                            tr(self.interface.lang, TrKey::LabelPlus10m),
                                         )
                                         .clicked()
                                         {
@@ -460,7 +467,7 @@ impl App {
                                     ui.add_enabled_ui(ok1, |ui| {
                                         if small_button_utility(
                                             ui,
-                                            tr(self.lang, TrKey::LabelPlus1m),
+                                            tr(self.interface.lang, TrKey::LabelPlus1m),
                                         )
                                         .clicked()
                                         {
@@ -470,7 +477,7 @@ impl App {
                                     ui.add_enabled_ui(okrecul, |ui| {
                                         if small_button_utility(
                                             ui,
-                                            tr(self.lang, TrKey::LabelMoins1m),
+                                            tr(self.interface.lang, TrKey::LabelMoins1m),
                                         )
                                         .clicked()
                                         {
@@ -487,7 +494,7 @@ impl App {
                                     // long que le francais "duree").
                                     let texte = if dur.is_empty() {
                                         egui::RichText::new(tr(
-                                            self.lang,
+                                            self.interface.lang,
                                             TrKey::LabelDureePlaceholder,
                                         ))
                                         .size(16.0)
@@ -540,16 +547,17 @@ impl App {
                         .x
                     })
                 };
-                let lbl_secondes = tr(self.lang, TrKey::LabelSecondes);
-                let lbl_demarrage = tr(self.lang, TrKey::TitreDemarrage);
-                let lbl_intervalle = tr(self.lang, TrKey::TitreIntervalle);
+                let lbl_secondes = tr(self.interface.lang, TrKey::LabelSecondes);
+                let lbl_demarrage = tr(self.interface.lang, TrKey::TitreDemarrage);
+                let lbl_intervalle = tr(self.interface.lang, TrKey::TitreIntervalle);
                 let s_w = mesure(ui, lbl_secondes, STAT_TEXT_SIZE);
                 // Largeur du plus large des deux textes d'etat du badge
                 // Demarrage (Phase 8 : bouton texte, plus de glyphe Power) :
                 // le badge ne doit pas changer de largeur au clic ni tronquer
                 // le texte en hindi/chinois.
-                let lbl_demarrage_actif = tr(self.lang, TrKey::LabelDemarrageActif);
-                let lbl_demarrage_desactive = tr(self.lang, TrKey::LabelDemarrageDesactive);
+                let lbl_demarrage_actif = tr(self.interface.lang, TrKey::LabelDemarrageActif);
+                let lbl_demarrage_desactive =
+                    tr(self.interface.lang, TrKey::LabelDemarrageDesactive);
                 let w_etat_demarrage = mesure(ui, lbl_demarrage_actif, FONT_BUTTON).max(mesure(
                     ui,
                     lbl_demarrage_desactive,
@@ -632,7 +640,7 @@ impl App {
                             ui,
                             egui::RichText::new(icon_label(
                                 Icon::Settings,
-                                tr(self.lang, TrKey::BtnParametres),
+                                tr(self.interface.lang, TrKey::BtnParametres),
                             ))
                             .size(FONT_BUTTON),
                             w_params,
@@ -665,9 +673,12 @@ impl App {
                                             };
                                             ui.spacing_mut().button_padding = egui::vec2(0.0, 0.0);
                                             let libelle_etat = if self.interface.launch_at_startup {
-                                                tr(self.lang, TrKey::LabelDemarrageActif)
+                                                tr(self.interface.lang, TrKey::LabelDemarrageActif)
                                             } else {
-                                                tr(self.lang, TrKey::LabelDemarrageDesactive)
+                                                tr(
+                                                    self.interface.lang,
+                                                    TrKey::LabelDemarrageDesactive,
+                                                )
                                             };
                                             let bouton_power = egui::Button::new(
                                                 egui::RichText::new(libelle_etat)
@@ -679,7 +690,7 @@ impl App {
                                             if ui
                                                 .add(bouton_power)
                                                 .on_hover_text(tr(
-                                                    self.lang,
+                                                    self.interface.lang,
                                                     TrKey::TooltipLancerDemarrage,
                                                 ))
                                                 .clicked()
@@ -709,8 +720,12 @@ impl App {
                 // Fond precedent/suivant (harmonisation demandee).
                 ui.add_space(SPACING_XS);
                 let ctx_quit = ui.ctx().clone();
-                if button_danger_sized(ui, tr(self.lang, TrKey::BtnQuitter), ui.available_width())
-                    .clicked()
+                if button_danger_sized(
+                    ui,
+                    tr(self.interface.lang, TrKey::BtnQuitter),
+                    ui.available_width(),
+                )
+                .clicked()
                 {
                     self.action_quitter(&ctx_quit, "quit-bouton-etendu");
                 }
