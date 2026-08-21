@@ -88,6 +88,12 @@ introduits en Phase 2 (`src/ds/tokens.rs`) :
   `src/ui_central.rs`), donc hors périmètre de cette session `/design` ; portée par la
   Phase 5 (zone centrale, seule consommatrice actuelle), voir `docs/PLAN.md`. `COLOR_ERROR`
   (rouge `#DC2626`) n'a pas ce problème, aucune action nécessaire.
+  **Résolu (2026-08-21)** : le constat ci-dessus est conservé pour la trace et ne décrit
+  plus l'état du code. `src/ui_central.rs` consomme `AMBER` pour le dossier épuisé et le
+  dossier vide ; le dernier emploi illégitime de l'orange de marque, le bouton « Ajouter
+  un dossier » peint en `PRIMARY`, est passé à `ACCENT` au lot G du 2026-08-20. Le
+  critère de succès 6 est satisfait — voir `docs/baselines/2026-08-20-cloture-chantier.md`,
+  section « Erratum du 2026-08-20 - critère 6 ».
 
 - **Sémantique restante** : `COLOR_ERROR` (rouge, erreurs bloquantes), `AMBER`
   (avertissement / vide). Ni l'un ni l'autre ne sont le violet ou l'orange de marque — ce
@@ -123,6 +129,12 @@ thème »* — audit incomplet, corrigé ici après lecture de `src/ui_bas.rs` :
    critère de succès 9 du PRD (« aucune forme en pilule ne subsiste ») soit vrai
    globalement, pas seulement dans l'ossature.
 
+**Résolu (2026-08-20, lot A).** Le constat ci-dessus est conservé pour la trace. Les deux
+formes en pilule ont été traitées et la constante `RADIUS_LG` a été **supprimée** : ses
+huit consommateurs sont passés à `RADIUS` (8), et sa suppression tient lieu de garde —
+aucun second rayon ne peut être réintroduit par inadvertance. `grep -RIn "RADIUS_LG" src`
+ne retourne aucune ligne. Le critère de succès 9 est satisfait.
+
 ## Motion
 
 Non concerné par ce chantier : le PRD n'exige aucun changement d'animation, et
@@ -143,10 +155,10 @@ définis à part mais rendus dans une autre zone — noté explicitement ci-dess
   fonctions consommées exclusivement par cette carte).
 - **Composants** : bouton Retour (`Icon::ArrowLeft`), bouton Vue étendue en mode compact
   (`Icon::Maximize2`), sélecteur de thème à 3 options (Clair/Sombre/Auto).
-- **Typographie** : bouton Retour/Vue étendue passe de `TEXT_BTN_FULL` (22) à
-  `FONT_BUTTON` (14) ; libellé « Thème » passe de `TEXT_LABEL_XL` (24) à `FONT_TITLE` (18).
-- **Rayon** : `pill_selected`/`segmented_track` passent de `RADIUS_LG` (12, forme pilule) à
-  `RADIUS` (8).
+- **Typographie** (livré) : bouton Retour/Vue étendue passé de `TEXT_BTN_FULL` (22) à
+  `FONT_BUTTON` (14) ; libellé « Thème » passé de `TEXT_LABEL_XL` (24) à `FONT_TITLE` (18).
+- **Rayon** (livré) : `pill_selected`/`segmented_track` passés de `RADIUS_LG` (12, forme
+  pilule) à `RADIUS` (8) ; `RADIUS_LG` n'existe plus.
 - **Couleur** : déjà conforme — `ACCENT` uniquement, aucun `CTA`/orange dans cette zone,
   aucune couleur littérale.
 - **Icônes** : 2 (`ArrowLeft`, `Maximize2`) — sous le quota (1 principale + 3 secondaires).
@@ -164,9 +176,11 @@ définis à part mais rendus dans une autre zone — noté explicitement ci-dess
   (+1/+10 par écran actif), ligne Démarrage | Paramètres | Intervalle (avec ses deux
   badges pilule, voir constat ci-dessus), Quitter (étendu et compact), Réinitialiser le
   cycle.
-- **Typographie** : corps/boutons actuellement en `TEXT_BODY`(18)/`TEXT_SMALL`(13)/tailles
-  ad hoc (16, 22) — à convertir vers `FONT_BODY`/`FONT_BUTTON`(14) et `FONT_TITLE`(18) où
-  pertinent.
+- **Typographie** (livré) : les corps/boutons qui étaient en `TEXT_BODY` (18),
+  `TEXT_SMALL` (13) ou en tailles ad hoc (16, 22) sont convertis vers
+  `FONT_BODY`/`FONT_BUTTON` (14) et `FONT_TITLE` (18). Les deux derniers `.size(16.0)` de
+  la carte Prolonger sont passés à `FONT_BODY` au lot 7A du 2026-08-21 ;
+  `grep -RIn "size(16\.0)" src` ne retourne aucune ligne.
 - **Icônes identifiées** : `Square`/`Play` (cta), `SkipBack`, `SkipForward`, `History`,
   `Eye`, `Trash2`, `Ban`, `FolderOpen`, `X` (revue ouverte), `Monitor` (label écran),
   `Settings`, `Power`, `LogOut` (×2, compact et étendu), `RotateCcw`. Bitmaps `+1`/`+10`/
@@ -202,8 +216,8 @@ définis à part mais rendus dans une autre zone — noté explicitement ci-dess
   Intégrité mpv.
 - **Composants** : ComboBox profil, boutons Nouveau/Renommer/Supprimer, cases à cocher,
   liste de raccourcis clavier, liste de bannissements, statut d'intégrité mpv.
-- **Typographie** : encore sur l'échelle intermédiaire (`TEXT_BTN_FULL`, tailles par
-  défaut) — convertie vers `FONT_BODY`/`FONT_BUTTON` (14) et `FONT_TITLE` (18) par la
+- **Typographie** (livré) : l'échelle intermédiaire (`TEXT_BTN_FULL`, tailles par
+  défaut) a été convertie vers `FONT_BODY`/`FONT_BUTTON` (14) et `FONT_TITLE` (18) par la
   Phase 8 (`docs/PLAN.md`, « Paramètres — contenu, et quota d'icônes par écran »), fusionnée
   avec le quota d'icônes plutôt que d'ajouter une 20e tranche : les deux volets touchent le
   même balayage de tous les écrans.
@@ -214,18 +228,24 @@ définis à part mais rendus dans une autre zone — noté explicitement ci-dess
 
 ### 5. Zone de notification (tray) — Phase 7
 
-- **Fichier** : `src/tray.rs` (1679 lignes de production, hors quota d'icônes par décision
-  PRD explicite — US-10).
+- **Fichiers** : `src/tray/` (hors quota d'icônes par décision PRD explicite — US-10). Le
+  fichier unique `src/tray.rs` audité en 2026-08-17 a été découpé par la Phase 18 en neuf
+  modules — `mod`, `construction`, `menus`, `etat`, `evenements`, `icones`, `specs_ecrans`,
+  `specs_historique`, `specs_profils` — tous sous le plafond de 800 lignes de production
+  (mesure `tools/count_lignes_production.ps1` du 2026-08-21 : le plus lourd est
+  `src/tray/menus.rs`, 347 lignes).
 - **Composants** : menu contextuel Win32 natif (HMENU), pas de rendu `egui` — les jetons
   `ds::*` ne s'y appliquent pas directement (le menu suit le thème système Windows, pas la
   palette Vitral).
-- **Constat d'audit** : aucune couleur littérale trouvée dans `tray.rs` à l'état actuel
-  (grep `COLORREF`/`RGB(`/bitmaps sans résultat). Le PRD mentionne « 2 occurrences » dans
-  cette zone lors de l'audit initial (2026-07-23, archivé) — ne correspond plus à l'état
-  du code : soit ces occurrences ont déjà été nettoyées avant ce chantier, soit elles
-  étaient hors de `tray.rs` (dans un fichier depuis renommé/fusionné). À confirmer par le
-  mainteneur avant la Phase 7 ; si confirmé vide, cette phase devient une vérification, pas
-  une conversion.
+- **Constat d'audit (2026-08-17, conservé pour la trace)** : aucune couleur littérale
+  trouvée dans `tray.rs` (grep `COLORREF`/`RGB(`/bitmaps sans résultat). Le PRD mentionne
+  « 2 occurrences » dans cette zone lors de l'audit initial (2026-07-23, archivé) — ne
+  correspondait déjà plus à l'état du code : soit ces occurrences avaient été nettoyées
+  avant ce chantier, soit elles étaient hors de `tray.rs`. **Tranché** : la Phase 7 a été
+  close sans modification de code (voir le journal de décisions ci-dessous), et le critère
+  de succès 5 est satisfait — les seules occurrences de `from_rgb`/`from_rgba` restantes
+  dans la zone sont les bitmaps d'icônes de `src/tray/icones.rs`, qui sont des images et
+  non des couleurs d'écran.
 - **Bitmaps** : hors quota d'icônes (décision PRD explicite, US-10 inchangée).
 
 ## Decisions Log
@@ -239,4 +259,5 @@ définis à part mais rendus dans une autre zone — noté explicitement ci-dess
 | 2026-08-17 | Validation : badges Démarrage/Intervalle = Phase 4 | Confirmé par le mainteneur. |
 | 2026-08-17 | Jeton `AMBER` `#EAB308` ajouté, remplace `COLOR_WARNING`/`COLOR_EMPTY` | Actuellement identiques à `CTA` en teinte, utilisés hors Démarrer/Arrêter (`ui_central.rs`) : violait la règle des deux couleurs et le critère de succès 6 du PRD. `CTA` `#FD723B` reste strictement réservé à Démarrer/Arrêter. Conversion de code confiée à la Phase 5 (zone centrale, seule consommatrice), hors périmètre de cette session `/design`. |
 | 2026-08-17 | Phase 8 étendue : « Paramètres — contenu, et quota d'icônes par écran » | Le trou (page Paramètres sans phase de destylisation dédiée) est comblé en fusionnant avec le quota d'icônes plutôt qu'en ajoutant une 20e tranche : les deux volets balaient déjà tous les écrans, Phase 8 restant positionnée après l'ossature (Phase 3) et avant la validation finale (Phase 9). Le plan reste à 19 tranches. Voir `docs/PLAN.md`. |
-| 2026-08-17 | Clôture Phase 7 sans modification de code | Audit de `src/tray.rs` : menu Win32 natif (HMENU), suit le thème système Windows, aucune couleur littérale ni aucun jeton `egui` (`BG`/`SURFACE_1`/`SURFACE_2`/`ACCENT`/`CTA`/`AMBER`) applicable à ce composant. Toute conversion serait artificielle. Entrées, ids, `TrayAction`, ordre et comportement du menu inchangés. |
+| 2026-08-17 | Clôture Phase 7 sans modification de code | Audit de `src/tray.rs` (fichier depuis découpé en `src/tray/` par la Phase 18) : menu Win32 natif (HMENU), suit le thème système Windows, aucune couleur littérale ni aucun jeton `egui` (`BG`/`SURFACE_1`/`SURFACE_2`/`ACCENT`/`CTA`/`AMBER`) applicable à ce composant. Toute conversion serait artificielle. Entrées, ids, `TrayAction`, ordre et comportement du menu inchangés. |
+| 2026-08-21 | Résolution : critères de succès 6, 7, 8 et 9 soldés | Les constats de ce document décrivaient l'état du code au 2026-08-17 et prescrivaient des conversions aux Phases 3 à 8. Ces conversions ont été menées par la reprise design du 2026-08-20 (lots A, B, C, D, E, G, F1/F2) et par les lots 7A et 7B du 2026-08-21 : échelle à trois valeurs effective (`TEXT_SMALL` devenu alias de rôle de `FONT_BODY`, plus aucune taille littérale hors échelle dans `src/`), Bahnschrift réservée au seul titre « Vitral », `RADIUS_LG` supprimé, orange de marque réservé à Démarrer/Arrêter. Le critère 14 (six langues) a été validé manuellement le 2026-08-21. Les constats d'origine sont conservés pour la trace, assortis d'une résolution datée. Source de vérité sur le statut des quatorze critères : `docs/baselines/2026-08-20-cloture-chantier.md`. Aucune fonctionnalité n'est dégelée : le gel du PRD reste en vigueur. |

@@ -728,6 +728,40 @@ livré, et on consigne le résultat.
 - Remédiation : une tranche de reprise sur les Phases 2 à 9 reste à planifier. Les
   critères 13 (empreinte au repos) et 14 (six langues) restent à vérifier manuellement.
 
+**Phase 19 — Résolution du 2026-08-21.**
+
+Le constat ci-dessus est conservé pour la trace ; il ne décrit plus l'état livré.
+
+- La tranche de reprise annoncée pour les Phases 2 à 9 **a été réalisée** : lots A, B, C,
+  D, E, G puis F1/F2 du 2026-08-20, et lots 7A et 7B du 2026-08-21.
+- **Critères 7, 8 et 9 : satisfaits.** L'échelle typographique ne compte plus que trois
+  valeurs (`TEXT_SMALL` est devenu un alias de rôle de `FONT_BODY`, plus aucune taille
+  littérale hors échelle dans `src/`), Bahnschrift n'est plus atteinte que par le titre
+  « Vitral », et `RADIUS_LG` a été supprimé, ce qui interdit la réintroduction d'un
+  second rayon.
+- **Critère 14 : satisfait**, après validation manuelle des six langues du 2026-08-21
+  (Fr, En, Pt, Es, Hi, Zh) sur binaire release, aux dimensions minimales de design, en
+  thèmes clair et sombre, menu de la zone de notification compris.
+- **Seul critère encore ouvert : le 13** (empreinte au repos), qui **reste non vérifié**.
+  Une première mesure S2 a bien été exécutée le 2026-08-21 : les contrôles C2, C3, C5 et
+  C7 ne signalent aucune régression bloquante, et la comparaison historique de M1 ne
+  montre aucun signal défavorable, mais le verdict canonique C1 reste non établi faute
+  d'un scénario S0 associé dans la même session. Elle est en revanche
+  **non concluante pour l'exigence d'« épaisseur du trait »** du critère : Vitral n'était
+  pas suffisamment stabilisé au moment du relevé, et la machine portait une charge de
+  fond importante. La clôture du critère exige donc une campagne contrôlée ultérieure :
+  `pwsh -File tools/bench_idle.ps1` en session administrateur et sur machine inactive,
+  d'abord un scénario S0 sans Vitral lancé, puis un scénario S2 après stabilisation de
+  Vitral, fenêtre de dix minutes chacun, puis comparaison à
+  `docs/baselines/2026-08-17-empreinte-au-repos.md`.
+- **Référence de statut** : `docs/baselines/2026-08-20-cloture-chantier.md` fait foi sur
+  l'état des quatorze critères. En cas de divergence avec le présent plan, c'est la
+  baseline qui prime.
+- **Aucune nouvelle fonctionnalité n'est dégelée** par cette mise à jour, et aucune ne
+  l'est tant que le critère 13 reste ouvert : le gel posé par le PRD (« Toute nouvelle
+  fonctionnalité, aussi petite soit-elle, pendant la durée du chantier ») reste en
+  vigueur.
+
 Toute déviation aux décisions architecturales est consignée ici avec sa justification.
 Cas prévu au découpage : deux domaines appariés dans une même tranche parce que les
 séparer casserait la compilation nettement plus que les migrer ensemble.
