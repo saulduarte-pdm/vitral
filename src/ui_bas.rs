@@ -420,19 +420,19 @@ impl App {
                             // (meme icone que la colonne "N ecrans" de la carte de
                             // statut) : libelle plus court (la duree ne chevauche
                             // plus) et neutre pour la future version anglaise. Le
-                            // ":" est inline : a 70 px fixes il flotterait loin du
-                            // numero. Tweak 0.15 calibre visuellement avec
-                            // l'utilisateur : 0.2 (Bahnschrift sans jambages)
-                            // descendait trop le glyphe Lucide, 0.0 et 0.1 le
+                            // ":" fait partie du libelle : il est rendu inline et
+                            // suit donc le numero quelle que soit sa largeur.
+                            // Tweak 0.15 calibre visuellement avec l'utilisateur
+                            // (0.2 descendait trop le glyphe Lucide, 0.0 et 0.1 le
                             // remontaient trop ; cible = les ":" encadrent le rond
-                            // du "d" de "duree".
-                            label_slot_accent(
+                            // du "d" de "duree"), puis revalide tel quel apres le
+                            // passage du libelle a la pile Proportional.
+                            label_slot(
                                 ui,
                                 &format!("{} {} :", char::from(Icon::Monitor), i + 1),
                                 FONT_TITLE,
                                 row_h,
                                 0.15,
-                                false,
                             );
                             // Duree : placee DANS le layout RTL, apres les boutons
                             // (donc a leur gauche), avec un espace fixe. Impossible

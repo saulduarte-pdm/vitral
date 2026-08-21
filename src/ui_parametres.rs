@@ -100,13 +100,12 @@ impl App {
                             // Indente le libelle pour l'aligner sur le bord gauche de la
                             // case d'intervalle de la carte de statut (demande utilisateur).
                             ui.add_space(18.0);
-                            label_slot_accent(
+                            label_slot(
                                 ui,
                                 tr(self.interface.lang, TrKey::LabelTheme),
                                 FONT_TITLE,
                                 row_h,
                                 0.55,
-                                false,
                             );
                             ui.with_layout(
                                 egui::Layout::right_to_left(egui::Align::Center),

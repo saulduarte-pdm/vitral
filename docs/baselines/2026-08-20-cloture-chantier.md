@@ -37,10 +37,10 @@ du 2026-08-17.
 | 3 | Decompte des fonctionnalites documentees identique | **Satisfait** |
 | 4 | Config, etat et profils 0.15.1 charges sans perte | **Satisfait** |
 | 5 | Aucune couleur litterale dans les ecrans ni le menu tray | **Satisfait** |
-| 6 | Orange seulement a Demarrer et Arreter | **Non satisfait a la redaction** (voir erratum du 2026-08-20) |
-| 7 | Corps et boutons a 14, titres a 18, sur tous les ecrans | **Non satisfait** |
-| 8 | Bahnschrift sur le seul mot Vitral | **Non satisfait** |
-| 9 | Rayon unique de 8, aucune pilule | **Non satisfait** |
+| 6 | Orange seulement a Demarrer et Arreter | **Satisfait** depuis le lot G du 2026-08-20 ; non satisfait a la redaction (voir erratum) |
+| 7 | Corps et boutons a 14, titres a 18, sur tous les ecrans | **Non satisfait**, reliquat reduit (voir la note) |
+| 8 | Bahnschrift sur le seul mot Vitral | **Satisfait** depuis le lot F1/F2 du 2026-08-20 (voir la note) |
+| 9 | Rayon unique de 8, aucune pilule | **Satisfait** depuis le lot A du 2026-08-20 (voir la note) |
 | 10 | Au plus une icone principale et trois secondaires par ecran | **Satisfait** |
 | 11 | Memes commandes, meme ordre, meme ecran qu'en 0.15.1 | **Satisfait** |
 | 12 | Tout fichier a au plus 800 lignes de production | **Satisfait** |
@@ -111,10 +111,14 @@ Les criteres 7, 8 et 9 portent sur des conversions typographiques et de rayon
 que les Phases 2 a 9 devaient mener ecran par ecran. Le releve montre qu'elles
 ne sont pas allees jusqu'au bout. Ce ne sont pas des regressions de la Phase 19 :
 ce sont des restes non convertis, consignes ici parce que la cloture les a mis
-au jour.
+au jour. La reprise design du 2026-08-20 les a traites : les criteres 8 et 9
+sont soldes (voir leurs notes ci-dessous), le critere 7 est reduit a un
+reliquat nomme mais reste ouvert.
 
-**Critere 7 — echelle typographique.** Des tailles hors des trois valeurs
-autorisees (14, 14, 18) sont encore consommees par les ecrans :
+**Critere 7 — echelle typographique. Reduit le 2026-08-20, toujours ouvert.**
+
+*Constat d'origine, conserve pour la trace.* Des tailles hors des trois valeurs
+autorisees (14, 14, 18) etaient encore consommees par les ecrans :
 
 - `TEXT_SMALL` (13) : `src/ui_bas.rs:569`, `570`, `578`, `585`.
 - `STAT_TEXT_SIZE` (16) : `src/ui.rs:326`, `340` ; `src/ui_bas.rs:553`, `626`.
@@ -122,19 +126,76 @@ autorisees (14, 14, 18) sont encore consommees par les ecrans :
 - `TEXT_BODY` (18) employe en corps de texte : `src/ds/widgets.rs:247`.
 
 `docs/DESIGN.md` (zone "Bas de fenetre") annoncait deja cette conversion comme
-restant a faire ; elle n'a pas ete executee.
+restant a faire ; elle n'avait pas ete executee.
 
-**Critere 8 — Bahnschrift.** `docs/DESIGN.md` reserve la famille d'accent au
-"seul mot Vitral". Elle est aussi appliquee aux libelles de colonne via
-`accent_font` dans `src/ds/widgets.rs:32` (`label_slot`), consomme par
-`src/ui_bas.rs:429` et `src/ui_parametres.rs:103` (libelles "Ecran N" et
-"Theme"). L'emploi legitime est `src/ui_central.rs:121` (le titre Vitral).
+*Remediation.* Les lots B, C, D et E du 2026-08-20 ont converti ces quatre
+consommateurs vers `FONT_BODY`/`FONT_BUTTON`/`FONT_TITLE`. Les constantes
+elles-memes subsistent dans `src/ds/tokens.rs`, marquees `#[allow(dead_code)]`
+comme leurs voisines (le PRD exclut la chasse au code mort de son perimetre),
+mais plus aucun ecran ne les lit.
 
-**Critere 9 — rayon unique.** `RADIUS_LG` (12) existe toujours et reste
-consomme par sept appels de `src/ds/widgets.rs` (lignes 270, 288, 298, 314,
-325, 433, 448) et par `src/ui_central.rs:69`. Les deux formes en pilule
-identifiees a l'audit du 2026-08-17 ont bien ete traitees (le commentaire de
-`src/ui_bas.rs:598` en atteste), mais le second rayon subsiste.
+*Reliquat, precisement nomme.* Le critere n'est pas satisfait pour autant, pour
+deux raisons distinctes :
+
+- `TextStyle::Small` reste enregistre a `TEXT_SMALL` (13) par `apply_style`
+  (`src/ds/tokens.rs:48`). Ce style est effectivement rendu : par
+  `label_elide_px_weak` (`src/ds/widgets.rs:119`, `147`) et par tous les boutons
+  `.small()` (`src/ds/widgets.rs:186`, `198` ; `src/ui_central.rs:478` ;
+  `src/ui_bas.rs:216`, `229`, `242`). Du texte a 13 px subsiste donc a l'ecran.
+- Deux tailles litterales `.size(16.0)` restent dans la carte Prolonger
+  (`src/ui_bas.rs:499` et `503`) : la duree de la video en cours et son
+  placeholder. Elles n'appartiennent a aucun jeton et sont hors de l'echelle a
+  trois valeurs.
+
+Trancher le sort de `TextStyle::Small` (le ramener a 14, ou l'inscrire comme
+quatrieme valeur assumee dans le PRD) est une decision de design, pas une
+conversion mecanique : elle n'a pas ete prise dans cette reprise.
+
+**Critere 8 — Bahnschrift. Solde le 2026-08-20, commit `9b7c833`.**
+
+*Constat d'origine, conserve pour la trace.* `docs/DESIGN.md` reserve la famille
+d'accent au "seul mot Vitral". Elle etait pourtant aussi appliquee aux libelles
+de colonne via `accent_font`, dans le helper `label_slot_accent` de
+`src/ds/widgets.rs`, par DEUX consommateurs : `src/ui_bas.rs:429` (carte
+Prolonger, libelle "Ecran N") et `src/ui_parametres.rs:103` (carte Theme,
+libelle "Theme"). L'emploi legitime etait, et reste, `src/ui_central.rs:121`
+(le titre Vitral).
+
+*Correctif.* Le helper layoute desormais avec `egui::FontId::proportional(size)`
+au lieu de `accent_font(size)` : les deux libelles passent a la pile
+Proportional (Segoe UI Variable, puis la fonte non latine de la langue, puis
+Lucide). Rien d'autre ne change - slot de largeur fixe `LABEL_SLOT_W`, dessin
+direct, taille `FONT_TITLE`, couleur forte, et compensations verticales 0.15 et
+0.55 conservees a l'identique. Le glyphe Lucide Monitor de la carte Prolonger
+est inchange : il etait deja rendu par la fonte Lucide en fin de pile,
+Bahnschrift ne couvrant pas cette plage.
+
+*Preuve mecanique.* `grep -RIn "accent_font" src` ne retourne plus que deux
+lignes : la definition (`src/ds/tokens.rs`) et l'appel du titre
+(`src/ui_central.rs:121`). Aucun autre texte de l'interface n'atteint la famille
+d'accent.
+
+*Preuve visuelle.* Validation manuelle sur binaire release du 2026-08-20 :
+cartes Prolonger et Theme, themes clair et sombre, langues fr, hi et zh. Aucun
+debordement du slot de 96 px, aucune difference problematique entre les deux
+themes, aucune recalibration verticale necessaire.
+
+**Critere 9 — rayon unique. Solde le 2026-08-20, lot A.**
+
+*Constat d'origine, conserve pour la trace.* `RADIUS_LG` (12) existait toujours
+et restait consomme par sept appels de `src/ds/widgets.rs` (lignes 270, 288,
+298, 314, 325, 433, 448) et par `src/ui_central.rs:69`. Les deux formes en
+pilule identifiees a l'audit du 2026-08-17 avaient bien ete traitees (le
+commentaire de `src/ui_bas.rs:598` en atteste), mais le second rayon subsistait.
+
+*Correctif.* Le lot A a converti les huit consommateurs vers `RADIUS` (8), puis
+supprime la constante `RADIUS_LG`. Sa suppression EST la garde : aucun second
+rayon ne peut etre reintroduit par inadvertance (voir le commentaire de
+`src/ds/tokens.rs`, section RADIUS, et l'invariant `btn_heights_ordered` qui
+asserte desormais `RADIUS == 8.0`).
+
+*Preuve mecanique.* `grep -RIn "RADIUS_LG\|Rounding::same(12" src` ne retourne
+aucune ligne.
 
 ### Criteres non verifies
 
@@ -152,6 +213,9 @@ faite dans cette tranche.
 ## Suites
 
 Le volet structurel du chantier (blocs de domaine et plafond de 800 lignes) est
-solde. Le volet destylisation ne l'est pas : trois criteres restent ouverts et
-appellent une tranche de reprise sur les Phases 2 a 9, plus deux verifications
-manuelles a planifier.
+solde. Le volet destylisation l'est presque : la reprise design du 2026-08-20
+(lots A, B, C, D, E, G puis F1/F2) a solde les criteres 6, 8 et 9 et reduit le
+critere 7 a un reliquat nomme (`TextStyle::Small` a 13, deux `.size(16.0)` dans
+la carte Prolonger). Reste donc UN critere ouvert, le 7, dont la fermeture
+demande une decision de design et non une conversion mecanique, plus les deux
+verifications manuelles 13 et 14 a planifier.

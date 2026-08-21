@@ -15,42 +15,17 @@ use crate::ds::tokens::{
 /// visuellement contre la police employee jusqu'au lot F1, puis revalidees
 /// visuellement apres le passage a la pile Proportional : elles sont
 /// conservees.
-/// Si `align_colon` est vrai et que `text` se termine par " :", le ":" est
-/// dessine a une position FIXE au lieu de suivre le texte : les chiffres etant
-/// proportionnels ("2" plus large que "1"), il se decalerait sinon d'une ligne
-/// a l'autre. Les deux appelants passent `false`.
-pub fn label_slot_accent(
-    ui: &mut Ui,
-    text: &str,
-    size: f32,
-    row_h: f32,
-    tweak: f32,
-    align_colon: bool,
-) {
+pub fn label_slot(ui: &mut Ui, text: &str, size: f32, row_h: f32, tweak: f32) {
     // Rectangle a taille EXACTE + dessin direct du texte : contrairement a un
     // sous-layout, le slot ne peut jamais s'elargir avec le rendu du texte
     // (sinon la colonne suivante bouge d'une ligne a l'autre selon le DPI).
     let (rect, _) = ui.allocate_exact_size(egui::vec2(LABEL_SLOT_W, row_h), egui::Sense::hover());
     let color = ui.visuals().strong_text_color();
     let font_id = egui::FontId::proportional(size);
-    let (base, colon) = match text.strip_suffix(" :") {
-        Some(base) if align_colon => (base, true),
-        _ => (text, false),
-    };
-    let galley = ui
-        .painter()
-        .layout_no_wrap(base.to_owned(), font_id.clone(), color);
+    let galley = ui.painter().layout_no_wrap(text.to_owned(), font_id, color);
     let y = rect.top() + ((row_h - galley.size().y) / 2.0 + size * tweak).max(0.0);
     ui.painter()
         .galley(egui::pos2(rect.left(), y), galley, color);
-    if colon {
-        // 70 px du bord gauche : juste apres le chiffre le plus large ("Ecran 2"
-        // ~65 px), et avant la duree ancree a droite (~90 px). Au bord droit du
-        // slot le ":" tomberait sur la duree.
-        let galley_colon = ui.painter().layout_no_wrap(":".to_owned(), font_id, color);
-        ui.painter()
-            .galley(egui::pos2(rect.left() + 70.0, y), galley_colon, color);
-    }
 }
 
 /// Elide `s` par la gauche en se basant sur un budget en pixels.
@@ -360,7 +335,7 @@ pub fn add_button_centered(ui: &mut Ui, w: f32, h: f32, bouton: egui::Button<'_>
 /// Peint a la main : dans une galley unique le glyphe Lucide suit ses propres
 /// metriques de fonte et flotte trop haut par rapport au texte ; ici il est
 /// descendu de `GLYPH_PRIMARY_DY` (compensation OPTIQUE calibree visuellement,
-/// meme principe que le tweak de label_slot_accent) pour que son bas s'aligne
+/// meme principe que le tweak de label_slot) pour que son bas s'aligne
 /// sur celui des lettres.
 const GLYPH_PRIMARY_DY: f32 = 3.0;
 

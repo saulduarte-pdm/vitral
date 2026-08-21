@@ -43,8 +43,12 @@ introduits en Phase 2 (`src/ds/tokens.rs`) :
 - **Corps et boutons** : Segoe UI Variable (repli Segoe UI, chargée depuis
   `C:\Windows\Fonts\`, silencieuse si absente) — 14 px.
 - **Titres** : même famille, 18 px.
-- **Accent** : Bahnschrift (repli Segoe UI Semibold) — réservée au **seul mot « Vitral »**,
-  rendu dans `src/ui_central.rs:118-119` (voir zone « Zone centrale » ci-dessous).
+- **Accent** : Bahnschrift (repli Segoe UI Semibold) — réservée au **seul titre « Vitral »**,
+  et à rien d'autre. Unique point de consommation : l'appel `accent_font` de
+  `src/ui_central.rs:121` (voir zone « Zone centrale » ci-dessous). Les libellés « Écran N »
+  et « Thème », qui l'employaient encore via `label_slot_accent`, sont passés à la pile
+  proportionnelle le 2026-08-20 (commit `9b7c833`) ; le helper, devenu `label_slot`, n'a
+  plus aucun lien avec la famille d'accent.
 - **Échelle** : trois valeurs, pas une de plus (`FONT_BODY`=14, `FONT_BUTTON`=14,
   `FONT_TITLE`=18). Les échelles intermédiaires actuelles (22, 26, 20, 24 — respectivement
   `TEXT_BTN_FULL`, `TEXT_BTN_XL`, `TEXT_LABEL_LG`, `TEXT_LABEL_XL`) disparaissent zone par
