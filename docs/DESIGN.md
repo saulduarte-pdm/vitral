@@ -50,9 +50,12 @@ introduits en Phase 2 (`src/ds/tokens.rs`) :
   proportionnelle le 2026-08-20 (commit `9b7c833`) ; le helper, devenu `label_slot`, n'a
   plus aucun lien avec la famille d'accent.
 - **Échelle** : trois valeurs, pas une de plus (`FONT_BODY`=14, `FONT_BUTTON`=14,
-  `FONT_TITLE`=18). Les échelles intermédiaires actuelles (22, 26, 20, 24 — respectivement
-  `TEXT_BTN_FULL`, `TEXT_BTN_XL`, `TEXT_LABEL_LG`, `TEXT_LABEL_XL`) disparaissent zone par
-  zone, au rythme des Phases 3 à 7.
+  `FONT_TITLE`=18). Depuis les lots 7A et 7B du 2026-08-21, les rendus actifs n'utilisent
+  plus que ces trois tailles : les dernières tailles littérales (16) ont été converties, et
+  `TEXT_SMALL` est devenu un alias de rôle de `FONT_BODY`, si bien que `TextStyle::Small`
+  rend lui aussi à 14. Les échelles intermédiaires (22, 26, 20, 24 — respectivement
+  `TEXT_BTN_FULL`, `TEXT_BTN_XL`, `TEXT_LABEL_LG`, `TEXT_LABEL_XL`) subsistent comme
+  constantes marquées `#[allow(dead_code)]`, mais plus aucun écran ne les lit.
 - **Langues non latines** : Nirmala (hindi), Microsoft YaHei (chinois) chargées à la
   demande, inchangées par ce chantier.
 

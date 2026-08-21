@@ -112,7 +112,9 @@ pub fn label_elide_px(ui: &mut egui::Ui, full: &str, tooltip: &str) -> egui::Res
     ui.label(text).on_hover_text(tooltip)
 }
 
-/// Variante attenuee de `label_elide_px` : texte small, couleur faible.
+/// Variante attenuee de `label_elide_px` : meme taille que le corps, couleur faible.
+/// `TextStyle::Small` est enregistre sur TEXT_SMALL, alias de FONT_BODY : la
+/// distinction ne tient plus qu'a la couleur.
 /// Mesure la largeur avec la police Small pour que l'elision corresponde au rendu.
 /// N'utilise PAS `Label::truncate()` (piege repaint, cf. label_elide_px).
 pub fn label_elide_px_weak(ui: &mut egui::Ui, full: &str, tooltip: &str) -> egui::Response {

@@ -38,7 +38,7 @@ du 2026-08-17.
 | 4 | Config, etat et profils 0.15.1 charges sans perte | **Satisfait** |
 | 5 | Aucune couleur litterale dans les ecrans ni le menu tray | **Satisfait** |
 | 6 | Orange seulement a Demarrer et Arreter | **Satisfait** depuis le lot G du 2026-08-20 ; non satisfait a la redaction (voir erratum) |
-| 7 | Corps et boutons a 14, titres a 18, sur tous les ecrans | **Non satisfait**, reliquat reduit (voir la note) |
+| 7 | Corps et boutons a 14, titres a 18, sur tous les ecrans | **Satisfait** depuis les lots 7A et 7B du 2026-08-21 (voir la note) |
 | 8 | Bahnschrift sur le seul mot Vitral | **Satisfait** depuis le lot F1/F2 du 2026-08-20 (voir la note) |
 | 9 | Rayon unique de 8, aucune pilule | **Satisfait** depuis le lot A du 2026-08-20 (voir la note) |
 | 10 | Au plus une icone principale et trois secondaires par ecran | **Satisfait** |
@@ -112,10 +112,10 @@ que les Phases 2 a 9 devaient mener ecran par ecran. Le releve montre qu'elles
 ne sont pas allees jusqu'au bout. Ce ne sont pas des regressions de la Phase 19 :
 ce sont des restes non convertis, consignes ici parce que la cloture les a mis
 au jour. La reprise design du 2026-08-20 les a traites : les criteres 8 et 9
-sont soldes (voir leurs notes ci-dessous), le critere 7 est reduit a un
-reliquat nomme mais reste ouvert.
+sont soldes (voir leurs notes ci-dessous), le critere 7 a ete reduit a un
+reliquat nomme, puis solde a son tour par les lots 7A et 7B du 2026-08-21.
 
-**Critere 7 — echelle typographique. Reduit le 2026-08-20, toujours ouvert.**
+**Critere 7 — echelle typographique. Solde le 2026-08-21, lots 7A et 7B.**
 
 *Constat d'origine, conserve pour la trace.* Des tailles hors des trois valeurs
 autorisees (14, 14, 18) etaient encore consommees par les ecrans :
@@ -134,22 +134,63 @@ elles-memes subsistent dans `src/ds/tokens.rs`, marquees `#[allow(dead_code)]`
 comme leurs voisines (le PRD exclut la chasse au code mort de son perimetre),
 mais plus aucun ecran ne les lit.
 
-*Reliquat, precisement nomme.* Le critere n'est pas satisfait pour autant, pour
-deux raisons distinctes :
+*Reliquat du 2026-08-20, conserve pour la trace.* Le critere n'etait pas
+satisfait pour autant, pour deux raisons distinctes :
 
-- `TextStyle::Small` reste enregistre a `TEXT_SMALL` (13) par `apply_style`
-  (`src/ds/tokens.rs:48`). Ce style est effectivement rendu : par
-  `label_elide_px_weak` (`src/ds/widgets.rs:119`, `147`) et par tous les boutons
-  `.small()` (`src/ds/widgets.rs:186`, `198` ; `src/ui_central.rs:478` ;
-  `src/ui_bas.rs:216`, `229`, `242`). Du texte a 13 px subsiste donc a l'ecran.
-- Deux tailles litterales `.size(16.0)` restent dans la carte Prolonger
+- `TextStyle::Small` restait enregistre a `TEXT_SMALL` (13) par `apply_style`
+  (`src/ds/tokens.rs:48`). Ce style etait effectivement rendu : par
+  `label_elide_px_weak` (`src/ds/widgets.rs:119`, `147`) et — affirmation
+  erronee, voir la rectification ci-dessous — par tous les boutons `.small()`
+  (`src/ds/widgets.rs:186`, `198` ; `src/ui_central.rs:478` ;
+  `src/ui_bas.rs:216`, `229`, `242`). Du texte a 13 px subsistait donc a
+  l'ecran.
+- Deux tailles litterales `.size(16.0)` restaient dans la carte Prolonger
   (`src/ui_bas.rs:499` et `503`) : la duree de la video en cours et son
-  placeholder. Elles n'appartiennent a aucun jeton et sont hors de l'echelle a
-  trois valeurs.
+  placeholder. Elles n'appartenaient a aucun jeton et etaient hors de l'echelle
+  a trois valeurs.
 
 Trancher le sort de `TextStyle::Small` (le ramener a 14, ou l'inscrire comme
-quatrieme valeur assumee dans le PRD) est une decision de design, pas une
-conversion mecanique : elle n'a pas ete prise dans cette reprise.
+quatrieme valeur assumee dans le PRD) etait une decision de design, pas une
+conversion mecanique : elle n'a pas ete prise dans la reprise du 2026-08-20.
+
+*Rectification du 2026-08-21 — les boutons `.small()` n'etaient pas concernes.*
+Le releve ci-dessus affirmait que les boutons `.small()` rendaient avec
+`TextStyle::Small`, donc a 13 px. C'est faux. Dans egui 0.29.1,
+`Button::small()` force lui-meme le style du texte a `TextStyle::Body`
+(`egui-0.29.1/src/widgets/button.rs:122-124` : `self.text =
+Some(text.text_style(TextStyle::Body))`) ; le drapeau `small` ne change ensuite
+que le padding vertical. Les six appels `.small()` listes rendaient donc deja a
+14 px avant les lots 7A et 7B, et n'ont jamais fait sortir l'interface de
+l'echelle. Le seul consommateur reel de `TextStyle::Small` etait
+`label_elide_px_weak` — un unique chemin faible, celui du chemin de dossier
+sous le nom dans la liste centrale.
+
+*Resolution, lots 7A et 7B du 2026-08-21.* Le critere est desormais satisfait :
+
+- Les deux derniers rendus a 16 px de la carte Prolonger (duree de la video en
+  cours et son placeholder, `src/ui_bas.rs`) passent a `FONT_BODY` (lot 7A,
+  commit `ffcfabc`). Plus aucune taille litterale hors echelle dans `src/`.
+- `TEXT_SMALL` devient un alias de role de `FONT_BODY` (`src/ds/tokens.rs`) :
+  la constante subsiste comme nom de role, mais ne porte plus de quatrieme
+  valeur. La decision de design laissee ouverte le 2026-08-20 est donc tranchee
+  dans le sens du ramenement a 14, pas de la quatrieme valeur assumee.
+- `TextStyle::Small` reste enregistre par `apply_style` — l'API publique du
+  systeme de design est inchangee — mais rend desormais a 14 px, comme le
+  corps.
+- Le seul chemin faible concerne, `label_elide_px_weak`, est valide
+  visuellement : la hierarchie nom / chemin ne tient plus qu'a la couleur, et
+  elle reste lisible. Aucun rognage, aucun chevauchement, aucun defaut de
+  defilement.
+
+*Preuves.*
+
+- Invariant `assert_eq!(TEXT_SMALL, FONT_BODY)` dans `src/ds/tokens.rs` (test
+  `text_small_est_l_alias_de_role_de_font_body`) : la quatrieme valeur ne peut
+  plus etre reintroduite par inadvertance.
+- `grep -RIn "size(16\.0)" src` ne retourne aucune ligne.
+- `cargo test` : 571 passes, 0 echec, 0 ignore.
+- Validation manuelle sur binaire release du 2026-08-21 : themes clair et
+  sombre, langues fr, hi et zh, chemins courts, longs, elides et non latins.
 
 **Critere 8 — Bahnschrift. Solde le 2026-08-20, commit `9b7c833`.**
 
@@ -213,9 +254,9 @@ faite dans cette tranche.
 ## Suites
 
 Le volet structurel du chantier (blocs de domaine et plafond de 800 lignes) est
-solde. Le volet destylisation l'est presque : la reprise design du 2026-08-20
+solde. Le volet destylisation l'est aussi : la reprise design du 2026-08-20
 (lots A, B, C, D, E, G puis F1/F2) a solde les criteres 6, 8 et 9 et reduit le
 critere 7 a un reliquat nomme (`TextStyle::Small` a 13, deux `.size(16.0)` dans
-la carte Prolonger). Reste donc UN critere ouvert, le 7, dont la fermeture
-demande une decision de design et non une conversion mecanique, plus les deux
+la carte Prolonger) ; les lots 7A et 7B du 2026-08-21 ont solde ce reliquat.
+Plus aucun critere de destylisation n'est ouvert. Restent les deux
 verifications manuelles 13 et 14 a planifier.

@@ -158,7 +158,11 @@ pub const TEXT_HEADING: f32 = 32.0;
 // Reserve comme ses voisins ; le PRD exclut la chasse au code mort.
 #[allow(dead_code)]
 pub const TEXT_BODY: f32 = 18.0;
-pub const TEXT_SMALL: f32 = 13.0;
+// Alias de role de FONT_BODY depuis le 2026-08-21 (lot 7B de la reprise design,
+// critere de succes 7) : l'echelle typographique n'a plus de quatrieme valeur
+// sous le corps. `TextStyle::Small` reste enregistre via ce jeton, si bien que
+// tout appelant de `.small()` rend desormais au corps.
+pub const TEXT_SMALL: f32 = FONT_BODY;
 // Texte des boutons pleine largeur (Parametres, Quitter, Retour, Vue
 // etendue) : plus grand que le corps pour la lisibilite.
 // Plus consomme depuis le 2026-08-20 (lot B de la reprise design, critere de
@@ -380,5 +384,16 @@ mod tests {
         assert_eq!(FONT_TITLE, 18.0);
         assert_eq!(FONT_BODY, FONT_BUTTON);
         assert!(FONT_BODY < FONT_TITLE);
+    }
+
+    #[test]
+    fn text_small_est_l_alias_de_role_de_font_body() {
+        // L'echelle n'a pas de quatrieme valeur sous le corps : TEXT_SMALL reste
+        // l'alias de role de FONT_BODY sur lequel `TextStyle::Small` est
+        // enregistre. Cet alias sert notamment au chemin faible rendu par
+        // `label_elide_px_weak`. Les boutons `Button::small()` d'egui
+        // forcent explicitement `TextStyle::Body` et n'utilisent donc pas
+        // `TextStyle::Small`.
+        assert_eq!(TEXT_SMALL, FONT_BODY);
     }
 }
