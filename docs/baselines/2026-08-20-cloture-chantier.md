@@ -45,7 +45,7 @@ du 2026-08-17.
 | 11 | Memes commandes, meme ordre, meme ecran qu'en 0.15.1 | **Satisfait** |
 | 12 | Tout fichier a au plus 800 lignes de production | **Satisfait** |
 | 13 | Empreinte au repos dans l'epaisseur du trait | **Non verifie** |
-| 14 | Aucun texte tronque ni chevauchement dans les six langues | **Non verifie** |
+| 14 | Aucun texte tronque ni chevauchement dans les six langues | **Satisfait le 2026-08-21** (voir la note) |
 
 ### Pieces a l'appui des criteres satisfaits
 
@@ -238,7 +238,64 @@ asserte desormais `RADIUS == 8.0`).
 *Preuve mecanique.* `grep -RIn "RADIUS_LG\|Rounding::same(12" src` ne retourne
 aucune ligne.
 
-### Criteres non verifies
+### Critere solde apres coup
+
+**Critere 14 — six langues. Satisfait le 2026-08-21.**
+
+*Constat d'origine, conserve pour la trace.* Verification visuelle, non
+automatisable en l'etat : l'application doit etre lancee et parcourue dans les
+six langues. Troncature et chevauchement sont des proprietes du rendu egui a
+l'execution (largeur de glyphes, retour a la ligne, ellipsage) ; aucun test
+unitaire ne les observe. Non faite dans la tranche du 2026-08-20.
+
+*Protocole execute.* Passe du 2026-08-21 sur binaire release reconstruit depuis
+`d12beb5`, configuration reelle du mainteneur (75 dossiers, 124 bannissements,
+3 profils). Les six langues parcourues dans l'ordre Fr, En, Pt, Es, Hi, Zh, le
+parcours etant mene entierement dans chaque langue avant de passer a la
+suivante. Surfaces couvertes a chaque fois : vue principale (liste des dossiers
+et chemins abreges), panneau de filtre ouvert avec sa ComboBox de tri, panneau
+bas (section de revue, carte Prolonger avec deux ecrans actifs, badges et
+actions compactes), page Parametres (Retour, carte Theme, carte Profils avec
+ComboBox depliee, cases a cocher, section Ecrans, liste Raccourcis, liste
+Bannissements), rangee de confirmation de retrait ouverte puis annulee, et menu
+de la zone de notification. Le menu tray a ete parcouru integralement en hindi,
+sous-menus d'historique par ecran et les quatre actions par entree comprises,
+et au niveau superieur en chinois ; les libelles exacts en ont ete releves par
+UI Automation, que ce menu Win32 natif expose - contrairement a la fenetre
+elle-meme, `eframe` etant compile sans `accesskit`.
+
+Mesures faites aux dimensions minimales de design, qui sont aussi les
+dimensions par defaut : l'application se redimensionne d'elle-meme a
+`WINDOW_MIN_W` (520 inner, 536 outer) en vue etendue, `PARAMS_MIN_W` (560
+inner, 576 outer) sur la page Parametres et `COMPACT_W` (400 inner, 416 outer)
+en vue compacte. Controle en theme sombre pour les six langues, complete par un
+controle en theme clair pour le hindi et le chinois sur la page Parametres et
+sa ComboBox.
+
+*Verdict.* Aucun chevauchement, aucun debordement de cadre, de carte ou de
+bouton, aucune ellipse non intentionnelle et aucun libelle illisible aux
+dimensions minimales supportees. Devanagari et han sont rendus sans tofu,
+matras et shirorekha compris. Les six libelles de confirmation de retrait
+tiennent dans leur bouton, le plus long etant "Confirmar remocao de tudo".
+Deux ellipses observees sont intentionnelles et identiques dans toutes les
+langues : l'abregement des chemins dans la liste des dossiers et celui des noms
+de fichiers dans l'historique du tray - ce sont des donnees, pas des libelles
+d'interface.
+
+*Limite relevee, hors perimetre du critere.* En forcant la fenetre a 480 px
+outer, soit sous les planchers documentes ci-dessus, certains libelles de la
+page Parametres sont ellipses : le bouton "Definir la touche" de la derniere
+ligne de la carte Raccourcis et la colonne "Supprimer" de la carte
+Bannissements. Ce rognage se produit aussi en francais, a la meme largeur et
+sur les memes libelles ; le chinois y echappe, ses traductions etant plus
+courtes. Il ne discrimine donc aucune langue et ne releve pas du critere 14,
+qui porte sur un ecart entre langues. Aucune modification de mise en page n'est
+realisee dans ce lot.
+
+*Preuves.* Les captures de la passe sont conservees hors du depot et ne sont
+pas ajoutees au commit.
+
+### Critere non verifie
 
 **Critere 13 — empreinte au repos.** Le protocole de
 `docs/baselines/2026-08-17-empreinte-au-repos.md` impose une fenetre de mesure
@@ -247,10 +304,6 @@ l'exigent). La mesure n'a pas ete lancee dans cette tranche. A executer :
 `pwsh -File tools/bench_idle.ps1` en session administrateur, puis comparer a la
 reference du 2026-08-17.
 
-**Critere 14 — six langues.** Verification visuelle, non automatisable en
-l'etat : l'application doit etre lancee et parcourue dans les six langues. Non
-faite dans cette tranche.
-
 ## Suites
 
 Le volet structurel du chantier (blocs de domaine et plafond de 800 lignes) est
@@ -258,5 +311,7 @@ solde. Le volet destylisation l'est aussi : la reprise design du 2026-08-20
 (lots A, B, C, D, E, G puis F1/F2) a solde les criteres 6, 8 et 9 et reduit le
 critere 7 a un reliquat nomme (`TextStyle::Small` a 13, deux `.size(16.0)` dans
 la carte Prolonger) ; les lots 7A et 7B du 2026-08-21 ont solde ce reliquat.
-Plus aucun critere de destylisation n'est ouvert. Restent les deux
-verifications manuelles 13 et 14 a planifier.
+Plus aucun critere de destylisation n'est ouvert. Des deux verifications
+manuelles, le critere 14 a ete solde le 2026-08-21 (voir sa note) ; reste le
+critere 13, dont la mesure demande une session administrateur et dix minutes
+machine au repos.
