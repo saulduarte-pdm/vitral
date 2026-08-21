@@ -33,13 +33,32 @@
         les commentaires de production (le plafond du PRD parle de lignes, pas
         de lignes non vides).
 
+    Le script est aussi un controle : il sort en erreur des qu'un fichier
+    depasse le plafond, ce qui permet de le brancher tel quel dans la CI et
+    dans les verifications locales d'avant Pull Request.
+
+.PARAMETER MaxLines
+    Plafond de lignes de production par fichier. Par defaut 800, la valeur
+    posee par docs/PLAN.md. Un seuil plus bas sert a verifier de facon
+    controlee que le controle echoue bien (voir CONTRIBUTING.md).
+
 .EXAMPLE
     pwsh -File tools/count_lignes_production.ps1
 
+.EXAMPLE
+    pwsh -File tools/count_lignes_production.ps1 -MaxLines 700
+
 .NOTES
-    Aucun argument, aucune dependance externe, aucune ecriture de fichier :
-    le tableau part sur stdout, a l'appelant de rediriger s'il veut le garder.
+    Aucune dependance externe, aucune ecriture de fichier : le tableau part
+    sur stdout, a l'appelant de rediriger s'il veut le garder. Code de sortie
+    0 si tous les fichiers respectent le plafond, 1 sinon (et 1 aussi si le
+    dossier src/ est introuvable).
 #>
+
+param(
+    [ValidateRange(1, [int]::MaxValue)]
+    [int]$MaxLines = 800
+)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -162,3 +181,21 @@ $sommeProd = ($resultats | Measure-Object -Property LignesProduction -Sum).Sum
 
 Write-Output ('-' * $entete.Length)
 Write-Output ('{0}  {1,12}  {2,18}  {3,16}' -f 'TOTAL'.PadRight($largeurFichier), $sommeTotal, $sommeTest, $sommeProd)
+
+# Controle du plafond : la synthese ci-dessus reste identique dans les deux
+# cas, seul le code de sortie et le message d'erreur changent.
+$depassements = @($resultats | Where-Object { $_.LignesProduction -gt $MaxLines })
+
+if ($depassements.Count -gt 0) {
+    # Ecriture directe sur stderr plutot que Write-Error : la vue d'erreur de
+    # PowerShell reformate un message multi-ligne en un pave illisible, alors
+    # que le controle doit donner une ligne par fichier fautif.
+    [Console]::Error.WriteLine("ERREUR : plafond de $MaxLines lignes de production depasse par $($depassements.Count) fichier(s) :")
+    foreach ($d in $depassements) {
+        [Console]::Error.WriteLine(('  {0} : {1} lignes de production (plafond {2})' -f $d.Fichier, $d.LignesProduction, $MaxLines))
+    }
+    [Console]::Error.WriteLine('Decouper le ou les fichiers concernes avant de proposer la modification.')
+    exit 1
+}
+
+exit 0
