@@ -497,11 +497,11 @@ impl App {
                                             self.interface.lang,
                                             TrKey::LabelDureePlaceholder,
                                         ))
-                                        .size(16.0)
+                                        .size(FONT_BODY)
                                         .color(ui.visuals().weak_text_color())
                                     } else {
                                         egui::RichText::new(dur)
-                                            .size(16.0)
+                                            .size(FONT_BODY)
                                             .color(ui.visuals().hyperlink_color)
                                     };
                                     ui.add(egui::Label::new(texte).extend());
