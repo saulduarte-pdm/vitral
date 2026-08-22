@@ -116,13 +116,13 @@ introduits en Phase 2 (`src/ds/tokens.rs`) :
 ### Constat d'audit — deux pilules, pas une
 
 La session précédente avait identifié *« le seul composant pilule est le sélecteur de
-thème »* — audit incomplet, corrigé ici après lecture de `src/ui_bas.rs` :
+thème »* — audit incomplet, corrigé ici après lecture de `src/ui_bas/` :
 
 1. **Sélecteur de thème** (`pill_selected` / `segmented_track`, `src/ds/widgets.rs:543-570`)
    — rayon `RADIUS_LG` (12), consommé uniquement par la carte Thème de
-   `src/ui_parametres.rs`. **Relève de la Phase 3 (ossature)**, voir zone ci-dessous.
+   `src/ui_parametres/mod.rs`. **Relève de la Phase 3 (ossature)**, voir zone ci-dessous.
 2. **Badges « Démarrage » et « Intervalle »** (closure locale `pilule`,
-   `src/ui_bas.rs:638-644`, commentaire du code : *« chaque titre vit dans SA pilule
+   `src/ui_bas/mod.rs:217-226`, commentaire du code : *« chaque titre vit dans SA pilule
    grise »*) — même rayon `RADIUS_LG`, motif de code différent (fermeture inline, pas
    `pill_selected`). **Relève de la Phase 4 (bas de fenêtre)**, pas de la Phase 3 : ce
    chantier de design ne les touche pas, mais la Phase 4 devra les traiter pour que le
@@ -150,7 +150,7 @@ définis à part mais rendus dans une autre zone — noté explicitement ci-dess
 
 ### 1. Ossature (fenêtre + sélecteur de thème) — Phase 3 [périmètre validé 2026-08-17]
 
-- **Fichiers** : `src/ui_parametres.rs` (uniquement les lignes ~25-154 : bouton Retour /
+- **Fichiers** : `src/ui_parametres/mod.rs` (uniquement les lignes ~30-156 : bouton Retour /
   Vue étendue, carte Thème) ; `src/ds/widgets.rs` (`pill_selected`, `segmented_track`,
   fonctions consommées exclusivement par cette carte).
 - **Composants** : bouton Retour (`Icon::ArrowLeft`), bouton Vue étendue en mode compact
@@ -164,13 +164,14 @@ définis à part mais rendus dans une autre zone — noté explicitement ci-dess
 - **Icônes** : 2 (`ArrowLeft`, `Maximize2`) — sous le quota (1 principale + 3 secondaires).
   Rien à retirer.
 - **Reste hors périmètre de cette zone** (voir zone 4) : profils, 7 cases à cocher, écrans,
-  raccourcis, bannissements, intégrité mpv — contenu de `ui_parametres.rs`, pas ossature.
+  raccourcis, bannissements, intégrité mpv — contenu de `ui_parametres/`, pas ossature.
 
 ### 2. Bas de fenêtre — Phase 4
 
-- **Fichier** : `src/ui_bas.rs` en entier, plus deux fonctions de `src/ui.rs`
-  (`ui_actions_destructives_compact`, `ui_champ_intervalle`) : définies dans `ui.rs` mais
-  rendues à l'intérieur du panneau bas, donc visuellement dans cette zone.
+- **Fichier** : `src/ui_bas/` en entier (`mod.rs`, `revue.rs`, `prolonger.rs`), plus deux
+  fonctions de `src/ui.rs` (`ui_actions_destructives_compact`, `ui_champ_intervalle`) :
+  définies dans `ui.rs` mais rendues à l'intérieur du panneau bas, donc visuellement dans
+  cette zone.
 - **Composants** : Démarrer/Arrêter (`CTA`, pleine largeur), Fond précédent/suivant,
   Historique/Revoir en cours, carte Revue détaillée (scrollable), carte Prolonger
   (+1/+10 par écran actif), ligne Démarrage | Paramètres | Intervalle (avec ses deux
@@ -211,8 +212,8 @@ définis à part mais rendus dans une autre zone — noté explicitement ci-dess
 
 ### 4. Paramètres (contenu, hors ossature) — Phase 8 [assignée 2026-08-17]
 
-- **Fichier** : `src/ui_parametres.rs`, tout sauf les lignes 25-154 couvertes par la zone
-  Ossature : cartes Profils, 7 cases à cocher, Écrans, Raccourcis, Bannissements,
+- **Fichier** : `src/ui_parametres/`, tout sauf les lignes 30-156 de `mod.rs` couvertes
+  par la zone Ossature : cartes Profils, 7 cases à cocher, Écrans, Raccourcis, Bannissements,
   Intégrité mpv.
 - **Composants** : ComboBox profil, boutons Nouveau/Renommer/Supprimer, cases à cocher,
   liste de raccourcis clavier, liste de bannissements, statut d'intégrité mpv.

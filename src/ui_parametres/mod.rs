@@ -4,15 +4,20 @@
 //! `self.interface.show_settings` est vrai : bouton Retour, carte Theme, cases a
 //! cocher, ecrans, raccourcis clavier, bannissements. Extrait de ui.rs sans
 //! changement de comportement.
+//!
+//! Les deux cartes les plus volumineuses vivent dans des sous-modules dedies
+//! (meme motif que `src/app_update/`) : la carte Profils (`profils`) et la
+//! carte Raccourcis (`raccourcis`). Le parent garde l'ossature de la page --
+//! CentralPanel, ScrollArea, bouton Retour -- et les separateurs de section,
+//! pour que l'ordre des cartes reste lisible ici.
 
-use crate::app_media;
-use crate::config::{Hotkeys, ThemeMode};
+mod profils;
+mod raccourcis;
+
+use crate::config::ThemeMode;
 use crate::ds::*;
 use crate::folders::ordre_bans;
-use crate::historique;
-use crate::hotkeys;
 use crate::i18n::{tr, TrKey};
-use crate::profil;
 use crate::{shellops, App};
 
 impl App {
@@ -158,190 +163,7 @@ impl App {
                     // (profil::synchroniser_actif, deja cable aux trois
                     // points d'ecriture de config.folders).
                     section_separator(ui);
-                    card(ui, |ui| {
-                        let profil_actif_nom = self.config.profil_actif.clone();
-                        let profil_actif_libelle = self
-                            .config
-                            .profils
-                            .iter()
-                            .find(|p| p.nom == profil_actif_nom)
-                            .map(|p| profil::libelle(p, self.interface.lang))
-                            .unwrap_or_default();
-                        // Contrainte d'emprunt egui : impossible d'iterer
-                        // &self.config.profils et d'appeler &mut self dans la
-                        // meme closure (meme motif que la ComboBox de tri,
-                        // ui_central.rs) : on collecte d'abord les donnees
-                        // (nom brut, libelle), on note l'action voulue dans
-                        // une variable locale, on l'execute APRES la closure.
-                        let profils_choix: Vec<(String, String)> = self
-                            .config
-                            .profils
-                            .iter()
-                            .map(|p| (p.nom.clone(), profil::libelle(p, self.interface.lang)))
-                            .collect();
-                        let mut bascule_vers: Option<String> = None;
-                        ui.horizontal(|ui| {
-                            ui.label(tr(self.interface.lang, TrKey::LabelProfil));
-                            egui::ComboBox::from_id_salt("profil_actif_combo")
-                                .selected_text(profil_actif_libelle)
-                                .show_ui(ui, |ui| {
-                                    for (nom, libelle) in &profils_choix {
-                                        let selectionne = *nom == profil_actif_nom;
-                                        if ui
-                                            .selectable_label(selectionne, libelle.as_str())
-                                            .clicked()
-                                            && !selectionne
-                                        {
-                                            bascule_vers = Some(nom.clone());
-                                        }
-                                    }
-                                });
-                        });
-
-                        // Case a cocher du profil virtuel "Favoris" (lot 4c-c
-                        // chantier profils) : superpose au profil reel sans
-                        // le remplacer dans l'interface (App::basculer_favoris
-                        // ne touche ni config.folders ni profil_nom_input).
-                        // Meme motif d'emprunt que le reste de la carte :
-                        // action notee en locale, executee apres la closure.
-                        let mut action_favoris: Option<bool> = None;
-                        {
-                            let mut favoris_actif = self.config.favoris_actif;
-                            if setting_checkbox(
-                                ui,
-                                &mut favoris_actif,
-                                tr(self.interface.lang, TrKey::ProfilFavoris),
-                            ) {
-                                action_favoris = Some(favoris_actif);
-                            }
-                        }
-
-                        let mut action_nouveau = false;
-                        let mut action_renommer = false;
-                        let mut action_supprimer = false;
-                        // Deux lignes plutot qu'une (Phase 9, audit de largeur
-                        // du 2026-08-17) : label + champ mesures a 618 px de
-                        // large au pire cas (francais), superieur a toute
-                        // largeur de fenetre envisagee (400/520/560) -- le
-                        // repli sur deux lignes est donc inconditionnel, pas
-                        // une adaptation dynamique a la largeur disponible.
-                        ui.horizontal(|ui| {
-                            ui.label(tr(self.interface.lang, TrKey::LabelNomProfil));
-                            ui.add(
-                                egui::TextEdit::singleline(
-                                    &mut self.profils_state.profil_nom_input,
-                                )
-                                .desired_width(ui.available_width()),
-                            );
-                        });
-                        ui.horizontal(|ui| {
-                            if button_utility(ui, tr(self.interface.lang, TrKey::BtnProfilNouveau))
-                                .clicked()
-                            {
-                                action_nouveau = true;
-                            }
-                            if button_utility(ui, tr(self.interface.lang, TrKey::BtnProfilRenommer))
-                                .clicked()
-                            {
-                                action_renommer = true;
-                            }
-                            if button_danger(ui, tr(self.interface.lang, TrKey::BtnProfilSupprimer))
-                                .clicked()
-                            {
-                                action_supprimer = true;
-                            }
-                        });
-
-                        if let Some(nom) = bascule_vers {
-                            self.basculer_profil(&nom);
-                        }
-                        if let Some(actif) = action_favoris {
-                            self.basculer_favoris(actif);
-                        }
-                        if action_nouveau {
-                            let trimme = self.profils_state.profil_nom_input.trim().to_string();
-                            let defaut = tr(self.interface.lang, TrKey::ProfilNouveauNomParDefaut)
-                                .to_string();
-                            let nom_souhaite = if trimme.is_empty() { &defaut } else { &trimme };
-                            // Un profil cree HERITE des dossiers courants. Le
-                            // partir vide faisait basculer sur une playlist vide
-                            // sans rien dire a l'utilisateur : le bouton Demarrer
-                            // paraissait mort (diagnostic du 2026-08-16).
-                            let herites = self.config.folders.clone();
-                            let nom_retenu = profil::creer(&mut self.config, nom_souhaite, herites);
-                            // La creation bascule aussitot sur le nouveau profil :
-                            // meme post-traitement que toute autre bascule, donc
-                            // meme point d'entree.
-                            self.basculer_profil(&nom_retenu);
-                        }
-                        if action_renommer {
-                            let actif = self.config.profil_actif.clone();
-                            if let Ok(nom_retenu) = profil::renommer(
-                                &mut self.config,
-                                &actif,
-                                &self.profils_state.profil_nom_input,
-                            ) {
-                                // Fait suivre l'historique du profil renomme
-                                // sous son nouveau nom (identification par
-                                // nom, voir src/historique.rs). `nom_retenu`
-                                // est le nom REELLEMENT retenu par
-                                // `profil::renommer` (peut differer du nom
-                                // demande, voir `profil::nom_unique`) : c'est
-                                // celui-la, pas `self.profils_state.profil_nom_input`, qui
-                                // doit servir de nouvelle cle.
-                                historique::renommer(
-                                    &mut self.state.historiques,
-                                    &actif,
-                                    &nom_retenu,
-                                );
-                                self.profils_state.profil_nom_input = nom_retenu;
-                                self.persist();
-                                self.persist_state();
-                            }
-                        }
-                        if action_supprimer {
-                            let actif = self.config.profil_actif.clone();
-                            match profil::supprimer(&mut self.config, &actif) {
-                                Err(profil::ErreurProfil::DernierProfil) => {
-                                    self.interface.status =
-                                        tr(self.interface.lang, TrKey::StatutProfilDernier)
-                                            .to_string();
-                                }
-                                Ok(()) => {
-                                    // `profil::supprimer` a deja bascule
-                                    // `config.profil_actif` sur le profil de
-                                    // repli (et recopie ses dossiers) : pas de
-                                    // second appel a `basculer_profil` ici
-                                    // (double bascule), seulement le meme
-                                    // ajustement d'historique que
-                                    // `App::changer_source_historique` --
-                                    // retirer l'entree du profil supprime
-                                    // (relevee AVANT l'appel a
-                                    // `profil::supprimer`, via `actif`) puis
-                                    // charger celui du profil de repli, deja
-                                    // actif dans `self.config`.
-                                    historique::supprimer(&mut self.state.historiques, &actif);
-                                    self.historique_state.historique = historique::lire(
-                                        &self.state.historiques,
-                                        &historique::cle_courante(
-                                            &self.config.profil_actif,
-                                            self.config.favoris_actif,
-                                        ),
-                                        self.media.monitor_count as usize,
-                                        app_media::HISTORIQUE_MAX,
-                                    );
-                                    self.media.folder_images.clear();
-                                    self.profils_state.profil_nom_input =
-                                        self.config.profil_actif.clone();
-                                    self.persist();
-                                    self.persist_state();
-                                    self.media.folder_infos_dirty = true;
-                                    self.refresh();
-                                }
-                                Err(profil::ErreurProfil::Inconnu) => {}
-                            }
-                        }
-                    });
+                    profils::poser(self, ui);
 
                     // Cinq cases a cocher, en carte pour delimiter la zone
                     // (meme fond SURFACE que les cartes des deux autres vues).
@@ -485,120 +307,7 @@ impl App {
                     // Raccourcis : contenu de l'ancien accordeon, en carte pour
                     // delimiter la zone.
                     section_separator(ui);
-                    card(ui, |ui| {
-                        ui.label(
-                            egui::RichText::new(tr(self.interface.lang, TrKey::TitreRaccourcis))
-                                .size(FONT_TITLE)
-                                .strong(),
-                        );
-                        ui.add_space(SPACING_XS);
-                        // Modificateurs communs aux cases de la capture.
-                        ui.horizontal(|ui| {
-                            ui.label(tr(self.interface.lang, TrKey::LabelModificateurs));
-                            ui.checkbox(
-                                &mut self.interface.capture_ctrl,
-                                tr(self.interface.lang, TrKey::ModCtrl),
-                            );
-                            ui.checkbox(
-                                &mut self.interface.capture_alt,
-                                tr(self.interface.lang, TrKey::ModAlt),
-                            );
-                            ui.checkbox(
-                                &mut self.interface.capture_shift,
-                                tr(self.interface.lang, TrKey::ModMaj),
-                            );
-                            ui.checkbox(
-                                &mut self.interface.capture_win,
-                                tr(self.interface.lang, TrKey::ModWin),
-                            );
-                        });
-                        ui.add_space(SPACING_XS);
-
-                        let action_defs: [(hotkeys::HotkeyAction, &str); 6] = [
-                            (
-                                hotkeys::HotkeyAction::ReviewCurrent,
-                                tr(self.interface.lang, TrKey::BtnRevoirEnCours),
-                            ),
-                            (
-                                hotkeys::HotkeyAction::ReviewPrevious,
-                                tr(self.interface.lang, TrKey::ActionRevoirPrecedentes),
-                            ),
-                            (
-                                hotkeys::HotkeyAction::Next,
-                                tr(self.interface.lang, TrKey::BtnFondSuivant),
-                            ),
-                            (
-                                hotkeys::HotkeyAction::Previous,
-                                tr(self.interface.lang, TrKey::BtnFondPrecedent),
-                            ),
-                            (
-                                hotkeys::HotkeyAction::Pause,
-                                tr(self.interface.lang, TrKey::ActionPauseReprise),
-                            ),
-                            (
-                                hotkeys::HotkeyAction::ToggleWindow,
-                                tr(self.interface.lang, TrKey::ActionAfficherMasquerFenetre),
-                            ),
-                        ];
-                        let combos = [
-                            self.config.hotkeys.review_current.clone(),
-                            self.config.hotkeys.review_previous.clone(),
-                            self.config.hotkeys.next.clone(),
-                            self.config.hotkeys.previous.clone(),
-                            self.config.hotkeys.pause.clone(),
-                            self.config.hotkeys.window.clone(),
-                        ];
-
-                        let mut reset = false;
-                        let mut set_action: Option<hotkeys::HotkeyAction> = None;
-
-                        for ((action, label), combo) in action_defs.iter().zip(combos.iter()) {
-                            let is_conflict = self.interface.hotkey_conflicts.contains(action);
-                            ui.horizontal(|ui| {
-                                ui.label(*label);
-                                if is_conflict {
-                                    status_label(
-                                        ui,
-                                        &format!(
-                                            "{}{}",
-                                            hotkeys::display_combo(combo),
-                                            tr(self.interface.lang, TrKey::SuffixeDejaUtilise)
-                                        ),
-                                        StatusKind::Error,
-                                    );
-                                } else {
-                                    ui.label(hotkeys::display_combo(combo));
-                                }
-                                if self.interface.capturing == Some(*action) {
-                                    ui.label(tr(self.interface.lang, TrKey::StatutAppuieTouche));
-                                } else if ui
-                                    .small_button(icon_label(
-                                        Icon::Keyboard,
-                                        tr(self.interface.lang, TrKey::BtnDefinirTouche),
-                                    ))
-                                    .clicked()
-                                {
-                                    set_action = Some(*action);
-                                }
-                            });
-                        }
-
-                        ui.add_space(SPACING_XS);
-                        if ui
-                            .button(tr(self.interface.lang, TrKey::BtnReinitialiserRaccourcis))
-                            .clicked()
-                        {
-                            reset = true;
-                        }
-
-                        if let Some(action) = set_action {
-                            self.interface.capturing = Some(action);
-                        }
-                        if reset {
-                            self.config.hotkeys = Hotkeys::default();
-                            self.reapply_hotkeys();
-                        }
-                    });
+                    raccourcis::poser(self, ui);
 
                     // Bannissements : contenu de l'ancien accordeon, en carte
                     // pour delimiter la zone.

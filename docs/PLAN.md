@@ -320,11 +320,11 @@ tranche ne doit pas augmenter son décompte de lignes de production.
 Deux volets dans la même tranche, le premier préparant le second. `docs/DESIGN.md`
 (session `/design` du 2026-08-17) a identifié que le contenu de la page Paramètres —
 cartes Profils, sept cases à cocher, Écrans, Raccourcis, Bannissements, Intégrité mpv,
-dans `src/ui_parametres.rs`, hors des lignes 25-154 déjà couvertes par l'ossature de la
-Phase 3 — ne relevait d'aucune tranche du plan initial. Plutôt qu'une 20e tranche, ce
-contenu est fusionné ici avec le quota d'icônes : les deux volets balaient déjà tous les
-écrans de la fenêtre, et le contenu Paramètres doit être passé aux jetons avant que son
-quota d'icônes ne soit compté.
+dans `src/ui_parametres/`, hors des lignes 30-156 de `src/ui_parametres/mod.rs` déjà
+couvertes par l'ossature de la Phase 3 — ne relevait d'aucune tranche du plan initial.
+Plutôt qu'une 20e tranche, ce contenu est fusionné ici avec le quota d'icônes : les deux
+volets balaient déjà tous les écrans de la fenêtre, et le contenu Paramètres doit être
+passé aux jetons avant que son quota d'icônes ne soit compté.
 
 Contenu Paramètres : aucune couleur littérale ni forme pilule n'y subsiste (audit
 `docs/DESIGN.md`) — le travail se limite à l'échelle typographique (corps et boutons à
@@ -721,7 +721,7 @@ livré, et on consigne le résultat.
   9 (rayon unique de 8).
 - Écart : des tailles hors échelle (13, 16, 22), la famille d'accent sur les libellés de
   colonne et le rayon `RADIUS_LG` (12) subsistent dans `src/ds/widgets.rs`,
-  `src/ui_bas.rs`, `src/ui.rs`, `src/ui_central.rs` et `src/ui_parametres.rs`.
+  `src/ui_bas/`, `src/ui.rs`, `src/ui_central.rs` et `src/ui_parametres/`.
 - Cause : conversions prévues écran par écran par les Phases 2 à 9, non menées jusqu'au
   bout. Aucune régression introduite par la Phase 19.
 - Relevé complet, ligne à ligne : `docs/baselines/2026-08-20-cloture-chantier.md`.
