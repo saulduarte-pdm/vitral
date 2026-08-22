@@ -49,7 +49,8 @@ du 2026-08-17.
 
 ### Pieces a l'appui des criteres satisfaits
 
-- **1.** `cargo test` : 570 passes, 0 echec, 0 ignore.
+- **1.** `cargo test` : 571 passes, 0 echec, 0 ignore (releve du 2026-08-22 ;
+  570 au 2026-08-20, avant les lots posterieurs).
 - **2.** `struct App` (`src/main.rs`) ne porte plus que la racine persistee
   (`config`, `config_path`, `state`, `state_path`) et les six blocs de domaine
   (`historique_state`, `review_state`, `profils_state`, `rotation`, `media`,
@@ -68,8 +69,12 @@ du 2026-08-17.
   la seule consommation hors du systeme de design est l'action Demarrer /
   Arreter.~~ **Conclusion erronee, voir l'erratum ci-dessous.**
 - **10, 11.** Etablis et coches par les Phases 8 et 9, non redemontres ici.
-- **12.** Fichier le plus lourd du depot : `src/ui_parametres.rs`, 766 lignes de
-  production. Aucun fichier au-dessus de 800.
+- **12.** Fichier le plus lourd du depot : `src/main.rs`, 703 lignes de
+  production. Aucun fichier au-dessus de 800. (Au 2026-08-20 le plus lourd
+  etait `src/ui_parametres.rs`, 766 lignes ; le commit `001700c` du 2026-08-22
+  a decoupe `ui_bas` et `ui_parametres` en modules — `ui_bas/mod.rs` 371,
+  `revue.rs` 238, `prolonger.rs` 162 ; `ui_parametres/mod.rs` 474,
+  `profils.rs` 183, `raccourcis.rs` 131 — tous sous le plafond.)
 
 ### Erratum du 2026-08-20 - critere 6
 
@@ -294,6 +299,37 @@ realisee dans ce lot.
 
 *Preuves.* Les captures de la passe sont conservees hors du depot et ne sont
 pas ajoutees au commit.
+
+### Validation visuelle du decoupage ui_bas / ui_parametres (2026-08-22)
+
+Le commit `001700c` a decoupe `src/ui_bas.rs` et `src/ui_parametres.rs` en
+modules (voir la piece du critere 12). Le decoupage ne touche que du code
+d'interface, que la suite de tests compile sans jamais l'afficher : conformement
+a `CONTRIBUTING.md`, il a donc fait l'objet d'une **validation manuelle** sur
+binaire release, en theme et langue habituels, apres ce commit.
+
+| Surface verifiee | Verdict |
+|---|---|
+| Page Parametres, mode etendu | PASS |
+| Page Parametres, mode compact | PASS |
+| Panneau bas, mode etendu | PASS |
+| Panneau bas, mode compact | PASS |
+| Auto-size de Revue au redimensionnement | PASS |
+| Filtrage Revue / Prolonger a l'exclusion d'un ecran | PASS |
+| Fermeture propre de Vitral et etat Git inchange | PASS |
+
+Couverture : retour et vue etendue, ordre et espacement des huit cartes,
+profils (ComboBox, selection, ajout, renommage, suppression, favoris), sept
+cases a cocher, ecrans, raccourcis (capture et reinitialisation), bannissements
+et defilement, integrite mpv ; demarrer/arreter, les deux rangees de boutons,
+revue en cours et historique, seek et libelles, carte Prolonger a un puis
+plusieurs ecrans, badges Demarrage / Parametres / Intervalle, quitter et
+statut. Aucune modification de comportement observee, aucune oscillation
+d'auto-size, et l'etat utilisateur initial a ete restaure en fin de passe.
+
+Cette note porte sur le seul decoupage `001700c`. Elle ne modifie le statut
+d'aucun des quatorze criteres, et en particulier ne dit rien du critere 13,
+qui reste non verifie (section suivante).
 
 ### Critere non verifie
 
