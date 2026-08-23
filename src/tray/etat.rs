@@ -19,9 +19,9 @@ impl Tray {
     ///   utilisee uniquement quand `running` est true. Si None et running,
     ///   tooltip generique "rotation active". `lang` : langue effective courante.
     pub fn set_state(&mut self, running: bool, prochain: Option<(u32, u32)>, lang: Lang) {
-        let _ = self.icon.set_icon(Some(make_icon(!running)));
         // Libelle dynamique comme la maquette : "Arrêter" quand la rotation
-        // tourne, "Démarrer" quand elle est arretee.
+        // tourne, "Démarrer" quand elle est arretee. Retexte a chaque appel :
+        // aucun objet GDI en jeu.
         self.startstop_item.set_text(tr(
             lang,
             if running {
@@ -30,12 +30,20 @@ impl Tray {
                 TrKey::BtnDemarrer
             },
         ));
-        // ... et l'icone avec : carre "arreter" quand la rotation tourne,
-        // triangle "demarrer" quand elle est arretee.
-        self.startstop_item.set_icon(Some(charger_icone_menu(
-            if running { "arreter" } else { "demarrer" },
-            false,
-        )));
+        // Les ICONES, elles, ne sont reposees que sur un vrai changement
+        // d'etat : carre "arreter" quand la rotation tourne, triangle
+        // "demarrer" quand elle est arretee. Voir `icones_running_posees`
+        // (fuite de HBITMAP dans muda a chaque `set_icon`).
+        if self.icones_running_posees != Some(running) {
+            let _ = self.icon.set_icon(Some(make_icon(!running)));
+            self.startstop_item.set_icon(Some(charger_icone_menu(
+                if running { "arreter" } else { "demarrer" },
+                false,
+            )));
+            self.icones_running_posees = Some(running);
+        }
+        // Le tooltip porte l'heure du prochain fond : rafraichi a chaque appel
+        // (Shell_NotifyIcon, aucun objet GDI en jeu).
         let _ = self
             .icon
             .set_tooltip(Some(Self::tooltip_texte(running, prochain, lang)));
@@ -126,12 +134,19 @@ impl Tray {
         let labels = ban_specs(lang, etats);
         for i in 0..self.ban_items.len() {
             self.ban_items[i].set_text(labels[i].1.clone());
-            let icone = if etats[i].deja_banni {
-                self.icone_debannir.clone()
-            } else {
-                self.icone_bannir.clone()
-            };
-            self.ban_items[i].set_icon(Some(icone));
+            // Le libelle porte le nom du fond courant, qui change a chaque
+            // rotation ; l'icone, elle, ne depend que de `deja_banni`. La
+            // reposer a chaque rotation fuyait un HBITMAP par ecran et par
+            // tick (voir `ban_icones_posees`).
+            if self.ban_icones_posees[i] != etats[i].deja_banni {
+                let icone = if etats[i].deja_banni {
+                    self.icone_debannir.clone()
+                } else {
+                    self.icone_bannir.clone()
+                };
+                self.ban_items[i].set_icon(Some(icone));
+                self.ban_icones_posees[i] = etats[i].deja_banni;
+            }
         }
     }
 
@@ -155,12 +170,17 @@ impl Tray {
         let labels = favoris_specs(lang, etats);
         for i in 0..self.favoris_items.len() {
             self.favoris_items[i].set_text(labels[i].1.clone());
-            let icone = if etats[i].deja_favori {
-                self.icone_retirer_favori.clone()
-            } else {
-                self.icone_favori.clone()
-            };
-            self.favoris_items[i].set_icon(Some(icone));
+            // Meme motif que `set_ban_etats` : icone reposee seulement sur un
+            // vrai changement de `deja_favori` (voir `favoris_icones_posees`).
+            if self.favoris_icones_posees[i] != etats[i].deja_favori {
+                let icone = if etats[i].deja_favori {
+                    self.icone_retirer_favori.clone()
+                } else {
+                    self.icone_favori.clone()
+                };
+                self.favoris_items[i].set_icon(Some(icone));
+                self.favoris_icones_posees[i] = etats[i].deja_favori;
+            }
         }
     }
 

@@ -13,7 +13,8 @@ use std::sync::{Arc, Condvar, Mutex};
 use super::icones::{activer_menus_sombres, charger_icone_menu, make_icon, theme_apps_sombre};
 use super::{
     ban_specs, favoris_specs, historique_specs, seek_specs, CibleProfil, EntreeHistorique,
-    EtatBanEcran, EtatFavoriEcran, IdActionHistorique, Inner, SharedState, Tray,
+    EntreeMenuHistorique, EtatBanEcran, EtatFavoriEcran, IdActionHistorique, Inner, SharedState,
+    Tray,
 };
 
 impl Tray {
@@ -110,7 +111,7 @@ impl Tray {
             })
             .collect();
         let mut hist_submenus: Vec<Submenu> = Vec::new();
-        let mut hist_children: Vec<Vec<Submenu>> = Vec::new();
+        let mut hist_children: Vec<Vec<EntreeMenuHistorique>> = Vec::new();
         let hist_ids: Vec<IdActionHistorique> = Vec::new();
         for (_ecran, label, enfants) in historique_specs(lang, &entrees_hist_init) {
             let submenu = Submenu::new(label, !enfants.is_empty());
@@ -251,6 +252,14 @@ impl Tray {
             .build()
             .ok()?;
 
+        // Etat reellement porte par les icones qui viennent d'etre posees :
+        // les items ban sont tous crees avec `icone_bannir` et les items
+        // favoris avec `icone_favori`, donc `false` partout. Calcule ici, avant
+        // le litteral de structure, car `ban_items` et `favoris_items` y sont
+        // deplaces.
+        let ban_icones_posees = vec![false; ban_items.len()];
+        let favoris_icones_posees = vec![false; favoris_items.len()];
+
         Some(Self {
             icon: tray,
             menu: menu_conserve,
@@ -296,6 +305,9 @@ impl Tray {
             quit_id,
             last_running: false,
             last_pause: false,
+            icones_running_posees: None,
+            ban_icones_posees,
+            favoris_icones_posees,
             shared: Arc::new(SharedState {
                 inner: Mutex::new(Inner {
                     pending: Vec::new(),

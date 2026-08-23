@@ -127,6 +127,28 @@ struct SharedState {
 /// ecran actif, pas de position fixe. Voir `rebuild_items_ecrans`.
 const SEEK_INSERT_POS: usize = 7;
 
+/// Sous-menu d'ENTREE d'un media d'historique, avec les quatre items d'action
+/// qu'il porte (Afficher, Favori, Ban, Ouvrir l'emplacement, dans cet ordre,
+/// voir `actions_historique_specs`).
+///
+/// Les items d'action sont CONSERVES ici, et pas seulement ajoutes a leur
+/// sous-menu parent : c'est ce qui permet a `set_historique` de les RETEXTER en
+/// place quand le nombre d'entrees d'un ecran ne change pas, au lieu de
+/// detruire puis recreer tout le sous-menu a chaque rotation. Chaque
+/// `IconMenuItem` "Afficher" recree alloue en effet un HBITMAP que muda ne
+/// libere jamais (meme fuite GDI que documentee sur `icones_running_posees`) :
+/// en regime etabli, une rotation ne doit plus creer aucun item.
+///
+/// Retexter est sur : `Submenu::set_text` comme `IconMenuItem::set_text`
+/// passent par `SetMenuItemInfoW` avec `fMask = MIIM_STRING` seul (muda 0.15.3,
+/// `platform_impl/windows/mod.rs`), sans jamais toucher `hbmpItem` : l'icone
+/// deja posee survit.
+struct EntreeMenuHistorique {
+    submenu: Submenu,
+    /// Les quatre items d'action, dans l'ordre de `actions_historique_specs`.
+    actions: Vec<IconMenuItem>,
+}
+
 /// Icone tray et son menu.
 pub struct Tray {
     icon: TrayIcon,
@@ -194,9 +216,11 @@ pub struct Tray {
     /// l'historique, portant les quatre items d'action (Afficher, Favori,
     /// Ban, Ouvrir l'emplacement). Conserves pour pouvoir les retirer un a un
     /// du `Submenu` d'ecran avant d'y ajouter les nouveaux (voir
-    /// `set_historique`). Leurs items d'action ne sont pas conserves a part :
-    /// ils disparaissent avec leur sous-menu d'entree parent.
-    hist_children: Vec<Vec<Submenu>>,
+    /// `set_historique`), ET pour retexter leurs items d'action en place quand
+    /// le nombre d'entrees ne change pas -- voir `EntreeMenuHistorique`, qui
+    /// documente pourquoi recreer ces items a chaque rotation fuyait un objet
+    /// GDI par item.
+    hist_children: Vec<Vec<EntreeMenuHistorique>>,
     /// Icone des sous-menus d'entree historique. Muda ne pose pas d'icone sur
     /// un `Submenu` (seul `IconMenuItem` en a une) : cette icone est donc
     /// reportee sur l'item d'action "Afficher" de chaque entree, le plus
@@ -267,5 +291,29 @@ pub struct Tray {
     /// pause_item sans dependre d'un second appel a `set_pause` par
     /// l'appelant apres un changement de langue en pleine pause.
     last_pause: bool,
+    /// Dernier `running` pour lequel les ICONES ont ete posees (icone de la
+    /// zone de notification et icone de l'item Demarrer/Arreter). None avant
+    /// la premiere pose.
+    ///
+    /// Indispensable : `set_state` est rappele a chaque rearmement du timer
+    /// (donc a chaque rotation) pour rafraichir le tooltip, alors que les
+    /// icones ne dependent que de `running`. Or chaque `IconMenuItem::set_icon`
+    /// de muda cree un HBITMAP (`WinIcon::to_hbitmap`) sans jamais detruire le
+    /// precedent : re-poser l'icone a chaque rotation fuyait un objet GDI par
+    /// tick, jusqu'a epuisement du quota du processus (10 000 par defaut),
+    /// apres quoi Windows ne peut plus dessiner le menu contextuel -- fond
+    /// noir, entrees revelees seulement au survol.
+    icones_running_posees: Option<bool>,
+    /// `deja_banni` REELLEMENT porte par l'icone de chaque item de
+    /// `ban_items`, dans le meme ordre. Invariant : meme longueur que
+    /// `ban_items`. Ecrit uniquement la ou une icone est effectivement posee
+    /// (`Tray::new`, `rebuild_items_ecrans`, `set_ban_etats`). Meme motif de
+    /// fuite GDI que `icones_running_posees` : le libelle d'un item ban porte
+    /// le nom du fond courant, qui change a chaque rotation, alors que son
+    /// icone ne depend que de `deja_banni`.
+    ban_icones_posees: Vec<bool>,
+    /// Idem pour `favoris_items` : `deja_favori` reellement porte par l'icone
+    /// de chaque item. Meme invariant, memes points d'ecriture.
+    favoris_icones_posees: Vec<bool>,
     shared: Arc<SharedState>,
 }

@@ -13,8 +13,8 @@ use crate::profil::Profil;
 
 use super::{
     actions_historique_specs, ban_specs, favoris_specs, historique_specs, profil_specs, seek_specs,
-    ActionHistorique, CibleProfil, EntreeHistorique, EtatBanEcran, EtatFavoriEcran,
-    IdActionHistorique, Tray, SEEK_INSERT_POS,
+    ActionHistorique, CibleProfil, EntreeHistorique, EntreeMenuHistorique, EtatBanEcran,
+    EtatFavoriEcran, IdActionHistorique, Tray, SEEK_INSERT_POS,
 };
 
 impl Tray {
@@ -106,13 +106,13 @@ impl Tray {
             })
             .collect();
         let mut nouveaux_hist_submenus: Vec<Submenu> = Vec::new();
-        let mut nouveaux_hist_children: Vec<Vec<Submenu>> = Vec::new();
+        let mut nouveaux_hist_children: Vec<Vec<EntreeMenuHistorique>> = Vec::new();
         let mut nouveaux_hist_ids: Vec<IdActionHistorique> = Vec::new();
         for (ecran, label, enfants) in historique_specs(lang, &nouvelles_entrees_hist) {
             let submenu = Submenu::new(label, !enfants.is_empty());
-            let mut children_submenus: Vec<Submenu> = Vec::new();
+            let mut children_submenus: Vec<EntreeMenuHistorique> = Vec::new();
             for (chemin, nom, deja_favori, deja_banni) in enfants {
-                let (entree_submenu, mut ids) = self.construire_entree_historique(
+                let (entree, mut ids) = self.construire_entree_historique(
                     lang,
                     ecran,
                     chemin,
@@ -120,9 +120,9 @@ impl Tray {
                     deja_favori,
                     deja_banni,
                 );
-                let _ = submenu.append(&entree_submenu as &dyn tray_icon::menu::IsMenuItem);
+                let _ = submenu.append(&entree.submenu as &dyn tray_icon::menu::IsMenuItem);
                 nouveaux_hist_ids.append(&mut ids);
-                children_submenus.push(entree_submenu);
+                children_submenus.push(entree);
             }
             nouveaux_hist_submenus.push(submenu);
             nouveaux_hist_children.push(children_submenus);
@@ -196,11 +196,20 @@ impl Tray {
         *self.favoris_ids.lock().unwrap() = nouveaux_favoris_ids;
         self.seek_items = nouveaux_seek_items;
         self.ban_items = nouveaux_ban_items;
+        // Les icones des nouveaux items ban viennent d'etre choisies d'apres
+        // `deja_banni` ci-dessus : le cache est le reflet exact de ce qui est
+        // pose sur les items (invariant de `ban_icones_posees`).
+        self.ban_icones_posees = nouveaux_etats_ban.iter().map(|e| e.deja_banni).collect();
         self.etats_ban = nouveaux_etats_ban;
         self.hist_submenus = nouveaux_hist_submenus;
         self.hist_children = nouveaux_hist_children;
         self.entrees_hist = nouvelles_entrees_hist;
         self.favoris_items = nouveaux_favoris_items;
+        // Meme motif que `ban_icones_posees` ci-dessus.
+        self.favoris_icones_posees = nouveaux_etats_favoris
+            .iter()
+            .map(|e| e.deja_favori)
+            .collect();
         self.etats_favoris = nouveaux_etats_favoris;
         self.ecrans_seek = actifs.to_vec();
         self.lang_seek = lang;
@@ -226,6 +235,26 @@ impl Tray {
     /// Un ecran dont l'historique est vide donne un sous-menu desactive
     /// (`set_enabled(false)`) ; des qu'il a au moins une entree il redevient
     /// actif.
+    ///
+    /// Deux chemins par ecran, et c'est le coeur de la correction de la fuite
+    /// GDI du menu tray :
+    ///
+    /// - le NOMBRE d'entrees de l'ecran est inchange (cas de tres loin le plus
+    ///   frequent : historique stabilise a sa taille max, une rotation ne fait
+    ///   que decaler les medias) -> AUCUN item n'est cree ni detruit. Le
+    ///   sous-menu d'entree est retexte au nom du nouveau media et ses quatre
+    ///   items d'action sont retextes depuis `actions_historique_specs`. Voir
+    ///   `EntreeMenuHistorique` : recreer ces items fuyait un HBITMAP par item
+    ///   "Afficher" et par rotation ;
+    /// - le nombre change (remplissage 0 -> 1 -> ... au demarrage, ou
+    ///   historique tronque) -> reconstruction complete des enfants de cet
+    ///   ecran, comme avant.
+    ///
+    /// Dans LES DEUX CAS `hist_ids` est reconstruit integralement et republie
+    /// d'un seul bloc : reutiliser un item ne veut jamais dire reutiliser son
+    /// ancien mapping. Chaque id conserve est reassocie au `PathBuf` du slot
+    /// courant, sinon un clic sur une entree pointerait vers le media
+    /// precedent.
     pub fn set_historique(&mut self, lang: Lang, entrees: &[EntreeHistorique]) {
         self.entrees_hist = entrees.to_vec();
         let memes_ecrans = entrees.len() == self.hist_submenus.len()
@@ -242,26 +271,49 @@ impl Tray {
         for (i, (ecran, label, enfants)) in specs.into_iter().enumerate() {
             let submenu = &self.hist_submenus[i];
             submenu.set_text(&label);
-            for ancien in self.hist_children[i].drain(..) {
-                let _ = submenu.remove(&ancien as &dyn tray_icon::menu::IsMenuItem);
-            }
-            let mut nouveaux_enfants: Vec<Submenu> = Vec::new();
             let vide = enfants.is_empty();
-            for (chemin, nom, deja_favori, deja_banni) in enfants {
-                let (entree_submenu, mut ids) = self.construire_entree_historique(
-                    lang,
-                    ecran,
-                    chemin,
-                    nom,
-                    deja_favori,
-                    deja_banni,
-                );
-                let _ = submenu.append(&entree_submenu as &dyn tray_icon::menu::IsMenuItem);
-                nouveaux_hist_ids.append(&mut ids);
-                nouveaux_enfants.push(entree_submenu);
+            if enfants.len() == self.hist_children[i].len() {
+                // Meme nombre d'entrees : mise a jour EN PLACE, aucun item
+                // cree ni detruit.
+                for (entree, (chemin, nom, deja_favori, deja_banni)) in
+                    self.hist_children[i].iter().zip(enfants)
+                {
+                    entree.submenu.set_text(&nom);
+                    for (item, spec) in entree.actions.iter().zip(actions_historique_specs(
+                        lang,
+                        deja_favori,
+                        deja_banni,
+                    )) {
+                        item.set_text(&spec.libelle);
+                        nouveaux_hist_ids.push((
+                            item.id().clone(),
+                            ecran,
+                            chemin.clone(),
+                            spec.action,
+                        ));
+                    }
+                }
+            } else {
+                for ancien in self.hist_children[i].drain(..) {
+                    let _ = submenu.remove(&ancien.submenu as &dyn tray_icon::menu::IsMenuItem);
+                }
+                let mut nouveaux_enfants: Vec<EntreeMenuHistorique> = Vec::new();
+                for (chemin, nom, deja_favori, deja_banni) in enfants {
+                    let (entree, mut ids) = self.construire_entree_historique(
+                        lang,
+                        ecran,
+                        chemin,
+                        nom,
+                        deja_favori,
+                        deja_banni,
+                    );
+                    let _ = submenu.append(&entree.submenu as &dyn tray_icon::menu::IsMenuItem);
+                    nouveaux_hist_ids.append(&mut ids);
+                    nouveaux_enfants.push(entree);
+                }
+                self.hist_children[i] = nouveaux_enfants;
             }
             submenu.set_enabled(!vide);
-            self.hist_children[i] = nouveaux_enfants;
         }
         *self.hist_ids.lock().unwrap() = nouveaux_hist_ids;
     }
@@ -271,7 +323,8 @@ impl Tray {
     /// `actions_historique_specs`), partage par `rebuild_items_ecrans` et
     /// `set_historique` pour ne jamais dupliquer cette construction.
     ///
-    /// Renvoie le sous-menu ainsi que les identifiants de ses quatre items
+    /// Renvoie l'entree (sous-menu + ses quatre items d'action conserves, voir
+    /// `EntreeMenuHistorique`) ainsi que les identifiants de ces quatre items
     /// (id, ecran, chemin, action portee) a fusionner dans `hist_ids`.
     ///
     /// Icone : muda ne permet pas de poser une icone sur un `Submenu` -- voir
@@ -285,9 +338,10 @@ impl Tray {
         nom: String,
         deja_favori: bool,
         deja_banni: bool,
-    ) -> (Submenu, Vec<IdActionHistorique>) {
+    ) -> (EntreeMenuHistorique, Vec<IdActionHistorique>) {
         let entree_submenu = Submenu::new(nom, true);
         let mut ids = Vec::with_capacity(4);
+        let mut actions = Vec::with_capacity(4);
         for spec in actions_historique_specs(lang, deja_favori, deja_banni) {
             let icone = if spec.action == ActionHistorique::Afficher {
                 Some(self.icone_historique.clone())
@@ -297,8 +351,15 @@ impl Tray {
             let item = IconMenuItem::new(spec.libelle, true, icone, None);
             let _ = entree_submenu.append(&item as &dyn tray_icon::menu::IsMenuItem);
             ids.push((item.id().clone(), ecran, chemin.clone(), spec.action));
+            actions.push(item);
         }
-        (entree_submenu, ids)
+        (
+            EntreeMenuHistorique {
+                submenu: entree_submenu,
+                actions,
+            },
+            ids,
+        )
     }
 
     /// Met a jour EN PLACE le libelle du sous-menu Profils et ses enfants
