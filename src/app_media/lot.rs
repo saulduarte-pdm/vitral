@@ -410,7 +410,9 @@ impl App {
         ));
 
         self.interface.status = if let Some(dernier) = last_err {
-            format_erreurs_lot(nb_echecs, &dernier, self.interface.lang)
+            let msg = format_erreurs_lot(nb_echecs, &dernier, self.interface.lang);
+            diag::log(&msg);
+            msg
         } else if let Some(msg) = video_illisible {
             msg
         } else if self
@@ -472,7 +474,9 @@ impl App {
             self.persist_state();
         }
         self.interface.status = if let Some(dernier) = last_err {
-            format_erreurs_lot(nb_echecs, &dernier, self.interface.lang)
+            let msg = format_erreurs_lot(nb_echecs, &dernier, self.interface.lang);
+            diag::log(&msg);
+            msg
         } else {
             tr(self.interface.lang, TrKey::StatutFondsPrecedentsReappliques).to_owned()
         };
