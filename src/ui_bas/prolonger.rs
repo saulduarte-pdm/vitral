@@ -125,8 +125,11 @@ pub(in crate::ui_bas) fn poser(app: &mut App, ui: &mut egui::Ui, ecrans_actifs: 
                             }
                         });
                         ui.add_enabled_ui(e.moins10, |ui| {
-                            if small_button_utility(ui, tr(app.interface.lang, TrKey::LabelMoins10m))
-                                .clicked()
+                            if small_button_utility(
+                                ui,
+                                tr(app.interface.lang, TrKey::LabelMoins10m),
+                            )
+                            .clicked()
                             {
                                 app.seek_video_on(i, -600);
                             }
