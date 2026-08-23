@@ -147,10 +147,14 @@ pub(in crate::ui_bas) fn poser(app: &mut App, ui: &mut egui::Ui, ecrans_actifs: 
                         } else {
                             tr(app.interface.lang, TrKey::BtnBannir)
                         };
-                        let glyphe_fav = if deja_favori {
-                            char::from(Icon::Star)
+                        // Etoile toujours Star (contour par defaut). Doree
+                        // si deja favori ; StarOff (barre) trop proche d'un
+                        // glyphe "interdit".
+                        let glyphe_fav = char::from(Icon::Star).to_string();
+                        let texte_fav = if deja_favori {
+                            egui::RichText::new(glyphe_fav).color(FAVORI)
                         } else {
-                            char::from(Icon::StarOff)
+                            egui::RichText::new(glyphe_fav)
                         };
                         let glyphe_ban = char::from(Icon::Ban);
                         ui.add_enabled_ui(e.ban, |ui| {
@@ -164,7 +168,7 @@ pub(in crate::ui_bas) fn poser(app: &mut App, ui: &mut egui::Ui, ecrans_actifs: 
                         });
                         ui.add_enabled_ui(e.favori, |ui| {
                             if ui
-                                .add(egui::Button::new(glyphe_fav.to_string()).small())
+                                .add(egui::Button::new(texte_fav).small())
                                 .on_hover_text(tip_fav)
                                 .clicked()
                             {

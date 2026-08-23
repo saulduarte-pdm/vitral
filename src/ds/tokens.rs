@@ -105,6 +105,10 @@ pub const TEXT_SUR_PRIMARY_INERTE: Color32 = Color32::from_rgb(216, 216, 216);
 // Sert aussi a la selection et aux liens via apply_style.
 pub const ACCENT: Color32 = Color32::from_rgb(174, 114, 248);
 
+/// Glyphe etoile deja favorite : or #FDC500. Distinct de `AMBER` (#EAB308,
+/// avertissement / vide) : meme famille chaude, role different.
+pub const FAVORI: Color32 = Color32::from_rgb(253, 197, 0);
+
 // Fond des boutons neutres et des cartes (#2E2E2E, theme sombre).
 pub const SURFACE: Color32 = Color32::from_rgb(46, 46, 46);
 
@@ -302,6 +306,18 @@ mod tests {
         assert_eq!(ACCENT, Color32::from_rgb(174, 114, 248));
         assert!(ACCENT.b() > ACCENT.g());
         assert!(ACCENT.r() > ACCENT.g());
+    }
+
+    #[test]
+    fn favori_est_or() {
+        // Or #FDC500 : rouge et vert forts, bleu nul. Distinct de l'ambre
+        // d'avertissement et de l'orange de marque.
+        assert_eq!(FAVORI, Color32::from_rgb(253, 197, 0));
+        assert_eq!(FAVORI.r(), 253);
+        assert_eq!(FAVORI.g(), 197);
+        assert_eq!(FAVORI.b(), 0);
+        assert_ne!(FAVORI, AMBER);
+        assert_ne!(FAVORI, PRIMARY);
     }
 
     #[test]
