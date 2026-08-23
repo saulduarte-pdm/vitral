@@ -671,7 +671,10 @@ fn main() -> eframe::Result<()> {
             // toujours avant la premiere frame.
             let mut app = App::new(start_hidden, primary);
             crate::ds::install_fonts(&cc.egui_ctx, app.interface.lang);
-            crate::ds::apply_style(&cc.egui_ctx);
+            let sys_dark = cc.egui_ctx.theme() == egui::Theme::Dark;
+            let pal =
+                crate::ds::Palette::active(app.config.theme, sys_dark, app.config.sombre_variante);
+            crate::ds::apply_style(&cc.egui_ctx, pal);
             // Ecoute WM_QUERYENDSESSION/WM_ENDSESSION (extinction propre,
             // docs/specs/2026-07-26-gestion-extinction-windows.md) : demarree
             // une seule fois ici, ou le contexte egui est disponible.

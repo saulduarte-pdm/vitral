@@ -1,5 +1,7 @@
 use egui::{Color32, FontFamily, FontId, Rounding, TextStyle};
 
+use super::palette::Palette;
+
 /// FontId de la famille d'accent (Bahnschrift, voir install_fonts), reservee au
 /// SEUL titre "Vitral" (`src/ui_central.rs`). Elle ne sert plus aux libelles
 /// forts "Ecran N" et "Theme", passes a la police proportionnelle au lot F1.
@@ -7,68 +9,60 @@ pub fn accent_font(size: f32) -> FontId {
     FontId::new(size, FontFamily::Name("accent".into()))
 }
 
-/// Configure le style global (coins, couleurs d'accent, padding boutons) pour les
-/// deux themes (clair et sombre). A appeler une seule fois au demarrage.
-pub fn apply_style(ctx: &egui::Context) {
+fn eclaircir(c: Color32, delta: u8) -> Color32 {
+    Color32::from_rgb(
+        c.r().saturating_add(delta),
+        c.g().saturating_add(delta),
+        c.b().saturating_add(delta),
+    )
+}
+
+/// Configure le style du theme egui courant (coins, fills palette, padding).
+/// A rappeler chaque frame apres `ctx.set_theme(...)` pour suivre Clair /
+/// Sombre / Auto et la variante graphite|ardoise.
+pub fn apply_style(ctx: &egui::Context, palette: Palette) {
     let rounding = Rounding::same(RADIUS);
+    let widget_fill = eclaircir(palette.surface, 14);
 
-    // Reglages communs aux deux themes (coins, selection, padding).
-    for theme in [egui::Theme::Light, egui::Theme::Dark] {
-        ctx.style_mut_of(theme, |style| {
-            // Coins arrondis sur tous les etats de widget.
-            style.visuals.widgets.noninteractive.rounding = rounding;
-            style.visuals.widgets.inactive.rounding = rounding;
-            style.visuals.widgets.hovered.rounding = rounding;
-            style.visuals.widgets.active.rounding = rounding;
-            style.visuals.widgets.open.rounding = rounding;
-            style.visuals.window_rounding = rounding;
-            style.visuals.menu_rounding = rounding;
-            // Couleur d'accent : selection et liens.
-            style.visuals.selection.bg_fill = ACCENT;
-            style.visuals.hyperlink_color = ACCENT;
-            // Padding boutons plus respirants (Windows 11).
-            style.spacing.button_padding = egui::vec2(12.0, 6.0);
-            // Echelle typographique cible du chantier de remise en ordre
-            // (docs/PRD.md, decision "Typographie") : trois valeurs de role,
-            // pas une de plus. Les ecrans gardent encore TEXT_HEADING/TEXT_BODY
-            // et les echelles intermediaires le temps de leur propre tranche de
-            // destylisation (docs/PLAN.md, Phases 3 a 7) ; seul le style global
-            // adopte deja FONT_TITLE/FONT_BODY/FONT_BUTTON.
-            style
-                .text_styles
-                .insert(TextStyle::Heading, FontId::proportional(FONT_TITLE));
-            style
-                .text_styles
-                .insert(TextStyle::Body, FontId::proportional(FONT_BODY));
-            style
-                .text_styles
-                .insert(TextStyle::Button, FontId::proportional(FONT_BUTTON));
-            style
-                .text_styles
-                .insert(TextStyle::Small, FontId::proportional(TEXT_SMALL));
-        });
-    }
+    ctx.style_mut(|style| {
+        style.visuals.widgets.noninteractive.rounding = rounding;
+        style.visuals.widgets.inactive.rounding = rounding;
+        style.visuals.widgets.hovered.rounding = rounding;
+        style.visuals.widgets.active.rounding = rounding;
+        style.visuals.widgets.open.rounding = rounding;
+        style.visuals.window_rounding = rounding;
+        style.visuals.menu_rounding = rounding;
 
-    // Reglages sombres uniquement : fond quasi noir, widgets sur SURFACE.
-    ctx.style_mut_of(egui::Theme::Dark, |style| {
-        // Fond de fenetre et de panneau quasi noir (#0A0A0A).
-        style.visuals.panel_fill = BG;
-        style.visuals.window_fill = BG;
-        // Fond legerement visible pour les cartes (#2E2E2E).
-        style.visuals.faint_bg_color = SURFACE_2;
-        // Fond extremement sombre pour les champs de saisie (#181818).
-        style.visuals.extreme_bg_color = Color32::from_rgb(24, 24, 24);
-        // Boutons inactifs plus lumineux que les cartes (#444444), texte eclairci :
-        // les boutons neutres ressortent au lieu de se fondre dans le gris.
-        style.visuals.widgets.inactive.weak_bg_fill = Color32::from_rgb(68, 68, 68);
-        style.visuals.widgets.inactive.bg_fill = Color32::from_rgb(68, 68, 68);
-        style.visuals.widgets.inactive.fg_stroke.color = Color32::from_gray(225);
-        // Survol : legerement plus clair.
-        style.visuals.widgets.hovered.weak_bg_fill = Color32::from_rgb(84, 84, 84);
-        style.visuals.widgets.hovered.fg_stroke.color = Color32::from_gray(245);
-        // Actif : encore plus clair.
-        style.visuals.widgets.active.weak_bg_fill = Color32::from_rgb(100, 100, 100);
-        style.visuals.widgets.active.fg_stroke.color = Color32::from_gray(255);
+        style.visuals.panel_fill = palette.bg;
+        style.visuals.window_fill = palette.bg;
+        style.visuals.faint_bg_color = palette.surface;
+        style.visuals.extreme_bg_color = palette.bg;
+
+        style.visuals.widgets.inactive.weak_bg_fill = widget_fill;
+        style.visuals.widgets.inactive.bg_fill = widget_fill;
+        style.visuals.widgets.inactive.fg_stroke.color = palette.ink;
+        style.visuals.widgets.hovered.weak_bg_fill = eclaircir(palette.surface, 28);
+        style.visuals.widgets.hovered.fg_stroke.color = palette.ink;
+        style.visuals.widgets.active.weak_bg_fill = eclaircir(palette.surface, 40);
+        style.visuals.widgets.active.fg_stroke.color = palette.ink;
+        style.visuals.widgets.noninteractive.fg_stroke.color = palette.ink;
+
+        style.visuals.selection.bg_fill = palette.oxide;
+        style.visuals.hyperlink_color = palette.oxide;
+
+        style.spacing.button_padding = egui::vec2(12.0, 6.0);
+        style
+            .text_styles
+            .insert(TextStyle::Heading, FontId::proportional(FONT_TITLE));
+        style
+            .text_styles
+            .insert(TextStyle::Body, FontId::proportional(FONT_BODY));
+        style
+            .text_styles
+            .insert(TextStyle::Button, FontId::proportional(FONT_BUTTON));
+        style
+            .text_styles
+            .insert(TextStyle::Small, FontId::proportional(TEXT_SMALL));
     });
 }
 
@@ -76,33 +70,33 @@ pub fn apply_style(ctx: &egui::Context) {
 pub const COLOR_ERROR: Color32 = Color32::from_rgb(220, 38, 38);
 
 /// Jeton semantique "avertissement / vide" (docs/DESIGN.md, section Color) :
-/// #EAB308, ambre - distinct de `PRIMARY`/`CTA` (#FD723B) pour que la regle
-/// des deux couleurs reste vraie (l'orange de marque n'est jamais utilise
-/// hors Demarrer/Arreter). Introduit en Phase 5 (zone centrale, seule
+/// #EAB308, ambre - distinct de `PRIMARY`/`CTA` (oxide #D8624A) pour que la
+/// regle des deux couleurs reste vraie (l'oxide n'est jamais utilise hors
+/// Demarrer/Arreter). Introduit en Phase 5 (zone centrale, seule
 /// consommatrice de COLOR_WARNING/COLOR_EMPTY a l'epoque de cette conversion).
 pub const AMBER: Color32 = Color32::from_rgb(234, 179, 8);
 pub const COLOR_WARNING: Color32 = AMBER;
 pub const COLOR_EMPTY: Color32 = AMBER;
 
-/// Couleur primaire : orange maquette #FD723B (Demarrer, Arreter).
-pub const PRIMARY: Color32 = Color32::from_rgb(253, 114, 59);
+/// Couleur primaire : oxide graphite #D8624A (Demarrer, Arreter).
+pub const PRIMARY: Color32 = Color32::from_rgb(216, 98, 74);
 
 // Etats d'interaction du bouton primaire. Le bouton Demarrer/Arreter est
 // peint a la main et ne passe pas par style.interact() : sans ces trois
 // nuances il gardait PRIMARY en toute circonstance, donc aucun survol et
 // aucun etat enfonce. L'utilisateur ne percevait pas que son clic avait
 // porte et cliquait de nouveau, ce qui rebasculait l'etat.
-/// Survol du bouton primaire : orange eclairci.
-pub const PRIMARY_HOVER: Color32 = Color32::from_rgb(255, 140, 92);
-/// Bouton primaire enfonce : orange assombri.
-pub const PRIMARY_ACTIVE: Color32 = Color32::from_rgb(206, 86, 38);
-/// Bouton primaire inerte (action lourde en cours) : orange eteint.
-pub const PRIMARY_INERTE: Color32 = Color32::from_rgb(150, 78, 48);
+/// Survol du bouton primaire : oxide eclairci (#E8705A).
+pub const PRIMARY_HOVER: Color32 = Color32::from_rgb(232, 112, 90);
+/// Bouton primaire enfonce : oxide assombri (#C4553C).
+pub const PRIMARY_ACTIVE: Color32 = Color32::from_rgb(196, 85, 60);
+/// Bouton primaire inerte (action lourde en cours) : oxide eteint (#B0432B).
+pub const PRIMARY_INERTE: Color32 = Color32::from_rgb(176, 67, 43);
 /// Texte du bouton primaire inerte : blanc attenue.
 pub const TEXT_SUR_PRIMARY_INERTE: Color32 = Color32::from_rgb(216, 216, 216);
 
-// Accent : violet maquette #AE72F8 (actions utilitaires : navigation, revoir, gestion dossiers).
-// Sert aussi a la selection et aux liens via apply_style.
+// Accent : violet maquette #AE72F8 (call sites historiques). apply_style
+// n'en sert plus pour la selection ni les liens : oxide a la place.
 pub const ACCENT: Color32 = Color32::from_rgb(174, 114, 248);
 
 /// Glyphe etoile deja favorite : or #FDC500. Distinct de `AMBER` (#EAB308,
@@ -136,7 +130,7 @@ pub const SURFACE_1: Color32 = Color32::from_rgb(28, 28, 28);
 /// Jeton "surface", second palier (#2E2E2E). Alias de role pour `SURFACE`.
 pub const SURFACE_2: Color32 = SURFACE;
 
-/// Jeton "cta" : action Demarrer/Arreter, orange #FD723B. Alias de role pour
+/// Jeton "cta" : action Demarrer/Arreter, oxide #D8624A. Alias de role pour
 /// `PRIMARY`, seul emploi autorise pour ce jeton (docs/PRD.md, "Regle
 /// d'emploi des deux couleurs"). Pas encore consomme par un ecran : PRIMARY
 /// reste la source utilisee jusqu'a sa propre tranche de conversion.
@@ -245,7 +239,7 @@ pub const SPACING_MD: f32 = 12.0;
 // les cartes et les gros boutons ; il a ete supprime le 2026-08-20 (lot A de la
 // reprise design) apres conversion de ses huit consommateurs. Ne pas en
 // reintroduire un second : la suppression de la constante EST la garde.
-pub const RADIUS: f32 = 8.0;
+pub const RADIUS: f32 = 2.0;
 
 // Hauteur minimale des gros boutons pleine largeur (Demarrer/Arreter, dossiers).
 pub const BTN_H_LG: f32 = 38.0;
@@ -289,7 +283,7 @@ mod tests {
     #[test]
     fn amber_differs_from_primary_cta() {
         // La regle des deux couleurs : l'ambre semantique n'est jamais
-        // confondu avec l'orange de marque reserve a Demarrer/Arreter.
+        // confondu avec l'oxide reserve a Demarrer/Arreter.
         assert_ne!(AMBER, PRIMARY);
     }
 
@@ -311,7 +305,7 @@ mod tests {
     #[test]
     fn favori_est_or() {
         // Or #FDC500 : rouge et vert forts, bleu nul. Distinct de l'ambre
-        // d'avertissement et de l'orange de marque.
+        // d'avertissement et de l'oxide de marque.
         assert_eq!(FAVORI, Color32::from_rgb(253, 197, 0));
         assert_eq!(FAVORI.r(), 253);
         assert_eq!(FAVORI.g(), 197);
@@ -321,11 +315,16 @@ mod tests {
     }
 
     #[test]
-    fn primary_is_orange() {
-        // Orange maquette #FD723B : rouge dominant, puis vert, puis bleu faible.
-        assert_eq!(PRIMARY, Color32::from_rgb(253, 114, 59));
+    fn primary_is_oxide() {
+        // Oxide graphite #D8624A : plus d'orange PowerToys. Hover plus clair,
+        // active plus sombre, meme famille (maquette : #E8705A / #C4553C).
+        assert_eq!(PRIMARY, Color32::from_rgb(216, 98, 74));
+        assert_eq!(PRIMARY_HOVER, Color32::from_rgb(232, 112, 90));
+        assert_eq!(PRIMARY_ACTIVE, Color32::from_rgb(196, 85, 60));
         assert!(PRIMARY.r() > PRIMARY.g());
         assert!(PRIMARY.g() > PRIMARY.b());
+        assert!(PRIMARY_HOVER.r() > PRIMARY.r());
+        assert!(PRIMARY_ACTIVE.r() < PRIMARY.r());
     }
 
     #[test]
@@ -368,7 +367,7 @@ mod tests {
         // Rayon UNIQUE de l'interface (critere de succes 9 du PRD) : l'ancien
         // invariant comparait RADIUS au second rayon, elargi a 12, supprime le
         // 2026-08-20. Il est remplace par la valeur exacte du rayon restant.
-        assert_eq!(RADIUS, 8.0);
+        assert_eq!(RADIUS, 2.0);
     }
 
     #[test]
@@ -389,7 +388,39 @@ mod tests {
     #[test]
     fn cta_est_l_alias_de_role_de_primary() {
         assert_eq!(CTA, PRIMARY);
-        assert_eq!(CTA, Color32::from_rgb(253, 114, 59));
+        assert_eq!(CTA, Color32::from_rgb(216, 98, 74));
+    }
+
+    #[test]
+    fn apply_style_pose_la_palette_sur_le_theme_courant() {
+        let ctx = egui::Context::default();
+        let pal = crate::ds::palette::Palette::graphite();
+        apply_style(&ctx, pal);
+        let style = ctx.style();
+        assert_eq!(style.visuals.panel_fill, pal.bg);
+        assert_eq!(style.visuals.window_fill, pal.bg);
+        assert_eq!(style.visuals.faint_bg_color, pal.surface);
+        assert_eq!(style.visuals.selection.bg_fill, pal.oxide);
+        assert_eq!(style.visuals.hyperlink_color, pal.oxide);
+        assert_ne!(style.visuals.selection.bg_fill, ACCENT);
+        assert_eq!(style.visuals.widgets.inactive.fg_stroke.color, pal.ink);
+        assert_eq!(style.visuals.window_rounding, Rounding::same(RADIUS));
+        assert_eq!(
+            style.visuals.widgets.inactive.rounding,
+            Rounding::same(RADIUS)
+        );
+    }
+
+    #[test]
+    fn apply_style_papier_selection_oxide_pas_violet() {
+        let ctx = egui::Context::default();
+        let pal = crate::ds::palette::Palette::papier();
+        apply_style(&ctx, pal);
+        let style = ctx.style();
+        assert_eq!(style.visuals.selection.bg_fill, pal.oxide);
+        assert_eq!(style.visuals.hyperlink_color, pal.oxide);
+        assert_ne!(style.visuals.selection.bg_fill, ACCENT);
+        assert_eq!(style.visuals.panel_fill, pal.bg);
     }
 
     #[test]

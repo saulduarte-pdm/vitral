@@ -145,6 +145,6 @@ pub(in crate::app_update) fn fixture_test() -> App {
 /// les panneaux de mise_en_page ferait paniquer egui.
 pub(in crate::app_update) fn preparer_contexte_egui(ctx: &egui::Context, lang: i18n::Lang) {
     crate::ds::install_fonts(ctx, lang);
-    crate::ds::apply_style(ctx);
+    crate::ds::apply_style(ctx, crate::ds::Palette::graphite());
     ctx.begin_pass(egui::RawInput::default());
 }
