@@ -24,6 +24,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::LabelPlus10m => "+10 m",
         TrKey::LabelPlus1m => "+1 m",
         TrKey::LabelMoins1m => "-1 m",
+        TrKey::LabelMoins10m => "-10 m",
         TrKey::BtnCorbeille => "Papelera",
         TrKey::BtnBannir => "Vetar",
         TrKey::BtnOuvrir => "Abrir",

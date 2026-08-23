@@ -1,9 +1,7 @@
 //! Carte "Prolonger" du panneau du bas.
 //!
-//! Une ligne par ecran ACTIF : libelle "Ecran N", duree de la video en cours
-//! et boutons de seek relatif -1 m / +1 m / +10 m. Extrait de `ui_bas.rs` sans
-//! changement de comportement : meme ordre d'emission des widgets, memes
-//! mutations.
+//! Une ligne par ecran ACTIF : libelle, duree, favori, ban, et seeks
+//! -10 m / -1 m / +1 m / +10 m. Compact et etendu partagent ce dessin.
 
 use crate::ds::*;
 use crate::i18n::{tr, TrKey};
@@ -35,36 +33,32 @@ pub(in crate::ui_bas) fn poser(app: &mut App, ui: &mut egui::Ui, ecrans_actifs: 
             .into_iter()
             .map(|p| p.map(|p| app.review_duration(&p)).unwrap_or_default())
             .collect();
-        // Par ecran actif : (recul -1 m permis, saut +1 min permis, saut
-        // +10 min permis). Un saut qui depasserait la borne de fin
-        // (seek_target) grise le bouton ; le recul se grise en debut
-        // de lecture (recul_possible) ; pas de video sur l'ecran =
-        // les trois grises.
-        let seek_ok: Vec<(bool, bool, bool)> = ecrans_actifs
+        // Clone : les handlers favori/ban/seek mutent `app` dans le
+        // closure ; un emprunt de `current_batch` traverserait ces appels.
+        let courants = app.media.current_batch.clone();
+        let etats: Vec<EtatsLigneEcran> = ecrans_actifs
             .iter()
             .map(|&i| {
-                app.media
+                let fond = courants.get(i).filter(|p| !p.as_os_str().is_empty());
+                let a_un_fond = fond.is_some();
+                let video = app
+                    .media
                     .videos
                     .iter()
                     .find(|v| v.screen == i)
-                    .map(|v| {
-                        let pos = v.position_secs();
-                        let duree = v.duration_secs();
-                        (
-                            crate::video::recul_possible(pos),
-                            crate::video::seek_possible(pos, 60, duree),
-                            crate::video::seek_possible(pos, 600, duree),
-                        )
-                    })
-                    .unwrap_or((false, false, false))
+                    .map(|v| (v.position_secs(), v.duration_secs()));
+                etats_ligne_ecran(a_un_fond, video)
             })
             .collect();
         card(ui, |ui| {
             // Pas de titre : les lignes "Ecran N" se suffisent (choix utilisateur).
             // i = indice reel de l'ecran (numero affiche = i + 1) ; j = position
-            // dans les vecteurs chemins/durees/seek_ok, alignes sur ecrans_actifs.
+            // dans les vecteurs chemins/durees/etats, alignes sur ecrans_actifs.
             for (j, &i) in ecrans_actifs.iter().enumerate() {
-                let (okrecul, ok1, ok10) = seek_ok.get(j).copied().unwrap_or((false, false, false));
+                let e = etats
+                    .get(j)
+                    .copied()
+                    .unwrap_or(etats_ligne_ecran(false, None));
                 ui.horizontal(|ui| {
                     // Hauteur REELLE des boutons +1/+10 (texte Button +
                     // padding vertical) : les slots libelle et duree se
@@ -106,31 +100,82 @@ pub(in crate::ui_bas) fn poser(app: &mut App, ui: &mut egui::Ui, ecrans_actifs: 
                         // desactive est estompe par egui vers le fond
                         // (rendu violet grise, prefere par
                         // l'utilisateur a un gris explicite).
-                        // Ordre d'ajout +10 m, +1 m, -1 m : le layout
-                        // RTL inverse l'ordre visuel voulu (-1 m, +1 m,
-                        // +10 m de gauche a droite).
-                        // Boutons texte seul (Phase 8 : plus de bitmap
-                        // +1/+10, meme style que le repli deja present
-                        // ci-dessous pour rester coherent visuellement).
-                        ui.add_enabled_ui(ok10, |ui| {
+                        // Ordre d'ajout RTL : +10, +1, -1, -10, ban,
+                        // etoile, duree → visuel LTR duree, etoile,
+                        // ban, -10, -1, +1, +10.
+                        ui.add_enabled_ui(e.plus10, |ui| {
                             if small_button_utility(ui, tr(app.interface.lang, TrKey::LabelPlus10m))
                                 .clicked()
                             {
                                 app.seek_video_on(i, 600);
                             }
                         });
-                        ui.add_enabled_ui(ok1, |ui| {
+                        ui.add_enabled_ui(e.plus1, |ui| {
                             if small_button_utility(ui, tr(app.interface.lang, TrKey::LabelPlus1m))
                                 .clicked()
                             {
                                 app.seek_video_on(i, 60);
                             }
                         });
-                        ui.add_enabled_ui(okrecul, |ui| {
+                        ui.add_enabled_ui(e.moins1, |ui| {
                             if small_button_utility(ui, tr(app.interface.lang, TrKey::LabelMoins1m))
                                 .clicked()
                             {
                                 app.seek_video_on(i, -60);
+                            }
+                        });
+                        ui.add_enabled_ui(e.moins10, |ui| {
+                            if small_button_utility(
+                                ui,
+                                tr(app.interface.lang, TrKey::LabelMoins10m),
+                            )
+                            .clicked()
+                            {
+                                app.seek_video_on(i, -600);
+                            }
+                        });
+                        let deja_favori = courants
+                            .get(i)
+                            .is_some_and(|p| crate::favoris::est_favori(&app.state.favoris, p));
+                        let deja_banni = courants
+                            .get(i)
+                            .is_some_and(|p| app.config.banned.contains(p));
+                        let tip_fav = if deja_favori {
+                            tr(app.interface.lang, TrKey::TrayActionFavoriRetirer)
+                        } else {
+                            tr(app.interface.lang, TrKey::TrayActionFavoriAjouter)
+                        };
+                        let tip_ban = if deja_banni {
+                            tr(app.interface.lang, TrKey::BtnDebannir)
+                        } else {
+                            tr(app.interface.lang, TrKey::BtnBannir)
+                        };
+                        // Etoile toujours Star (contour par defaut). Doree
+                        // si deja favori ; StarOff (barre) trop proche d'un
+                        // glyphe "interdit".
+                        let glyphe_fav = char::from(Icon::Star).to_string();
+                        let texte_fav = if deja_favori {
+                            egui::RichText::new(glyphe_fav).color(FAVORI)
+                        } else {
+                            egui::RichText::new(glyphe_fav)
+                        };
+                        let glyphe_ban = char::from(Icon::Ban);
+                        ui.add_enabled_ui(e.ban, |ui| {
+                            if ui
+                                .add(egui::Button::new(glyphe_ban.to_string()).small())
+                                .on_hover_text(tip_ban)
+                                .clicked()
+                            {
+                                app.basculer_ban_ecran(i);
+                            }
+                        });
+                        ui.add_enabled_ui(e.favori, |ui| {
+                            if ui
+                                .add(egui::Button::new(texte_fav).small())
+                                .on_hover_text(tip_fav)
+                                .clicked()
+                            {
+                                app.basculer_favori_ecran(i);
                             }
                         });
                         // Duree collee aux boutons (seul l'espacement
@@ -158,5 +203,82 @@ pub(in crate::ui_bas) fn poser(app: &mut App, ui: &mut egui::Ui, ecrans_actifs: 
                 });
             }
         });
+    }
+}
+
+/// Activation des six actions de la rangee ecran (favori, ban, quatre seeks).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct EtatsLigneEcran {
+    pub favori: bool,
+    pub ban: bool,
+    pub moins10: bool,
+    pub moins1: bool,
+    pub plus1: bool,
+    pub plus10: bool,
+}
+
+pub(crate) fn etats_ligne_ecran(
+    a_un_fond: bool,
+    video: Option<(u64, Option<u64>)>,
+) -> EtatsLigneEcran {
+    if !a_un_fond {
+        return EtatsLigneEcran {
+            favori: false,
+            ban: false,
+            moins10: false,
+            moins1: false,
+            plus1: false,
+            plus10: false,
+        };
+    }
+    let (moins10, moins1, plus1, plus10) = match video {
+        None => (false, false, false, false),
+        Some((pos, duree)) => (
+            crate::video::recul_possible(pos),
+            crate::video::recul_possible(pos),
+            crate::video::seek_possible(pos, 60, duree),
+            crate::video::seek_possible(pos, 600, duree),
+        ),
+    };
+    EtatsLigneEcran {
+        favori: true,
+        ban: true,
+        moins10,
+        moins1,
+        plus1,
+        plus10,
+    }
+}
+
+#[cfg(test)]
+mod etats_ligne_ecran_tests {
+    use super::etats_ligne_ecran;
+
+    #[test]
+    fn sans_fond_tout_inactif() {
+        let e = etats_ligne_ecran(false, None);
+        assert!(!e.favori && !e.ban && !e.moins10 && !e.moins1 && !e.plus1 && !e.plus10);
+    }
+
+    #[test]
+    fn image_favori_ban_actifs_seeks_inactifs() {
+        let e = etats_ligne_ecran(true, None);
+        assert!(e.favori && e.ban);
+        assert!(!e.moins10 && !e.moins1 && !e.plus1 && !e.plus10);
+    }
+
+    #[test]
+    fn video_en_cours_seeks_selon_bornes() {
+        let debut = etats_ligne_ecran(true, Some((0, Some(3600))));
+        assert!(debut.favori && debut.ban);
+        assert!(!debut.moins1 && !debut.moins10);
+        assert!(debut.plus1 && debut.plus10);
+
+        let milieu = etats_ligne_ecran(true, Some((1200, Some(3600))));
+        assert!(milieu.moins1 && milieu.moins10 && milieu.plus1 && milieu.plus10);
+
+        let fin = etats_ligne_ecran(true, Some((3590, Some(3600))));
+        assert!(fin.moins1 && fin.moins10);
+        assert!(!fin.plus1 && !fin.plus10);
     }
 }

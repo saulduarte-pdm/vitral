@@ -1,14 +1,12 @@
 //! Etapes de bookkeeping du tray : dispatch des raccourcis et actions du
-//! menu, et synchronisation des caches (ecrans actifs, langue, icone/tooltip,
-//! ban, historique, favoris, profils).
+//! menu, et synchronisation des caches (langue, icone/tooltip, profils).
 
 use std::time::Instant;
 
 use crate::diag;
 use crate::hotkeys;
-use crate::rotation::indices_ecrans_actifs;
 use crate::tray;
-use crate::{App, ReviewKind};
+use crate::App;
 
 pub(in crate::app_update) fn dispatcher_raccourcis(app: &mut App, ctx: &egui::Context) {
     // Draine les raccourcis en attente et dispatch.
@@ -39,9 +37,6 @@ pub(in crate::app_update) fn dispatcher_tray(app: &mut App, ctx: &egui::Context)
             tray::TrayAction::Previous => {
                 app.action_previous();
             }
-            tray::TrayAction::Seek { screen, secs } => {
-                app.seek_video_on(screen, secs);
-            }
             tray::TrayAction::StartStop => {
                 app.rotation.running = !app.rotation.running;
                 diag::log(&format!(
@@ -55,12 +50,6 @@ pub(in crate::app_update) fn dispatcher_tray(app: &mut App, ctx: &egui::Context)
             }
             tray::TrayAction::Pause => {
                 app.basculer_pause();
-            }
-            tray::TrayAction::ReviewCurrent => {
-                app.review_state.review_dims =
-                    app.compute_review_dims(app.media.current_batch.len());
-                app.review_state.review = Some(ReviewKind::Current);
-                app.show_from_tray(ctx);
             }
             tray::TrayAction::Show => {
                 app.show_from_tray(ctx);
@@ -85,69 +74,6 @@ pub(in crate::app_update) fn dispatcher_tray(app: &mut App, ctx: &egui::Context)
                 // s'appliquer une fois la fermeture demandee.
                 app.action_quitter(ctx, "quit");
             }
-            tray::TrayAction::ToggleBan { screen } => {
-                app.basculer_ban_ecran(screen);
-            }
-            tray::TrayAction::Historique {
-                screen,
-                chemin,
-                action,
-            } => match action {
-                tray::ActionHistorique::Afficher => {
-                    app.action_historique(screen, &chemin);
-                }
-                tray::ActionHistorique::Favori => {
-                    crate::favoris::basculer(&mut app.state.favoris, &chemin);
-                    app.persist_state();
-                }
-                tray::ActionHistorique::Ban => {
-                    let deja_banni = app.config.banned.contains(&chemin);
-                    // Une video EN COURS DE LECTURE est la seule qui doit
-                    // etre remplacee a l'ecran : la bannir tue sa session
-                    // mpv (App::ban), un fond banni juste affiche (image,
-                    // ou video pas encore/plus jouee) reste visible sans
-                    // remplacement (clic annulable, voir EffetBan).
-                    let ecran_video = app
-                        .media
-                        .videos
-                        .iter()
-                        .find(|v| v.path == chemin)
-                        .map(|v| v.screen);
-                    let est_video_en_cours = ecran_video.is_some();
-                    match crate::app_media::decider_action_ban(
-                        Some(chemin.as_path()),
-                        deja_banni,
-                        est_video_en_cours,
-                    ) {
-                        crate::app_media::ActionBan::Rien => {
-                            diag::log("tray historique ban ignore: chemin vide");
-                        }
-                        crate::app_media::ActionBan::Debannir => {
-                            app.debannir(&chemin);
-                        }
-                        crate::app_media::ActionBan::Bannir(effet) => {
-                            let ecran_cible = ecran_video.unwrap_or(0);
-                            app.ban(chemin.clone(), ecran_cible, effet);
-                        }
-                    }
-                }
-                tray::ActionHistorique::OuvrirEmplacement => {
-                    if crate::app_media::historique_entree_disparue(
-                        &chemin,
-                        &|p: &std::path::Path| p.exists(),
-                    ) {
-                        diag::log(&format!(
-                            "tray historique ouvrir emplacement ignore: fichier disparu {}",
-                            chemin.display()
-                        ));
-                    } else {
-                        crate::shellops::reveal_in_explorer(&chemin);
-                    }
-                }
-            },
-            tray::TrayAction::Favori { ecran } => {
-                app.basculer_favori_ecran(ecran);
-            }
             tray::TrayAction::Profil { cible } => {
                 match cible {
                     tray::CibleProfil::Reel(nom) => app.basculer_profil(&nom),
@@ -169,27 +95,10 @@ pub(in crate::app_update) fn dispatcher_tray(app: &mut App, ctx: &egui::Context)
     }
 }
 
-pub(in crate::app_update) fn sync_ecrans_actifs(app: &mut App) {
-    // Mise a jour des items de seek du menu tray : ne doivent lister que
-    // les ecrans actifs (connectes ET non exclus par l'utilisateur), et
-    // se mettre a jour quand cette liste change (case "Utiliser l'ecran N"
-    // dans les Parametres, branchement/debranchement d'ecran).
-    let actifs = indices_ecrans_actifs(app.media.monitor_count as usize, |i| {
-        app.ecran_utilisable(i)
-    });
-    if app.interface.tray_ecrans_envoyes.as_deref() != Some(actifs.as_slice()) {
-        if let Some(t) = app.interface.tray.as_mut() {
-            t.set_ecrans_actifs(&actifs);
-        }
-        app.interface.tray_ecrans_envoyes = Some(actifs.clone());
-    }
-}
-
 pub(in crate::app_update) fn sync_langue(app: &mut App) {
     // Mise a jour de la langue du menu tray si elle a change (selecteur de
-    // langue) : retexte tous les items conserves et reconstruit les items
-    // de seek dans la nouvelle langue (Tray::set_lang). Le cache ne
-    // connait pas le prochain fond exact (donnee qui vit dans App, pas
+    // langue) : retexte tous les items conserves (Tray::set_lang). Le cache
+    // ne connait pas le prochain fond exact (donnee qui vit dans App, pas
     // dans Tray) : on invalide tray_state_envoye pour forcer le
     // set_state qui suit a rafraichir le tooltip avec la bonne heure.
     if app.interface.tray_lang_envoyee != Some(app.interface.lang) {
@@ -198,20 +107,10 @@ pub(in crate::app_update) fn sync_langue(app: &mut App) {
         }
         app.interface.tray_lang_envoyee = Some(app.interface.lang);
         app.interface.tray_state_envoye = None;
-        // Idem pour les libelles ban : ils portent des mots traduits
-        // (TrayBanSuffixe/TrayDebanSuffixe), sinon ils resteraient dans
-        // l'ancienne langue jusqu'a la prochaine rotation.
-        app.interface.tray_ban_envoye = None;
-        // Idem pour les libelles des sous-menus historique
-        // (TrayHistoriqueSuffixe), meme motif.
-        app.historique_state.tray_hist_envoye = None;
         // Idem pour le sous-menu Profils : le libelle du profil par
         // defaut est traduit (TrKey::ProfilDefaut), il resterait sinon
         // dans l'ancienne langue.
         app.profils_state.tray_profils_envoye = None;
-        // Idem pour les libelles favoris : ils portent des mots traduits
-        // (TrayFavoriSuffixe/TrayRetirerFavoriSuffixe), meme motif.
-        app.profils_state.tray_favoris_envoye = None;
     }
 }
 
@@ -242,84 +141,9 @@ pub(in crate::app_update) fn sync_etat_icone(app: &mut App) {
     }
 }
 
-pub(in crate::app_update) fn sync_ban(app: &mut App) {
-    // Mise a jour des libelles/icones ban du menu tray (fond courant de
-    // chaque ecran actif). Tourne a chaque frame : le calcul des etats et
-    // la comparaison au cache sont bon marche (une poignee d'ecrans), et
-    // c'est la seule facon de detecter un changement de fond courant sans
-    // dependre d'un appel explicite depuis apply_batch_on/replace_on_screen/
-    // ban/debannir (nombreux points d'ecriture de current_batch). Aucun
-    // appel au menu natif tant que rien n'a change.
-    let actifs = indices_ecrans_actifs(app.media.monitor_count as usize, |i| {
-        app.ecran_utilisable(i)
-    });
-    let etats_ban =
-        crate::app_media::etats_ban_ecrans(&actifs, &app.media.current_batch, &app.config.banned);
-    let cache_ban: Vec<(usize, String, bool)> = etats_ban
-        .iter()
-        .map(|e| (e.ecran, e.nom.clone(), e.deja_banni))
-        .collect();
-    if app.interface.tray_ban_envoye.as_ref() != Some(&cache_ban) {
-        if let Some(t) = app.interface.tray.as_mut() {
-            t.set_ban_etats(app.interface.lang, &etats_ban);
-        }
-        app.interface.tray_ban_envoye = Some(cache_ban);
-    }
-}
-
-pub(in crate::app_update) fn sync_historique(app: &mut App) {
-    // Mise a jour des sous-menus historique du menu tray (5 derniers
-    // medias affiches par ecran actif, lot 4 du chantier tray). Meme
-    // motif exact que le bloc ban ci-dessus : recalcul bon marche a
-    // chaque frame, comparaison au cache avant tout appel au menu natif.
-    let actifs = indices_ecrans_actifs(app.media.monitor_count as usize, |i| {
-        app.ecran_utilisable(i)
-    });
-    let entrees_hist = crate::app_media::etats_historique(
-        &actifs,
-        &app.historique_state.historique,
-        &app.state.favoris,
-        &app.config.banned,
-    );
-    let cache_hist: Vec<(usize, Vec<tray::MediaHistorique>)> = entrees_hist
-        .iter()
-        .map(|e| (e.ecran, e.medias.clone()))
-        .collect();
-    if app.historique_state.tray_hist_envoye.as_ref() != Some(&cache_hist) {
-        if let Some(t) = app.interface.tray.as_mut() {
-            t.set_historique(app.interface.lang, &entrees_hist);
-        }
-        app.historique_state.tray_hist_envoye = Some(cache_hist);
-    }
-}
-
-pub(in crate::app_update) fn sync_favoris(app: &mut App) {
-    // Mise a jour des libelles/icones favoris du menu tray (fond courant
-    // de chaque ecran actif). Meme motif exact que le bloc ban ci-dessus :
-    // recalcul bon marche a chaque frame, comparaison au cache avant tout
-    // appel au menu natif.
-    let actifs = indices_ecrans_actifs(app.media.monitor_count as usize, |i| {
-        app.ecran_utilisable(i)
-    });
-    let etats_favoris = crate::app_media::etats_favoris_ecrans(
-        &actifs,
-        &app.media.current_batch,
-        &app.state.favoris,
-    );
-    if app.profils_state.tray_favoris_envoye.as_ref() != Some(&etats_favoris) {
-        if let Some(t) = app.interface.tray.as_mut() {
-            t.set_favoris_etats(app.interface.lang, &etats_favoris);
-        }
-        app.profils_state.tray_favoris_envoye = Some(etats_favoris);
-    }
-}
-
 pub(in crate::app_update) fn sync_profils(app: &mut App) {
-    // Mise a jour du sous-menu Profils (sous-lot 3b). Meme motif exact
-    // que le bloc historique ci-dessus : recalcul bon marche a chaque
-    // frame, comparaison au cache avant tout appel au menu natif.
-    // Contrairement aux blocs seek/ban/historique, ce sous-menu ne
-    // depend pas des ecrans actifs.
+    // Mise a jour du sous-menu Profils (sous-lot 3b). Recalcul bon marche
+    // a chaque frame, comparaison au cache avant tout appel au menu natif.
     let profils_specs = tray::profil_specs(
         app.interface.lang,
         &app.config.profils,

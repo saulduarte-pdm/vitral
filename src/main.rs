@@ -180,7 +180,6 @@ impl App {
             historique_state: HistoriqueState {
                 historique: historique_initial,
                 historique_dirty: false,
-                ..HistoriqueState::default()
             },
             review_state: ReviewState::default(),
             profils_state: ProfilsState {
@@ -248,9 +247,7 @@ impl App {
                 hwnd: None,
                 tray: tray::Tray::new(monitor_count as usize, lang),
                 tray_state_envoye: None,
-                tray_ecrans_envoyes: None,
                 tray_lang_envoyee: None,
-                tray_ban_envoye: None,
                 hotkeys: hk,
                 hotkey_conflicts,
                 hotkey_handler_set: false,

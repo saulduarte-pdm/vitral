@@ -24,6 +24,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::LabelPlus10m => "+10 मि",
         TrKey::LabelPlus1m => "+1 मि",
         TrKey::LabelMoins1m => "-1 मि",
+        TrKey::LabelMoins10m => "-10 मि",
         TrKey::BtnCorbeille => "रीसायकल बिन",
         TrKey::BtnBannir => "प्रतिबंधित करें",
         TrKey::BtnOuvrir => "खोलें",

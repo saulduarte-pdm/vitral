@@ -31,15 +31,9 @@ impl Tray {
         let startstop_id = self.startstop_id.clone();
         let next_id = self.next_id.clone();
         let previous_id = self.previous_id.clone();
-        let seek_ids = self.seek_ids.clone();
-        let ban_ids = self.ban_ids.clone();
-        let hist_ids = self.hist_ids.clone();
-        let favoris_ids = self.favoris_ids.clone();
         let profil_ids = self.profil_ids.clone();
         let pause_id = self.pause_id.clone();
-        let review_id = self.review_id.clone();
         let blackout_id = self.blackout_id.clone();
-        let show_id = self.show_id.clone();
         let quit_id = self.quit_id.clone();
 
         MenuEvent::set_event_handler(Some(move |ev: MenuEvent| {
@@ -49,57 +43,9 @@ impl Tray {
                 Some(TrayAction::Next)
             } else if ev.id == previous_id {
                 Some(TrayAction::Previous)
-            } else if let Some((screen, secs)) = {
-                // Verrou tres court : recherche lineaire dans une poignee d'items,
-                // relache avant tout traitement. Voir set_ecrans_actifs qui ecrit
-                // ce meme mutex, egalement sur le fil principal.
-                let guard = seek_ids.lock().unwrap();
-                guard
-                    .iter()
-                    .find(|(id, _, _)| *id == ev.id)
-                    .map(|&(_, screen, secs)| (screen, secs))
-            } {
-                Some(TrayAction::Seek { screen, secs })
-            } else if let Some(screen) = {
-                // Meme motif exact que seek_ids ci-dessus : verrou tres court,
-                // recherche lineaire, relache avant tout traitement.
-                let guard = ban_ids.lock().unwrap();
-                guard
-                    .iter()
-                    .find(|(id, _)| *id == ev.id)
-                    .map(|&(_, screen)| screen)
-            } {
-                Some(TrayAction::ToggleBan { screen })
-            } else if let Some((screen, chemin, action)) = {
-                // Meme motif exact que seek_ids/ban_ids ci-dessus : verrou
-                // tres court, recherche lineaire, relache avant tout
-                // traitement. Le chemin et l'action sont clones (pas Copy)
-                // avant de relacher le verrou.
-                let guard = hist_ids.lock().unwrap();
-                guard
-                    .iter()
-                    .find(|(id, _, _, _)| *id == ev.id)
-                    .map(|(_, screen, chemin, action)| (*screen, chemin.clone(), action.clone()))
-            } {
-                Some(TrayAction::Historique {
-                    screen,
-                    chemin,
-                    action,
-                })
-            } else if let Some(screen) = {
-                // Meme motif exact que ban_ids ci-dessus : verrou tres court,
-                // recherche lineaire, relache avant tout traitement.
-                let guard = favoris_ids.lock().unwrap();
-                guard
-                    .iter()
-                    .find(|(id, _)| *id == ev.id)
-                    .map(|&(_, screen)| screen)
-            } {
-                Some(TrayAction::Favori { ecran: screen })
             } else if let Some(cible) = {
-                // Meme motif exact que seek_ids/ban_ids/hist_ids ci-dessus :
-                // verrou tres court, recherche lineaire, relache avant tout
-                // traitement.
+                // Verrou tres court : recherche lineaire dans une poignee
+                // d'items, relache avant tout traitement.
                 let guard = profil_ids.lock().unwrap();
                 guard
                     .iter()
@@ -109,11 +55,9 @@ impl Tray {
                 Some(TrayAction::Profil { cible })
             } else if ev.id == pause_id {
                 Some(TrayAction::Pause)
-            } else if ev.id == review_id {
-                Some(TrayAction::ReviewCurrent)
             } else if ev.id == blackout_id {
                 Some(TrayAction::Blackout)
-            } else if ev.id == show_id || ev.id == entete_id {
+            } else if ev.id == entete_id {
                 Some(TrayAction::Show)
             } else if ev.id == quit_id {
                 Some(TrayAction::Quit)

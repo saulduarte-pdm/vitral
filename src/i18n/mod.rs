@@ -101,6 +101,7 @@ pub enum TrKey {
     LabelPlus10m,
     LabelPlus1m,
     LabelMoins1m,
+    LabelMoins10m,
     BtnCorbeille,
     BtnBannir,
     BtnOuvrir,
@@ -243,9 +244,9 @@ pub enum TrKey {
     // --- Chantier profils (lot 4c-a) : profil virtuel "Favoris" ---
     ProfilFavoris,
     StatutAucunFavori,
-    // --- Chantier actions rapides historique (lot 6a) : libelles courts du
-    // sous-menu d'actions d'une entree d'historique (voir
-    // `tray::actions_historique_specs`) ---
+    // --- Chantier actions rapides historique (lot 6a) : libelles courts
+    // d'actions d'une entree d'historique (cles encore dans ALL ; le
+    // sous-menu tray correspondant n'existe plus) ---
     TrayActionAfficher,
     TrayActionFavoriAjouter,
     TrayActionFavoriRetirer,
@@ -291,6 +292,7 @@ impl TrKey {
         TrKey::LabelPlus10m,
         TrKey::LabelPlus1m,
         TrKey::LabelMoins1m,
+        TrKey::LabelMoins10m,
         TrKey::BtnCorbeille,
         TrKey::BtnBannir,
         TrKey::BtnOuvrir,

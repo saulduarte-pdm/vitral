@@ -14,8 +14,7 @@
 //! auto-resize (`wants_clamp`, `clamp_anchor_br`, `last_auto_size`,
 //! `bottom_used_h`, `central_used_h`), textures (`stitch_tex`) et handle
 //! Win32 de la fenetre principale (`hwnd`) ; la zone de notification
-//! (`tray`, `tray_state_envoye`, `tray_ecrans_envoyes`, `tray_lang_envoyee`,
-//! `tray_ban_envoye`) ; les raccourcis globaux (`hotkeys`,
+//! (`tray`, `tray_state_envoye`, `tray_lang_envoyee`) ; les raccourcis globaux (`hotkeys`,
 //! `hotkey_conflicts`, `hotkey_handler_set`, `capturing`, `capture_ctrl`,
 //! `capture_alt`, `capture_shift`, `capture_win`) ; et la garde
 //! mono-instance (`instance`).
@@ -80,19 +79,9 @@ pub(crate) struct InterfaceState {
     /// Dernier etat envoye au tray (running, next_tick, en_pause). Evite les
     /// appels set_icon/set_tooltip a chaque frame quand rien n'a change.
     pub(crate) tray_state_envoye: Option<(bool, std::time::Instant, bool)>,
-    /// Derniers ecrans actifs envoyes au tray pour les items de seek. Evite de
-    /// reconstruire le menu a chaque frame quand rien n'a change.
-    pub(crate) tray_ecrans_envoyes: Option<Vec<usize>>,
-    /// Derniere langue envoyee au tray (via `Tray::set_lang`). Meme cache que
-    /// `tray_ecrans_envoyes` : evite de reconstruire le menu tray a chaque
-    /// frame quand la langue n'a pas change.
+    /// Derniere langue envoyee au tray (via `Tray::set_lang`). Evite de
+    /// retexter le menu tray a chaque frame quand la langue n'a pas change.
     pub(crate) tray_lang_envoyee: Option<crate::i18n::Lang>,
-    /// Derniers etats de bannissement envoyes au tray (ecran, nom tronque non
-    /// applique ici -- nom brut, etat banni) pour les items "Bannir/Debannir".
-    /// Meme motif que `tray_ecrans_envoyes` : evite tout appel au menu natif
-    /// quand rien n'a change (le fond courant d'un ecran peut rester
-    /// identique pendant plusieurs frames entre deux rotations).
-    pub(crate) tray_ban_envoye: Option<Vec<(usize, String, bool)>>,
     // --- Raccourcis globaux ---
     /// Gestionnaire de raccourcis globaux (None si init échoue).
     pub(crate) hotkeys: Option<crate::hotkeys::HotkeyManager>,

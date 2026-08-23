@@ -13,8 +13,8 @@ pub(crate) enum EffetBan {
     Laisser,
 }
 
-/// Effet a appliquer quand le bannissement est declenche depuis le menu tray,
-/// selon la nature du fond courant de l'ecran.
+/// Effet a appliquer quand le bannissement est declenche depuis le bouton
+/// fenetre ⊘, selon la nature du fond courant de l'ecran.
 ///
 /// `App::ban` tue toujours la session mpv du fichier banni : pour une video,
 /// ne pas remplacer laisserait l'ecran noir jusqu'a la prochaine rotation.
@@ -28,72 +28,9 @@ fn effet_ban_tray(est_video: bool) -> EffetBan {
     }
 }
 
-/// Calcule l'etat du fond courant de chaque ecran actif, pour composer les
-/// libelles du menu tray "Bannir / Debannir" (`crate::tray::ban_specs`).
-///
-/// Fonction pure (testable sans disque ni `App`). Pour chaque ecran actif,
-/// lit `courants[ecran]` : chaine vide ou index hors borne donne un `nom`
-/// vide et `deja_banni` a faux. Sinon le nom de fichier est extrait
-/// (`file_name`, conversion lossy) et `deja_banni` determine par
-/// appartenance a `bannis`.
-pub(crate) fn etats_ban_ecrans(
-    actifs: &[usize],
-    courants: &[PathBuf],
-    bannis: &[PathBuf],
-) -> Vec<crate::tray::EtatBanEcran> {
-    actifs
-        .iter()
-        .map(|&ecran| {
-            let courant = courants.get(ecran);
-            let nom = courant
-                .and_then(|p| p.file_name())
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_default();
-            let deja_banni = courant.is_some_and(|p| bannis.contains(p));
-            crate::tray::EtatBanEcran {
-                ecran,
-                nom,
-                deja_banni,
-            }
-        })
-        .collect()
-}
-
-/// Calcule l'etat du fond courant de chaque ecran actif, pour composer les
-/// libelles du menu tray "Ajouter aux favoris / Retirer des favoris"
-/// (`crate::tray::favoris_specs`).
-///
-/// Fonction pure (testable sans disque ni `App`), calquee sur
-/// `etats_ban_ecrans`. Pour chaque ecran actif, lit `courants[ecran]` :
-/// chaine vide ou index hors borne donne un `nom` vide et `deja_favori` a
-/// faux. Sinon le nom de fichier est extrait (`file_name`, conversion
-/// lossy) et `deja_favori` determine via `crate::favoris::est_favori`.
-pub(crate) fn etats_favoris_ecrans(
-    actifs: &[usize],
-    courants: &[PathBuf],
-    favoris: &[PathBuf],
-) -> Vec<crate::tray::EtatFavoriEcran> {
-    actifs
-        .iter()
-        .map(|&ecran| {
-            let courant = courants.get(ecran);
-            let nom = courant
-                .and_then(|p| p.file_name())
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_default();
-            let deja_favori = courant.is_some_and(|p| crate::favoris::est_favori(favoris, p));
-            crate::tray::EtatFavoriEcran {
-                ecran,
-                nom,
-                deja_favori,
-            }
-        })
-        .collect()
-}
-
-/// Profondeur maximale de l'historique par ecran (lot 4, historique etendu
-/// du menu tray). Persiste par source active depuis le chantier historique
-/// par profil (voir `src/historique.rs`, `State::historiques`).
+/// Profondeur maximale de l'historique par ecran. Persiste par source active
+/// depuis le chantier historique par profil (voir `src/historique.rs`,
+/// `State::historiques`).
 pub(crate) const HISTORIQUE_MAX: usize = 5;
 
 /// Insere `chemin` en tete de `hist`, sans duplicat, borne a `max` entrees.
@@ -112,59 +49,6 @@ pub(super) fn pousser_historique(hist: &mut Vec<PathBuf>, chemin: &Path, max: us
     hist.truncate(max);
 }
 
-/// Decide si l'entree `chemin` doit etre retiree de l'historique d'un ecran
-/// avant d'etre reposee depuis le sous-menu tray "Fond precedent" etendu
-/// (`App::action_historique`).
-///
-/// Fonction pure (testable), acces disque injecte via `existe` -- meme style
-/// que `amorce::lot_utilisable`. Vrai si le fichier n'existe plus (supprime
-/// ou deplace depuis la derniere rotation) : dans ce cas l'entree ne doit pas
-/// etre reposee.
-pub(crate) fn historique_entree_disparue(chemin: &Path, existe: &impl Fn(&Path) -> bool) -> bool {
-    !existe(chemin)
-}
-
-/// Calcule l'historique par ecran attendu pour composer les sous-menus tray
-/// "Fond precedent" etendus (`crate::tray::historique_specs`).
-///
-/// Fonction pure (testable sans disque ni `App`), calquee sur
-/// `etats_ban_ecrans`. Pour chaque ecran actif, produit une entree avec la
-/// liste des medias connus dans `historique[ecran]` (vide si l'ecran n'a pas
-/// encore d'historique ou depasse la longueur du vecteur). Chaque media porte
-/// en plus son etat de favori (`favoris::est_favori`, sur `favoris`) et son
-/// etat de bannissement (meme regle que `etats_ban_ecrans` : appartenance a
-/// `bannis`) -- necessaires pour que `Tray::set_historique` compose le
-/// sous-menu d'actions de chaque entree (Ajouter/Retirer des favoris,
-/// Bannir/Debannir).
-pub(crate) fn etats_historique(
-    actifs: &[usize],
-    historique: &[Vec<PathBuf>],
-    favoris: &[PathBuf],
-    bannis: &[PathBuf],
-) -> Vec<crate::tray::EntreeHistorique> {
-    actifs
-        .iter()
-        .map(|&ecran| {
-            let medias = historique
-                .get(ecran)
-                .cloned()
-                .unwrap_or_default()
-                .into_iter()
-                .map(|chemin| {
-                    let deja_favori = crate::favoris::est_favori(favoris, &chemin);
-                    let deja_banni = bannis.contains(&chemin);
-                    crate::tray::MediaHistorique {
-                        chemin,
-                        deja_favori,
-                        deja_banni,
-                    }
-                })
-                .collect();
-            crate::tray::EntreeHistorique { ecran, medias }
-        })
-        .collect()
-}
-
 /// Decision d'action pour `App::basculer_ban_ecran`, selon l'etat du fond
 /// courant de l'ecran cible.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -176,7 +60,7 @@ pub(crate) enum ActionBan {
 }
 
 /// Fonction pure (testable) : determine l'action a executer pour le clic sur
-/// l'item de menu tray "Bannir / Debannir" d'un ecran.
+/// le bouton fenetre ⊘ d'un ecran.
 ///
 /// `courant` : chemin du fond actuellement affiche sur l'ecran cible (`None`
 /// ou chemin vide si l'ecran n'affiche rien). `deja_banni` : appartenance de
@@ -277,207 +161,6 @@ mod pousser_historique_tests {
                 PathBuf::from("b.jpg"),
             ]
         );
-    }
-}
-
-#[cfg(test)]
-mod historique_entree_disparue_tests {
-    use super::historique_entree_disparue;
-    use std::path::PathBuf;
-
-    #[test]
-    fn fichier_present_non_disparu() {
-        let chemin = PathBuf::from("C:/images/a.jpg");
-        assert!(!historique_entree_disparue(&chemin, &|_| true));
-    }
-
-    #[test]
-    fn fichier_absent_disparu() {
-        let chemin = PathBuf::from("C:/images/a.jpg");
-        assert!(historique_entree_disparue(&chemin, &|_| false));
-    }
-}
-
-#[cfg(test)]
-mod etats_historique_tests {
-    use super::etats_historique;
-    use crate::tray::MediaHistorique;
-    use std::path::PathBuf;
-
-    fn media(chemin: &str) -> MediaHistorique {
-        MediaHistorique {
-            chemin: PathBuf::from(chemin),
-            deja_favori: false,
-            deja_banni: false,
-        }
-    }
-
-    #[test]
-    fn ecran_sans_historique() {
-        let entrees = etats_historique(&[0], &[], &[], &[]);
-        assert_eq!(entrees.len(), 1);
-        assert_eq!(entrees[0].ecran, 0);
-        assert!(entrees[0].medias.is_empty());
-    }
-
-    #[test]
-    fn ecran_avec_historique() {
-        let historique = vec![vec![PathBuf::from("a.jpg"), PathBuf::from("b.jpg")]];
-        let entrees = etats_historique(&[0], &historique, &[], &[]);
-        assert_eq!(entrees.len(), 1);
-        assert_eq!(entrees[0].ecran, 0);
-        assert_eq!(entrees[0].medias, vec![media("a.jpg"), media("b.jpg")]);
-    }
-
-    #[test]
-    fn ecrans_actifs_non_contigus() {
-        let historique = vec![
-            vec![PathBuf::from("a.jpg")],
-            vec![PathBuf::from("x.jpg")],
-            vec![PathBuf::from("c.jpg")],
-        ];
-        let entrees = etats_historique(&[0, 2], &historique, &[], &[]);
-        assert_eq!(entrees.len(), 2);
-        assert_eq!(entrees[0].ecran, 0);
-        assert_eq!(entrees[0].medias, vec![media("a.jpg")]);
-        assert_eq!(entrees[1].ecran, 2);
-        assert_eq!(entrees[1].medias, vec![media("c.jpg")]);
-    }
-
-    #[test]
-    fn media_favori_marque_deja_favori() {
-        let historique = vec![vec![PathBuf::from("a.jpg")]];
-        let favoris = vec![PathBuf::from("a.jpg")];
-        let entrees = etats_historique(&[0], &historique, &favoris, &[]);
-        assert!(entrees[0].medias[0].deja_favori);
-        assert!(!entrees[0].medias[0].deja_banni);
-    }
-
-    #[test]
-    fn media_banni_marque_deja_banni() {
-        let historique = vec![vec![PathBuf::from("a.jpg")]];
-        let bannis = vec![PathBuf::from("a.jpg")];
-        let entrees = etats_historique(&[0], &historique, &[], &bannis);
-        assert!(!entrees[0].medias[0].deja_favori);
-        assert!(entrees[0].medias[0].deja_banni);
-    }
-
-    #[test]
-    fn media_ni_favori_ni_banni() {
-        let historique = vec![vec![PathBuf::from("a.jpg")]];
-        let entrees = etats_historique(&[0], &historique, &[], &[]);
-        assert!(!entrees[0].medias[0].deja_favori);
-        assert!(!entrees[0].medias[0].deja_banni);
-    }
-
-    #[test]
-    fn etats_independants_par_media() {
-        let historique = vec![vec![PathBuf::from("a.jpg"), PathBuf::from("b.jpg")]];
-        let favoris = vec![PathBuf::from("a.jpg")];
-        let bannis = vec![PathBuf::from("b.jpg")];
-        let entrees = etats_historique(&[0], &historique, &favoris, &bannis);
-        assert!(entrees[0].medias[0].deja_favori);
-        assert!(!entrees[0].medias[0].deja_banni);
-        assert!(!entrees[0].medias[1].deja_favori);
-        assert!(entrees[0].medias[1].deja_banni);
-    }
-}
-
-#[cfg(test)]
-mod etats_ban_ecrans_tests {
-    use super::etats_ban_ecrans;
-    use std::path::PathBuf;
-
-    #[test]
-    fn ecran_sans_fond() {
-        let courants = vec![PathBuf::new()];
-        let etats = etats_ban_ecrans(&[0], &courants, &[]);
-        assert_eq!(etats.len(), 1);
-        assert_eq!(etats[0].ecran, 0);
-        assert_eq!(etats[0].nom, "");
-        assert!(!etats[0].deja_banni);
-    }
-
-    #[test]
-    fn ecran_hors_borne() {
-        let courants: Vec<PathBuf> = vec![];
-        let etats = etats_ban_ecrans(&[3], &courants, &[]);
-        assert_eq!(etats.len(), 1);
-        assert_eq!(etats[0].ecran, 3);
-        assert_eq!(etats[0].nom, "");
-        assert!(!etats[0].deja_banni);
-    }
-
-    #[test]
-    fn fond_banni() {
-        let path = PathBuf::from("C:/images/photo.jpg");
-        let courants = vec![path.clone()];
-        let bannis = vec![path.clone()];
-        let etats = etats_ban_ecrans(&[0], &courants, &bannis);
-        assert_eq!(etats[0].nom, "photo.jpg");
-        assert!(etats[0].deja_banni);
-    }
-
-    #[test]
-    fn fond_non_banni() {
-        let path = PathBuf::from("C:/images/photo.jpg");
-        let courants = vec![path];
-        let etats = etats_ban_ecrans(&[0], &courants, &[]);
-        assert_eq!(etats[0].nom, "photo.jpg");
-        assert!(!etats[0].deja_banni);
-    }
-
-    #[test]
-    fn ordre_preserve() {
-        let courants = vec![
-            PathBuf::from("C:/images/a.jpg"),
-            PathBuf::from("C:/images/b.jpg"),
-            PathBuf::from("C:/images/c.jpg"),
-        ];
-        let etats = etats_ban_ecrans(&[2, 0, 1], &courants, &[]);
-        assert_eq!(
-            etats.iter().map(|e| e.ecran).collect::<Vec<_>>(),
-            vec![2, 0, 1]
-        );
-        assert_eq!(
-            etats.iter().map(|e| e.nom.clone()).collect::<Vec<_>>(),
-            vec!["c.jpg".to_owned(), "a.jpg".to_owned(), "b.jpg".to_owned()]
-        );
-    }
-}
-
-#[cfg(test)]
-mod etats_favoris_ecrans_tests {
-    use super::etats_favoris_ecrans;
-    use std::path::PathBuf;
-
-    #[test]
-    fn aucun_ecran_actif() {
-        let etats = etats_favoris_ecrans(&[], &[], &[]);
-        assert!(etats.is_empty());
-    }
-
-    #[test]
-    fn ecran_sans_fond() {
-        let courants = vec![PathBuf::new()];
-        let etats = etats_favoris_ecrans(&[0], &courants, &[]);
-        assert_eq!(etats.len(), 1);
-        assert_eq!(etats[0].ecran, 0);
-        assert_eq!(etats[0].nom, "");
-        assert!(!etats[0].deja_favori);
-    }
-
-    #[test]
-    fn deux_ecrans_un_favori() {
-        let path_a = PathBuf::from("C:/images/a.jpg");
-        let path_b = PathBuf::from("C:/images/b.jpg");
-        let courants = vec![path_a.clone(), path_b.clone()];
-        let favoris = vec![path_a.clone()];
-        let etats = etats_favoris_ecrans(&[0, 1], &courants, &favoris);
-        assert_eq!(etats[0].nom, "a.jpg");
-        assert!(etats[0].deja_favori);
-        assert_eq!(etats[1].nom, "b.jpg");
-        assert!(!etats[1].deja_favori);
     }
 }
 
