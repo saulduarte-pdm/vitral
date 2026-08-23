@@ -24,6 +24,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::LabelPlus10m => "+10 分",
         TrKey::LabelPlus1m => "+1 分",
         TrKey::LabelMoins1m => "-1 分",
+        TrKey::LabelMoins10m => "-10 分",
         TrKey::BtnCorbeille => "回收站",
         TrKey::BtnBannir => "禁用",
         TrKey::BtnOuvrir => "打开",
