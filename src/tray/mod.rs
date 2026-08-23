@@ -15,7 +15,7 @@
 //! Aucun reveil au repos (pas de polling).
 
 use std::sync::{Arc, Condvar, Mutex};
-use tray_icon::menu::{CheckMenuItem, IconMenuItem, Menu, MenuId, Submenu};
+use tray_icon::menu::{CheckMenuItem, IconMenuItem, MenuId, Submenu};
 use tray_icon::TrayIcon;
 
 mod construction;
@@ -23,12 +23,8 @@ mod etat;
 mod evenements;
 mod icones;
 mod menus;
-mod specs_ecrans;
-mod specs_historique;
 mod specs_profils;
 
-pub(crate) use specs_ecrans::{EtatBanEcran, EtatFavoriEcran};
-pub(crate) use specs_historique::{EntreeHistorique, MediaHistorique};
 pub(crate) use specs_profils::{profil_specs, CibleProfil, SpecProfil};
 
 /// Action issue du menu tray.
@@ -77,9 +73,6 @@ struct SharedState {
 /// Icone tray et son menu.
 pub struct Tray {
     icon: TrayIcon,
-    /// Menu racine (clone partageant le meme objet natif que celui transmis a
-    /// `TrayIconBuilder`).
-    menu: Menu,
     /// Item Demarrer/Arreter conserve pour mettre a jour son libelle selon l'etat.
     startstop_item: IconMenuItem,
     /// Items retextables au changement de langue (voir `set_lang`). L'entete

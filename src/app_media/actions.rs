@@ -6,7 +6,7 @@ use crate::scanner;
 use crate::shellops;
 use crate::{App, ReviewKind};
 
-use super::decisions::{decider_action_ban, historique_entree_disparue, ActionBan, EffetBan};
+use super::decisions::{decider_action_ban, ActionBan, EffetBan};
 
 impl App {
     /// Fond suivant : zappe aussi la video en cours (tuer mpv rend
@@ -24,81 +24,6 @@ impl App {
         diag::log("action: fond precedent");
         self.sortir_de_pause();
         self.apply_previous();
-        self.rearm_timer();
-    }
-
-    /// Repose un media de l'historique sur `ecran`, sur clic d'un enfant de
-    /// sous-menu tray "Fond precedent" etendu
-    /// (`tray::TrayAction::Historique`).
-    ///
-    /// Meme sortie de pause en tete qu'`action_next`/`action_previous` : une
-    /// pause en cours ne doit pas laisser le minuteur gele derriere le
-    /// nouveau fond. Ne fait rien si l'ecran n'est pas utilisable (connecte
-    /// ET non exclu manuellement). Si `chemin` n'existe plus sur le disque
-    /// (`historique_entree_disparue`), il est retire de `self.historique[ecran]`
-    /// et rien n'est pose. Sinon pose le media via `apply_media_on` (qui tient
-    /// deja `current_batch`/`previous_batch`/`historique` via
-    /// `enregistrer_precedent`), re-affirme le z-order des fenetres video
-    /// comme `apply_previous`, puis rearme le minuteur.
-    pub(crate) fn action_historique(&mut self, ecran: usize, chemin: &Path) {
-        diag::log(&format!(
-            "action: historique ecran {ecran} chemin={}",
-            chemin.display()
-        ));
-        self.sortir_de_pause();
-        if !self.ecran_utilisable(ecran) {
-            diag::log(&format!(
-                "tray historique ignore: ecran {ecran} indisponible"
-            ));
-            self.interface.status = tr(
-                self.interface.lang,
-                TrKey::StatutHistoriqueEcranIndisponible,
-            )
-            .to_owned();
-            return;
-        }
-        if historique_entree_disparue(chemin, &|p: &Path| p.exists()) {
-            if let Some(hist) = self.historique_state.historique.get_mut(ecran) {
-                hist.retain(|p| p != chemin);
-            }
-            let nom = chemin
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_else(|| chemin.display().to_string());
-            self.interface.status = format!(
-                "{}{nom}",
-                tr(self.interface.lang, TrKey::PrefixeHistoriqueFichierDisparu)
-            );
-            return;
-        }
-        // Liberer l'ecran de sa video en cours AVANT de poser : apply_media_on
-        // ne tue aucune session (c'est pour cela qu'apply_previous appelle
-        // kill_all_videos avant sa boucle). Sans cela, poser une image
-        // laisserait la fenetre mpv devant -- rien de visible ne changerait --
-        // et poser une video superposerait deux sessions sur le meme ecran.
-        // Ciblage par ecran : les videos des AUTRES ecrans ne sont pas touchees,
-        // l'action ne concerne qu'un ecran.
-        self.kill_video_on_screen(ecran);
-        let last_err = self.apply_media_on(ecran, chemin).map(|err| {
-            let nom = chemin
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_else(|| chemin.display().to_string());
-            format!(
-                "{}{} ({nom}) : {err}",
-                tr(self.interface.lang, TrKey::ErreurEcranPrefixe),
-                ecran + 1
-            )
-        });
-        // Re-affirmer le z-order des fenetres video, meme motif qu'apply_previous.
-        for v in &self.media.videos {
-            v.raise();
-        }
-        self.interface.status = if let Some(err) = last_err {
-            err
-        } else {
-            tr(self.interface.lang, TrKey::StatutFondsAppliques).to_owned()
-        };
         self.rearm_timer();
     }
 
@@ -142,7 +67,7 @@ impl App {
     }
 
     /// Bascule bannir/debannir du fond courant de l'ecran `screen`, sur clic
-    /// de l'item de menu tray correspondant (`tray::TrayAction::ToggleBan`).
+    /// du bouton fenetre ⊘.
     ///
     /// Lit le fond courant via `current_batch`, determine `deja_banni` par
     /// appartenance a `config.banned` et `est_video` via `scanner::is_video`,

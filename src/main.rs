@@ -180,7 +180,6 @@ impl App {
             historique_state: HistoriqueState {
                 historique: historique_initial,
                 historique_dirty: false,
-                ..HistoriqueState::default()
             },
             review_state: ReviewState::default(),
             profils_state: ProfilsState {

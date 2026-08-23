@@ -23,7 +23,7 @@ pub(crate) struct HistoriqueState {
     /// (pose par `App::enregistrer_precedent` quand elle pousse reellement
     /// une entree). `apply_batch_on` s'en sert pour declencher `persist_state`
     /// meme quand ni `seen` ni `unreadable` n'ont change (recyclage d'une
-    /// image deja vue, repose depuis le sous-menu tray). Remis a faux par
+    /// image deja vue). Remis a faux par
     /// `persist_state` elle-meme : pas de nouveau point d'ecriture disque,
     /// seulement un drapeau qui elargit une condition existante.
     pub(crate) historique_dirty: bool,

@@ -111,10 +111,6 @@ impl Tray {
         ])
         .ok()?;
 
-        // Clone conserve avant transfert : partage le meme objet natif (Rc
-        // interne a muda).
-        let menu_conserve = menu.clone();
-
         let tooltip_initial = format!(
             "{} - {}",
             crate::APP_NAME,
@@ -129,7 +125,6 @@ impl Tray {
 
         Some(Self {
             icon: tray,
-            menu: menu_conserve,
             startstop_item: startstop,
             next_item: next,
             previous_item: previous,
