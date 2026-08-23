@@ -1,3 +1,4 @@
+use crate::config::{SombreVariante, ThemeMode};
 use egui::Color32;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -55,11 +56,27 @@ impl Palette {
             oxide_dim: rgb(0x2E1D1B),
         }
     }
+
+    pub fn active(theme: ThemeMode, sys_dark: bool, v: SombreVariante) -> Self {
+        let dark = match theme {
+            ThemeMode::Light => false,
+            ThemeMode::Dark => true,
+            ThemeMode::Auto => sys_dark,
+        };
+        if !dark {
+            return Self::papier();
+        }
+        match v {
+            SombreVariante::Graphite => Self::graphite(),
+            SombreVariante::Ardoise => Self::ardoise(),
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::{SombreVariante, ThemeMode};
 
     fn hex(c: Color32) -> String {
         format!("#{:02X}{:02X}{:02X}", c.r(), c.g(), c.b())
@@ -130,5 +147,37 @@ mod tests {
             ("oxide", p.oxide, "#D8624A"),
             ("oxide_dim", p.oxide_dim, "#2E1D1B"),
         ]);
+    }
+
+    #[test]
+    fn active_clair_ignore_ardoise() {
+        assert_eq!(
+            Palette::active(ThemeMode::Light, true, SombreVariante::Ardoise),
+            Palette::papier()
+        );
+    }
+
+    #[test]
+    fn active_auto_clair_ignore_ardoise() {
+        assert_eq!(
+            Palette::active(ThemeMode::Auto, false, SombreVariante::Ardoise),
+            Palette::papier()
+        );
+    }
+
+    #[test]
+    fn active_sombre_ardoise() {
+        assert_eq!(
+            Palette::active(ThemeMode::Dark, false, SombreVariante::Ardoise),
+            Palette::ardoise()
+        );
+    }
+
+    #[test]
+    fn active_auto_sombre_graphite() {
+        assert_eq!(
+            Palette::active(ThemeMode::Auto, true, SombreVariante::Graphite),
+            Palette::graphite()
+        );
     }
 }

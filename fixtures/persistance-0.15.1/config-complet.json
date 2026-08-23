@@ -19,6 +19,7 @@
   },
   "recursive": false,
   "theme": "Dark",
+  "sombre_variante": "Graphite",
   "folder_sort": "Nom",
   "multi_videos": true,
   "compact": true,

@@ -69,6 +69,14 @@ pub enum ThemeMode {
     Auto,
 }
 
+/// Variante du thème sombre : Graphite (défaut) ou Ardoise.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum SombreVariante {
+    #[default]
+    Graphite,
+    Ardoise,
+}
+
 /// Configuration persistée sur disque.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Config {
@@ -88,6 +96,9 @@ pub struct Config {
     /// Préférence de thème : clair, sombre ou auto (suivi système).
     #[serde(default)]
     pub theme: ThemeMode,
+    /// Habillage sombre : Graphite (défaut) ou Ardoise. Ignoré en clair.
+    #[serde(default)]
+    pub sombre_variante: SombreVariante,
     /// Ordre de tri de la liste des dossiers dans l'interface.
     #[serde(default)]
     pub folder_sort: FolderSort,
@@ -164,6 +175,7 @@ impl Default for Config {
             hotkeys: Hotkeys::default(),
             recursive: true,
             theme: ThemeMode::Auto,
+            sombre_variante: SombreVariante::Graphite,
             folder_sort: FolderSort::Ajout,
             multi_videos: false,
             compact: false,
@@ -281,6 +293,7 @@ mod tests_persistance_0_15_1 {
             },
             recursive: false,
             theme: ThemeMode::Dark,
+            sombre_variante: SombreVariante::Graphite,
             folder_sort: FolderSort::Nom,
             multi_videos: true,
             compact: true,
@@ -352,6 +365,7 @@ mod tests_persistance_0_15_1 {
         assert_eq!(loaded.hotkeys.window, "super+shift+KeyW");
         assert!(!loaded.recursive);
         assert_eq!(loaded.theme, ThemeMode::Dark);
+        assert_eq!(loaded.sombre_variante, SombreVariante::Graphite);
         assert_eq!(loaded.folder_sort, FolderSort::Nom);
         assert!(loaded.multi_videos);
         assert!(loaded.compact);
@@ -402,6 +416,7 @@ mod tests_persistance_0_15_1 {
             "defaut historique du scan recursif : true"
         );
         assert_eq!(loaded.theme, ThemeMode::Auto);
+        assert_eq!(loaded.sombre_variante, SombreVariante::Graphite);
         assert_eq!(loaded.folder_sort, FolderSort::Ajout);
         assert!(!loaded.multi_videos);
         assert!(!loaded.compact);
@@ -519,6 +534,7 @@ mod tests_persistance_0_15_1 {
             "hotkeys",
             "recursive",
             "theme",
+            "sombre_variante",
             "folder_sort",
             "multi_videos",
             "compact",
@@ -569,6 +585,10 @@ mod tests_persistance_0_15_1 {
         assert!(
             objet["theme"].is_string(),
             "ThemeMode doit rester une chaine"
+        );
+        assert!(
+            objet["sombre_variante"].is_string(),
+            "SombreVariante doit rester une chaine"
         );
         assert!(
             objet["folder_sort"].is_string(),
@@ -638,6 +658,7 @@ mod tests {
             hotkeys: Hotkeys::default(),
             recursive: false,
             theme: ThemeMode::Light,
+            sombre_variante: SombreVariante::Graphite,
             folder_sort: FolderSort::Ajout,
             multi_videos: false,
             compact: false,
@@ -861,6 +882,7 @@ mod tests {
             hotkeys: Hotkeys::default(),
             recursive: true,
             theme: ThemeMode::Auto,
+            sombre_variante: SombreVariante::Graphite,
             folder_sort: FolderSort::Nom,
             multi_videos: false,
             compact: false,
@@ -899,6 +921,7 @@ mod tests {
             hotkeys: Hotkeys::default(),
             recursive: true,
             theme: ThemeMode::Auto,
+            sombre_variante: SombreVariante::Graphite,
             folder_sort: FolderSort::Ajout,
             multi_videos: true,
             compact: false,
@@ -939,6 +962,7 @@ mod tests {
             hotkeys: Hotkeys::default(),
             recursive: true,
             theme: ThemeMode::Auto,
+            sombre_variante: SombreVariante::Graphite,
             folder_sort: FolderSort::Ajout,
             multi_videos: false,
             compact: true,
@@ -977,6 +1001,7 @@ mod tests {
             hotkeys: Hotkeys::default(),
             recursive: true,
             theme: ThemeMode::Auto,
+            sombre_variante: SombreVariante::Graphite,
             folder_sort: FolderSort::Ajout,
             multi_videos: false,
             compact: false,
@@ -1015,6 +1040,7 @@ mod tests {
             hotkeys: Hotkeys::default(),
             recursive: true,
             theme: ThemeMode::Auto,
+            sombre_variante: SombreVariante::Graphite,
             folder_sort: FolderSort::Ajout,
             multi_videos: false,
             compact: false,
@@ -1152,6 +1178,28 @@ mod tests {
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
         assert!(loaded.favoris_actif);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn config_sans_sombre_variante_migre_vers_graphite() {
+        let path = temp_path("sombre_variante_migr");
+        std::fs::write(&path, r#"{"folders":[],"interval_secs":300}"#).unwrap();
+        let loaded = Config::load(&path);
+        assert_eq!(loaded.sombre_variante, SombreVariante::Graphite);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn round_trip_preserve_sombre_variante_ardoise() {
+        let path = temp_path("sombre_variante_rt");
+        let config = Config {
+            sombre_variante: SombreVariante::Ardoise,
+            ..Config::default()
+        };
+        config.save(&path).unwrap();
+        let loaded = Config::load(&path);
+        assert_eq!(loaded.sombre_variante, SombreVariante::Ardoise);
         let _ = std::fs::remove_file(&path);
     }
 
