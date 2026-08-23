@@ -207,14 +207,14 @@ pub const STAT_TEXT_SIZE: f32 = 16.0;
 pub const STAT_POWER_COMPACT_SIZE: f32 = 22.0;
 
 // Window sizing
-pub const WINDOW_MIN_W: f32 = 520.0;
+pub const WINDOW_MIN_W: f32 = 760.0;
 // Largeur de la fenetre en mode compact (maquette plus etroite que le mode etendu).
-pub const COMPACT_W: f32 = 400.0;
+pub const COMPACT_W: f32 = 480.0;
 // Plafond de largeur de la fenetre quand la revue (historique en
 // cours/precedentes) est ouverte : la largeur reelle s'ajuste a la ligne la
 // plus longue (App::review_needed_w) sans depasser ce plafond ni la zone de
 // travail, pour rester lisible sans espace vide superflu.
-pub const REVIEW_W: f32 = 640.0;
+pub const REVIEW_W: f32 = 760.0;
 // Respiration ajoutee a droite du texte dans la largeur ajustee de la revue.
 pub const REVIEW_SLACK_W: f32 = 8.0;
 pub const WINDOW_MIN_H: f32 = 180.0;
@@ -222,7 +222,7 @@ pub const WINDOW_MIN_H: f32 = 180.0;
 // Profils, lignes Raccourcis) - s'applique par-dessus COMPACT_W/WINDOW_MIN_W
 // quand cette vue est ouverte, sans modifier ces deux constantes ni la
 // hauteur de fenetre (voir app_update.rs, calcul de `desired`).
-pub const PARAMS_MIN_W: f32 = 560.0;
+pub const PARAMS_MIN_W: f32 = 760.0;
 pub const TRAY_MARGIN: f32 = 8.0;
 
 // Vertical spacing
@@ -337,6 +337,22 @@ mod tests {
         assert!(WINDOW_MIN_W > 0.0);
         assert!(WINDOW_MIN_H > 0.0);
         assert!(TRAY_MARGIN > 0.0);
+    }
+
+    #[test]
+    fn largeurs_fenetre_console_regie() {
+        // compact sans parametres
+        assert_eq!(COMPACT_W, 480.0);
+        // compact + parametres : plancher PARAMS, jamais retrecir
+        assert_eq!(COMPACT_W.max(PARAMS_MIN_W), 760.0);
+        // etendu
+        assert_eq!(WINDOW_MIN_W, 760.0);
+        // etendu + parametres : meme largeur
+        assert_eq!(WINDOW_MIN_W.max(PARAMS_MIN_W), 760.0);
+        // revue : plafond aligne sur l'etendu
+        assert_eq!(REVIEW_W, 760.0);
+        assert!(REVIEW_W >= WINDOW_MIN_W);
+        assert!(PARAMS_MIN_W >= WINDOW_MIN_W);
     }
 
     #[test]
