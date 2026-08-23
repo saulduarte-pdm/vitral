@@ -11,10 +11,11 @@
 //! CentralPanel, ScrollArea, bouton Retour -- et les separateurs de section,
 //! pour que l'ordre des cartes reste lisible ici.
 
+mod favoris;
 mod profils;
 mod raccourcis;
 
-use crate::config::ThemeMode;
+use crate::config::{SombreVariante, ThemeMode};
 use crate::ds::*;
 use crate::folders::ordre_bans;
 use crate::i18n::{tr, TrKey};
@@ -153,6 +154,40 @@ impl App {
                                 self.persist();
                             }
                         });
+                        let sombre_visible = matches!(self.config.theme, ThemeMode::Dark)
+                            || (self.config.theme == ThemeMode::Auto && ui.visuals().dark_mode);
+                        if sombre_visible {
+                            ui.add_space(SPACING_XS);
+                            let mut variante_changed = false;
+                            let cur_var = self.config.sombre_variante;
+                            ui.horizontal(|ui| {
+                                segmented_track(ui, |ui| {
+                                    if pill_selected(
+                                        ui,
+                                        cur_var == SombreVariante::Graphite,
+                                        tr(self.interface.lang, TrKey::HabillageGraphite),
+                                    )
+                                    .clicked()
+                                    {
+                                        self.config.sombre_variante = SombreVariante::Graphite;
+                                        variante_changed = true;
+                                    }
+                                    if pill_selected(
+                                        ui,
+                                        cur_var == SombreVariante::Ardoise,
+                                        tr(self.interface.lang, TrKey::HabillageArdoise),
+                                    )
+                                    .clicked()
+                                    {
+                                        self.config.sombre_variante = SombreVariante::Ardoise;
+                                        variante_changed = true;
+                                    }
+                                });
+                            });
+                            if variante_changed {
+                                self.persist();
+                            }
+                        }
                     });
 
                     // Carte Profils : ComboBox du profil actif + gestion
@@ -164,6 +199,9 @@ impl App {
                     // points d'ecriture de config.folders).
                     section_separator(ui);
                     profils::poser(self, ui);
+
+                    section_separator(ui);
+                    favoris::poser(self, ui);
 
                     // Cinq cases a cocher, en carte pour delimiter la zone
                     // (meme fond SURFACE que les cartes des deux autres vues).

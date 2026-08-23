@@ -310,6 +310,11 @@ impl App {
         ctx.send_viewport_cmd(egui::ViewportCommand::Close);
     }
 
+    /// Écran noir / quitter : même séquence que `TrayAction::Blackout`.
+    pub(crate) fn action_blackout(&mut self, ctx: &egui::Context) {
+        self.action_quitter(ctx, "blackout");
+    }
+
     /// Ouvre le dialogue natif de selection de dossiers (multi) et ajoute les resultats.
     fn pick_folders(&mut self) {
         if let Some(folders) = rfd::FileDialog::new().pick_folders() {

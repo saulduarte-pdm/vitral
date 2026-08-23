@@ -14,6 +14,7 @@ mod revue;
 
 use crate::ds::*;
 use crate::i18n::{tr, TrKey};
+use crate::profil;
 use crate::rotation::indices_ecrans_actifs;
 use crate::{App, ReviewKind};
 
@@ -34,67 +35,99 @@ impl App {
         egui::TopBottomPanel::bottom("panneau_bas").show(ctx, |ui| {
             section_separator(ui);
 
-            // 3. Bouton Demarrer/Arreter : pleine largeur, orange, texte blanc centre.
-            let (glyphe_toggle, texte_toggle) = if self.rotation.running {
-                (Icon::Square, tr(self.interface.lang, TrKey::BtnArreter))
-            } else {
-                (Icon::Play, tr(self.interface.lang, TrKey::BtnDemarrer))
-            };
-            let bascule_active = self.bascule_disponible();
-            if button_primary_full(ui, char::from(glyphe_toggle), texte_toggle, bascule_active)
-                .clicked()
-            {
-                // L'etat bascule tout de suite : la frame suivante peint deja
-                // le nouveau libelle. Le travail lourd (pose des fonds, mpv),
-                // qui gele l'interface environ deux secondes, est seulement
-                // ARME ici et s'executera une fois cette frame presentee --
-                // sans quoi le clic ne produit aucun signal visible et parait
-                // perdu (voir App::pending_bascule).
-                self.rotation.running = !self.rotation.running;
-                crate::diag::log(&format!(
-                    "running={} cause=bouton demarrer/arreter",
-                    self.rotation.running
-                ));
-                self.rotation.pending_bascule = Some(self.rotation.running);
-                self.rotation.pending_frames = 0;
-                ctx.request_repaint();
-            }
-
-            // 4. Ligne Fond precedent / Fond suivant : deux boutons neutres demi-largeur.
-            // Ordre humain : le precedent a gauche, le suivant a droite.
-            ui.add_space(SPACING_XS);
-            {
-                let w = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
-                ui.horizontal(|ui| {
-                    if button_neutral_sized(
-                        ui,
-                        egui::RichText::new(tr(self.interface.lang, TrKey::BtnFondPrecedent)),
-                        w,
-                        BTN_H_MD,
-                    )
-                    .clicked()
-                    {
-                        self.action_previous();
-                    }
-                    if button_neutral_sized(
-                        ui,
-                        egui::RichText::new(tr(self.interface.lang, TrKey::BtnFondSuivant)),
-                        w,
-                        BTN_H_MD,
-                    )
-                    .clicked()
-                    {
-                        self.action_next();
-                    }
+            // Compact : témoin profil (lecture seule) + écran noir latched.
+            if self.config.compact {
+                let profil_libelle = self
+                    .config
+                    .profils
+                    .iter()
+                    .find(|p| p.nom == self.config.profil_actif)
+                    .map(|p| profil::libelle(p, self.interface.lang))
+                    .unwrap_or_else(|| self.config.profil_actif.clone());
+                bande(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            let ctx_bo = ui.ctx().clone();
+                            let bouton_noir = egui::Button::new(
+                                egui::RichText::new(tr(
+                                    self.interface.lang,
+                                    TrKey::TrayEcranNoirQuitter,
+                                ))
+                                .size(FONT_BUTTON)
+                                .color(egui::Color32::WHITE),
+                            )
+                            .small()
+                            .selected(true)
+                            .fill(PRIMARY);
+                            if ui.add(bouton_noir).clicked() {
+                                self.action_blackout(&ctx_bo);
+                            }
+                            label_elide_px(ui, &profil_libelle, &profil_libelle);
+                        });
+                    });
                 });
+                ui.add_space(SPACING_XS);
             }
 
-            // 5. Ligne Historique / Revoir en cours : deux boutons neutres
-            // demi-largeur, meme ordre humain (passe a gauche, present a droite).
-            // "Historique" plutot que "Revoir précédentes" : le libelle long
-            // debordait de la demi-largeur et desalignait les 4 boutons.
+            // Transport : Démarrer/Arrêter + précédent / suivant, une bande.
+            bande(ui, |ui| {
+                let (glyphe_toggle, texte_toggle) = if self.rotation.running {
+                    (Icon::Square, tr(self.interface.lang, TrKey::BtnArreter))
+                } else {
+                    (Icon::Play, tr(self.interface.lang, TrKey::BtnDemarrer))
+                };
+                let bascule_active = self.bascule_disponible();
+                if button_primary_full(ui, char::from(glyphe_toggle), texte_toggle, bascule_active)
+                    .clicked()
+                {
+                    // L'etat bascule tout de suite : la frame suivante peint deja
+                    // le nouveau libelle. Le travail lourd (pose des fonds, mpv),
+                    // qui gele l'interface environ deux secondes, est seulement
+                    // ARME ici et s'executera une fois cette frame presentee --
+                    // sans quoi le clic ne produit aucun signal visible et parait
+                    // perdu (voir App::pending_bascule).
+                    self.rotation.running = !self.rotation.running;
+                    crate::diag::log(&format!(
+                        "running={} cause=bouton demarrer/arreter",
+                        self.rotation.running
+                    ));
+                    self.rotation.pending_bascule = Some(self.rotation.running);
+                    self.rotation.pending_frames = 0;
+                    ctx.request_repaint();
+                }
+
+                ui.add_space(SPACING_XS);
+                {
+                    let w = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
+                    ui.horizontal(|ui| {
+                        if button_neutral_sized(
+                            ui,
+                            egui::RichText::new(tr(self.interface.lang, TrKey::BtnFondPrecedent)),
+                            w,
+                            BTN_H_MD,
+                        )
+                        .clicked()
+                        {
+                            self.action_previous();
+                        }
+                        if button_neutral_sized(
+                            ui,
+                            egui::RichText::new(tr(self.interface.lang, TrKey::BtnFondSuivant)),
+                            w,
+                            BTN_H_MD,
+                        )
+                        .clicked()
+                        {
+                            self.action_next();
+                        }
+                    });
+                }
+            });
+
+            // Historique / Revoir en cours : deux boutons neutres demi-largeur.
             ui.add_space(SPACING_XS);
-            {
+            bande(ui, |ui| {
                 let w = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
                 ui.horizontal(|ui| {
                     if button_neutral_sized(
@@ -122,7 +155,7 @@ impl App {
                         self.review_state.review = Some(ReviewKind::Current);
                     }
                 });
-            }
+            });
 
             // Section de revue detaillee : inchangee.
             revue::poser(self, ui, &ecrans_actifs);
@@ -231,11 +264,17 @@ impl App {
                                 egui::Layout::top_down(egui::Align::Center),
                                 |ui| {
                                     ui.spacing_mut().item_spacing.y = 0.0;
-                                    zone_titre(ui, w_intervalle, titre(lbl_intervalle));
+                                    pastille_intervalle(
+                                        ui,
+                                        lbl_intervalle,
+                                        self.config.interval_secs,
+                                    );
                                     ui.allocate_ui_with_layout(
                                         egui::vec2(w_intervalle, BTN_H_MD - titre_h),
                                         egui::Layout::left_to_right(egui::Align::Center),
                                         |ui| {
+                                            ui.style_mut().wrap_mode =
+                                                Some(egui::TextWrapMode::Extend);
                                             let contenu_w =
                                                 field_w + ui.spacing().item_spacing.x + s_w;
                                             ui.add_space(

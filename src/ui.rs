@@ -274,45 +274,20 @@ impl App {
         }
     }
 
-    /// Actions mode compact : deux boutons neutres sombres cote a cote pleine
-    /// largeur (Quitter / Reinitialiser le cycle). Le bouton Quitter remplace
-    /// l'ancien "Tout retirer" (demande utilisateur) : action immediate, sans
-    /// confirmation, meme logique que le menu tray (App::action_quitter).
+    /// Action destructrice du mode compact : Quitter seule, pleine largeur.
+    /// « Réinitialiser le cycle » reste dans la vue étendue (`ui_central`).
     pub(crate) fn ui_actions_destructives_compact(&mut self, ui: &mut egui::Ui) {
-        let w = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
-        ui.horizontal(|ui| {
-            let ctx = ui.ctx().clone();
-            // Phase 8 (quota d'icones) : plus de glyphe LogOut. Le signal
-            // visuel de danger, porte auparavant par le glyphe rouge, passe au
-            // texte du libelle lui-meme (COLOR_ERROR) ; button_icon_text_centered
-            // ne peint pas le texte dans une couleur choisie, d'ou le passage a
-            // button_neutral_sized (RichText coloree), meme pattern que le
-            // reste du fichier (ex. Parametres dans ui_bas.rs).
-            if button_neutral_sized(
-                ui,
-                egui::RichText::new(tr(self.interface.lang, TrKey::BtnQuitter)).color(COLOR_ERROR),
-                w,
-                BTN_H_MD,
-            )
-            .clicked()
-            {
-                self.action_quitter(&ctx, "quit-bouton");
-            }
-            // Icone bitmap retiree (Phase 8, quota d'icones) : texte seul.
-            if button_icon_text_centered(
-                ui,
-                w,
-                BTN_H_MD,
-                None,
-                None,
-                tr(self.interface.lang, TrKey::BtnReinitialiserCycle),
-                true,
-            )
-            .clicked()
-            {
-                self.action_reset_cycle();
-            }
-        });
+        let ctx = ui.ctx().clone();
+        if button_neutral_sized(
+            ui,
+            egui::RichText::new(tr(self.interface.lang, TrKey::BtnQuitter)).color(COLOR_ERROR),
+            ui.available_width(),
+            BTN_H_MD,
+        )
+        .clicked()
+        {
+            self.action_quitter(&ctx, "quit-bouton");
+        }
     }
 
     /// Largeur du champ d'edition de l'intervalle, ajustee au nombre de
@@ -323,11 +298,11 @@ impl App {
         let g = ui.fonts(|f| {
             f.layout_no_wrap(
                 self.rotation.interval_input.clone(),
-                egui::FontId::proportional(FONT_BODY),
+                egui::FontId::monospace(FONT_BODY),
                 egui::Color32::WHITE,
             )
         });
-        (g.size().x + 10.0).max(28.0)
+        largeur_valeur_intervalle(g.size().x)
     }
 
     /// Champ d'edition de l'intervalle (largeur `field_w`), valide et persiste
@@ -336,8 +311,8 @@ impl App {
     pub(crate) fn ui_champ_intervalle(&mut self, ui: &mut egui::Ui, field_w: f32) {
         let resp = ui.add(
             egui::TextEdit::singleline(&mut self.rotation.interval_input)
-                .desired_width(field_w)
-                .font(egui::FontId::proportional(FONT_BODY))
+                .desired_width(field_w.max(PASTILLE_INTERVALLE_W))
+                .font(egui::FontId::monospace(FONT_BODY))
                 .margin(egui::Margin::symmetric(5.0, 0.0))
                 .horizontal_align(egui::Align::Center),
         );

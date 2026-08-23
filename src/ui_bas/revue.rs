@@ -88,18 +88,73 @@ pub(in crate::ui_bas) fn poser(app: &mut App, ui: &mut egui::Ui, ecrans_actifs: 
                 };
                 ui.horizontal(|ui| {
                     let line = review_label(i, path, &app.config.folders, app.interface.lang);
-                    // Layout droite-a-gauche : les boutons sont ajoutes en
-                    // premier (de droite vers la gauche), le libelle prend
-                    // la largeur restante et s'elide en pixels.
+                    // Layout droite-a-gauche : le cluster ACTIONS (min 204)
+                    // est ancre a droite, puis seeks / duree, le libelle
+                    // prend la largeur restante et s'elide en pixels.
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if !is_black {
+                            let banni = app.config.banned.iter().any(|p| p == path);
+                            let lbl_ouvrir = tr(app.interface.lang, TrKey::BtnOuvrir);
+                            let lbl_ban = if banni {
+                                tr(app.interface.lang, TrKey::BtnDebannir)
+                            } else {
+                                tr(app.interface.lang, TrKey::BtnBannir)
+                            };
+                            let lbl_corbeille = tr(app.interface.lang, TrKey::BtnCorbeille);
+                            let mesure = |t: &str| {
+                                ui.fonts(|f| {
+                                    f.layout_no_wrap(
+                                        t.to_owned(),
+                                        egui::TextStyle::Body.resolve(ui.style()),
+                                        egui::Color32::PLACEHOLDER,
+                                    )
+                                    .size()
+                                    .x
+                                })
+                            };
+                            let needed = mesure(lbl_ouvrir)
+                                + mesure(lbl_ban)
+                                + mesure(lbl_corbeille)
+                                + ui.spacing().item_spacing.x * 2.0
+                                + ui.spacing().button_padding.x * 6.0
+                                + 24.0;
+                            let h = ui.spacing().interact_size.y;
+                            ui.allocate_ui_with_layout(
+                                egui::vec2(largeur_cluster_actions(needed), h),
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    if small_button_danger(
+                                        ui,
+                                        &icon_label(Icon::Trash2, lbl_corbeille),
+                                    )
+                                    .clicked()
+                                    {
+                                        app.recycle(path.clone(), i, kind);
+                                    }
+                                    if banni {
+                                        if ui.small_button(lbl_ban).clicked() {
+                                            app.debannir(path);
+                                        }
+                                    } else if small_button_danger(
+                                        ui,
+                                        &icon_label(Icon::Ban, lbl_ban),
+                                    )
+                                    .clicked()
+                                    {
+                                        let effet = if kind == ReviewKind::Current {
+                                            EffetBan::Remplacer
+                                        } else {
+                                            EffetBan::Laisser
+                                        };
+                                        app.ban(path.clone(), i, effet);
+                                    }
+                                    if ui.small_button(lbl_ouvrir).clicked() {
+                                        shellops::open_in_viewer(path);
+                                    }
+                                },
+                            );
                             // Boutons de seek relatif : uniquement pour les
-                            // videos du lot en cours effectivement en lecture,
-                            // grises si le saut depasserait la fin du fichier
-                            // (ou si le recul est au debut de la video).
-                            // Ordre RTL inverse l'ordre visuel voulu : les
-                            // boutons sont ajoutes dans l'ordre +10 m, +1 m,
-                            // -1 m pour obtenir visuellement -1 m, +1 m, +10 m.
+                            // videos du lot en cours effectivement en lecture.
                             if let Some((okrecul, ok1, ok10)) = seek_ok {
                                 if ui
                                     .add_enabled(
@@ -140,36 +195,6 @@ pub(in crate::ui_bas) fn poser(app: &mut App, ui: &mut egui::Ui, ecrans_actifs: 
                                 {
                                     seek_pending = Some((path.clone(), -60));
                                 }
-                            }
-                            if small_button_danger(
-                                ui,
-                                &icon_label(
-                                    Icon::Trash2,
-                                    tr(app.interface.lang, TrKey::BtnCorbeille),
-                                ),
-                            )
-                            .clicked()
-                            {
-                                app.recycle(path.clone(), i, kind);
-                            }
-                            if small_button_danger(
-                                ui,
-                                &icon_label(Icon::Ban, tr(app.interface.lang, TrKey::BtnBannir)),
-                            )
-                            .clicked()
-                            {
-                                let effet = if kind == ReviewKind::Current {
-                                    EffetBan::Remplacer
-                                } else {
-                                    EffetBan::Laisser
-                                };
-                                app.ban(path.clone(), i, effet);
-                            }
-                            if ui
-                                .small_button(tr(app.interface.lang, TrKey::BtnOuvrir))
-                                .clicked()
-                            {
-                                shellops::open_in_viewer(path);
                             }
                             // Duree du media (videos uniquement, chaine vide
                             // sinon), en couleur d'accent du theme pour la lisibilite.

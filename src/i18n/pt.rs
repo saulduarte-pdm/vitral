@@ -173,5 +173,9 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::LabelFermerAvecWindows => "Fechar automaticamente com o Windows",
         TrKey::LabelDemarrageActif => "Ativado",
         TrKey::LabelDemarrageDesactive => "Desativado",
+        TrKey::HabillageGraphite => "Grafite",
+        TrKey::HabillageArdoise => "Ardósia",
+        TrKey::TitreFavorisListe => "Lista de favoritos",
+        TrKey::LabelAucunFavori => "Nenhum favorito",
     }
 }

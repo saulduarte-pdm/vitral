@@ -104,9 +104,13 @@ pub const ACCENT: Color32 = Color32::from_rgb(174, 114, 248);
 pub const FAVORI: Color32 = Color32::from_rgb(253, 197, 0);
 
 // Fond des boutons neutres et des cartes (#2E2E2E, theme sombre).
+// Plus consomme par l'UI : `apply_style` lit `Palette.surface`. Garde pour
+// les tests d'invariants et la doc des jetons.
+#[allow(dead_code)]
 pub const SURFACE: Color32 = Color32::from_rgb(46, 46, 46);
 
 // Fond de fenetre quasi noir (#0A0A0A, theme sombre).
+#[allow(dead_code)]
 pub const BG: Color32 = Color32::from_rgb(10, 10, 10);
 
 // --- Socle de jetons nommes par role (docs/PRD.md, decision "Palette et
@@ -128,6 +132,7 @@ pub const BG: Color32 = Color32::from_rgb(10, 10, 10);
 pub const SURFACE_1: Color32 = Color32::from_rgb(28, 28, 28);
 
 /// Jeton "surface", second palier (#2E2E2E). Alias de role pour `SURFACE`.
+#[allow(dead_code)]
 pub const SURFACE_2: Color32 = SURFACE;
 
 /// Jeton "cta" : action Demarrer/Arreter, oxide #D8624A. Alias de role pour

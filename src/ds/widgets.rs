@@ -319,6 +319,55 @@ pub fn card(ui: &mut egui::Ui, add_contents: impl FnOnce(&mut egui::Ui)) {
         });
 }
 
+/// Largeur mini de la valeur numerique de l'intervalle (3 chiffres tabulaires).
+pub const PASTILLE_INTERVALLE_W: f32 = 38.0;
+
+/// Largeur mini du cluster ACTIONS d'une ligne de revue (maquette).
+pub const ACTIONS_REVUE_MIN_W: f32 = 204.0;
+
+/// Largeur du champ intervalle : galley + marge, jamais sous 38 px.
+pub fn largeur_valeur_intervalle(galley_w: f32) -> f32 {
+    (galley_w + 10.0).max(PASTILLE_INTERVALLE_W)
+}
+
+/// Largeur du cluster ACTIONS : au moins 204 px, plus si les libelles l'exigent.
+pub fn largeur_cluster_actions(needed: f32) -> f32 {
+    ACTIONS_REVUE_MIN_W.max(needed)
+}
+
+/// Bande de regie : surface + filet 1 px, pleine largeur, rayon unique.
+pub fn bande(ui: &mut egui::Ui, add_contents: impl FnOnce(&mut egui::Ui)) {
+    egui::Frame::none()
+        .fill(ui.visuals().faint_bg_color)
+        .stroke(egui::Stroke::new(
+            1.0,
+            ui.visuals().widgets.noninteractive.bg_stroke.color,
+        ))
+        .rounding(egui::Rounding::same(RADIUS))
+        .inner_margin(egui::Margin::symmetric(8.0, 6.0))
+        .show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            add_contents(ui);
+        });
+}
+
+/// Pastille intervalle : libelle nowrap + valeur mono tabulaire (min 38 px).
+pub fn pastille_intervalle(ui: &mut egui::Ui, label: &str, n: u64) -> egui::Response {
+    ui.horizontal(|ui| {
+        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+        ui.add(egui::Label::new(label).wrap_mode(egui::TextWrapMode::Extend));
+        let h = ui.spacing().interact_size.y;
+        ui.add_sized(
+            [PASTILLE_INTERVALLE_W, h],
+            egui::Label::new(
+                egui::RichText::new(format!("{n}")).font(egui::FontId::monospace(FONT_BODY)),
+            )
+            .wrap_mode(egui::TextWrapMode::Extend),
+        )
+    })
+    .inner
+}
+
 /// Ajoute un bouton dans une zone (w, h) au contenu CENTRE.
 /// PIEGE EGUI : Button aligne son texte sur le layout parent (gauche en layout
 /// vertical) ; centered_and_justified force le centrage quel que soit le parent.
@@ -652,5 +701,20 @@ mod tests {
         // Budget = 10.0 = exactement l'ellipsis. Retourne l'ellipsis seule.
         let result = elide_start_px("abcdef", 10.0, &mesure);
         assert_eq!(result, "\u{2026}");
+    }
+
+    #[test]
+    fn pastille_intervalle_valeur_min_38() {
+        assert_eq!(super::PASTILLE_INTERVALLE_W, 38.0);
+        assert_eq!(super::largeur_valeur_intervalle(0.0), 38.0);
+        assert_eq!(super::largeur_valeur_intervalle(20.0), 38.0);
+        assert_eq!(super::largeur_valeur_intervalle(40.0), 50.0);
+    }
+
+    #[test]
+    fn cluster_actions_min_204() {
+        assert_eq!(super::ACTIONS_REVUE_MIN_W, 204.0);
+        assert_eq!(super::largeur_cluster_actions(100.0), 204.0);
+        assert_eq!(super::largeur_cluster_actions(300.0), 300.0);
     }
 }

@@ -55,19 +55,7 @@ pub(in crate::app_update) fn dispatcher_tray(app: &mut App, ctx: &egui::Context)
                 app.show_from_tray(ctx);
             }
             tray::TrayAction::Blackout => {
-                // Arreter la rotation AVANT la mise au noir : sinon un
-                // tick du au meme moment re-applique un lot dans cette
-                // meme frame (le bloc timer tourne apres ce dispatch) et
-                // annule l'ecran noir juste avant de quitter.
-                app.rotation.running = false;
-                diag::log("running=false cause=blackout");
-                // Noircir AVANT de tuer les videos : le noir se pose
-                // derriere les fenetres hotes encore visibles, leur
-                // destruction revele alors du noir (pas l'ancienne image).
-                app.blacken_all_screens();
-                app.kill_all_videos();
-                app.interface.quitting = true;
-                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                app.action_blackout(ctx);
             }
             tray::TrayAction::Quit => {
                 // Meme protection que Blackout : plus aucun tick ne doit

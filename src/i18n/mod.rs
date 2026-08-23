@@ -264,6 +264,11 @@ pub enum TrKey {
     // (phrases longues utilisees ailleurs comme message de statut) ---
     LabelDemarrageActif,
     LabelDemarrageDesactive,
+    // --- Console de regie : habillage sombre + liste favoris ---
+    HabillageGraphite,
+    HabillageArdoise,
+    TitreFavorisListe,
+    LabelAucunFavori,
 }
 
 impl TrKey {
@@ -433,6 +438,10 @@ impl TrKey {
         TrKey::LabelFermerAvecWindows,
         TrKey::LabelDemarrageActif,
         TrKey::LabelDemarrageDesactive,
+        TrKey::HabillageGraphite,
+        TrKey::HabillageArdoise,
+        TrKey::TitreFavorisListe,
+        TrKey::LabelAucunFavori,
     ];
 }
 
