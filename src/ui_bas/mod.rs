@@ -357,21 +357,8 @@ impl App {
                 self.ui_actions_destructives_compact(ui);
             }
 
-            // 12. Label de statut : vue etendue uniquement (le mode compact reste
-            // sobre, demande utilisateur).
-            if !self.config.compact {
-                section_separator(ui);
-                // Retour a la ligne : "Erreur : ecran 1 (fichier) : …" ne doit
-                // pas elargir la fenetre ni depasser le panneau.
-                ui.add(
-                    egui::Label::new(
-                        egui::RichText::new(&self.interface.status)
-                            .size(FONT_BODY)
-                            .color(ui.visuals().weak_text_color()),
-                    )
-                    .wrap(),
-                );
-            }
+            // Plus de bandeau de statut en vue etendue : « Fond appliqué »
+            // / « Erreur : écran 1 … » restent dans diagnostic.log.
             // Capture apres le dernier widget : min_rect.height() = hauteur du
             // contenu du panneau, independante de la taille de la fenetre.
             self.interface.bottom_used_h = ui.min_rect().height();
