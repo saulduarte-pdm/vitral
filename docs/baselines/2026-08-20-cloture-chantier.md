@@ -44,7 +44,7 @@ du 2026-08-17.
 | 10 | Au plus une icone principale et trois secondaires par ecran | **Satisfait** |
 | 11 | Memes commandes, meme ordre, meme ecran qu'en 0.15.1 | **Satisfait** |
 | 12 | Tout fichier a au plus 800 lignes de production | **Satisfait** |
-| 13 | Empreinte au repos dans l'epaisseur du trait | **Non verifie** |
+| 13 | Empreinte au repos dans l'epaisseur du trait | **Satisfait le 2026-08-23** (voir la note) |
 | 14 | Aucun texte tronque ni chevauchement dans les six langues | **Satisfait le 2026-08-21** (voir la note) |
 
 ### Pieces a l'appui des criteres satisfaits
@@ -331,14 +331,126 @@ Cette note porte sur le seul decoupage `001700c`. Elle ne modifie le statut
 d'aucun des quatorze criteres, et en particulier ne dit rien du critere 13,
 qui reste non verifie (section suivante).
 
-### Critere non verifie
+### Critere solde apres coup (suite)
 
-**Critere 13 — empreinte au repos.** Le protocole de
+**Critere 13 — empreinte au repos. Satisfait le 2026-08-23.**
+
+*Constat d'origine, conserve pour la trace.* Le protocole de
 `docs/baselines/2026-08-17-empreinte-au-repos.md` impose une fenetre de mesure
 de dix minutes et une session PowerShell elevee (xperf et `powercfg /energy`
-l'exigent). La mesure n'a pas ete lancee dans cette tranche. A executer :
-`pwsh -File tools/bench_idle.ps1` en session administrateur, puis comparer a la
-reference du 2026-08-17.
+l'exigent). La mesure n'avait pas ete lancee dans la tranche de cloture.
+
+*Passe appariee du 2026-08-23.* Deux mesures de 600 s enchainees dans la MEME
+session elevee, machine au repos : S0 a 10:51:15 (`bench/bench-S0-20260823-105115.json`,
+rien de lance) puis S2 a 11:02:50 (`bench/bench-S2-20260823-110250.json`,
+`--tray`, rotation arretee). C'est l'appariement qui compte : le protocole pose
+que les valeurs M1 brutes ne sont pas des seuils absolus et que seul l'ecart
+S0 <-> S2 dans une meme session est significatif. La reference du chantier est
+donc relue de la meme facon, en couplant le S2 du 2026-07-22 (22:26:33) au S0
+de 600 s du meme soir (`bench-S0-20260722-214602.json`, 21:46:02) — les quatre
+autres S0 du 2026-07-22 ne durent que 60 s et ne sont pas comparables.
+
+| Ecart S2 moins S0 | 2026-07-22 (reference) | 2026-08-23 (etat livre) |
+|---|---:|---:|
+| M1 DPC, mediane us/s | +2 431 | **-5 489** |
+| M1 DPC, max us/s | +8 447 | **-135 194** |
+| M1 Interrupt, mediane us/s | +1 105 | **-3 168** |
+| M1 Interrupt, max us/s | +14 825 | **-4 378** |
+
+*Verdict M1.* A la reference, vitral ajoutait +2 431 us/s de latence DPC
+mediane au bruit de fond de la machine. Dans la passe du 2026-08-23, S2 mesure
+plus BAS que son propre S0 sur les quatre indicateurs. Cela ne signifie
+evidemment pas que vitral reduit la latence DPC de la machine : cela signifie
+que sa contribution est passee SOUS la variance inter-passes de la machine,
+donc sous le plancher de bruit de l'instrument. Le critere 13 — "rester dans
+l'epaisseur du trait" — est satisfait sur l'indicateur dimensionnant.
+
+Le releve des modules le confirme independamment : les plus gros contributeurs
+DPC des deux passes sont des pilotes de stockage et le noyau (`Wdf01000.sys`
+13,3 s cumulees en S0 comme en S2, `storport.sys`, `ntoskrnl.exe`,
+`stornvme.sys`). Aucun module lie a vitral ou au fond d'ecran n'y figure.
+
+*Le pic de S0 explique l'ecart negatif du maximum.* Le S0 du 2026-08-23 porte
+un maximum DPC de 225 196 us/s a t=459 s, tres au-dessus de toutes les autres
+passes du depot (104 045 pour le S0 de reference). Un pilote a travaille
+pendant la fenetre S0. C'est pour cela que l'ecart sur le maximum (-135 194)
+ne doit PAS etre lu comme une amelioration : c'est le S0 qui est haut, pas le
+S2 qui est bas. Seuls les ecarts sur les MEDIANES sont robustes a ce genre
+d'evenement isole, et ils vont dans le meme sens.
+
+*Autres indicateurs.*
+
+| Indicateur | Reference 2026-07-22 | 2026-08-23 | Lecture |
+|---|---:|---:|---|
+| M3 delta CPU sur 600 s | 62,5 ms (0,0104 %) | 125 ms (0,0208 %) | 4 puis 8 pas de compteur |
+| M4 delta changements de contexte | 1 555 | 1 569 | +0,9 % |
+| M5 threads | 15 -> 9 | 16 -> 10 | +1 |
+| M5 handles | 363 -> 352 (net -11) | 372 -> 363 (net -9) | aucune croissance |
+
+M4 est a moins de 1 % de la reference. M5 ne montre aucune croissance de
+handles sur la fenetre — les deux passes finissent sous leur valeur de depart.
+
+M3 double en valeur relative, mais la lecture correcte est en pas de compteur :
+le compteur de temps CPU de Windows a une granularite d'environ 15,625 ms, et
+`62,5 = 4 x 15,625` tandis que `125 = 8 x 15,625`. L'ecart est de quatre pas de
+quantification sur dix minutes. C'est precisement la raison pour laquelle la
+specification impose une fenetre d'au moins dix minutes ; a ce niveau la
+grandeur reste au voisinage du plancher de son instrument, et le protocole pose
+par ailleurs que `%CPU` n'est pas dimensionnant sur cible MAO. Consigne comme
+une hausse reelle mais non significative, sans effet sur le verdict.
+
+*Limite de la passe : M2 n'a pas pu etre mesuree.* `powercfg /energy` echoue
+sur cette machine avec "La bibliotheque du diagnostic de l'efficacite
+energetique (energy.dll) n'a pas pu etre chargee", dans les deux passes et bien
+que la session soit elevee. M2 avait ete mesuree avec succes le 2026-07-22 et
+le 2026-08-21 : c'est donc une regression de l'environnement Windows, pas du
+script ni de l'application. La resolution du timer plateforme et la liste des
+processus qui la demandent ne sont pas verifiees dans cette passe. M2 n'etant
+pas l'indicateur dimensionnant, cela ne suspend pas le verdict, mais la
+verification reste a refaire si `energy.dll` redevient chargeable.
+
+*Provenance du binaire mesure.* Le champ `contexte_machine.version_binaire_mesuree`
+est vide dans les deux fichiers (le script n'a pas pu lire le chemin du
+processus). La provenance est donc etablie par la sequence et non par le
+fichier : `target/release/vitral.exe` a ete reconstruit depuis `ec0410e` a
+10:35:52 le 2026-08-23, et la passe S2 a demarre a 11:02:50. Noter aussi que
+la version declaree dans `Cargo.toml` est restee `0.15.1` pendant tout le
+chantier : ce champ n'aurait de toute facon pas permis de distinguer le binaire
+d'avant de celui d'apres.
+
+### Mesures ecartees du dossier
+
+Deux fichiers de `bench/` ne doivent pas etre lus comme des pieces du critere 13 :
+
+- `bench/bench-S2-20260821-103425.json` — passe elevee complete du 2026-08-21
+  sur un binaire du chantier, restee non consignee jusqu'ici. Elle donne M4 a
+  42 624 (71 commutations/s, contre 2,59/s a la reference) et M3 a 0,0547 %
+  d'un coeur. Ces valeurs NE SE REPRODUISENT PAS : la passe appariee du
+  2026-08-23 donne M4 a 1 569, soit la valeur de reference a 1 % pres, et une
+  passe de controle de 300 s le meme jour donnait deja 4,68 commutations/s.
+  C'est une aberration d'environ 15x dont la cause n'est pas attribuee ; deux
+  candidats non departages, le binaire mesure etant anterieur a `d6ca027` (les
+  fuites GDI des menus tray), ou une manipulation du menu tray par l'operateur
+  pendant la fenetre de mesure — chaque ouverture de menu reveille la boucle.
+  Son M1, en revanche, allait deja dans le sens du verdict.
+- `bench/bench-S0-20260823-103840.json` — passe VIDE DE SENS, a ignorer. La
+  session n'etait pas elevee, or S0 ne produit que M1 et M2 (M3/M4/M5 sont
+  `n/a` faute de processus) : les deux sont `NON_MESURE` et le fichier ne
+  contient aucune donnee. La fenetre etait de surcroit polluee, `vitral.exe`
+  ayant tourne pendant la moitie de sa duree, ce que S0 interdit par
+  definition.
+
+*Fait de conception qui appuie le verdict.* Rotation arretee, l'application ne
+programme aucun reveil : `reveil_programme` (`src/app_update/minuterie.rs`) est
+gardee par `rotation.running`, et le reveil a 250 ms du filet de z-order
+(`src/app_update/videos.rs`) par `!videos.is_empty()`. Aucune boucle de
+scrutation n'existe en production. La boucle egui dort donc entierement en S2,
+reveillee seulement en cross-thread par le menu tray et les raccourcis, ce qui
+est coherent avec les M3 et M4 releves. Corollaire a connaitre : le
+commentaire de `sonde_plein_ecran` affirmant qu'elle "tourne
+INCONDITIONNELLEMENT" decrit sa place dans la frame, pas sa frequence reelle —
+rotation arretee, aucune frame ne tourne pour l'appeler. Sans consequence, il
+n'y a alors rien a mettre en pause.
 
 ## Suites
 
@@ -347,7 +459,15 @@ solde. Le volet destylisation l'est aussi : la reprise design du 2026-08-20
 (lots A, B, C, D, E, G puis F1/F2) a solde les criteres 6, 8 et 9 et reduit le
 critere 7 a un reliquat nomme (`TextStyle::Small` a 13, deux `.size(16.0)` dans
 la carte Prolonger) ; les lots 7A et 7B du 2026-08-21 ont solde ce reliquat.
-Plus aucun critere de destylisation n'est ouvert. Des deux verifications
-manuelles, le critere 14 a ete solde le 2026-08-21 (voir sa note) ; reste le
-critere 13, dont la mesure demande une session administrateur et dix minutes
-machine au repos.
+Plus aucun critere de destylisation n'est ouvert. Les deux verifications
+manuelles sont faites : le critere 14 a ete solde le 2026-08-21 et le critere
+13 le 2026-08-23 (voir leurs notes).
+
+**Les quatorze criteres de succes du PRD sont satisfaits. Le chantier de
+remise en ordre est clos.**
+
+Deux reserves nommees, aucune bloquante, toutes deux consignees dans la note
+du critere 13 : M2 (resolution du timer plateforme) n'a pas pu etre mesuree,
+`energy.dll` etant devenu non chargeable sur cette machine ; et M3 est en
+hausse de quatre pas de compteur sur dix minutes, une variation reelle mais au
+voisinage du plancher de son instrument.
