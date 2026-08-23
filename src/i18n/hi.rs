@@ -176,5 +176,6 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::HabillageArdoise => "स्लेट",
         TrKey::TitreFavorisListe => "पसंदीदा सूची",
         TrKey::LabelAucunFavori => "कोई पसंदीदा नहीं",
+        TrKey::BtnEcranNoir => "काली स्क्रीन",
     }
 }

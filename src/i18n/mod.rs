@@ -269,6 +269,7 @@ pub enum TrKey {
     HabillageArdoise,
     TitreFavorisListe,
     LabelAucunFavori,
+    BtnEcranNoir,
 }
 
 impl TrKey {
@@ -442,6 +443,7 @@ impl TrKey {
         TrKey::HabillageArdoise,
         TrKey::TitreFavorisListe,
         TrKey::LabelAucunFavori,
+        TrKey::BtnEcranNoir,
     ];
 }
 

@@ -171,5 +171,6 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::HabillageArdoise => "石板",
         TrKey::TitreFavorisListe => "收藏列表",
         TrKey::LabelAucunFavori => "暂无收藏",
+        TrKey::BtnEcranNoir => "黑屏",
     }
 }

@@ -177,5 +177,6 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::HabillageArdoise => "Ardósia",
         TrKey::TitreFavorisListe => "Lista de favoritos",
         TrKey::LabelAucunFavori => "Nenhum favorito",
+        TrKey::BtnEcranNoir => "Tela preta",
     }
 }

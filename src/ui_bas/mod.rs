@@ -48,20 +48,19 @@ impl App {
                     ui.horizontal(|ui| {
                         ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            let ctx_bo = ui.ctx().clone();
                             let bouton_noir = egui::Button::new(
                                 egui::RichText::new(tr(
                                     self.interface.lang,
-                                    TrKey::TrayEcranNoirQuitter,
+                                    TrKey::BtnEcranNoir,
                                 ))
                                 .size(FONT_BUTTON)
                                 .color(egui::Color32::WHITE),
                             )
                             .small()
-                            .selected(true)
                             .fill(PRIMARY);
                             if ui.add(bouton_noir).clicked() {
-                                self.action_blackout(&ctx_bo);
+                                self.rotation.running = false;
+                                self.blacken_all_screens();
                             }
                             label_elide_px(ui, &profil_libelle, &profil_libelle);
                         });
