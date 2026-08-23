@@ -1,5 +1,11 @@
 # Design System — Vitral
 
+> **Erratum 2026-08-23 (console de régie).** Le CTA n'est plus l'orange `#FD723B` :
+> rouge **oxyde** (`#D8624A` graphite / ardoise, `#B84A31` papier). `RADIUS` = **2** px.
+> Trois peaux : **Graphite** (sombre), **Papier** (clair — thème Light), **Ardoise**
+> (sombre froid). Voir `src/ds/palette.rs` et la spec
+> `docs/superpowers/specs/2026-08-23-console-regie-design.md`.
+
 > Rédigé pour le chantier de remise en ordre (`docs/PRD.md`, `docs/PLAN.md`). Décisions
 > visuelles déjà figées par le PRD et par l'utilisateur ; ce document les rend exécutables
 > en définissant précisément les zones de l'interface, leurs fichiers, leurs composants,
@@ -60,6 +66,10 @@ introduits en Phase 2 (`src/ds/tokens.rs`) :
   demande, inchangées par ce chantier.
 
 ## Color
+
+> **Erratum 2026-08-23.** CTA = oxyde, plus `#FD723B`. `RADIUS` 2. Trois peaux
+> Graphite / Papier / Ardoise (Papier = Light). Les hex ci-dessous décrivent
+> l'audit d'origine ; la source de vérité courante est `Palette` (`src/ds/palette.rs`).
 
 - **Approche** : restrained — quatre jetons de rôle, jamais par teinte (`src/ds/tokens.rs`,
   Phase 2) :
