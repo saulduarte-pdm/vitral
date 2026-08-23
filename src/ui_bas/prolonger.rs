@@ -231,12 +231,7 @@ pub(in crate::ui_bas) fn poser(app: &mut App, ui: &mut egui::Ui, ecrans_actifs: 
 }
 
 /// Seek compact : glyphe magnetoscope, duree complete au survol.
-fn bouton_seek(
-    ui: &mut egui::Ui,
-    glyphe: Icon,
-    libelle: &str,
-    unite: &str,
-) -> egui::Response {
+fn bouton_seek(ui: &mut egui::Ui, glyphe: Icon, libelle: &str, unite: &str) -> egui::Response {
     small_button_utility(ui, &char::from(glyphe).to_string())
         .on_hover_text(format!("{libelle} {unite}"))
 }
