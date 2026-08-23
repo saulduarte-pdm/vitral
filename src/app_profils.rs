@@ -25,20 +25,14 @@ pub(crate) struct ProfilsState {
     pub(crate) profil_nom_input: String,
     /// Dernier etat du sous-menu Profils envoye au tray (libelle, est_actif)
     /// pour chaque profil, dans l'ordre de `config.profils` (sous-lot 3b).
-    /// Meme motif que `tray_hist_envoye` : evite tout appel au menu natif
-    /// quand rien n'a change. Invalide au changement de langue comme
-    /// `tray_hist_envoye` (le libelle du profil par defaut est traduit), et
-    /// aussi de facon inconditionnelle apres un clic sur `TrayAction::Profil`
-    /// (voir `app_update.rs`) : un `CheckMenuItem` de muda coche/decoche sa
-    /// propre case au clic sans le dire a l'appli, donc cliquer sur le
-    /// profil deja actif ne changerait pas notre etat et laisserait l'item
-    /// decoche sans cette invalidation forcee.
+    /// Evite tout appel au menu natif quand rien n'a change. Invalide au
+    /// changement de langue (le libelle du profil par defaut est traduit),
+    /// et aussi de facon inconditionnelle apres un clic sur
+    /// `TrayAction::Profil` (voir `app_update.rs`) : un `CheckMenuItem` de
+    /// muda coche/decoche sa propre case au clic sans le dire a l'appli,
+    /// donc cliquer sur le profil deja actif ne changerait pas notre etat
+    /// et laisserait l'item decoche sans cette invalidation forcee.
     pub(crate) tray_profils_envoye: Option<Vec<tray::SpecProfil>>,
-    /// Derniers etats de favori envoyes au tray (un `EtatFavoriEcran` par
-    /// ecran actif) pour les items "Ajouter/Retirer des favoris", compares
-    /// par valeur. Invalide au changement de langue comme
-    /// `tray_ban_envoye`/`tray_hist_envoye` (les suffixes sont traduits).
-    pub(crate) tray_favoris_envoye: Option<Vec<tray::EtatFavoriEcran>>,
 }
 
 /// Methodes de bascule de la source active (profil reel ou profil virtuel

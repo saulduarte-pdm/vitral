@@ -39,12 +39,8 @@ fn executer_apres_hwnd(app: &mut App, ctx: &egui::Context) {
     minuterie::sonde_plein_ecran(app);
     minuterie::pause_video_sync(app);
     minuterie::executer_etape(app);
-    tray::sync_ecrans_actifs(app);
     tray::sync_langue(app);
     tray::sync_etat_icone(app);
-    tray::sync_ban(app);
-    tray::sync_historique(app);
-    tray::sync_favoris(app);
     tray::sync_profils(app);
     minuterie::reveil_programme(app, ctx);
     videos::executer(app, ctx);

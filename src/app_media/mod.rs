@@ -11,7 +11,4 @@ mod lot;
 mod pose;
 mod sessions;
 
-pub(crate) use decisions::{
-    decider_action_ban, etats_ban_ecrans, etats_favoris_ecrans, etats_historique,
-    historique_entree_disparue, ActionBan, EffetBan, HISTORIQUE_MAX,
-};
+pub(crate) use decisions::{EffetBan, HISTORIQUE_MAX};
