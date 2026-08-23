@@ -1,7 +1,8 @@
 //! Carte "Prolonger" du panneau du bas.
 //!
 //! Une ligne par ecran ACTIF : libelle, duree, favori, ban, et seeks
-//! -10 m / -1 m / +1 m / +10 m. Compact et etendu partagent ce dessin.
+//! type magnetoscope (un chevron = 1 min, deux = 10 min). L'unite
+//! « minutes » est au survol. Compact et etendu partagent ce dessin.
 
 use crate::ds::*;
 use crate::i18n::{tr, TrKey};
@@ -51,7 +52,11 @@ pub(in crate::ui_bas) fn poser(app: &mut App, ui: &mut egui::Ui, ecrans_actifs: 
             })
             .collect();
         card(ui, |ui| {
-            // Pas de titre : les lignes "Ecran N" se suffisent (choix utilisateur).
+            // Pas de titre « minutes » en compact : un `right_to_left`
+            // sans hauteur bornee occupait TOUT l'espace restant du
+            // panneau (vide enorme, rangees seek coupees en bas).
+            // L'unite reste dans le tooltip des chevrons.
+            // Pas de titre de carte : les lignes "Ecran N" se suffisent.
             // i = indice reel de l'ecran (numero affiche = i + 1) ; j = position
             // dans les vecteurs chemins/durees/etats, alignes sur ecrans_actifs.
             for (j, &i) in ecrans_actifs.iter().enumerate() {
@@ -103,31 +108,50 @@ pub(in crate::ui_bas) fn poser(app: &mut App, ui: &mut egui::Ui, ecrans_actifs: 
                         // Ordre d'ajout RTL : +10, +1, -1, -10, ban,
                         // etoile, duree → visuel LTR duree, etoile,
                         // ban, -10, -1, +1, +10.
+                        // Magnétoscope : un chevron = 1 min, deux = 10 min.
+                        let unite = tr(app.interface.lang, TrKey::LabelUniteMinutes);
                         ui.add_enabled_ui(e.plus10, |ui| {
-                            if small_button_utility(ui, tr(app.interface.lang, TrKey::LabelPlus10m))
-                                .clicked()
+                            if bouton_seek(
+                                ui,
+                                Icon::ChevronsRight,
+                                tr(app.interface.lang, TrKey::LabelPlus10m),
+                                unite,
+                            )
+                            .clicked()
                             {
                                 app.seek_video_on(i, 600);
                             }
                         });
                         ui.add_enabled_ui(e.plus1, |ui| {
-                            if small_button_utility(ui, tr(app.interface.lang, TrKey::LabelPlus1m))
-                                .clicked()
+                            if bouton_seek(
+                                ui,
+                                Icon::ChevronRight,
+                                tr(app.interface.lang, TrKey::LabelPlus1m),
+                                unite,
+                            )
+                            .clicked()
                             {
                                 app.seek_video_on(i, 60);
                             }
                         });
                         ui.add_enabled_ui(e.moins1, |ui| {
-                            if small_button_utility(ui, tr(app.interface.lang, TrKey::LabelMoins1m))
-                                .clicked()
+                            if bouton_seek(
+                                ui,
+                                Icon::ChevronLeft,
+                                tr(app.interface.lang, TrKey::LabelMoins1m),
+                                unite,
+                            )
+                            .clicked()
                             {
                                 app.seek_video_on(i, -60);
                             }
                         });
                         ui.add_enabled_ui(e.moins10, |ui| {
-                            if small_button_utility(
+                            if bouton_seek(
                                 ui,
+                                Icon::ChevronsLeft,
                                 tr(app.interface.lang, TrKey::LabelMoins10m),
+                                unite,
                             )
                             .clicked()
                             {
@@ -204,6 +228,17 @@ pub(in crate::ui_bas) fn poser(app: &mut App, ui: &mut egui::Ui, ecrans_actifs: 
             }
         });
     }
+}
+
+/// Seek compact : glyphe magnetoscope, duree complete au survol.
+fn bouton_seek(
+    ui: &mut egui::Ui,
+    glyphe: Icon,
+    libelle: &str,
+    unite: &str,
+) -> egui::Response {
+    small_button_utility(ui, &char::from(glyphe).to_string())
+        .on_hover_text(format!("{libelle} {unite}"))
 }
 
 /// Activation des six actions de la rangee ecran (favori, ban, quatre seeks).

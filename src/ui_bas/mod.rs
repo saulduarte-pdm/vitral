@@ -361,7 +361,16 @@ impl App {
             // sobre, demande utilisateur).
             if !self.config.compact {
                 section_separator(ui);
-                ui.label(&self.interface.status);
+                // Retour a la ligne : "Erreur : ecran 1 (fichier) : …" ne doit
+                // pas elargir la fenetre ni depasser le panneau.
+                ui.add(
+                    egui::Label::new(
+                        egui::RichText::new(&self.interface.status)
+                            .size(FONT_BODY)
+                            .color(ui.visuals().weak_text_color()),
+                    )
+                    .wrap(),
+                );
             }
             // Capture apres le dernier widget : min_rect.height() = hauteur du
             // contenu du panneau, independante de la taille de la fenetre.

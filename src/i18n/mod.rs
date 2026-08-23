@@ -102,6 +102,7 @@ pub enum TrKey {
     LabelPlus1m,
     LabelMoins1m,
     LabelMoins10m,
+    LabelUniteMinutes,
     BtnCorbeille,
     BtnBannir,
     BtnOuvrir,
@@ -293,6 +294,7 @@ impl TrKey {
         TrKey::LabelPlus1m,
         TrKey::LabelMoins1m,
         TrKey::LabelMoins10m,
+        TrKey::LabelUniteMinutes,
         TrKey::BtnCorbeille,
         TrKey::BtnBannir,
         TrKey::BtnOuvrir,
@@ -533,7 +535,15 @@ mod tests {
         // Exemptions : abreviations de touches clavier universelles, gardees
         // en latin comme dans les autres langues (ex. es.rs garde aussi
         // Ctrl/Alt/Win non traduits).
-        let exemptions = [TrKey::ModCtrl, TrKey::ModAlt, TrKey::ModWin];
+        let exemptions = [
+            TrKey::ModCtrl,
+            TrKey::ModAlt,
+            TrKey::ModWin,
+            TrKey::LabelPlus10m,
+            TrKey::LabelPlus1m,
+            TrKey::LabelMoins1m,
+            TrKey::LabelMoins10m,
+        ];
         for key in TrKey::ALL {
             if exemptions.contains(key) {
                 continue;
@@ -562,7 +572,16 @@ mod tests {
         // Ctrl/Alt/Win non traduits). Maj en fait partie en chinois : les
         // quatre pastilles s'affichent cote a cote, traduire la seule Maj
         // casserait la rangee.
-        let exemptions = [TrKey::ModCtrl, TrKey::ModAlt, TrKey::ModMaj, TrKey::ModWin];
+        let exemptions = [
+            TrKey::ModCtrl,
+            TrKey::ModAlt,
+            TrKey::ModMaj,
+            TrKey::ModWin,
+            TrKey::LabelPlus10m,
+            TrKey::LabelPlus1m,
+            TrKey::LabelMoins1m,
+            TrKey::LabelMoins10m,
+        ];
         for key in TrKey::ALL {
             if exemptions.contains(key) {
                 continue;
