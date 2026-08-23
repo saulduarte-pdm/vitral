@@ -160,3 +160,80 @@ pub(in crate::ui_bas) fn poser(app: &mut App, ui: &mut egui::Ui, ecrans_actifs: 
         });
     }
 }
+
+/// Activation des six actions de la rangee ecran (favori, ban, quatre seeks).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct EtatsLigneEcran {
+    pub favori: bool,
+    pub ban: bool,
+    pub moins10: bool,
+    pub moins1: bool,
+    pub plus1: bool,
+    pub plus10: bool,
+}
+
+pub(crate) fn etats_ligne_ecran(
+    a_un_fond: bool,
+    video: Option<(u64, Option<u64>)>,
+) -> EtatsLigneEcran {
+    if !a_un_fond {
+        return EtatsLigneEcran {
+            favori: false,
+            ban: false,
+            moins10: false,
+            moins1: false,
+            plus1: false,
+            plus10: false,
+        };
+    }
+    let (moins10, moins1, plus1, plus10) = match video {
+        None => (false, false, false, false),
+        Some((pos, duree)) => (
+            crate::video::recul_possible(pos),
+            crate::video::recul_possible(pos),
+            crate::video::seek_possible(pos, 60, duree),
+            crate::video::seek_possible(pos, 600, duree),
+        ),
+    };
+    EtatsLigneEcran {
+        favori: true,
+        ban: true,
+        moins10,
+        moins1,
+        plus1,
+        plus10,
+    }
+}
+
+#[cfg(test)]
+mod etats_ligne_ecran_tests {
+    use super::etats_ligne_ecran;
+
+    #[test]
+    fn sans_fond_tout_inactif() {
+        let e = etats_ligne_ecran(false, None);
+        assert!(!e.favori && !e.ban && !e.moins10 && !e.moins1 && !e.plus1 && !e.plus10);
+    }
+
+    #[test]
+    fn image_favori_ban_actifs_seeks_inactifs() {
+        let e = etats_ligne_ecran(true, None);
+        assert!(e.favori && e.ban);
+        assert!(!e.moins10 && !e.moins1 && !e.plus1 && !e.plus10);
+    }
+
+    #[test]
+    fn video_en_cours_seeks_selon_bornes() {
+        let debut = etats_ligne_ecran(true, Some((0, Some(3600))));
+        assert!(debut.favori && debut.ban);
+        assert!(!debut.moins1 && !debut.moins10);
+        assert!(debut.plus1 && debut.plus10);
+
+        let milieu = etats_ligne_ecran(true, Some((1200, Some(3600))));
+        assert!(milieu.moins1 && milieu.moins10 && milieu.plus1 && milieu.plus10);
+
+        let fin = etats_ligne_ecran(true, Some((3590, Some(3600))));
+        assert!(fin.moins1 && fin.moins10);
+        assert!(!fin.plus1 && !fin.plus10);
+    }
+}
