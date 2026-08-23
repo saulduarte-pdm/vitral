@@ -30,11 +30,15 @@ approches, privilégier la plus simple.
 Toutes ces commandes doivent passer (PowerShell, depuis la racine du dépôt) :
 
 ```powershell
+pwsh -File tools/count_lignes_production.ps1
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test
 cargo build --release
 ```
+
+Le premier contrôle échoue si un fichier de `src/` dépasse 800 lignes de
+production (hors `#[cfg(test)]`) ; il est rejoué en CI.
 
 Cible de compilation : `stable-x86_64-pc-windows-msvc`.
 

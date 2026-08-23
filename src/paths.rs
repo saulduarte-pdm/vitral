@@ -212,6 +212,27 @@ mod tests {
     }
 
     #[test]
+    fn les_deux_fichiers_persistes_gardent_leur_nom_et_leur_dossier() {
+        // Filet de compatibilite persistee (phase 1 du chantier de remise en
+        // ordre) : ce test doit echouer si un fichier persistant change de nom
+        // ou d'emplacement. Le pendant sur les CHAMPS de ces fichiers vit dans
+        // `src/config.rs` et `src/state.rs` (modules
+        // `tests_persistance_0_15_1`).
+        let base = temp_base("noms_persistes");
+
+        let cfg = appdata_path_in(&base, "config.json");
+        let st = appdata_path_in(&base, "state.json");
+
+        assert_eq!(cfg.file_name().unwrap(), "config.json");
+        assert_eq!(st.file_name().unwrap(), "state.json");
+        assert_eq!(cfg.parent().unwrap().file_name().unwrap(), DATA_DIR_NAME);
+        assert_eq!(st.parent().unwrap().file_name().unwrap(), DATA_DIR_NAME);
+        assert_eq!(DATA_DIR_NAME, "Vitral");
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
     fn cle_comparaison_insensible_a_la_casse_ascii() {
         assert_eq!(
             cle_comparaison(Path::new(r"C:\Photos")),

@@ -1,0 +1,238 @@
+//! Section de revue detaillee du panneau du bas.
+//!
+//! Liste ligne par ligne le lot en cours ou le lot precedent : duree, boutons
+//! de seek relatif pour les videos en lecture, Ouvrir / Bannir / Corbeille,
+//! libelle elide en pixels, et bouton de fermeture. Extrait de `ui_bas.rs`
+//! sans changement de comportement : meme ordre d'emission des widgets, memes
+//! mutations.
+
+use crate::app_media::EffetBan;
+use crate::ds::*;
+use crate::i18n::{tr, TrKey};
+use crate::rotation::review_label;
+use crate::{shellops, App, ReviewKind};
+
+/// Pose la section de revue dans `ui`, si une revue est ouverte.
+///
+/// `ecrans_actifs` est calcule UNE FOIS par frame par le parent
+/// (`ui_panneau_bas`) et passe par reference : ne jamais le recalculer ici,
+/// chaque appel coute un aller-retour COM par ecran.
+pub(in crate::ui_bas) fn poser(app: &mut App, ui: &mut egui::Ui, ecrans_actifs: &[usize]) {
+    if let Some(kind) = app.review_state.review {
+        let batch = match kind {
+            ReviewKind::Current => app.media.current_batch.clone(),
+            ReviewKind::Previous => app.media.previous_batch.clone(),
+        };
+        // Largeur necessaire recalculee a chaque frame (le lot peut
+        // changer revue ouverte) : max-accumulee ligne par ligne
+        // ci-dessous, lue par le dimensionnement dans App::update.
+        app.review_state.review_needed_w = None;
+        // Chemins video en cours de lecture -> (recul -1 m permis,
+        // saut +1 min permis, saut +10 min permis), collecte avant la
+        // boucle pour eviter un conflit d'emprunt avec &mut self dans
+        // le closure egui. Le seek est applique apres la boucle. Un
+        // saut qui depasserait la borne de fin (seek_target) grise le
+        // bouton correspondant ; le recul se grise en debut de lecture
+        // (recul_possible).
+        let video_seek_ok: std::collections::HashMap<std::path::PathBuf, (bool, bool, bool)> = app
+            .media
+            .videos
+            .iter()
+            .map(|v| {
+                let pos = v.position_secs();
+                let duree = v.duration_secs();
+                (
+                    v.path.clone(),
+                    (
+                        crate::video::recul_possible(pos),
+                        crate::video::seek_possible(pos, 60, duree),
+                        crate::video::seek_possible(pos, 600, duree),
+                    ),
+                )
+            })
+            .collect();
+        section_separator(ui);
+        ui.label(match kind {
+            ReviewKind::Current => tr(app.interface.lang, TrKey::TitreImagesEnCours),
+            ReviewKind::Previous => tr(app.interface.lang, TrKey::TitreImagesPrecedentes),
+        });
+        // Seek demande pendant la boucle : (chemin, secondes).
+        let mut seek_pending: Option<(std::path::PathBuf, i64)> = None;
+        bounded_scroll(ui, "revue_scroll", SCROLL_REVIEW_H, |ui| {
+            for (i, path) in batch.iter().enumerate() {
+                // Ecran debranche/eteint depuis l'ouverture de la revue :
+                // plus de ligne a afficher (le shell le compte encore mais
+                // n'a plus de rectangle valide).
+                if !ecrans_actifs.contains(&i) {
+                    continue;
+                }
+                // Convention : un chemin vide marque un ecran au noir. Pas
+                // de media reel derriere -> aucune action ne fait sens
+                // (Ouvrir/Bannir/Corbeille sur un chemin vide serait un bug).
+                let is_black = path.as_os_str().is_empty();
+                // Dimensions calculees une seule fois a l'ouverture (review_dims) :
+                // pas d'appel COM a chaque frame.
+                let dims = app
+                    .review_state
+                    .review_dims
+                    .get(i)
+                    .cloned()
+                    .unwrap_or_default();
+                // Duree du media, servie par le cache par chemin.
+                let dur = app.review_duration(path);
+                // Ligne video en lecture : deux boutons de seek en plus.
+                let seek_ok = if kind == ReviewKind::Current && !is_black {
+                    video_seek_ok.get(path).copied()
+                } else {
+                    None
+                };
+                ui.horizontal(|ui| {
+                    let line = review_label(i, path, &app.config.folders, app.interface.lang);
+                    // Layout droite-a-gauche : les boutons sont ajoutes en
+                    // premier (de droite vers la gauche), le libelle prend
+                    // la largeur restante et s'elide en pixels.
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if !is_black {
+                            // Boutons de seek relatif : uniquement pour les
+                            // videos du lot en cours effectivement en lecture,
+                            // grises si le saut depasserait la fin du fichier
+                            // (ou si le recul est au debut de la video).
+                            // Ordre RTL inverse l'ordre visuel voulu : les
+                            // boutons sont ajoutes dans l'ordre +10 m, +1 m,
+                            // -1 m pour obtenir visuellement -1 m, +1 m, +10 m.
+                            if let Some((okrecul, ok1, ok10)) = seek_ok {
+                                if ui
+                                    .add_enabled(
+                                        ok10,
+                                        egui::Button::new(tr(
+                                            app.interface.lang,
+                                            TrKey::LabelPlus10m,
+                                        ))
+                                        .small(),
+                                    )
+                                    .clicked()
+                                {
+                                    seek_pending = Some((path.clone(), 600));
+                                }
+                                if ui
+                                    .add_enabled(
+                                        ok1,
+                                        egui::Button::new(tr(
+                                            app.interface.lang,
+                                            TrKey::LabelPlus1m,
+                                        ))
+                                        .small(),
+                                    )
+                                    .clicked()
+                                {
+                                    seek_pending = Some((path.clone(), 60));
+                                }
+                                if ui
+                                    .add_enabled(
+                                        okrecul,
+                                        egui::Button::new(tr(
+                                            app.interface.lang,
+                                            TrKey::LabelMoins1m,
+                                        ))
+                                        .small(),
+                                    )
+                                    .clicked()
+                                {
+                                    seek_pending = Some((path.clone(), -60));
+                                }
+                            }
+                            if small_button_danger(
+                                ui,
+                                &icon_label(
+                                    Icon::Trash2,
+                                    tr(app.interface.lang, TrKey::BtnCorbeille),
+                                ),
+                            )
+                            .clicked()
+                            {
+                                app.recycle(path.clone(), i, kind);
+                            }
+                            if small_button_danger(
+                                ui,
+                                &icon_label(Icon::Ban, tr(app.interface.lang, TrKey::BtnBannir)),
+                            )
+                            .clicked()
+                            {
+                                let effet = if kind == ReviewKind::Current {
+                                    EffetBan::Remplacer
+                                } else {
+                                    EffetBan::Laisser
+                                };
+                                app.ban(path.clone(), i, effet);
+                            }
+                            if ui
+                                .small_button(tr(app.interface.lang, TrKey::BtnOuvrir))
+                                .clicked()
+                            {
+                                shellops::open_in_viewer(path);
+                            }
+                            // Duree du media (videos uniquement, chaine vide
+                            // sinon), en couleur d'accent du theme pour la lisibilite.
+                            if !dur.is_empty() {
+                                ui.colored_label(ui.visuals().hyperlink_color, &dur);
+                            }
+                        }
+                        // Largeur interieure necessaire pour cette
+                        // ligne sans elision : la partie deja
+                        // consommee (inner - available : boutons,
+                        // duree, marges) ne depend PAS de la largeur
+                        // de la fenetre, la valeur est donc stable
+                        // d'une frame a l'autre (pas d'oscillation
+                        // d'autosize). Max-accumulee sur les lignes,
+                        // y compris les lignes d'ecran noir (sans boutons).
+                        let full_w = ui.fonts(|f| {
+                            f.layout_no_wrap(
+                                line.clone(),
+                                egui::TextStyle::Body.resolve(ui.style()),
+                                egui::Color32::PLACEHOLDER,
+                            )
+                            .size()
+                            .x
+                        });
+                        if let Some(inner) = ui.ctx().input(|i| i.viewport().inner_rect) {
+                            let needed =
+                                (inner.width() - ui.available_width() + full_w + REVIEW_SLACK_W)
+                                    .ceil();
+                            app.review_state.review_needed_w =
+                                Some(app.review_state.review_needed_w.unwrap_or(0.0).max(needed));
+                        }
+                        if is_black {
+                            // Pas de chemin reel : libelle seul, pas de survol.
+                            ui.label(&line);
+                        } else {
+                            // Libelle elide en pixels, chemin complet et dims au survol.
+                            let hover = if dims.is_empty() {
+                                path.display().to_string()
+                            } else {
+                                format!("{}\n{}", path.display(), dims)
+                            };
+                            label_elide_px(ui, &line, &hover);
+                        }
+                    });
+                });
+            }
+        });
+        // Appliquer le seek en dehors de la boucle et du closure egui.
+        if let Some((seek_path, secs)) = seek_pending {
+            if let Some(session) = app.media.videos.iter().find(|v| v.path == seek_path) {
+                session.seek(secs);
+            }
+        }
+        if ui
+            .button(icon_label(
+                Icon::X,
+                tr(app.interface.lang, TrKey::BtnFermerRevue),
+            ))
+            .clicked()
+        {
+            app.review_state.review = None;
+            app.review_state.review_dims.clear();
+            app.review_state.review_durations.clear();
+        }
+    }
+}

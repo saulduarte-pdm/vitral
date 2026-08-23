@@ -11,20 +11,34 @@
 /// unique plutot que des litteraux disperses.
 pub(crate) const APP_NAME: &str = "Vitral";
 
+mod amorce;
+mod app_historique;
+mod app_interface;
 mod app_media;
+mod app_media_state;
+mod app_profils;
+mod app_review;
+mod app_rotation;
 mod app_update;
 mod config;
 mod diag;
 mod ds;
+mod extinction;
+mod favoris;
 mod folders;
+mod historique;
 mod hotkeys;
 mod i18n;
 mod instance;
 mod mpv_integrite;
 mod paths;
+mod plein_ecran;
+mod profil;
+mod refresh;
 mod rotation;
 mod scanner;
 mod shellops;
+mod sonde_plein_ecran;
 mod startup;
 mod state;
 mod tray;
@@ -38,12 +52,19 @@ mod window;
 mod workerw;
 
 use config::{Config, ThemeMode};
-use scanner::{scan_folders, Playlist};
+use scanner::Playlist;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
-use windows::Win32::UI::Shell::IDesktopWallpaper;
+
+use app_historique::HistoriqueState;
+use app_interface::InterfaceState;
+use app_media_state::MediaState;
+use app_profils::ProfilsState;
+pub(crate) use app_review::ReviewKind;
+use app_review::ReviewState;
+use app_rotation::RotationState;
 
 use crate::ds::*;
 use crate::folders::FolderInfo;
@@ -53,160 +74,38 @@ use paths::{config_path, state_path};
 use rotation::{rotation_status, RotationStatus};
 use window::OFFSCREEN_POS;
 
-/// Quel lot le panneau de revue affiche.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum ReviewKind {
-    Current,
-    Previous,
-}
-
-/// État de l'application maintenu par egui entre les frames.
+/// État de l'application maintenu par egui entre les frames : assemblage des
+/// six blocs de domaine (revue, historique, profils, rotation, media,
+/// interface) et de la racine persistee (`config`, `config_path`, `state`,
+/// `state_path`) ; ne porte plus aucun champ de domaine a plat.
 struct App {
     config: Config,
     config_path: PathBuf,
-    dw: IDesktopWallpaper,
-    monitor_count: u32,
-    playlist: Option<Playlist>,
     /// Historique persiste des images deja affichees.
     state: state::State,
     /// Chemin du fichier d'etat (a cote de l'executable).
     state_path: PathBuf,
-    /// Ensemble en memoire des images vues, pour des tests d'appartenance O(1).
-    seen: HashSet<PathBuf>,
-    /// Ensemble en memoire des images que le shell n'a pas su appliquer (illisibles).
-    /// Exclues du compteur et de la rotation jusqu'a une reinitialisation complete.
-    unreadable: HashSet<PathBuf>,
-    /// Images non bannies scannees par dossier (parallele a config.folders),
-    /// rempli au refresh ; sert au compteur vues/total sans relecture disque.
-    folder_images: Vec<Vec<PathBuf>>,
-    /// Cache des infos par dossier (vues/total) calcule une seule fois par frame
-    /// quand folder_infos_dirty est vrai. Evite le double recomptage par frame.
-    folder_infos: Vec<FolderInfo>,
-    /// Vrai quand le cache folder_infos doit etre recalcule (mutation de seen
-    /// ou de folder_images depuis le dernier calcul).
-    folder_infos_dirty: bool,
-    running: bool,
-    next_tick: Instant,
-    status: String,
-    interval_input: String,
-    launch_at_startup: bool,
-    /// Lot actuellement affiché (un chemin par moniteur).
-    current_batch: Vec<PathBuf>,
-    /// Lot précédemment affiché.
-    previous_batch: Vec<PathBuf>,
-    /// Lot affiché par le panneau de revue, le cas échéant.
-    review: Option<ReviewKind>,
-    /// Dimensions des ecrans au moment de l'ouverture de la revue (calcule une seule
-    /// fois via COM a l'ouverture, reutilise a chaque frame pendant que la revue est ouverte).
-    review_dims: Vec<String>,
-    /// Largeur interieure de fenetre necessaire pour afficher la ligne la plus
-    /// longue de la revue sans elision (mesuree pendant le rendu, voir ui.rs).
-    /// Sert au dimensionnement automatique revue ouverte (closure `largeur`),
-    /// bornee entre la largeur du mode et REVIEW_W. None avant le premier rendu.
-    review_needed_w: Option<f32>,
-    /// Cache des durees des videos affichees dans la revue, par chemin.
-    /// Rempli a la demande (un seul appel COM par fichier, jamais par frame) :
-    /// le lot courant peut changer pendant que la revue est ouverte (rotation,
-    /// Fond suivant), un instantane indexe par position serait perime.
-    /// Chaine vide si la propriete est indisponible. Vide a la fermeture.
-    review_durations: std::collections::HashMap<PathBuf, String>,
-    /// Gestionnaire de raccourcis globaux (None si init échoue).
-    hotkeys: Option<hotkeys::HotkeyManager>,
-    /// Actions dont l'enregistrement a échoué (conflit ou combo invalide).
-    hotkey_conflicts: Vec<hotkeys::HotkeyAction>,
-    /// Vrai une fois le handler GlobalHotKeyEvent installé (OnceCell).
-    hotkey_handler_set: bool,
-    /// Action en cours de capture (attend la prochaine touche pressée).
-    capturing: Option<hotkeys::HotkeyAction>,
-    /// Modificateurs sélectionnés dans l'UI de capture.
-    capture_ctrl: bool,
-    capture_alt: bool,
-    capture_shift: bool,
-    /// Touche Windows / Super (non remontée par egui, gérée via case à cocher).
-    capture_win: bool,
-    /// Filtre textuel de la liste des dossiers (non persiste).
-    filter_input: String,
-    /// Confirmation en attente pour "Tout retirer" (les dossiers).
-    confirm_remove_all: bool,
-    /// Panneau tri+filtre visible (bascule par le bouton Filtrer, non persiste).
-    show_filter: bool,
-    /// Page Parametres affichee a la place des panneaux habituels (non persiste,
-    /// toujours false a l'ouverture de l'application).
-    show_settings: bool,
-    /// Vrai a l'init si `config.autoplay` est actif et que des dossiers sont
-    /// configures : consomme au debut de la premiere frame de `update` pour
-    /// demarrer la rotation (replique exactement l'action du bouton Demarrer).
-    wants_autoplay: bool,
-    /// Icone de zone de notification (None si creation echoue).
-    tray: Option<tray::Tray>,
-    /// Vrai quand l'utilisateur a demande a quitter (autorise la fermeture).
-    quitting: bool,
-    /// Vrai quand la fenetre est "masquee" (deplacee hors ecran). eframe ne tourne
-    /// pas la boucle d'une fenetre reellement cachee (Visible(false)) : on garde
-    /// donc la fenetre visible mais hors ecran pour que rotation et menu tray
-    /// continuent de fonctionner en arriere-plan.
-    hidden: bool,
-    wants_tray_anchor: bool,
-    /// Frames passees a attendre que l'ancrage tray soit effectivement
-    /// observe (voir `ancrage_atteint`). Garde-fou : au-dela de
-    /// TRAY_ANCHOR_MAX_FRAMES, on rend la main meme si l'OS n'a pas applique
-    /// la position demandee.
-    tray_anchor_frames: u8,
-    /// Vrai apres un auto-resize : une fois la taille stabilisee, replace la
-    /// fenetre dans la zone de travail (une section depliee en mode compact
-    /// agrandit la fenetre vers le bas, qui sortirait sinon sous la barre des
-    /// taches).
-    wants_clamp: bool,
-    /// Coin bas-droit (outer, points logiques) memorise au debut d'un
-    /// auto-resize, restitue une fois la taille stabilisee : la fenetre
-    /// grandit et retrecit par le haut et par la gauche, son coin bas-droit
-    /// restant pose au meme endroit (au-dessus de la barre des taches, cote
-    /// tray).
-    clamp_anchor_br: Option<egui::Pos2>,
-    last_auto_size: Option<egui::Vec2>,
-    bottom_used_h: f32,
-    central_used_h: f32,
-    /// Garde mono-instance : conserve les handles vivants et reveille la fenetre
-    /// quand une seconde instance est lancee.
-    instance: instance::Primary,
-    /// Sessions video actives (au plus une par ecran ; vide si aucune video ne tourne).
-    videos: Vec<video::VideoSession>,
-    /// Dernier etat envoye au tray (running, next_tick). Evite les appels
-    /// set_icon/set_tooltip a chaque frame quand rien n'a change.
-    tray_state_envoye: Option<(bool, Instant)>,
-    /// Derniers ecrans actifs envoyes au tray pour les items de seek. Evite de
-    /// reconstruire le menu a chaque frame quand rien n'a change.
-    tray_ecrans_envoyes: Option<Vec<usize>>,
-    /// Textures bitmap stitch (icone appli + icones +1/+10 min). None avant le premier
-    /// rendu (egui::Context requis pour creer les textures).
-    stitch_tex: Option<ui::StitchTextures>,
-    /// Langue effective de l'interface : config.language si deja choisie,
-    /// sinon locale systeme detectee au demarrage. Source unique pour l'UI et
-    /// le tray, mise a jour par le selecteur de langue.
-    lang: i18n::Lang,
-    /// Derniere langue envoyee au tray (via `Tray::set_lang`). Meme cache que
-    /// `tray_ecrans_envoyes` : evite de reconstruire le menu tray a chaque
-    /// frame quand la langue n'a pas change.
-    tray_lang_envoyee: Option<i18n::Lang>,
-    /// Resultat partage de la verification d'integrite de mpv.exe (voir
-    /// `mpv_integrite`). Le hachage SHA256 de mpv.exe (~40 Mo) coute 100 a
-    /// 200 ms : contrainte de sobriete (cible MAO), il est donc calcule une
-    /// seule fois par execution, dans un thread de fond declenche au premier
-    /// lancement video (`app_media::apply_media_on`), jamais sur le chemin
-    /// chaud ni a chaque frame. `None` tant qu'aucune video n'a encore ete
-    /// lancee. La page Parametres consulte ce champ sans jamais declencher
-    /// le calcul elle-meme.
-    integrite_mpv: mpv_integrite::ResultatPartage,
-    /// Vrai des que le thread de verification d'integrite de mpv.exe a ete
-    /// lance : garde-fou pour n'en lancer qu'un seul par execution, meme si
-    /// plusieurs videos demarrent successivement (un ecran, puis un autre).
-    integrite_mpv_lancee: bool,
-    /// HWND Win32 de la fenetre principale, resolu une seule fois a partir du
-    /// `raw_window_handle` fourni par eframe (voir `update`). Stocke en isize
-    /// (meme convention que `hwnd_raw` dans video.rs/workerw.rs) pour rester
-    /// Send-neutre. None tant que non resolu, ou si le backend ne fournit pas
-    /// un handle Win32 (degrade silencieusement : voir `appliquer_ex_style_masquage`).
-    hwnd: Option<isize>,
+    /// Bloc de domaine historique (etat en memoire de l'historique par
+    /// profil et du cache tray qu'il alimente), voir
+    /// `app_historique::HistoriqueState`.
+    historique_state: HistoriqueState,
+    /// Bloc de domaine revue (etat de rendu du panneau de revue detaillee),
+    /// voir `app_review::ReviewState`.
+    review_state: ReviewState,
+    /// Bloc de domaine profils/favoris (saisie UI et caches tray du profil
+    /// actif et du profil virtuel Favoris), voir `app_profils::ProfilsState`.
+    pub(crate) profils_state: ProfilsState,
+    /// Bloc de domaine rotation (pilotage temporel et transitions du cycle :
+    /// minuterie, bascule, pause selective plein ecran, extinction), voir
+    /// `app_rotation::RotationState`.
+    pub(crate) rotation: RotationState,
+    /// Bloc de domaine media (contenu a faire tourner, sessions video,
+    /// caches de scan, integrite mpv, handle COM d'ancrage bureau), voir
+    /// `app_media_state::MediaState`.
+    pub(crate) media: MediaState,
+    /// Bloc de domaine interface (fenetre, mise en page et panneaux), voir
+    /// `app_interface::InterfaceState`.
+    pub(crate) interface: InterfaceState,
 }
 
 impl From<ThemeMode> for egui::ThemePreference {
@@ -260,68 +159,108 @@ impl App {
         if let Some(mgr) = hk.as_mut() {
             hotkey_conflicts = mgr.apply(&config.hotkeys);
         }
+        // Capture avant que `config` ne soit deplace dans `Self` ci-dessous.
+        let profil_nom_input = config.profil_actif.clone();
+        // Historiques restaures au demarrage (docs/specs/2026-07-25-historique-
+        // par-profil.md) : capture avant que `state` et `config` ne soient
+        // deplaces dans `Self` ci-dessous.
+        let historique_initial = historique::lire(
+            &state.historiques,
+            &historique::cle_courante(&config.profil_actif, config.favoris_actif),
+            monitor_count as usize,
+            app_media::HISTORIQUE_MAX,
+        );
+        let signal_extinction = std::sync::Arc::new(extinction::SignalExtinction::new());
+        signal_extinction.definir_option(config.fermer_avec_windows);
         Self {
             config,
             config_path,
-            dw,
-            monitor_count,
-            playlist: None,
             state,
             state_path,
-            seen,
-            unreadable,
-            folder_images: Vec::new(),
-            folder_infos: Vec::new(),
-            folder_infos_dirty: true,
-            running: false,
-            next_tick: Instant::now(),
-            status: format!(
-                "{monitor_count}{}",
-                tr(lang, TrKey::StatutEcransDetectesSuffixe)
-            ),
-            interval_input,
-            launch_at_startup,
-            current_batch: Vec::new(),
-            previous_batch: Vec::new(),
-            review: None,
-            review_dims: Vec::new(),
-            review_needed_w: None,
-            review_durations: std::collections::HashMap::new(),
-            hotkeys: hk,
-            hotkey_conflicts,
-            hotkey_handler_set: false,
-            capturing: None,
-            capture_ctrl: false,
-            capture_alt: false,
-            capture_shift: true,
-            capture_win: true,
-            filter_input: String::new(),
-            confirm_remove_all: false,
-            show_filter: false,
-            show_settings: false,
-            wants_autoplay,
-            tray: tray::Tray::new(monitor_count as usize, lang),
-            quitting: false,
-            hidden: start_hidden,
-            // Lancement normal (fenetre visible) : ancrer en bas a droite,
-            // comme une ouverture depuis le tray (choix utilisateur 2026-07-10).
-            wants_tray_anchor: !start_hidden,
-            tray_anchor_frames: 0,
-            wants_clamp: false,
-            clamp_anchor_br: None,
-            last_auto_size: None,
-            bottom_used_h: 0.0,
-            central_used_h: 0.0,
-            instance,
-            videos: Vec::new(),
-            tray_state_envoye: None,
-            tray_ecrans_envoyes: None,
-            stitch_tex: None,
-            lang,
-            tray_lang_envoyee: None,
-            integrite_mpv: mpv_integrite::nouveau_resultat_partage(),
-            integrite_mpv_lancee: false,
-            hwnd: None,
+            historique_state: HistoriqueState {
+                historique: historique_initial,
+                historique_dirty: false,
+                ..HistoriqueState::default()
+            },
+            review_state: ReviewState::default(),
+            profils_state: ProfilsState {
+                profil_nom_input,
+                ..ProfilsState::default()
+            },
+            rotation: RotationState {
+                running: false,
+                next_tick: Instant::now(),
+                interval_input,
+                pause_reste: None,
+                pending_bascule: None,
+                pending_frames: 0,
+                bascule_inerte_jusqu_a: None,
+                demarrage_apres_refresh: false,
+                refresh_lance_a: None,
+                wants_autoplay,
+                ecran_plein_ecran: None,
+                // Decale d'une cadence pleine dans le passe : la premiere frame
+                // sonde immediatement au lieu d'attendre une seconde apres le
+                // lancement.
+                derniere_sonde_plein_ecran: Instant::now() - plein_ecran::CADENCE_SONDE,
+                extinction: signal_extinction,
+            },
+            media: MediaState {
+                dw,
+                monitor_count,
+                playlist: None,
+                seen,
+                unreadable,
+                folder_images: Vec::new(),
+                folder_infos: Vec::new(),
+                folder_infos_dirty: true,
+                current_batch: Vec::new(),
+                previous_batch: Vec::new(),
+                refresh_rx: None,
+                refresh_generation: 0,
+                videos: Vec::new(),
+                integrite_mpv: mpv_integrite::nouveau_resultat_partage(),
+                integrite_mpv_lancee: false,
+            },
+            interface: InterfaceState {
+                lang,
+                status: format!(
+                    "{monitor_count}{}",
+                    tr(lang, TrKey::StatutEcransDetectesSuffixe)
+                ),
+                launch_at_startup,
+                filter_input: String::new(),
+                confirm_remove_all: false,
+                show_filter: false,
+                show_settings: false,
+                quitting: false,
+                hidden: start_hidden,
+                // Lancement normal (fenetre visible) : ancrer en bas a droite,
+                // comme une ouverture depuis le tray (choix utilisateur 2026-07-10).
+                wants_tray_anchor: !start_hidden,
+                tray_anchor_frames: 0,
+                wants_clamp: false,
+                clamp_anchor_br: None,
+                last_auto_size: None,
+                bottom_used_h: 0.0,
+                central_used_h: 0.0,
+                stitch_tex: None,
+                hwnd: None,
+                tray: tray::Tray::new(monitor_count as usize, lang),
+                tray_state_envoye: None,
+                tray_ecrans_envoyes: None,
+                tray_lang_envoyee: None,
+                tray_ban_envoye: None,
+                hotkeys: hk,
+                hotkey_conflicts,
+                hotkey_handler_set: false,
+                capturing: None,
+                capture_ctrl: false,
+                capture_alt: false,
+                capture_shift: true,
+                capture_win: true,
+                instance,
+            },
         }
     }
 
@@ -329,12 +268,12 @@ impl App {
     /// contrairement a un vrai masquage qui figerait rotation et menu tray).
     pub(crate) fn hide_to_tray(&mut self, ctx: &egui::Context) {
         ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(OFFSCREEN_POS));
-        self.hidden = true;
+        self.interface.hidden = true;
         // Retire la fenetre d'Alt+Tab et de la barre des taches pendant qu'elle
         // est masquee (voir window::appliquer_ex_style_masquage). Position deja
         // envoyee hors ecran ci-dessus : la danse ShowWindow interne n'est donc
         // pas visible.
-        if let Some(hwnd) = self.hwnd {
+        if let Some(hwnd) = self.interface.hwnd {
             window::appliquer_ex_style_masquage(hwnd, true);
         }
     }
@@ -343,17 +282,17 @@ impl App {
     pub(crate) fn show_from_tray(&mut self, ctx: &egui::Context) {
         // Redevient une fenetre normale (Alt+Tab, barre des taches) AVANT de
         // prendre le focus : voir window::appliquer_ex_style_masquage.
-        if let Some(hwnd) = self.hwnd {
+        if let Some(hwnd) = self.interface.hwnd {
             window::appliquer_ex_style_masquage(hwnd, false);
         }
         ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
-        self.hidden = false;
-        self.last_auto_size = None;
+        self.interface.hidden = false;
+        self.interface.last_auto_size = None;
         // OuterPosition differe jusqu'a ce que l'auto-sizing ait stabilise la taille
         // (wants_tray_anchor = true). Si on positionnait ici, la taille courante
         // (hors-ecran) pourrait ne pas correspondre a la taille finale.
-        self.wants_tray_anchor = true;
-        self.tray_anchor_frames = 0;
+        self.interface.wants_tray_anchor = true;
+        self.interface.tray_anchor_frames = 0;
     }
 
     /// Logique commune de fermeture demandee par l'utilisateur (bouton Quitter
@@ -362,7 +301,7 @@ impl App {
     /// ferme la fenetre. `cause` alimente le log de diagnostic pour distinguer
     /// l'origine du clic.
     pub(crate) fn action_quitter(&mut self, ctx: &egui::Context, cause: &str) {
-        self.running = false;
+        self.rotation.running = false;
         diag::log(&format!("running=false cause={cause}"));
         // Noircir AVANT de tuer les videos (meme ordre que Blackout) : le noir
         // se pose sous les hotes mpv encore vivants, leur destruction revele
@@ -370,7 +309,7 @@ impl App {
         // (noir.png sur les ecrans video, derniere image sur les autres).
         self.blacken_all_screens();
         self.kill_all_videos();
-        self.quitting = true;
+        self.interface.quitting = true;
         ctx.send_viewport_cmd(egui::ViewportCommand::Close);
     }
 
@@ -397,48 +336,77 @@ impl App {
                 }
             }
             if changed {
+                crate::profil::synchroniser_actif(&mut self.config);
                 self.persist();
                 // Nouveau dossier visible immediatement dans la liste (0/0
                 // tant que Rafraichir n'a pas scanne) : invalider le cache.
-                self.folder_infos_dirty = true;
+                self.media.folder_infos_dirty = true;
             }
         }
     }
 
     /// Synchronise `state.seen` depuis l'ensemble en memoire et sauvegarde
     /// l'etat. Tout echec d'ecriture est signale dans la barre de statut.
+    ///
+    /// Recalcule aussi l'amorce (voir `amorce::doit_recalculer`) quand une
+    /// playlist est chargee : cette fonction est appelee apres chaque fond
+    /// applique, donc a chaque rotation, ce qui garantit que l'amorce
+    /// persistee survit a un plantage, un kill ou une extinction Windows
+    /// (docs/specs/2026-08-16-amorce-persistee-premiers-fonds.md). Quand
+    /// aucune playlist n'est chargee (au demarrage, et lors de la pose de
+    /// l'amorce elle-meme), l'amorce persistee est laissee telle quelle.
     pub(crate) fn persist_state(&mut self) {
-        let mut seen: Vec<PathBuf> = self.seen.iter().cloned().collect();
+        let mut seen: Vec<PathBuf> = self.media.seen.iter().cloned().collect();
         seen.sort();
         self.state.seen = seen;
-        let mut unreadable: Vec<PathBuf> = self.unreadable.iter().cloned().collect();
+        let mut unreadable: Vec<PathBuf> = self.media.unreadable.iter().cloned().collect();
         unreadable.sort();
         self.state.unreadable = unreadable;
+        // Meme role que les deux recopies ci-dessus, pour l'historique de la
+        // source active courante (voir `App::historique` et `src/historique.rs`).
+        let cle = historique::cle_courante(&self.config.profil_actif, self.config.favoris_actif);
+        historique::ecrire(
+            &mut self.state.historiques,
+            &cle,
+            &self.historique_state.historique,
+        );
+        self.historique_state.historique_dirty = false;
+        if amorce::doit_recalculer(self.media.playlist.is_some()) {
+            if let Some(playlist) = &self.media.playlist {
+                self.state.amorce = amorce::calculer(playlist, self.media.monitor_count as usize);
+            }
+        }
         if let Err(e) = self.state.save(&self.state_path) {
-            self.status = format!("{}{e}", tr(self.lang, TrKey::PrefixeErreurSauvegardeEtat));
+            self.interface.status = format!(
+                "{}{e}",
+                tr(self.interface.lang, TrKey::PrefixeErreurSauvegardeEtat)
+            );
         }
     }
 
     /// Sauvegarde la config et signale tout echec dans la barre de statut.
-    fn persist(&mut self) {
+    pub(crate) fn persist(&mut self) {
         if let Err(e) = self.config.save(&self.config_path) {
-            self.status = format!("{}{e}", tr(self.lang, TrKey::PrefixeErreurSauvegardeConfig));
+            self.interface.status = format!(
+                "{}{e}",
+                tr(self.interface.lang, TrKey::PrefixeErreurSauvegardeConfig)
+            );
         }
     }
 
     /// Reconstruit le cache folder_infos depuis folder_images et seen.
     /// Appelee au debut d'update() quand folder_infos_dirty est vrai.
     pub(crate) fn rebuild_folder_infos(&mut self) {
-        self.folder_infos = self
+        self.media.folder_infos = self
             .config
             .folders
             .iter()
             .enumerate()
             .map(|(i, f)| {
-                let images = self.folder_images.get(i);
+                let images = self.media.folder_images.get(i);
                 let total = images.map(|v| v.len()).unwrap_or(0);
                 let vues = images
-                    .map(|v| v.iter().filter(|p| self.seen.contains(*p)).count())
+                    .map(|v| v.iter().filter(|p| self.media.seen.contains(*p)).count())
                     .unwrap_or(0);
                 FolderInfo {
                     chemin: f.display().to_string(),
@@ -447,100 +415,84 @@ impl App {
                 }
             })
             .collect();
-        self.folder_infos_dirty = false;
+        self.media.folder_infos_dirty = false;
     }
 
-    /// (Re)scanne les dossiers et reconstruit la playlist avec les seules images
-    /// non bannies et non vues. Met a jour le cache par dossier, purge de
-    /// l'historique les images qui ont disparu, puis fixe le statut.
+    /// Arme un (re)scan des dossiers en tache de fond et retourne aussitot.
+    ///
+    /// Ne bloque plus le thread UI (docs/specs/2026-08-15-latence-demarrage-
+    /// thread-ui.md, lot 2) : le calcul (disque + calcul sur chemins) est
+    /// delegue a `refresh::lancer`, qui l'execute dans un thread separe et
+    /// livre son resultat via un canal etiquete par generation. Ne touche NI
+    /// `playlist`, NI `folder_images`, NI les purges : ce travail reste dans
+    /// `appliquer_refresh`, appele depuis `update` a la reception. Une demande
+    /// pendant un scan en cours remplace simplement le `Receiver` : le
+    /// resultat de l'ancien scan sera ignore par la generation (voir
+    /// `refresh::resultat_utilisable`).
     pub(crate) fn refresh(&mut self) {
-        let banned = &self.config.banned;
-        let unreadable = &self.unreadable;
-        let recursive = self.config.recursive;
+        self.media.refresh_generation = self.media.refresh_generation.wrapping_add(1);
+        let entrees = refresh::EntreesRefresh {
+            folders: self.config.folders.clone(),
+            recursive: self.config.recursive,
+            banned: self.config.banned.clone(),
+            seen: self.media.seen.clone(),
+            unreadable: self.media.unreadable.clone(),
+            favoris: self.state.favoris.clone(),
+            favoris_actif: self.config.favoris_actif,
+        };
+        self.media.refresh_rx = Some(refresh::lancer(entrees, self.media.refresh_generation));
+        self.interface.status = tr(self.interface.lang, TrKey::StatutScanEnCours).to_owned();
+    }
 
-        // Scan par dossier : conserve la correspondance pour le compteur UI.
-        // On ecarte les bannies et les illisibles : elles ne comptent ni dans le
-        // total affiche, ni dans la rotation. Un dossier dont il ne reste que des
-        // illisibles atteint donc bien "epuise" au lieu de rester bloque.
-        let mut all: Vec<PathBuf> = Vec::new();
-        self.folder_images = self
-            .config
-            .folders
-            .iter()
-            .map(|folder| {
-                let imgs: Vec<PathBuf> = scan_folders(std::slice::from_ref(folder), recursive)
-                    .into_iter()
-                    .filter(|p| !banned.contains(p) && !unreadable.contains(p))
-                    .collect();
-                all.extend(imgs.iter().cloned());
-                imgs
-            })
-            .collect();
+    /// Applique a `App` le resultat d'un calcul de refresh (voir `refresh::calculer`).
+    pub(crate) fn appliquer_refresh(&mut self, r: refresh::ResultatRefresh) {
+        // Lecture unique : `Lang` est Copy, `lang` n'est jamais modifie dans
+        // cette fonction (voir contrainte "plafond 800 lignes" du lot lang).
+        let lang = self.interface.lang;
+        self.media.folder_images = r.folder_images;
 
-        // Purge des chemins disparus dans les trois listes persistantes (bannies,
-        // vues, illisibles). Garde-fou disque debranche : une entree n'est retiree
-        // que si sa racine configuree est encore presente sur le disque ; une
-        // racine momentanement absente (disque externe debranche) laisse ses
-        // entrees intactes, voir folders::chemins_a_purger.
-        let racines = self.config.folders.clone();
-        let racine_existe = |p: &Path| p.is_dir();
-        let fichier_existe = |p: &Path| p.exists();
-
-        let banned_purge = folders::chemins_a_purger(
-            &self.config.banned,
-            &racines,
-            &racine_existe,
-            &fichier_existe,
-        );
-        let banned_changed = !banned_purge.is_empty();
+        let banned_changed = !r.banned_purge.is_empty();
         if banned_changed {
-            self.config.banned.retain(|p| !banned_purge.contains(p));
+            self.config.banned.retain(|p| !r.banned_purge.contains(p));
         }
 
-        let seen_vec: Vec<PathBuf> = self.seen.iter().cloned().collect();
-        let seen_purge =
-            folders::chemins_a_purger(&seen_vec, &racines, &racine_existe, &fichier_existe);
-        let seen_changed = !seen_purge.is_empty();
-        for p in &seen_purge {
-            self.seen.remove(p);
+        let seen_changed = !r.seen_purge.is_empty();
+        for p in &r.seen_purge {
+            self.media.seen.remove(p);
         }
 
-        let unreadable_vec: Vec<PathBuf> = self.unreadable.iter().cloned().collect();
-        let unreadable_purge =
-            folders::chemins_a_purger(&unreadable_vec, &racines, &racine_existe, &fichier_existe);
-        let unreadable_changed = !unreadable_purge.is_empty();
-        for p in &unreadable_purge {
-            self.unreadable.remove(p);
+        let unreadable_changed = !r.unreadable_purge.is_empty();
+        for p in &r.unreadable_purge {
+            self.media.unreadable.remove(p);
         }
 
+        let t = std::time::Instant::now();
         if banned_changed {
             self.persist();
         }
         if seen_changed || unreadable_changed {
             self.persist_state();
         }
+        diag::compter("persist", t);
         if seen_changed {
-            self.folder_infos_dirty = true;
-        }
-        let nb_banned = banned_purge.len();
-        let nb_seen = seen_purge.len();
-        let nb_unreadable = unreadable_purge.len();
-        if nb_banned + nb_seen + nb_unreadable > 0 {
-            diag::log(&format!(
-                "purge refresh: {nb_banned} bannies, {nb_seen} vues, {nb_unreadable} illisibles"
-            ));
+            self.media.folder_infos_dirty = true;
         }
 
-        // Images encore a voir = scannees, non vues.
-        let unseen: Vec<PathBuf> = all
-            .iter()
-            .filter(|p| !self.seen.contains(*p))
-            .cloned()
-            .collect();
-        let total = all.len();
+        let total = r.total;
+        // Filtre les chemins vus entre le lancement du scan (thread de fond)
+        // et la reception du resultat : `r.unseen` a ete calcule sur un clone
+        // de `seen` pris au lancement, une image vue entre-temps (Fond
+        // suivant pendant le scan) ne doit pas revenir dans la playlist.
+        // Sans objet en mode favoris : le mode ignore deliberement `seen`
+        // (voir src/favoris.rs), ce filtre retirerait justement les favoris
+        // deja vus qu'on veut au contraire garder.
+        let unseen = if self.config.favoris_actif {
+            r.unseen
+        } else {
+            refresh::filtrer_unseen(r.unseen, &self.media.seen)
+        };
         let remaining = unseen.len();
-        self.playlist = Some(Playlist::new(unseen));
-        diag::log(&format!("refresh: {total} medias, {remaining} non vus"));
+        self.media.playlist = Some(Playlist::new(unseen));
 
         // Ne rien poser sur les ecrans ici : un ecran noir volontaire
         // (epuisement, Blackout) doit rester noir pendant un Rafraichir ou un
@@ -548,13 +500,22 @@ impl App {
         // reellement applique (voir apply_batch_on).
 
         // folder_images et seen ont pu changer : invalider le cache.
-        self.folder_infos_dirty = true;
+        self.media.folder_infos_dirty = true;
 
-        self.status = match rotation_status(total, remaining) {
-            RotationStatus::NoImages => tr(self.lang, TrKey::StatutAucuneImage).to_owned(),
-            RotationStatus::AllSeen => tr(self.lang, TrKey::StatutToutesVues).to_owned(),
+        self.interface.status = match rotation_status(total, remaining) {
+            RotationStatus::NoImages => {
+                // Mode favoris avec un total de 0 : "aucune image" parlerait
+                // a tort de dossiers scannes, alors que le probleme est
+                // qu'aucun favori n'est marque.
+                if self.config.favoris_actif {
+                    tr(lang, TrKey::StatutAucunFavori).to_owned()
+                } else {
+                    tr(lang, TrKey::StatutAucuneImage).to_owned()
+                }
+            }
+            RotationStatus::AllSeen => tr(lang, TrKey::StatutToutesVues).to_owned(),
             RotationStatus::Remaining(n) => {
-                format!("{n}{}", tr(self.lang, TrKey::StatutImagesAVoirSuffixe))
+                format!("{n}{}", tr(lang, TrKey::StatutImagesAVoirSuffixe))
             }
         };
     }
@@ -565,7 +526,7 @@ impl App {
     pub(crate) fn compute_review_dims(&self, n: usize) -> Vec<String> {
         (0..n)
             .map(|i| {
-                wallpaper::monitor_rect(&self.dw, i as u32)
+                wallpaper::monitor_rect(&self.media.dw, i as u32)
                     .map(|r| format!("{}x{}", r.right - r.left, r.bottom - r.top))
                     .unwrap_or_default()
             })
@@ -582,7 +543,8 @@ impl App {
         if !scanner::is_video(path) {
             return String::new();
         }
-        self.review_durations
+        self.review_state
+            .review_durations
             .entry(path.to_path_buf())
             .or_insert_with(|| {
                 shellops::media_duration_secs(path)
@@ -594,8 +556,8 @@ impl App {
 
     /// Réenregistre les raccourcis depuis la config et sauvegarde.
     pub(crate) fn reapply_hotkeys(&mut self) {
-        if let Some(mgr) = self.hotkeys.as_mut() {
-            self.hotkey_conflicts = mgr.apply(&self.config.hotkeys);
+        if let Some(mgr) = self.interface.hotkeys.as_mut() {
+            self.interface.hotkey_conflicts = mgr.apply(&self.config.hotkeys);
         }
         self.persist();
     }
@@ -605,13 +567,15 @@ impl App {
         use hotkeys::HotkeyAction::*;
         match action {
             ReviewCurrent => {
-                self.review_dims = self.compute_review_dims(self.current_batch.len());
-                self.review = Some(ReviewKind::Current);
+                self.review_state.review_dims =
+                    self.compute_review_dims(self.media.current_batch.len());
+                self.review_state.review = Some(ReviewKind::Current);
                 ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
             }
             ReviewPrevious => {
-                self.review_dims = self.compute_review_dims(self.previous_batch.len());
-                self.review = Some(ReviewKind::Previous);
+                self.review_state.review_dims =
+                    self.compute_review_dims(self.media.previous_batch.len());
+                self.review_state.review = Some(ReviewKind::Previous);
             }
             Next => {
                 self.action_next();
@@ -620,14 +584,10 @@ impl App {
                 self.action_previous();
             }
             Pause => {
-                self.running = !self.running;
-                diag::log(&format!("running={} cause=hotkey pause", self.running));
-                if !self.running {
-                    self.kill_all_videos();
-                }
+                self.basculer_pause();
             }
             ToggleWindow => {
-                if self.hidden {
+                if self.interface.hidden {
                     self.show_from_tray(ctx);
                 } else {
                     self.hide_to_tray(ctx);
@@ -639,7 +599,7 @@ impl App {
     /// Avance la lecture de la video sur l'ecran `screen` de `secs` secondes
     /// (best effort, no-op si aucune session ne tourne sur cet ecran).
     pub(crate) fn seek_video_on(&self, screen: usize, secs: i64) {
-        for v in &self.videos {
+        for v in &self.media.videos {
             if v.screen == screen {
                 v.seek(secs);
             }
@@ -706,10 +666,32 @@ fn main() -> eframe::Result<()> {
             // Fontes installees AVANT la premiere frame : ctx.set_fonts ne prend
             // effet qu'au debut de la frame suivante, or la famille "accent"
             // (libelles Ecran/Theme) est utilisee des le premier rendu — l'installer
-            // dans update() paniquerait ("not bound to any fonts").
-            crate::ds::install_fonts(&cc.egui_ctx);
+            // dans update() paniquerait ("not bound to any fonts"). install_fonts a
+            // maintenant besoin de la langue (pour charger la fonte non latine, ex.
+            // devanagari en hindi), or celle-ci ne vient de la config qu'apres
+            // App::new : on construit donc l'app d'abord, puis on installe les
+            // fontes avec app.interface.lang, tout en restant dans cette meme closure, donc
+            // toujours avant la premiere frame.
+            let mut app = App::new(start_hidden, primary);
+            crate::ds::install_fonts(&cc.egui_ctx, app.interface.lang);
             crate::ds::apply_style(&cc.egui_ctx);
-            Ok(Box::new(App::new(start_hidden, primary)))
+            // Ecoute WM_QUERYENDSESSION/WM_ENDSESSION (extinction propre,
+            // docs/specs/2026-07-26-gestion-extinction-windows.md) : demarree
+            // une seule fois ici, ou le contexte egui est disponible.
+            extinction::ecouter(
+                std::sync::Arc::clone(&app.rotation.extinction),
+                cc.egui_ctx.clone(),
+            );
+            // Pre-chauffage du scan (docs/specs/2026-08-15-latence-demarrage-
+            // thread-ui.md) : le lot 2 a sorti refresh() du thread UI, donc le
+            // clic sur Demarrer repond en 4 ms, mais le premier fond
+            // n'apparaissait toujours qu'apres le scan (~2 s) puisque celui-ci
+            // ne commencait qu'au clic. On l'arme des la construction : il
+            // tourne pendant que l'utilisateur regarde la fenetre. Un clic
+            // arrivant avant la fin s'accroche a ce scan au lieu d'en relancer
+            // un second (voir refresh::decider_demarrage).
+            app.refresh();
+            Ok(Box::new(app))
         }),
     );
 

@@ -1,0 +1,154 @@
+//! Bloc de domaine profils/favoris : saisie UI et caches tray du profil actif
+//! et du profil virtuel Favoris.
+//!
+//! Frontiere explicite avec les blocs et structures voisins :
+//! - l'historique par source active (profil reel ou Favoris) reste dans
+//!   `app_historique::HistoriqueState`, indexe par la cle du profil courant ;
+//! - la liste des profils (`Config::profils`), le profil actif
+//!   (`Config::profil_actif`) et l'activation du profil virtuel Favoris
+//!   (`Config::favoris_actif`) restent dans `Config` (voir `src/config.rs`),
+//!   persistes tels quels et hors de ce regroupement.
+
+use crate::app_media;
+use crate::historique;
+use crate::profil;
+use crate::tray;
+use crate::App;
+
+/// Etat en memoire de la saisie et des caches tray du domaine profils/favoris,
+/// regroupe hors de la racine plate de `App`.
+#[derive(Default)]
+pub(crate) struct ProfilsState {
+    /// Contenu du champ de nom de la carte Profils (page Parametres). Nom
+    /// BRUT (chaine vide pour le profil par defaut implicite), pas le libelle
+    /// traduit (voir `profil::libelle`).
+    pub(crate) profil_nom_input: String,
+    /// Dernier etat du sous-menu Profils envoye au tray (libelle, est_actif)
+    /// pour chaque profil, dans l'ordre de `config.profils` (sous-lot 3b).
+    /// Meme motif que `tray_hist_envoye` : evite tout appel au menu natif
+    /// quand rien n'a change. Invalide au changement de langue comme
+    /// `tray_hist_envoye` (le libelle du profil par defaut est traduit), et
+    /// aussi de facon inconditionnelle apres un clic sur `TrayAction::Profil`
+    /// (voir `app_update.rs`) : un `CheckMenuItem` de muda coche/decoche sa
+    /// propre case au clic sans le dire a l'appli, donc cliquer sur le
+    /// profil deja actif ne changerait pas notre etat et laisserait l'item
+    /// decoche sans cette invalidation forcee.
+    pub(crate) tray_profils_envoye: Option<Vec<tray::SpecProfil>>,
+    /// Derniers etats de favori envoyes au tray (un `EtatFavoriEcran` par
+    /// ecran actif) pour les items "Ajouter/Retirer des favoris", compares
+    /// par valeur. Invalide au changement de langue comme
+    /// `tray_ban_envoye`/`tray_hist_envoye` (les suffixes sont traduits).
+    pub(crate) tray_favoris_envoye: Option<Vec<tray::EtatFavoriEcran>>,
+}
+
+/// Methodes de bascule de la source active (profil reel ou profil virtuel
+/// Favoris) : point d'entree unique du changement de source et rebascule de
+/// l'historique associe. Regroupees ici avec l'etat du domaine plutot que dans
+/// la racine.
+impl App {
+    /// Bascule vers le profil de nom `nom` : point d'entree UNIQUE d'un
+    /// changement de profil, appele par la page Parametres (ComboBox de
+    /// selection) ET par le sous-menu tray "Profils" (sous-lot 3b). Sans
+    /// effet si `nom` ne correspond a aucun profil (voir `profil::basculer`).
+    ///
+    /// `folder_images` est un cache PARALLELE a `config.folders` (indexe de
+    /// la meme facon) : le vider est indispensable, sinon les compteurs par
+    /// dossier restent calcules sur les anciens dossiers du profil
+    /// precedent. `persist` doit venir APRES la bascule (elle sauvegarde le
+    /// nouveau `profil_actif`), et `refresh` relance le scan asynchrone des
+    /// nouveaux dossiers.
+    pub(crate) fn basculer_profil(&mut self, nom: &str) {
+        // Cle de l'historique de la source AVANT toute mutation de `config` :
+        // `profil::basculer` change `config.profil_actif` juste apres. La
+        // calculer plus tard ecraserait l'historique de la nouvelle source
+        // avec celui de l'ancienne (voir `App::changer_source_historique`).
+        let cle_avant =
+            historique::cle_courante(&self.config.profil_actif, self.config.favoris_actif);
+        if profil::basculer(&mut self.config, nom).is_ok() {
+            // Choisir un profil REEL doit SORTIR du mode favoris : sans ce
+            // reset, l'utilisateur choisirait un profil dans l'interface et
+            // rien ne changerait a l'ecran (la rotation resterait sur les
+            // favoris), ce qui est le pire des defauts d'adoption. Doit
+            // precede le post-traitement commun pour que `refresh` reparte
+            // bien en mode normal.
+            self.config.favoris_actif = false;
+            self.media.folder_images.clear();
+            self.profils_state.profil_nom_input = self.config.profil_actif.clone();
+            self.persist();
+            self.changer_source_historique(cle_avant);
+            self.media.folder_infos_dirty = true;
+            self.refresh();
+        }
+    }
+
+    /// Bascule l'activation du profil VIRTUEL "Favoris" : point d'entree
+    /// UNIQUE de l'activation/desactivation du mode (voir `src/favoris.rs`
+    /// pour le noyau pur du calcul de playlist, deja branche a `refresh`).
+    /// Sans effet si `actif` est deja l'etat courant.
+    ///
+    /// Applique le MEME post-traitement que `basculer_profil`
+    /// (`folder_images.clear()`, `persist()`, `folder_infos_dirty = true`,
+    /// `refresh()`), avec DEUX exceptions volontaires :
+    /// - ne touche SURTOUT PAS a `config.folders` : c'est tout l'interet du
+    ///   profil virtuel, les dossiers du profil reel doivent survivre intacts
+    ///   a un aller-retour dans le mode favoris ;
+    /// - ne touche pas non plus a `profil_nom_input`, qui continue de
+    ///   designer le profil reel (le mode favoris n'est pas un profil nomme,
+    ///   il se superpose au profil reel sans le remplacer dans l'interface).
+    pub(crate) fn basculer_favoris(&mut self, actif: bool) {
+        if self.config.favoris_actif == actif {
+            return;
+        }
+        // Meme precaution que dans `basculer_profil` : cle AVANT mutation de
+        // `config.favoris_actif`.
+        let cle_avant =
+            historique::cle_courante(&self.config.profil_actif, self.config.favoris_actif);
+        self.config.favoris_actif = actif;
+        self.media.folder_images.clear();
+        self.persist();
+        self.changer_source_historique(cle_avant);
+        self.media.folder_infos_dirty = true;
+        self.refresh();
+    }
+
+    /// Change la source active de l'historique : sauve `self.historique`
+    /// courant sous `cle_avant` (la cle de la source qui vient d'etre
+    /// quittee), persiste cet etat sur disque, puis recharge dans
+    /// `self.historique` l'historique de la NOUVELLE source active (deduite
+    /// de `self.config`, deja mutee par l'appelant a cet instant).
+    ///
+    /// Coeur du lot historique-par-profil : appelee par `basculer_profil` ET
+    /// `basculer_favoris`, les deux points d'entree uniques d'un changement
+    /// de source active. Ordre impose et pourquoi :
+    /// 1. sauver l'ancien historique en memoire sous `cle_avant` (jamais sous
+    ///    la cle courante de `config`, deja mutee -- ce serait ecrire
+    ///    l'historique de l'ancienne source sous la cle de la nouvelle) ;
+    /// 2. charger le nouveau, via `historique::lire` avec la cle courante
+    ///    (recalculee ICI, apres la mutation de `config`) -- jamais par une
+    ///    construction manuelle, pour beneficier de la mise en forme au
+    ///    nombre d'ecrans courant et a `HISTORIQUE_MAX` ;
+    /// 3. persister SEULEMENT MAINTENANT (`persist_state`).
+    ///
+    /// L'ordre des etapes 2 et 3 n'est pas cosmetique : `persist_state` ecrit
+    /// `self.historique` sous la cle COURANTE, deduite de `config` deja mutee.
+    /// L'appeler avant l'etape 2 ecrirait donc l'historique de l'ANCIENNE
+    /// source sous la cle de la NOUVELLE, que l'etape 2 relirait aussitot --
+    /// le nouveau profil afficherait l'historique de l'ancien, et sur disque.
+    /// C'est precisement le defaut que ce lot corrige. L'entree de `cle_avant`
+    /// ecrite a l'etape 1 est bien sauvegardee elle aussi : `persist_state`
+    /// serialise tout `state.historiques`, pas la seule cle courante.
+    fn changer_source_historique(&mut self, cle_avant: historique::CleHistorique) {
+        let cle_apres =
+            historique::cle_courante(&self.config.profil_actif, self.config.favoris_actif);
+        let avant = std::mem::take(&mut self.historique_state.historique);
+        self.historique_state.historique = historique::rebasculer(
+            &mut self.state.historiques,
+            &cle_avant,
+            &avant,
+            &cle_apres,
+            self.media.monitor_count as usize,
+            app_media::HISTORIQUE_MAX,
+        );
+        self.persist_state();
+    }
+}

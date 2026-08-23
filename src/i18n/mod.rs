@@ -1,0 +1,615 @@
+//! Internationalisation de l'interface.
+//!
+//! Mecanisme maison sans crate externe : chaque chaine visible a une variante
+//! `TrKey` ; `tr()` delegue a un sous-module par langue, chacun faisant un
+//! match exhaustif sur `TrKey`, le compilateur garantit qu'aucune traduction
+//! ne manque. Ajouter une langue = un sous-module, une variante de `Lang`
+//! (a inscrire dans `Lang::TOUTES`, `code()` et `langid_primaire()`) et une
+//! entree dans la table des drapeaux de `src/ui.rs`. Les chaines dynamiques sont composees au point
+//! d'appel a partir de segments (prefixe/suffixe), jamais de templates.
+
+mod en;
+mod es;
+mod fr;
+mod hi;
+mod pt;
+mod zh;
+
+use serde::{Deserialize, Serialize};
+
+/// Langue de l'interface.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lang {
+    Fr,
+    En,
+    Pt,
+    Es,
+    Hi,
+    Zh,
+}
+
+impl Lang {
+    /// Toutes les langues supportees, dans l'ordre d'affichage du selecteur.
+    /// Ajouter une langue se resume a l'inserer ici (et dans les tables
+    /// dependantes : traductions, drapeaux).
+    pub const TOUTES: &'static [Lang] =
+        &[Lang::Fr, Lang::En, Lang::Pt, Lang::Es, Lang::Hi, Lang::Zh];
+
+    /// Code affiche en repli quand le drapeau n'est pas charge.
+    pub fn code(self) -> &'static str {
+        match self {
+            Lang::Fr => "FR",
+            Lang::En => "EN",
+            Lang::Pt => "PT",
+            Lang::Es => "ES",
+            Lang::Hi => "HI",
+            Lang::Zh => "ZH",
+        }
+    }
+
+    /// Identifiant de langue primaire Windows (LANGID & 0x3FF) correspondant.
+    pub fn langid_primaire(self) -> u16 {
+        match self {
+            Lang::Fr => 0x0C,
+            Lang::En => 0x09,
+            Lang::Pt => 0x16,
+            Lang::Es => 0x0A,
+            Lang::Hi => 0x39,
+            Lang::Zh => 0x04,
+        }
+    }
+}
+
+/// Mappe un LANGID Windows vers une langue supportee (fonction pure testable).
+/// Le primaire fr (0x0C) donne Fr, tout le reste donne En (repli par defaut).
+pub fn lang_from_langid(langid: u16) -> Lang {
+    let primaire = langid & 0x3FF;
+    Lang::TOUTES
+        .iter()
+        .copied()
+        .find(|lang| lang.langid_primaire() == primaire)
+        .unwrap_or(Lang::En)
+}
+
+/// Langue par defaut au premier lancement : locale d'affichage Windows.
+pub fn detect_system_lang() -> Lang {
+    let langid = unsafe { windows::Win32::Globalization::GetUserDefaultUILanguage() };
+    lang_from_langid(langid)
+}
+
+/// Une variante par chaine visible de l'interface.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TrKey {
+    BtnVueEtendue,
+    BtnVueCompacte,
+    // --- Lot 3 : migration de src/ui.rs ---
+    StatutDossiersRetiresSuffixe,
+    StatutCycleReinitialise,
+    StatutDemarrageActive,
+    StatutDemarrageDesactive,
+    PrefixeErreurDemarrageAuto,
+    BtnQuitter,
+    BtnReinitialiserCycle,
+    BtnArreter,
+    BtnDemarrer,
+    BtnFondPrecedent,
+    BtnFondSuivant,
+    BtnHistorique,
+    BtnRevoirEnCours,
+    TitreImagesEnCours,
+    TitreImagesPrecedentes,
+    LabelPlus10m,
+    LabelPlus1m,
+    LabelMoins1m,
+    BtnCorbeille,
+    BtnBannir,
+    BtnOuvrir,
+    BtnFermerRevue,
+    LabelDureePlaceholder,
+    TitreIntervalle,
+    LabelSecondes,
+    BtnParametres,
+    TitreDemarrage,
+    TooltipLancerDemarrage,
+    BtnRetour,
+    LabelTheme,
+    PilleClair,
+    PilleSombre,
+    PilleAuto,
+    ChkInclureSousDossiers,
+    ChkPlusieursVideos,
+    ChkLancerRotationDemarrage,
+    ChkDemarrerVueEtendue,
+    TitreEcrans,
+    ChkUtiliserEcranPrefixe,
+    TitreRaccourcis,
+    LabelModificateurs,
+    ModCtrl,
+    ModAlt,
+    ModMaj,
+    ModWin,
+    ActionRevoirPrecedentes,
+    ActionPauseReprise,
+    ActionAfficherMasquerFenetre,
+    SuffixeDejaUtilise,
+    StatutAppuieTouche,
+    BtnDefinirTouche,
+    BtnReinitialiserRaccourcis,
+    TitreBannissements,
+    LabelAucuneImageBannie,
+    BtnSupprimer,
+    BtnDebannir,
+    PrefixeErreurCorbeille,
+    ChipDossiers,
+    ChipEpuises,
+    ChipVues,
+    ChipAffiches,
+    BtnAjouterDossier,
+    BtnRafraichir,
+    BtnConfirmerRetraitTout,
+    BtnAnnuler,
+    BtnFiltrer,
+    BtnToutSupprimer,
+    TriLabel,
+    TriOrdreAjout,
+    TriNom,
+    TriAvancement,
+    LabelFiltrerDeuxPoints,
+    BtnEffacer,
+    BtnRecommencer,
+    LabelAucuneImage,
+    PrefixeEpuise,
+    // --- Lot 4 : migration de src/tray.rs, src/main.rs, src/rotation.rs ---
+    TrayStartStop,
+    TrayEcranNoirQuitter,
+    TrayOuvrirFenetre,
+    TraySeekEcranPrefixe,
+    TraySeekMoins1Suffixe,
+    TraySeekPlus1Suffixe,
+    TraySeekPlus10Suffixe,
+    // --- Menu tray : bannir/debannir le fond courant d'un ecran ---
+    TrayBanSuffixe,
+    TrayDebanSuffixe,
+    // --- Chantier favoris : marquer/demarquer le fond courant d'un ecran ---
+    TrayFavoriSuffixe,
+    TrayRetirerFavoriSuffixe,
+    // --- Lot 4 (chantier tray) : sous-menu "Fond precedent" etendu par ecran ---
+    TrayHistoriqueSuffixe,
+    // --- Chantier profils (lot 3a) : libelle du sous-menu tray "Profils" ---
+    TrayProfilsSousMenu,
+    TrayTooltipProchainFondPrefixe,
+    TrayTooltipRotationActive,
+    TrayTooltipRotationPause,
+    StatutEcransDetectesSuffixe,
+    PrefixeErreurSauvegardeEtat,
+    PrefixeErreurSauvegardeConfig,
+    StatutToutesVues,
+    StatutImagesAVoirSuffixe,
+    StatutAucuneImage,
+    StatutScanEnCours,
+    PrefixeVideoIllisible,
+    StatutStockEpuise,
+    StatutPlusImagesStock,
+    StatutSeulesVideosRestent,
+    ErreurEcranPrefixe,
+    StatutDernieresImages,
+    StatutFondsAppliques,
+    StatutImageBannie,
+    StatutImageDebannie,
+    StatutAucunFondPrecedent,
+    StatutFondsPrecedentsReappliques,
+    StatutImageEnvoyeeCorbeille,
+    ErreurFataleTitreSuffixe,
+    ErreurFataleDescriptionPrefixe,
+    PrefixeLancementMpvEchoue,
+    PrefixeWorkerWEchoue,
+    ErreurMpvIntrouvable,
+    PrefixeMonitorRectEchoue,
+    RotationEcranPrefixe,
+    RotationEcranNoir,
+    RotationVideoPrefixe,
+    RotationErreurPrefixe,
+    RotationEcransEnErreurSuffixe,
+    // --- Lot 2 (P4 confiance mpv) : verification d'integrite de mpv.exe ---
+    TitreIntegriteMpv,
+    StatutIntegriteConforme,
+    StatutIntegriteNonConforme,
+    StatutIntegriteInconnu,
+    StatutIntegriteIndisponible,
+    StatutIntegritePasEncoreVerifiee,
+    LabelEmpreinteCalculee,
+    LabelEmpreinteAttendue,
+    AlerteIntegriteNonConforme,
+    // --- Recyclage d'images pour ecran affame (stock non-video epuise) ---
+    StatutImagesRecyclees,
+    // --- Vraie pause du menu tray (distincte de ActionPauseReprise, garde
+    // pour le libelle du raccourci clavier des Parametres) ---
+    TrayPause,
+    TrayReprendre,
+    // --- Lot 4b (chantier tray) : clic sur une entree du sous-menu
+    // historique par ecran ---
+    StatutHistoriqueEcranIndisponible,
+    PrefixeHistoriqueFichierDisparu,
+    // --- Chantier profils (lot 1) : libelle du profil par defaut implicite ---
+    ProfilDefaut,
+    // --- Chantier profils (lot 2) : carte Profils de la page Parametres ---
+    LabelProfil,
+    LabelNomProfil,
+    BtnProfilNouveau,
+    BtnProfilRenommer,
+    BtnProfilSupprimer,
+    ProfilNouveauNomParDefaut,
+    StatutProfilDernier,
+    // --- Chantier profils (lot 4c-a) : profil virtuel "Favoris" ---
+    ProfilFavoris,
+    StatutAucunFavori,
+    // --- Chantier actions rapides historique (lot 6a) : libelles courts du
+    // sous-menu d'actions d'une entree d'historique (voir
+    // `tray::actions_historique_specs`) ---
+    TrayActionAfficher,
+    TrayActionFavoriAjouter,
+    TrayActionFavoriRetirer,
+    TrayActionBannir,
+    TrayActionDebannir,
+    TrayActionOuvrirEmplacement,
+    // --- Chantier pause selective plein ecran (lot 7a) : case a cocher des
+    // Parametres ---
+    LabelPausePleinEcran,
+    // --- Chantier extinction Windows (lot 8) : case a cocher des Parametres ---
+    LabelFermerAvecWindows,
+    // --- Phase 8 (destylisation, quota d'icones) : badge Demarrage du bas de
+    // fenetre, textes courts distincts de StatutDemarrageActive/Desactive
+    // (phrases longues utilisees ailleurs comme message de statut) ---
+    LabelDemarrageActif,
+    LabelDemarrageDesactive,
+}
+
+impl TrKey {
+    /// Toutes les variantes, pour le test d'exhaustivite anti-chaine-vide.
+    /// A maintenir a la main : le test `aucune_traduction_vide` echoue si une
+    /// variante oubliee rend une chaine vide, et clippy signale les variantes
+    /// jamais construites.
+    #[allow(dead_code)] // consomme uniquement par le test aucune_traduction_vide (hors build release)
+    pub const ALL: &'static [TrKey] = &[
+        TrKey::BtnVueEtendue,
+        TrKey::BtnVueCompacte,
+        TrKey::StatutDossiersRetiresSuffixe,
+        TrKey::StatutCycleReinitialise,
+        TrKey::StatutDemarrageActive,
+        TrKey::StatutDemarrageDesactive,
+        TrKey::PrefixeErreurDemarrageAuto,
+        TrKey::BtnQuitter,
+        TrKey::BtnReinitialiserCycle,
+        TrKey::BtnArreter,
+        TrKey::BtnDemarrer,
+        TrKey::BtnFondPrecedent,
+        TrKey::BtnFondSuivant,
+        TrKey::BtnHistorique,
+        TrKey::BtnRevoirEnCours,
+        TrKey::TitreImagesEnCours,
+        TrKey::TitreImagesPrecedentes,
+        TrKey::LabelPlus10m,
+        TrKey::LabelPlus1m,
+        TrKey::LabelMoins1m,
+        TrKey::BtnCorbeille,
+        TrKey::BtnBannir,
+        TrKey::BtnOuvrir,
+        TrKey::BtnFermerRevue,
+        TrKey::LabelDureePlaceholder,
+        TrKey::TitreIntervalle,
+        TrKey::LabelSecondes,
+        TrKey::BtnParametres,
+        TrKey::TitreDemarrage,
+        TrKey::TooltipLancerDemarrage,
+        TrKey::BtnRetour,
+        TrKey::LabelTheme,
+        TrKey::PilleClair,
+        TrKey::PilleSombre,
+        TrKey::PilleAuto,
+        TrKey::ChkInclureSousDossiers,
+        TrKey::ChkPlusieursVideos,
+        TrKey::ChkLancerRotationDemarrage,
+        TrKey::ChkDemarrerVueEtendue,
+        TrKey::TitreEcrans,
+        TrKey::ChkUtiliserEcranPrefixe,
+        TrKey::TitreRaccourcis,
+        TrKey::LabelModificateurs,
+        TrKey::ModCtrl,
+        TrKey::ModAlt,
+        TrKey::ModMaj,
+        TrKey::ModWin,
+        TrKey::ActionRevoirPrecedentes,
+        TrKey::ActionPauseReprise,
+        TrKey::ActionAfficherMasquerFenetre,
+        TrKey::SuffixeDejaUtilise,
+        TrKey::StatutAppuieTouche,
+        TrKey::BtnDefinirTouche,
+        TrKey::BtnReinitialiserRaccourcis,
+        TrKey::TitreBannissements,
+        TrKey::LabelAucuneImageBannie,
+        TrKey::BtnSupprimer,
+        TrKey::BtnDebannir,
+        TrKey::PrefixeErreurCorbeille,
+        TrKey::ChipDossiers,
+        TrKey::ChipEpuises,
+        TrKey::ChipVues,
+        TrKey::ChipAffiches,
+        TrKey::BtnAjouterDossier,
+        TrKey::BtnRafraichir,
+        TrKey::BtnConfirmerRetraitTout,
+        TrKey::BtnAnnuler,
+        TrKey::BtnFiltrer,
+        TrKey::BtnToutSupprimer,
+        TrKey::TriLabel,
+        TrKey::TriOrdreAjout,
+        TrKey::TriNom,
+        TrKey::TriAvancement,
+        TrKey::LabelFiltrerDeuxPoints,
+        TrKey::BtnEffacer,
+        TrKey::BtnRecommencer,
+        TrKey::LabelAucuneImage,
+        TrKey::PrefixeEpuise,
+        TrKey::TrayStartStop,
+        TrKey::TrayEcranNoirQuitter,
+        TrKey::TrayOuvrirFenetre,
+        TrKey::TraySeekEcranPrefixe,
+        TrKey::TraySeekMoins1Suffixe,
+        TrKey::TraySeekPlus1Suffixe,
+        TrKey::TraySeekPlus10Suffixe,
+        TrKey::TrayBanSuffixe,
+        TrKey::TrayDebanSuffixe,
+        TrKey::TrayFavoriSuffixe,
+        TrKey::TrayRetirerFavoriSuffixe,
+        TrKey::TrayHistoriqueSuffixe,
+        TrKey::TrayTooltipProchainFondPrefixe,
+        TrKey::TrayTooltipRotationActive,
+        TrKey::TrayTooltipRotationPause,
+        TrKey::StatutEcransDetectesSuffixe,
+        TrKey::PrefixeErreurSauvegardeEtat,
+        TrKey::PrefixeErreurSauvegardeConfig,
+        TrKey::StatutToutesVues,
+        TrKey::StatutImagesAVoirSuffixe,
+        TrKey::StatutAucuneImage,
+        TrKey::StatutScanEnCours,
+        TrKey::PrefixeVideoIllisible,
+        TrKey::StatutStockEpuise,
+        TrKey::StatutPlusImagesStock,
+        TrKey::StatutSeulesVideosRestent,
+        TrKey::ErreurEcranPrefixe,
+        TrKey::StatutDernieresImages,
+        TrKey::StatutFondsAppliques,
+        TrKey::StatutImageBannie,
+        TrKey::StatutImageDebannie,
+        TrKey::StatutAucunFondPrecedent,
+        TrKey::StatutFondsPrecedentsReappliques,
+        TrKey::StatutImageEnvoyeeCorbeille,
+        TrKey::ErreurFataleTitreSuffixe,
+        TrKey::ErreurFataleDescriptionPrefixe,
+        TrKey::PrefixeLancementMpvEchoue,
+        TrKey::PrefixeWorkerWEchoue,
+        TrKey::ErreurMpvIntrouvable,
+        TrKey::PrefixeMonitorRectEchoue,
+        TrKey::RotationEcranPrefixe,
+        TrKey::RotationEcranNoir,
+        TrKey::RotationVideoPrefixe,
+        TrKey::RotationErreurPrefixe,
+        TrKey::RotationEcransEnErreurSuffixe,
+        TrKey::TitreIntegriteMpv,
+        TrKey::StatutIntegriteConforme,
+        TrKey::StatutIntegriteNonConforme,
+        TrKey::StatutIntegriteInconnu,
+        TrKey::StatutIntegriteIndisponible,
+        TrKey::StatutIntegritePasEncoreVerifiee,
+        TrKey::LabelEmpreinteCalculee,
+        TrKey::LabelEmpreinteAttendue,
+        TrKey::AlerteIntegriteNonConforme,
+        TrKey::StatutImagesRecyclees,
+        TrKey::TrayPause,
+        TrKey::TrayReprendre,
+        TrKey::StatutHistoriqueEcranIndisponible,
+        TrKey::PrefixeHistoriqueFichierDisparu,
+        TrKey::ProfilDefaut,
+        TrKey::LabelProfil,
+        TrKey::LabelNomProfil,
+        TrKey::BtnProfilNouveau,
+        TrKey::BtnProfilRenommer,
+        TrKey::BtnProfilSupprimer,
+        TrKey::ProfilNouveauNomParDefaut,
+        TrKey::StatutProfilDernier,
+        TrKey::TrayProfilsSousMenu,
+        TrKey::ProfilFavoris,
+        TrKey::StatutAucunFavori,
+        TrKey::TrayActionAfficher,
+        TrKey::TrayActionFavoriAjouter,
+        TrKey::TrayActionFavoriRetirer,
+        TrKey::TrayActionBannir,
+        TrKey::TrayActionDebannir,
+        TrKey::TrayActionOuvrirEmplacement,
+        TrKey::LabelPausePleinEcran,
+        TrKey::LabelFermerAvecWindows,
+        TrKey::LabelDemarrageActif,
+        TrKey::LabelDemarrageDesactive,
+    ];
+}
+
+/// Traduction d'une cle dans la langue donnee. Delegue au sous-module de
+/// chaque langue, dont le match exhaustif garantit qu'aucune traduction ne
+/// manque.
+pub fn tr(lang: Lang, key: TrKey) -> &'static str {
+    match lang {
+        Lang::Fr => fr::tr(key),
+        Lang::En => en::tr(key),
+        Lang::Pt => pt::tr(key),
+        Lang::Es => es::tr(key),
+        Lang::Hi => hi::tr(key),
+        Lang::Zh => zh::tr(key),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lang_from_langid_mappe_fr_et_en() {
+        // 0x040C = fr-FR, 0x0C0C = fr-CA (primaire 0x0C) ; 0x0409 = en-US.
+        assert_eq!(lang_from_langid(0x040C), Lang::Fr);
+        assert_eq!(lang_from_langid(0x0C0C), Lang::Fr);
+        assert_eq!(lang_from_langid(0x0409), Lang::En);
+        assert_eq!(lang_from_langid(0x0407), Lang::En); // de-DE -> defaut En
+    }
+
+    #[test]
+    fn toutes_les_langues_ont_un_code_distinct() {
+        let codes: Vec<&str> = Lang::TOUTES.iter().map(|l| l.code()).collect();
+        for code in &codes {
+            assert!(!code.is_empty(), "code de langue vide");
+        }
+        for i in 0..codes.len() {
+            for j in (i + 1)..codes.len() {
+                assert_ne!(codes[i], codes[j], "codes de langue en doublon");
+            }
+        }
+    }
+
+    #[test]
+    fn lang_from_langid_reconnait_chaque_langue() {
+        for lang in Lang::TOUTES {
+            assert_eq!(lang_from_langid(lang.langid_primaire()), *lang);
+        }
+    }
+
+    #[test]
+    fn aucune_traduction_vide() {
+        for key in TrKey::ALL {
+            for lang in Lang::TOUTES {
+                assert!(!tr(*lang, *key).is_empty(), "cle {key:?} vide en {lang:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn round_trip_serde_lang() {
+        let json = serde_json::to_string(&Lang::En).unwrap();
+        let back: Lang = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, Lang::En);
+    }
+
+    #[test]
+    fn traductions_non_vides_et_distinctes_du_francais() {
+        for lang in Lang::TOUTES {
+            if *lang == Lang::Fr {
+                continue;
+            }
+            let mut distinctes = 0usize;
+            for key in TrKey::ALL {
+                let valeur = tr(*lang, *key);
+                assert!(!valeur.is_empty(), "cle {key:?} vide en {lang:?}");
+                if valeur != tr(Lang::Fr, *key) {
+                    distinctes += 1;
+                }
+            }
+            assert!(
+                distinctes >= 100,
+                "{lang:?} : seulement {distinctes} cles distinctes du francais sur {} (seuil 100)",
+                TrKey::ALL.len()
+            );
+        }
+    }
+
+    #[test]
+    fn lang_from_langid_reconnait_hindi() {
+        // 0x39 = primaire hindi seul ; 0x0439 = hi-IN (primaire 0x39).
+        assert_eq!(lang_from_langid(0x39), Lang::Hi);
+        assert_eq!(lang_from_langid(0x0439), Lang::Hi);
+    }
+
+    #[test]
+    fn traductions_hindi_contiennent_devanagari() {
+        // Plage Unicode du devanagari : U+0900 a U+097F.
+        let est_devanagari = |c: char| ('\u{0900}'..='\u{097F}').contains(&c);
+        // Exemptions : abreviations de touches clavier universelles, gardees
+        // en latin comme dans les autres langues (ex. es.rs garde aussi
+        // Ctrl/Alt/Win non traduits).
+        let exemptions = [TrKey::ModCtrl, TrKey::ModAlt, TrKey::ModWin];
+        for key in TrKey::ALL {
+            if exemptions.contains(key) {
+                continue;
+            }
+            let valeur = tr(Lang::Hi, *key);
+            assert!(
+                valeur.chars().any(est_devanagari),
+                "cle {key:?} ne contient aucun caractere devanagari : {valeur:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn lang_from_langid_reconnait_chinois() {
+        // 0x04 = primaire chinois seul ; 0x0804 = zh-CN (primaire 0x04).
+        assert_eq!(lang_from_langid(0x04), Lang::Zh);
+        assert_eq!(lang_from_langid(0x0804), Lang::Zh);
+    }
+
+    #[test]
+    fn traductions_chinois_contiennent_sinogrammes() {
+        // Plage Unicode des sinogrammes CJK unifies : U+4E00 a U+9FFF.
+        let est_sinogramme = |c: char| ('\u{4E00}'..='\u{9FFF}').contains(&c);
+        // Exemptions : abreviations de touches clavier universelles, gardees
+        // en latin comme dans les autres langues (ex. hi.rs garde aussi
+        // Ctrl/Alt/Win non traduits). Maj en fait partie en chinois : les
+        // quatre pastilles s'affichent cote a cote, traduire la seule Maj
+        // casserait la rangee.
+        let exemptions = [TrKey::ModCtrl, TrKey::ModAlt, TrKey::ModMaj, TrKey::ModWin];
+        for key in TrKey::ALL {
+            if exemptions.contains(key) {
+                continue;
+            }
+            let valeur = tr(Lang::Zh, *key);
+            assert!(
+                valeur.chars().any(est_sinogramme),
+                "cle {key:?} ne contient aucun sinogramme : {valeur:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn fragments_ne_collent_pas_au_texte_voisin() {
+        // Les cles composees au point d'appel portent un espace de bord en
+        // francais. La traduction ne doit pas coller une lettre au fragment
+        // voisin, mais elle n'a pas a reprendre l'espace tel quel : l'anglais
+        // ecrit ": +1 min" la ou le francais ecrit " : +1 min" (l'espace avant
+        // les deux-points est une convention typographique francaise). D'ou le
+        // critere : espace OU ponctuation, pas egalite stricte. Le chinois
+        // n'utilise pas d'espace et ponctue en pleine largeur (par ex. "："),
+        // hors du sous-ensemble ASCII : le critere couvre donc aussi la
+        // ponctuation pleine largeur CJK (plage Unicode U+3000-U+303F et
+        // U+FF00-U+FFEF).
+        let ponctuation_cjk_pleine_largeur = |c: char| {
+            ('\u{3000}'..='\u{303F}').contains(&c) || ('\u{FF00}'..='\u{FFEF}').contains(&c)
+        };
+        let separe = |c: char| {
+            c.is_whitespace() || c.is_ascii_punctuation() || ponctuation_cjk_pleine_largeur(c)
+        };
+        for key in TrKey::ALL {
+            let fr_val = tr(Lang::Fr, *key);
+            let fr_debut = fr_val.starts_with(' ');
+            let fr_fin = fr_val.ends_with(' ');
+            for lang in Lang::TOUTES {
+                let val = tr(*lang, *key);
+                if fr_debut {
+                    assert!(
+                        val.starts_with(separe),
+                        "{key:?} en {lang:?} collerait au texte precedent : {val:?}"
+                    );
+                }
+                if fr_fin {
+                    assert!(
+                        val.ends_with(separe),
+                        "{key:?} en {lang:?} collerait au texte suivant : {val:?}"
+                    );
+                }
+            }
+        }
+    }
+}

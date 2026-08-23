@@ -1,0 +1,18 @@
+{
+  "folders": [
+    "C:\\Users\\Utilisateur\\Pictures\\Fonds",
+    "E:\\Photos\\Vacances"
+  ],
+  "interval_secs": 900,
+  "banned": [
+    "E:\\Photos\\Vacances\\flou.jpg"
+  ],
+  "hotkeys": {
+    "review_current": "ctrl+alt+KeyV",
+    "review_previous": "ctrl+alt+KeyB",
+    "next": "ctrl+alt+KeyN",
+    "pause": "ctrl+alt+Space"
+  },
+  "recursive": false,
+  "theme": "Light"
+}

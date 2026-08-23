@@ -83,6 +83,19 @@ impl Playlist {
         }
     }
 
+    /// Construit une playlist SANS melange, dans l'ordre fourni.
+    ///
+    /// Reservee aux tests (du module `scanner` comme d'autres modules du
+    /// crate) qui ont besoin d'un ordre de tirage deterministe pour verifier
+    /// precisement le comportement de `next_matching` / `plan_batch`.
+    #[cfg(test)]
+    pub(crate) fn new_ordonnee(paths: Vec<PathBuf>) -> Self {
+        Self {
+            order: paths,
+            cursor: 0,
+        }
+    }
+
     /// Nombre total d'images dans la playlist.
     ///
     /// Conservée pour la cohérence de l'API (paire avec `is_empty`) et la
@@ -123,6 +136,11 @@ impl Playlist {
     /// puis `None` une fois la liste épuisée. À l'épuisement, la rotation
     /// s'arrête : aucune image n'est reproposée tant qu'un nouveau cycle n'est
     /// pas relancé (réinitialisation manuelle ou nouvelles images).
+    ///
+    /// Conservée pour la couverture de test de la mecanique de curseur ;
+    /// l'application appelle desormais `next_matching` (tirage filtre par
+    /// predicat, sans consommer les elements refuses).
+    #[allow(dead_code)]
     pub fn next_batch(&mut self, count: usize) -> Option<Vec<PathBuf>> {
         if self.cursor >= self.order.len() {
             return None;
@@ -141,14 +159,41 @@ impl Playlist {
         self.cursor >= self.order.len()
     }
 
-    /// Reinsere `path` en fin de playlist (apres le curseur courant) pour qu'il
-    /// repasse au prochain tirage sans perte ni repetition prematuree.
+    /// Cherche a partir du curseur le premier element accepte par `accepte`,
+    /// l'echange en position du curseur puis avance le curseur d'un cran.
     ///
-    /// Utilise quand une video est differee (une autre video tourne deja). L'element
-    /// est place apres tous les elements non encore tires. Apres un push_back sur
-    /// une playlist epuisee, is_exhausted repasse a false.
-    pub fn push_back(&mut self, path: PathBuf) {
-        self.order.push(path);
+    /// Contrairement a `next_batch`, un element refuse n'est ni consomme ni
+    /// duplique : il reste apres le curseur, a sa place dans la file, et
+    /// redevient tirable des le prochain appel dont le predicat l'accepte.
+    /// Si aucun element n'est accepte, renvoie `None` sans modifier ni
+    /// `order` ni `cursor` (la playlist reste strictement intacte).
+    pub fn next_matching(&mut self, accepte: &dyn Fn(&Path) -> bool) -> Option<PathBuf> {
+        let i = (self.cursor..self.order.len()).find(|&i| accepte(&self.order[i]))?;
+        self.order.swap(self.cursor, i);
+        self.cursor += 1;
+        Some(self.order[self.cursor - 1].clone())
+    }
+
+    /// Apercoit, SANS RIEN CONSOMMER, les `count` premiers chemins distincts
+    /// acceptes par `accepte` a partir du curseur.
+    ///
+    /// Contrairement a `next_matching`, cette methode ne modifie ni le
+    /// curseur ni `order` : elle sert a construire une amorce a persister
+    /// (docs/specs/2026-08-16-amorce-persistee-premiers-fonds.md) sans
+    /// perturber le tirage reel de la rotation. Renvoie une liste plus
+    /// courte (voire vide) si moins de `count` chemins acceptables distincts
+    /// restent apres le curseur.
+    ///
+    /// Appelee par `amorce::calculer`, elle-meme appelee par
+    /// `App::persist_state` a chaque rotation.
+    pub(crate) fn apercu(&self, count: usize, accepte: &dyn Fn(&Path) -> bool) -> Vec<PathBuf> {
+        let mut vus = std::collections::HashSet::new();
+        self.order[self.cursor..]
+            .iter()
+            .filter(|p| accepte(p) && vus.insert((*p).clone()))
+            .take(count)
+            .cloned()
+            .collect()
     }
 }
 
@@ -337,48 +382,169 @@ mod tests {
     }
 
     #[test]
-    fn push_back_apres_epuisement_rend_element_retirable() {
-        // Playlist d'un element, on l'epuise, on push_back un nouveau chemin.
-        let mut pl = Playlist::new(vec![PathBuf::from("a.jpg")]);
-        let _ = pl.next_batch(1); // epuise
-        assert!(pl.is_exhausted());
-        pl.push_back(PathBuf::from("b.mp4"));
-        // Plus epuisee : b.mp4 est retirable.
-        assert!(!pl.is_exhausted());
-        let batch = pl.next_batch(1).unwrap();
-        assert_eq!(batch[0], PathBuf::from("b.mp4"));
+    fn next_matching_renvoie_le_premier_accepte_et_avance_le_curseur_d_un() {
+        let mut pl = Playlist::new(vec![]);
+        pl.order = ["a", "b", "c"].iter().map(PathBuf::from).collect();
+        pl.cursor = 0;
+        let trouve = pl.next_matching(&|p| p == Path::new("b"));
+        assert_eq!(trouve, Some(PathBuf::from("b")));
+        assert_eq!(pl.cursor, 1);
+        // "b" a ete echange en tete : la playlist reste [b, a, c] ou [b, c, a]
+        // selon la position d'origine ; ici order[0] est desormais "b".
+        assert_eq!(pl.order[0], PathBuf::from("b"));
     }
 
     #[test]
-    fn push_back_preserve_l_ordre_relatif_des_non_tires() {
-        // Playlist [a, b, c], curseur sur b (a deja tire).
+    fn next_matching_saute_les_refuses_sans_les_consommer() {
+        // Deux videos puis une image : un predicat qui n'accepte que l'image
+        // doit la renvoyer sans perdre les videos, qui restent tirables ensuite.
+        let mut pl = Playlist::new(vec![]);
+        pl.order = ["v1.mp4", "v2.mp4", "a.jpg"]
+            .iter()
+            .map(PathBuf::from)
+            .collect();
+        pl.cursor = 0;
+        let est_video = |p: &Path| p.extension().and_then(|e| e.to_str()) == Some("mp4");
+
+        let trouve = pl.next_matching(&|p| !est_video(p));
+        assert_eq!(trouve, Some(PathBuf::from("a.jpg")));
+        assert_eq!(pl.len(), 3); // rien perdu, rien duplique
+        assert_eq!(pl.cursor, 1);
+
+        // Un predicat qui accepte tout doit encore pouvoir renvoyer les deux videos.
+        let v1 = pl.next_matching(&|_| true);
+        let v2 = pl.next_matching(&|_| true);
+        let mut restants = vec![v1.unwrap(), v2.unwrap()];
+        restants.sort();
+        assert_eq!(
+            restants,
+            vec![PathBuf::from("v1.mp4"), PathBuf::from("v2.mp4")]
+        );
+        assert!(pl.is_exhausted());
+    }
+
+    #[test]
+    fn next_matching_sans_element_acceptable_renvoie_none_et_laisse_la_playlist_intacte() {
+        let mut pl = Playlist::new(vec![PathBuf::from("a.mp4"), PathBuf::from("b.mp4")]);
+        let len_avant = pl.len();
+        let exhausted_avant = pl.is_exhausted();
+
+        let trouve = pl.next_matching(&|p| p.extension().and_then(|e| e.to_str()) == Some("jpg"));
+
+        assert_eq!(trouve, None);
+        assert_eq!(pl.len(), len_avant);
+        assert_eq!(pl.is_exhausted(), exhausted_avant);
+    }
+
+    #[test]
+    fn regression_playlist_de_videos_refusees_ne_grossit_pas_et_reste_non_epuisee() {
+        // Reproduction du bug : une playlist de videos, sollicitee de nombreuses
+        // fois avec un predicat qui les refuse toutes, ne doit ni grossir ni
+        // finir "epuisee" (les elements restent simplement apres le curseur).
+        let paths: Vec<PathBuf> = (0..10)
+            .map(|i| PathBuf::from(format!("v{i}.mp4")))
+            .collect();
+        let mut pl = Playlist::new(paths);
+        let len_avant = pl.len();
+        for _ in 0..50 {
+            let trouve = pl.next_matching(&|_| false);
+            assert_eq!(trouve, None);
+        }
+        assert_eq!(pl.len(), len_avant);
+        assert!(!pl.is_exhausted());
+    }
+
+    #[test]
+    fn next_matching_sur_playlist_vide_renvoie_none() {
+        let mut pl = Playlist::new(Vec::new());
+        assert_eq!(pl.next_matching(&|_| true), None);
+        assert!(pl.is_empty());
+    }
+
+    #[test]
+    fn next_matching_repete_finit_par_epuiser_la_playlist_dans_l_ordre() {
+        // Un predicat qui accepte tout, appele autant de fois qu'il y a
+        // d'elements, doit epuiser la playlist et la laisser epuisee.
         let mut pl = Playlist::new(vec![
             PathBuf::from("a"),
             PathBuf::from("b"),
             PathBuf::from("c"),
         ]);
-        pl.order = vec![PathBuf::from("a"), PathBuf::from("b"), PathBuf::from("c")];
-        pl.cursor = 1; // a deja tire, prochain = b
-        pl.push_back(PathBuf::from("video.mp4"));
-        // Ordre apres push_back : [a, b, c, video.mp4], curseur = 1
-        // Tirages attendus : b, c, video.mp4
-        let b1 = pl.next_batch(1).unwrap();
-        assert_eq!(b1[0], PathBuf::from("b"));
-        let b2 = pl.next_batch(1).unwrap();
-        assert_eq!(b2[0], PathBuf::from("c"));
-        let b3 = pl.next_batch(1).unwrap();
-        assert_eq!(b3[0], PathBuf::from("video.mp4"));
+        let mut vus = Vec::new();
+        while let Some(p) = pl.next_matching(&|_| true) {
+            vus.push(p);
+        }
+        assert_eq!(vus.len(), 3);
         assert!(pl.is_exhausted());
+        assert_eq!(pl.next_matching(&|_| true), None);
     }
 
     #[test]
-    fn push_back_ne_cree_pas_de_doublon_visible() {
-        // push_back ne deduplique pas : c'est volontaire (l'appelant est responsable
-        // de n'appeler push_back qu'une seule fois par chemin par cycle).
-        // Ce test verifie que push_back augmente bien la longueur.
-        let mut pl = Playlist::new(vec![PathBuf::from("a")]);
-        pl.push_back(PathBuf::from("b"));
-        assert_eq!(pl.len(), 2);
+    fn apercu_renvoie_les_n_premiers_acceptes_depuis_le_curseur() {
+        let pl = Playlist::new_ordonnee(vec![
+            PathBuf::from("a"),
+            PathBuf::from("b"),
+            PathBuf::from("c"),
+            PathBuf::from("d"),
+        ]);
+        let apercu = pl.apercu(2, &|_| true);
+        assert_eq!(apercu, vec![PathBuf::from("a"), PathBuf::from("b")]);
+    }
+
+    #[test]
+    fn apercu_ignore_ce_qui_est_deja_passe() {
+        let mut pl = Playlist::new_ordonnee(vec![
+            PathBuf::from("a"),
+            PathBuf::from("b"),
+            PathBuf::from("c"),
+        ]);
+        // "a" est tire (curseur avance).
+        let tire = pl.next_matching(&|_| true);
+        assert_eq!(tire, Some(PathBuf::from("a")));
+        let apercu = pl.apercu(2, &|_| true);
+        assert_eq!(apercu, vec![PathBuf::from("b"), PathBuf::from("c")]);
+    }
+
+    #[test]
+    fn apercu_ne_modifie_pas_le_curseur() {
+        let mut pl = Playlist::new_ordonnee(vec![
+            PathBuf::from("a"),
+            PathBuf::from("b"),
+            PathBuf::from("c"),
+        ]);
+        let _ = pl.apercu(5, &|_| true);
+        // Le curseur n'a pas bouge : le premier tirage reel reste "a".
+        let tire = pl.next_matching(&|_| true);
+        assert_eq!(tire, Some(PathBuf::from("a")));
+    }
+
+    #[test]
+    fn apercu_playlist_epuisee_renvoie_liste_vide() {
+        let mut pl = Playlist::new_ordonnee(vec![PathBuf::from("a")]);
+        let _ = pl.next_matching(&|_| true);
+        assert!(pl.is_exhausted());
+        let apercu = pl.apercu(3, &|_| true);
+        assert!(apercu.is_empty());
+    }
+
+    #[test]
+    fn apercu_predicat_qui_refuse_tout_renvoie_liste_vide() {
+        let pl = Playlist::new_ordonnee(vec![PathBuf::from("a"), PathBuf::from("b")]);
+        let apercu = pl.apercu(2, &|_| false);
+        assert!(apercu.is_empty());
+    }
+
+    #[test]
+    fn apercu_pas_de_doublon_quand_le_meme_chemin_figure_deux_fois() {
+        // "a" figure deux fois dans l'ordre : le resultat ne doit contenir
+        // qu'une seule occurrence de chaque chemin.
+        let pl = Playlist::new_ordonnee(vec![
+            PathBuf::from("a"),
+            PathBuf::from("a"),
+            PathBuf::from("b"),
+        ]);
+        let apercu = pl.apercu(3, &|_| true);
+        assert_eq!(apercu, vec![PathBuf::from("a"), PathBuf::from("b")]);
     }
 
     #[test]

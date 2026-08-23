@@ -43,7 +43,7 @@ impl App {
                 let mut clicked = false;
                 ui.horizontal(|ui| {
                     // Vignette : icone applicative nue (sans cadre, choix utilisateur).
-                    if let Some(tex) = self.stitch_tex.as_ref() {
+                    if let Some(tex) = self.interface.stitch_tex.as_ref() {
                         let icon_tex = egui::load::SizedTexture::new(
                             tex.app_icon.id(),
                             egui::vec2(h_btn, h_btn),
@@ -55,16 +55,18 @@ impl App {
                     // definie dans ui_selecteur_langue).
                     let w_selecteur = 40.0_f32 + ui.spacing().item_spacing.x;
                     let w = (ui.available_width() - w_selecteur).max(0.0);
-                    let libelle_dossiers =
-                        icon_label(Icon::Maximize2, tr(self.lang, TrKey::BtnVueEtendue));
+                    let libelle_dossiers = icon_label(
+                        Icon::Maximize2,
+                        tr(self.interface.lang, TrKey::BtnVueEtendue),
+                    );
                     let bouton = egui::Button::new(
                         egui::RichText::new(&libelle_dossiers)
-                            .size(TEXT_BTN_FULL)
+                            .size(FONT_BUTTON)
                             .color(egui::Color32::WHITE),
                     )
                     .fill(ACCENT)
                     .min_size(egui::vec2(w, h_btn))
-                    .rounding(egui::Rounding::same(RADIUS_LG));
+                    .rounding(egui::Rounding::same(RADIUS));
                     if add_button_centered(ui, w, h_btn, bouton).clicked() {
                         clicked = true;
                     }
@@ -75,8 +77,8 @@ impl App {
                 if clicked {
                     self.config.compact = false;
                     self.persist();
-                    self.last_auto_size = None;
-                    self.wants_tray_anchor = true;
+                    self.interface.last_auto_size = None;
+                    self.interface.wants_tray_anchor = true;
                 }
             } else {
                 // Mode etendu : en-tete centre, icone applicative en grand devant
@@ -134,7 +136,7 @@ impl App {
                                     let total_w =
                                         icon_s + ui.spacing().item_spacing.x + galley.size().x;
                                     ui.add_space(((zone_titre - total_w) / 2.0).max(0.0));
-                                    if let Some(tex) = self.stitch_tex.as_ref() {
+                                    if let Some(tex) = self.interface.stitch_tex.as_ref() {
                                         let icon_tex = egui::load::SizedTexture::new(
                                             tex.app_icon.id(),
                                             egui::vec2(icon_s, icon_s),
@@ -165,14 +167,15 @@ impl App {
 
                 // Synthese et tri : utilise le cache folder_infos.
                 let compteurs: Vec<(usize, usize)> = self
+                    .media
                     .folder_infos
                     .iter()
                     .map(|fi| (fi.vues, fi.total))
                     .collect();
                 let ordre = ordre_dossiers(
-                    &self.folder_infos,
+                    &self.media.folder_infos,
                     self.config.folder_sort,
-                    &self.filter_input,
+                    &self.interface.filter_input,
                 );
 
                 let n_dossiers = compteurs.len();
@@ -192,33 +195,30 @@ impl App {
                 // le centrage decale chaque chip suivante vers le bas (effet
                 // escalier) ; Align::Min ancre toutes les chips sur le haut.
                 {
-                    // Epuises en orange si > 0.
-                    let epuises_color = if n_epuises > 0 {
-                        Some(COLOR_WARNING)
-                    } else {
-                        None
-                    };
+                    // Epuises en ambre si > 0 (docs/DESIGN.md : plus d'orange
+                    // hors Demarrer/Arreter).
+                    let epuises_color = if n_epuises > 0 { Some(AMBER) } else { None };
                     let mut chips: Vec<(String, &str, Option<egui::Color32>)> = vec![
                         (
                             n_dossiers.to_string(),
-                            tr(self.lang, TrKey::ChipDossiers),
+                            tr(self.interface.lang, TrKey::ChipDossiers),
                             None,
                         ),
                         (
                             n_epuises.to_string(),
-                            tr(self.lang, TrKey::ChipEpuises),
+                            tr(self.interface.lang, TrKey::ChipEpuises),
                             epuises_color,
                         ),
                         (
                             format!("{total_vues}/{total_images}"),
-                            tr(self.lang, TrKey::ChipVues),
+                            tr(self.interface.lang, TrKey::ChipVues),
                             None,
                         ),
                     ];
-                    if !self.filter_input.is_empty() {
+                    if !self.interface.filter_input.is_empty() {
                         chips.push((
                             format!("{n_affiches}/{n_dossiers}"),
-                            tr(self.lang, TrKey::ChipAffiches),
+                            tr(self.interface.lang, TrKey::ChipAffiches),
                             None,
                         ));
                     }
@@ -244,15 +244,15 @@ impl App {
                     ui.horizontal(|ui| {
                         let label_ajouter = egui::RichText::new(icon_label(
                             Icon::FolderPlus,
-                            tr(self.lang, TrKey::BtnAjouterDossier),
+                            tr(self.interface.lang, TrKey::BtnAjouterDossier),
                         ))
                         .color(egui::Color32::WHITE);
-                        if button_primary_sized(ui, label_ajouter, w).clicked() {
+                        if button_utility_sized(ui, label_ajouter, w).clicked() {
                             self.pick_folders();
                         }
                         if button_neutral_sized(
                             ui,
-                            icon_label(Icon::RefreshCw, tr(self.lang, TrKey::BtnRafraichir)),
+                            tr(self.interface.lang, TrKey::BtnRafraichir),
                             w,
                             BTN_H_MD,
                         )
@@ -269,12 +269,15 @@ impl App {
                 {
                     let w = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
                     ui.horizontal(|ui| {
-                        if self.confirm_remove_all {
+                        if self.interface.confirm_remove_all {
                             // Mode confirmation : deux boutons (Confirmer / Annuler).
                             if button_neutral_sized(
                                 ui,
-                                egui::RichText::new(tr(self.lang, TrKey::BtnConfirmerRetraitTout))
-                                    .color(egui::Color32::LIGHT_RED),
+                                egui::RichText::new(tr(
+                                    self.interface.lang,
+                                    TrKey::BtnConfirmerRetraitTout,
+                                ))
+                                .color(egui::Color32::LIGHT_RED),
                                 w,
                                 BTN_H_MD,
                             )
@@ -284,34 +287,29 @@ impl App {
                             }
                             if button_neutral_sized(
                                 ui,
-                                egui::RichText::new(icon_label(
-                                    Icon::X,
-                                    tr(self.lang, TrKey::BtnAnnuler),
-                                ))
-                                .color(COLOR_ERROR),
+                                egui::RichText::new(tr(self.interface.lang, TrKey::BtnAnnuler))
+                                    .color(COLOR_ERROR),
                                 w,
                                 BTN_H_MD,
                             )
                             .clicked()
                             {
-                                self.confirm_remove_all = false;
+                                self.interface.confirm_remove_all = false;
                             }
                         } else {
                             // Mode normal : Filtrer + Tout supprimer.
-                            let label_filtrer = egui::RichText::new(icon_label(
-                                Icon::Filter,
-                                tr(self.lang, TrKey::BtnFiltrer),
-                            ))
-                            .color(egui::Color32::WHITE);
+                            let label_filtrer =
+                                egui::RichText::new(tr(self.interface.lang, TrKey::BtnFiltrer))
+                                    .color(egui::Color32::WHITE);
                             if button_utility_sized(ui, label_filtrer, w).clicked() {
-                                self.show_filter = !self.show_filter;
+                                self.interface.show_filter = !self.interface.show_filter;
                             }
                             ui.add_enabled_ui(!self.config.folders.is_empty(), |ui| {
                                 if button_neutral_sized(
                                     ui,
-                                    egui::RichText::new(icon_label(
-                                        Icon::Trash2,
-                                        tr(self.lang, TrKey::BtnToutSupprimer),
+                                    egui::RichText::new(tr(
+                                        self.interface.lang,
+                                        TrKey::BtnToutSupprimer,
                                     ))
                                     .color(COLOR_ERROR),
                                     w,
@@ -319,7 +317,7 @@ impl App {
                                 )
                                 .clicked()
                                 {
-                                    self.confirm_remove_all = true;
+                                    self.interface.confirm_remove_all = true;
                                 }
                             });
                         }
@@ -334,10 +332,7 @@ impl App {
                     ui.horizontal(|ui| {
                         if button_neutral_sized(
                             ui,
-                            icon_label(
-                                Icon::RotateCcw,
-                                tr(self.lang, TrKey::BtnReinitialiserCycle),
-                            ),
+                            tr(self.interface.lang, TrKey::BtnReinitialiserCycle),
                             w,
                             BTN_H_MD,
                         )
@@ -348,28 +343,26 @@ impl App {
                         // "Vue compacte" (ex "Masquer les dossiers") : dit ou on
                         // va plutot que ce qui disparait (retour utilisateur),
                         // miroir du bouton "Vue étendue" du mode compact.
-                        let label_masquer = egui::RichText::new(icon_label(
-                            Icon::Minimize2,
-                            tr(self.lang, TrKey::BtnVueCompacte),
-                        ))
-                        .color(egui::Color32::WHITE);
+                        let label_masquer =
+                            egui::RichText::new(tr(self.interface.lang, TrKey::BtnVueCompacte))
+                                .color(egui::Color32::WHITE);
                         if button_utility_sized(ui, label_masquer, w).clicked() {
                             self.config.compact = true;
                             self.persist();
-                            self.last_auto_size = None;
-                            self.wants_tray_anchor = true;
+                            self.interface.last_auto_size = None;
+                            self.interface.wants_tray_anchor = true;
                         }
                     });
                 }
 
                 // Controles tri + filtre : visibles seulement si show_filter est vrai.
-                if self.show_filter {
+                if self.interface.show_filter {
                     ui.horizontal(|ui| {
                         let mut sort_changed = false;
-                        let lbl_ordre_ajout = tr(self.lang, TrKey::TriOrdreAjout);
-                        let lbl_nom = tr(self.lang, TrKey::TriNom);
-                        let lbl_avancement = tr(self.lang, TrKey::TriAvancement);
-                        egui::ComboBox::from_label(tr(self.lang, TrKey::TriLabel))
+                        let lbl_ordre_ajout = tr(self.interface.lang, TrKey::TriOrdreAjout);
+                        let lbl_nom = tr(self.interface.lang, TrKey::TriNom);
+                        let lbl_avancement = tr(self.interface.lang, TrKey::TriAvancement);
+                        egui::ComboBox::from_label(tr(self.interface.lang, TrKey::TriLabel))
                             .selected_text(match self.config.folder_sort {
                                 FolderSort::Ajout => lbl_ordre_ajout,
                                 FolderSort::Nom => lbl_nom,
@@ -401,16 +394,16 @@ impl App {
                         if sort_changed {
                             self.persist();
                         }
-                        ui.label(tr(self.lang, TrKey::LabelFiltrerDeuxPoints));
+                        ui.label(tr(self.interface.lang, TrKey::LabelFiltrerDeuxPoints));
                         ui.add(
-                            egui::TextEdit::singleline(&mut self.filter_input)
+                            egui::TextEdit::singleline(&mut self.interface.filter_input)
                                 .desired_width(FILTER_INPUT_W),
                         );
                         if ui
-                            .button(icon_label(Icon::X, tr(self.lang, TrKey::BtnEffacer)))
+                            .button(tr(self.interface.lang, TrKey::BtnEffacer))
                             .clicked()
                         {
-                            self.filter_input.clear();
+                            self.interface.filter_input.clear();
                         }
                     });
                 }
@@ -428,7 +421,7 @@ impl App {
                     // depuis le passage pleine hauteur) : soustrait panneau bas
                     // et contenu au-dessus de la liste.
                     (work_h - title_bar_h + crate::window::compensation_ancrage(ppp)
-                        - self.bottom_used_h
+                        - self.interface.bottom_used_h
                         - above_list_h)
                         .max(100.0)
                 };
@@ -444,7 +437,7 @@ impl App {
                             // en debut de frame, jamais de recompte par image ici).
                             // scanned : vrai si folder_images contient une entree pour
                             // ce dossier (cache rempli apres le 1er refresh).
-                            let scanned = self.folder_images.get(idx).is_some();
+                            let scanned = self.media.folder_images.get(idx).is_some();
                             let (seen, total) = compteurs.get(idx).copied().unwrap_or((0, 0));
                             let full = f.display().to_string();
                             // Nom du dossier : composant final du chemin, repli sur le chemin complet.
@@ -454,10 +447,7 @@ impl App {
                                 .unwrap_or_else(|| full.clone());
                             ui.horizontal(|ui| {
                                 // Icone dossier coloree (ambre) ancree a gauche.
-                                ui.colored_label(
-                                    COLOR_WARNING,
-                                    char::from(Icon::Folder).to_string(),
-                                );
+                                ui.colored_label(AMBER, char::from(Icon::Folder).to_string());
                                 // Layout droite-a-gauche : croix (droite), Recommencer, compteur,
                                 // puis nom + chemin sur deux lignes (gauche, largeur restante).
                                 // Troncature manuelle : `Label::truncate()` provoque une
@@ -466,8 +456,13 @@ impl App {
                                     egui::Layout::right_to_left(egui::Align::Center),
                                     |ui| {
                                         // (1) Croix rouge de suppression ancree a droite (RTL : premier).
-                                        if small_button_danger(ui, &char::from(Icon::X).to_string())
-                                            .clicked()
+                                        // Phase 8 (quota d'icones) : glyphe retire, libelle
+                                        // texte ajoute (le bouton n'en portait aucun avant).
+                                        if small_button_danger(
+                                            ui,
+                                            tr(self.interface.lang, TrKey::BtnSupprimer),
+                                        )
+                                        .clicked()
                                         {
                                             to_remove = Some(idx);
                                         }
@@ -476,9 +471,9 @@ impl App {
                                         if ui
                                             .add_enabled(
                                                 seen > 0,
-                                                egui::Button::new(icon_label(
-                                                    Icon::RotateCcw,
-                                                    tr(self.lang, TrKey::BtnRecommencer),
+                                                egui::Button::new(tr(
+                                                    self.interface.lang,
+                                                    TrKey::BtnRecommencer,
                                                 ))
                                                 .small(),
                                             )
@@ -490,7 +485,7 @@ impl App {
                                         if scanned && total == 0 {
                                             status_label(
                                                 ui,
-                                                tr(self.lang, TrKey::LabelAucuneImage),
+                                                tr(self.interface.lang, TrKey::LabelAucuneImage),
                                                 StatusKind::Empty,
                                             );
                                         } else if total > 0 && seen >= total {
@@ -498,7 +493,7 @@ impl App {
                                                 ui,
                                                 &format!(
                                                     "{}{seen}/{total}",
-                                                    tr(self.lang, TrKey::PrefixeEpuise)
+                                                    tr(self.interface.lang, TrKey::PrefixeEpuise)
                                                 ),
                                                 StatusKind::Warning,
                                             );
@@ -527,18 +522,19 @@ impl App {
                 if let Some(i) = to_remove {
                     self.config.folders.remove(i);
                     // Garder le cache aligne sur la liste des dossiers.
-                    if i < self.folder_images.len() {
-                        self.folder_images.remove(i);
+                    if i < self.media.folder_images.len() {
+                        self.media.folder_images.remove(i);
                     }
+                    crate::profil::synchroniser_actif(&mut self.config);
                     self.persist();
                     self.refresh();
                 }
                 if let Some(i) = reset_folder {
-                    if let Some(images) = self.folder_images.get(i) {
+                    if let Some(images) = self.media.folder_images.get(i) {
                         for p in images.clone() {
-                            self.seen.remove(&p);
+                            self.media.seen.remove(&p);
                         }
-                        self.folder_infos_dirty = true;
+                        self.media.folder_infos_dirty = true;
                     }
                     self.persist_state();
                     self.refresh();
@@ -549,7 +545,7 @@ impl App {
             // place, mesuree par l'avancee du curseur. PIEGE : min_rect().height()
             // ne convient pas ici car CentralPanel fait expand_to_include_rect
             // (max_rect) et son min_rect couvre donc toujours le panneau entier.
-            self.central_used_h = ui.cursor().top() - ui.min_rect().min.y;
+            self.interface.central_used_h = ui.cursor().top() - ui.min_rect().min.y;
         });
     }
 }

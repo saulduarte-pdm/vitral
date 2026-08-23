@@ -1,0 +1,41 @@
+{
+  "seen": [
+    "C:\\Users\\Utilisateur\\Pictures\\Fonds\\aurore.jpg",
+    "D:\\Art\\Reference\\etude-mains.png",
+    "D:\\Art\\Paysages\\falaise.webp"
+  ],
+  "unreadable": [
+    "D:\\Art\\Reference\\croquis-corrompu.jpg"
+  ],
+  "amorce": [
+    "C:\\Users\\Utilisateur\\Pictures\\Fonds\\aurore.jpg",
+    "D:\\Art\\Paysages\\falaise.webp"
+  ],
+  "favoris": [
+    "D:\\Art\\Paysages\\falaise.webp",
+    "E:\\Photos\\Vacances\\port.jpg"
+  ],
+  "historiques": [
+    {
+      "cle": "Favoris",
+      "ecrans": [
+        [
+          "D:\\Art\\Paysages\\falaise.webp",
+          "E:\\Photos\\Vacances\\port.jpg"
+        ]
+      ]
+    },
+    {
+      "cle": {
+        "Profil": "Travail"
+      },
+      "ecrans": [
+        [
+          "C:\\Users\\Utilisateur\\Pictures\\Fonds\\aurore.jpg",
+          "D:\\Art\\Reference\\etude-mains.png"
+        ],
+        []
+      ]
+    }
+  ]
+}

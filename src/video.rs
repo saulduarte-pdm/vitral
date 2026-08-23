@@ -43,6 +43,15 @@ pub fn seek_absolute_command_json(pos_secs: u64) -> String {
     format!("{{\"command\":[\"seek\",{pos_secs},\"absolute\"]}}\n")
 }
 
+/// Renvoie la commande JSON IPC mpv qui met la propriete `pause` a vrai ou
+/// faux, terminee par un saut de ligne, prete a etre ecrite dans le named
+/// pipe.
+///
+/// `en_pause` : true pour mettre en pause, false pour reprendre la lecture.
+pub fn pause_command_json(en_pause: bool) -> String {
+    format!("{{\"command\":[\"set_property\",\"pause\",{en_pause}]}}\n")
+}
+
 /// Marge en secondes avant la fin de la video en-deca de laquelle un seek
 /// relatif est borne a un seek absolu (voir `seek_target`).
 const SEEK_END_MARGIN_SECS: u64 = 10;
@@ -131,6 +140,58 @@ pub fn recul_possible(position_secs: u64) -> bool {
 /// Fonction pure testable independamment de VideoSession.
 pub fn decalage_apres_seek(decalage: i64, saut: i64, elapsed_secs: u64) -> i64 {
     (decalage + saut).max(-(elapsed_secs as i64))
+}
+
+/// Calcule le temps ecoule depuis le spawn de mpv, diminue du temps passe en
+/// pause : le cumul des pauses deja terminees, plus la pause en cours si elle
+/// est active.
+///
+/// `brut` est `self.started.elapsed()` (temps ecoule brut, sans correction).
+/// `cumul` est le total des pauses deja terminees. `depuis` est la duree
+/// ecoulee depuis le debut de la pause en cours, ou None si aucune pause
+/// n'est active.
+///
+/// mpv fige la lecture pendant une pause, mais le temps horloge de vitral
+/// continue de courir : sans cette correction, une pause prolongee
+/// declencherait a tort les watchdogs (is_overdue, is_fenetre_manquante) et
+/// fausserait position_secs. `saturating_sub` evite tout panic si les
+/// arrondis amenaient la pause totale a legerement depasser le brut.
+///
+/// Fonction pure testable independamment de VideoSession.
+pub fn elapsed_hors_pause(brut: Duration, cumul: Duration, depuis: Option<Duration>) -> Duration {
+    let pause_totale = cumul + depuis.unwrap_or(Duration::ZERO);
+    brut.saturating_sub(pause_totale)
+}
+
+/// Calcule le nouveau cumul de pause et si la session est desormais en pause,
+/// a partir de l'etat courant et de la demande utilisateur.
+///
+/// `cumul` est le cumul actuel des pauses terminees. `etait_en_pause` est
+/// l'etat courant. `demande_pause` est l'etat demande. `duree_pause_en_cours`
+/// est la duree ecoulee depuis le debut de la pause en cours (pertinente
+/// uniquement si `etait_en_pause` est vrai et qu'on sort de pause).
+///
+/// Si l'etat demande est identique a l'etat courant (double pause, ou reprise
+/// alors qu'on ne l'est pas), le cumul est inchange : la comptabilite reste
+/// idempotente, marteler le bouton pause ne doit pas fausser le decompte.
+/// Sinon, entrer en pause laisse le cumul inchange (la pause en cours n'est
+/// comptee qu'a sa fin), et sortir de pause ajoute `duree_pause_en_cours` au
+/// cumul.
+///
+/// Fonction pure testable independamment de VideoSession.
+pub fn pause_transition(
+    cumul: Duration,
+    etait_en_pause: bool,
+    demande_pause: bool,
+    duree_pause_en_cours: Duration,
+) -> (Duration, bool) {
+    if etait_en_pause == demande_pause {
+        (cumul, etait_en_pause)
+    } else if demande_pause {
+        (cumul, true)
+    } else {
+        (cumul + duree_pause_en_cours, false)
+    }
 }
 
 /// Construit la liste d'arguments a passer a mpv.
@@ -297,6 +358,14 @@ pub struct VideoSession {
     /// lecture normale, mpv tue en cours de route) ne doit plus etre confondue
     /// avec un mpv qui n'a jamais demarre.
     enfant_vu: std::cell::Cell<bool>,
+    /// Cumul des pauses deja terminees (voir `elapsed_hors_pause`). N'inclut
+    /// pas la pause en cours : elle n'est ajoutee qu'a sa fin (voir
+    /// `pause_transition`).
+    cumul_pause: std::cell::Cell<Duration>,
+    /// Instant de debut de la pause en cours, ou None si la lecture n'est pas
+    /// en pause. Sert a la fois a determiner l'etat (`en_pause`) et a calculer
+    /// la duree de la pause en cours pour `elapsed`.
+    debut_pause: std::cell::Cell<Option<Instant>>,
 }
 
 impl VideoSession {
@@ -343,6 +412,8 @@ impl VideoSession {
             duration_secs,
             seek_offset_secs: std::cell::Cell::new(0),
             enfant_vu: std::cell::Cell::new(false),
+            cumul_pause: std::cell::Cell::new(Duration::ZERO),
+            debut_pause: std::cell::Cell::new(None),
         })
     }
 
@@ -372,9 +443,16 @@ impl VideoSession {
         }
     }
 
-    /// Duree ecoulee depuis le lancement de mpv.
+    /// Duree ecoulee depuis le lancement de mpv, diminuee du temps passe en
+    /// pause (voir `elapsed_hors_pause`).
+    ///
+    /// Sans cette correction, une pause utilisateur prolongee ferait courir
+    /// les watchdogs (is_overdue, is_fenetre_manquante) et faussait
+    /// position_secs alors que mpv est fige.
     pub fn elapsed(&self) -> Duration {
-        self.started.elapsed()
+        let brut = self.started.elapsed();
+        let depuis = self.debut_pause.get().map(|i| i.elapsed());
+        elapsed_hors_pause(brut, self.cumul_pause.get(), depuis)
     }
 
     /// Position de lecture approximee en secondes : temps ecoule depuis le
@@ -478,6 +556,45 @@ impl VideoSession {
                 self.seek_offset_secs.set(nouveau_decalage);
             }
         }
+    }
+
+    /// Met mpv en pause ou reprend la lecture via le named pipe IPC.
+    ///
+    /// Best effort, exactement comme `seek` : toute erreur d'ecriture (pipe
+    /// pas encore cree par mpv, mpv deja sorti, permissions) est
+    /// silencieusement ignoree, aucune lecture de reponse, aucun thread,
+    /// aucun polling.
+    ///
+    /// La comptabilite du temps de pause (voir `pause_transition`) est mise a
+    /// jour meme si l'ecriture echoue : l'etat interne doit refleter ce que
+    /// l'utilisateur a demande, sinon une pause ratee cote pipe mais reussie
+    /// cote comptabilite desynchroniserait les watchdogs de la realite (ou
+    /// inversement). L'appel est idempotent : demander une pause deja active,
+    /// ou une reprise deja effective, ne fausse pas le cumul.
+    pub fn set_pause(&self, en_pause: bool) {
+        if let Ok(mut f) = std::fs::OpenOptions::new().write(true).open(&self.ipc_pipe) {
+            let _ = f.write_all(pause_command_json(en_pause).as_bytes());
+        }
+        let debut_actuel = self.debut_pause.get();
+        let etait_en_pause = debut_actuel.is_some();
+        let duree_pause_en_cours = debut_actuel.map(|i| i.elapsed()).unwrap_or(Duration::ZERO);
+        let (nouveau_cumul, maintenant_en_pause) = pause_transition(
+            self.cumul_pause.get(),
+            etait_en_pause,
+            en_pause,
+            duree_pause_en_cours,
+        );
+        self.cumul_pause.set(nouveau_cumul);
+        self.debut_pause.set(if maintenant_en_pause {
+            Some(debut_actuel.unwrap_or_else(Instant::now))
+        } else {
+            None
+        });
+    }
+
+    /// Vrai si une pause est en cours.
+    pub fn en_pause(&self) -> bool {
+        self.debut_pause.get().is_some()
     }
 }
 
@@ -729,6 +846,15 @@ mod tests {
     }
 
     #[test]
+    fn seek_target_saut_arriere_reste_relatif_meme_pres_de_la_fin() {
+        // Item "-1 min" du menu tray : la borne de fin ne doit jamais convertir
+        // un recul en seek absolu, meme joue a un endroit ou un saut avant le
+        // serait. Ici pos = 595 et duration - marge = 590 : +60 deviendrait
+        // absolu, -60 vise 535 et reste relatif.
+        assert_eq!(seek_target(595, -60, Some(600)), SeekCmd::Relative(-60));
+    }
+
+    #[test]
     fn seek_target_duree_inconnue_reste_relatif() {
         assert_eq!(seek_target(540, 600, None), SeekCmd::Relative(600));
     }
@@ -829,5 +955,104 @@ mod tests {
     fn decalage_apres_seek_saut_positif_non_affecte_par_le_clamp() {
         // Saut positif : jamais clampe, le resultat est l'addition brute.
         assert_eq!(decalage_apres_seek(-10, 600, 5), 590);
+    }
+
+    // --- Tests de la fonction pure pause_command_json ---
+
+    #[test]
+    fn pause_command_json_vrai() {
+        let cmd = pause_command_json(true);
+        assert_eq!(cmd, "{\"command\":[\"set_property\",\"pause\",true]}\n");
+    }
+
+    #[test]
+    fn pause_command_json_faux() {
+        let cmd = pause_command_json(false);
+        assert_eq!(cmd, "{\"command\":[\"set_property\",\"pause\",false]}\n");
+    }
+
+    #[test]
+    fn pause_command_json_se_termine_par_saut_de_ligne() {
+        let cmd = pause_command_json(true);
+        assert!(cmd.ends_with('\n'), "La commande doit se terminer par \\n");
+    }
+
+    // --- Tests de la fonction pure elapsed_hors_pause (compensation du temps de pause) ---
+
+    #[test]
+    fn elapsed_hors_pause_inchange_si_aucune_pause() {
+        let brut = Duration::from_secs(100);
+        assert_eq!(
+            elapsed_hors_pause(brut, Duration::ZERO, None),
+            Duration::from_secs(100)
+        );
+    }
+
+    #[test]
+    fn elapsed_hors_pause_diminue_du_cumul() {
+        let brut = Duration::from_secs(100);
+        let cumul = Duration::from_secs(30);
+        assert_eq!(
+            elapsed_hors_pause(brut, cumul, None),
+            Duration::from_secs(70)
+        );
+    }
+
+    #[test]
+    fn elapsed_hors_pause_diminue_aussi_de_la_pause_en_cours() {
+        let brut = Duration::from_secs(100);
+        let cumul = Duration::from_secs(30);
+        let depuis = Some(Duration::from_secs(20));
+        assert_eq!(
+            elapsed_hors_pause(brut, cumul, depuis),
+            Duration::from_secs(50)
+        );
+    }
+
+    #[test]
+    fn elapsed_hors_pause_bornee_a_zero() {
+        // cumul + pause en cours depassant le brut : pas de panic, borne a 0.
+        let brut = Duration::from_secs(10);
+        let cumul = Duration::from_secs(30);
+        assert_eq!(elapsed_hors_pause(brut, cumul, None), Duration::ZERO);
+    }
+
+    // --- Tests de la fonction pure pause_transition (comptabilite des pauses) ---
+
+    #[test]
+    fn pause_transition_double_demande_de_pause_ne_double_pas_le_cumul() {
+        // Deja en pause, on redemande la pause : cumul inchange, on reste en pause.
+        let cumul = Duration::from_secs(5);
+        let (nouveau_cumul, en_pause) =
+            pause_transition(cumul, true, true, Duration::from_secs(999));
+        assert_eq!(nouveau_cumul, cumul);
+        assert!(en_pause);
+    }
+
+    #[test]
+    fn pause_transition_reprise_sans_pause_en_cours_sans_effet() {
+        // Pas en pause, on redemande la reprise : cumul inchange, toujours actif.
+        let cumul = Duration::from_secs(5);
+        let (nouveau_cumul, en_pause) =
+            pause_transition(cumul, false, false, Duration::from_secs(999));
+        assert_eq!(nouveau_cumul, cumul);
+        assert!(!en_pause);
+    }
+
+    #[test]
+    fn pause_transition_debut_de_pause_laisse_le_cumul_intact() {
+        let cumul = Duration::from_secs(5);
+        let (nouveau_cumul, en_pause) = pause_transition(cumul, false, true, Duration::ZERO);
+        assert_eq!(nouveau_cumul, cumul);
+        assert!(en_pause);
+    }
+
+    #[test]
+    fn pause_transition_fin_de_pause_ajoute_la_duree_au_cumul() {
+        let cumul = Duration::from_secs(5);
+        let duree_pause = Duration::from_secs(42);
+        let (nouveau_cumul, en_pause) = pause_transition(cumul, true, false, duree_pause);
+        assert_eq!(nouveau_cumul, Duration::from_secs(47));
+        assert!(!en_pause);
     }
 }

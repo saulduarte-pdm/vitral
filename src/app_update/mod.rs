@@ -1,0 +1,93 @@
+//! Boucle de rendu egui de l'application (`eframe::App::update`).
+//!
+//! Regroupe l'implementation du trait `eframe::App` pour `App`, decoupee en
+//! sous-modules par etape du cycle : extinction Windows, reception d'un scan
+//! de fond, bascule Demarrer/Arreter, minuterie de rotation, watchdogs des
+//! sessions video, dispatch tray/raccourcis, et mise en page (auto-resize et
+//! ancrage de la fenetre).
+
+mod bascule;
+mod extinction;
+mod fenetre;
+mod minuterie;
+mod mise_en_page;
+mod rafraichissement;
+mod tray;
+mod videos;
+
+#[cfg(test)]
+mod tests_support;
+
+use crate::App;
+
+fn executer_debut_de_frame(app: &mut App, ctx: &egui::Context) {
+    extinction::executer(app, ctx);
+    rafraichissement::executer(app, ctx);
+    bascule::executer_etape(app, ctx);
+}
+
+fn executer_apres_hwnd(app: &mut App, ctx: &egui::Context) {
+    fenetre::autoplay(app);
+    // Applique la préférence de thème (clair / sombre / suivi système).
+    ctx.set_theme(egui::ThemePreference::from(app.config.theme));
+    fenetre::installer_handlers(app, ctx);
+    tray::dispatcher_raccourcis(app, ctx);
+    tray::dispatcher_tray(app, ctx);
+    fenetre::reveil_instance(app, ctx);
+    fenetre::fermeture_minimisation(app, ctx);
+    fenetre::capture_touche(app, ctx);
+    minuterie::sonde_plein_ecran(app);
+    minuterie::pause_video_sync(app);
+    minuterie::executer_etape(app);
+    tray::sync_ecrans_actifs(app);
+    tray::sync_langue(app);
+    tray::sync_etat_icone(app);
+    tray::sync_ban(app);
+    tray::sync_historique(app);
+    tray::sync_favoris(app);
+    tray::sync_profils(app);
+    minuterie::reveil_programme(app, ctx);
+    videos::executer(app, ctx);
+    mise_en_page::executer(app, ctx);
+}
+
+impl eframe::App for App {
+    fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        executer_debut_de_frame(self, ctx);
+        fenetre::resoudre_hwnd(self, frame);
+        executer_apres_hwnd(self, ctx);
+    }
+}
+
+#[cfg(test)]
+mod tests_ordre_cycle {
+    use super::*;
+
+    #[test]
+    fn ordre_reel_des_six_etapes_est_invariant() {
+        tests_support::reset_trace();
+
+        let mut app = tests_support::fixture_test();
+        let ctx = egui::Context::default();
+        tests_support::preparer_contexte_egui(&ctx, app.interface.lang);
+
+        executer_debut_de_frame(&mut app, &ctx);
+        // resoudre_hwnd n'est pas appelee ici : elle necessite un
+        // eframe::Frame reel, non constructible hors du framework, et
+        // n'appartient a aucune des six etapes nommees -- son omission ne
+        // deplace ni ne retire aucune etape testee.
+        executer_apres_hwnd(&mut app, &ctx);
+
+        assert_eq!(
+            tests_support::lire_trace(),
+            vec![
+                "extinction",
+                "rafraichissement",
+                "bascule",
+                "minuterie",
+                "videos",
+                "mise_en_page",
+            ],
+        );
+    }
+}

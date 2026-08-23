@@ -71,3 +71,69 @@ pub fn media_duration_secs(path: &Path) -> Option<u64> {
         Some(duration_100ns / 10_000_000)
     }
 }
+
+/// Construit l'argument unique attendu par `explorer.exe` pour selectionner
+/// `path` dans une fenetre d'explorateur : `/select,<chemin>`.
+///
+/// Fonction pure (testable) : explorer.exe exige que `/select,` et le chemin
+/// forment UN SEUL argument (pas deux arguments separes) -- c'est une
+/// exigence de cet executable, pas un detail de style.
+///
+/// Les barres obliques sont converties en ANTISLASH : explorer.exe ne
+/// selectionne rien sur un chemin en `/`, il ouvre le dossier Documents sans
+/// signaler d'erreur. Les chemins issus du scan portent deja des antislash
+/// sous Windows, mais rien ne l'impose (un dossier saisi ou migre peut porter
+/// des `/`, et Rust les accepte partout ailleurs), donc la normalisation est
+/// faite ici plutot que supposee chez l'appelant.
+pub fn argument_select(path: &Path) -> String {
+    format!("/select,{}", path.display().to_string().replace('/', "\\"))
+}
+
+/// Ouvre l'explorateur Windows avec `path` SELECTIONNE (voir `argument_select`).
+///
+/// explorer.exe renvoie un code de sortie NON NUL meme en cas de succes (ceci
+/// est documente comme un comportement connu de cet executable) : le code de
+/// retour n'est donc jamais traite comme une erreur ici. Seul un echec de
+/// LANCEMENT du processus (executable introuvable, etc.) est journalise.
+pub fn reveal_in_explorer(path: &Path) {
+    let arg = argument_select(path);
+    if let Err(e) = std::process::Command::new("explorer.exe").arg(arg).spawn() {
+        crate::diag::log(&format!("reveal_in_explorer echoue: {e}"));
+    }
+}
+
+#[cfg(test)]
+mod argument_select_tests {
+    use super::argument_select;
+    use std::path::Path;
+
+    #[test]
+    fn chemin_simple() {
+        assert_eq!(
+            argument_select(Path::new("C:/images/a.jpg")),
+            "/select,C:\\images\\a.jpg"
+        );
+    }
+
+    #[test]
+    fn chemin_avec_espaces() {
+        assert_eq!(
+            argument_select(Path::new("C:/mes images/a b.jpg")),
+            "/select,C:\\mes images\\a b.jpg"
+        );
+    }
+
+    #[test]
+    fn chemin_deja_en_antislash_inchange() {
+        // Cas normal : les chemins issus du scan portent deja des antislash.
+        assert_eq!(
+            argument_select(Path::new("C:\\images\\a.jpg")),
+            "/select,C:\\images\\a.jpg"
+        );
+    }
+
+    #[test]
+    fn chemin_vide() {
+        assert_eq!(argument_select(Path::new("")), "/select,");
+    }
+}
