@@ -8,10 +8,13 @@
 
 pub mod icons;
 pub mod layouts;
+pub mod palette;
 pub mod tokens;
 pub mod widgets;
 
 pub use icons::*;
 pub use layouts::*;
+#[allow(unused_imports)]
+pub use palette::*;
 pub use tokens::*;
 pub use widgets::*;
