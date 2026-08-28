@@ -185,7 +185,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::LabelVid => "VID",
         TrKey::LabelImg => "IMG",
         TrKey::LabelDossiers => "carpetas",
-        TrKey::FiltreTout => "TODO",
+        TrKey::FiltreTout => "TODOS",
         TrKey::FiltreFavoris => "FAVORITOS",
         TrKey::FiltreBannis => "PROHIBIDOS",
         TrKey::ColHeure => "HORA",
