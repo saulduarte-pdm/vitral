@@ -515,4 +515,19 @@ mod tests {
         assert_eq!(original, reloaded, "round-trip doit preserver les donnees");
         let _ = std::fs::remove_file(&path);
     }
+
+    #[test]
+    fn canari_poses_non_vide() {
+        let mut state = State::default();
+        state.poses.push(crate::historique::PoseMeta {
+            path: PathBuf::from("test.jpg"),
+            n: 1,
+            at: 1234567890,
+        });
+        let json = serde_json::to_string(&state).unwrap();
+        assert!(json.contains("\"poses\""));
+        let parsed: serde_json::Value = serde_json::from_str(&json).unwrap();
+        assert!(parsed["poses"].is_array());
+        assert_eq!(parsed["poses"].as_array().unwrap().len(), 1);
+    }
 }

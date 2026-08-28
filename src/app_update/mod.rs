@@ -32,7 +32,7 @@ fn executer_apres_hwnd(app: &mut App, ctx: &egui::Context) {
     ctx.set_theme(egui::ThemePreference::from(app.config.theme));
     // Apres set_theme, ctx.theme() reflete le clair/sombre resolu (Auto inclus).
     let sys_dark = ctx.theme() == egui::Theme::Dark;
-    let pal = crate::ds::Palette::active(app.config.theme, sys_dark, app.config.sombre_variante);
+    let pal = crate::ds::Palette::depuis_config(&app.config, sys_dark);
     crate::ds::apply_style(ctx, pal);
     fenetre::installer_handlers(app, ctx);
     tray::dispatcher_raccourcis(app, ctx);

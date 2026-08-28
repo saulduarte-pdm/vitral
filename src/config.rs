@@ -69,12 +69,27 @@ pub enum ThemeMode {
     Auto,
 }
 
-/// Variante du thème sombre : Graphite (défaut) ou Ardoise.
+/// Variante de coloris : Graphite / Ardoise (sombre usine), Perso (rappel
+/// des jetons enregistrés, prime sur Clair/Sombre/Auto).
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum SombreVariante {
     #[default]
     Graphite,
     Ardoise,
+    Perso,
+}
+
+/// Sept jetons hex (`#RRGGBB`) d'un habillage manuel. Absent = jamais
+/// enregistré : la puce Perso n'a rien à rappeler.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct PalettePerso {
+    pub bg: String,
+    pub surface: String,
+    pub hairline: String,
+    pub ink: String,
+    pub ink_muted: String,
+    pub oxide: String,
+    pub oxide_dim: String,
 }
 
 /// Configuration persistée sur disque.
@@ -96,9 +111,14 @@ pub struct Config {
     /// Préférence de thème : clair, sombre ou auto (suivi système).
     #[serde(default)]
     pub theme: ThemeMode,
-    /// Habillage sombre : Graphite (défaut) ou Ardoise. Ignoré en clair.
+    /// Habillage : Graphite / Ardoise (sombre), Perso (jetons manuels).
+    /// Perso ignore Clair/Sombre/Auto pour les 7 jetons.
     #[serde(default)]
     pub sombre_variante: SombreVariante,
+    /// Jetons de l'habillage Perso (`#RRGGBB`). `None` si jamais enregistré
+    /// (omis du JSON pour ne pas réécrire les configs existantes).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub palette_perso: Option<PalettePerso>,
     /// Ordre de tri de la liste des dossiers dans l'interface.
     #[serde(default)]
     pub folder_sort: FolderSort,
@@ -142,6 +162,12 @@ pub struct Config {
     /// docs/specs/2026-07-26-gestion-extinction-windows.md.
     #[serde(default = "default_fermer_avec_windows")]
     pub fermer_avec_windows: bool,
+    /// Ne pas écrire les lots d'historique dans `state.json` (mémoire seule).
+    #[serde(default, skip_serializing_if = "skip_si_faux")]
+    pub historique_memoire: bool,
+    /// Marquer `%APPDATA%\Vitral` hors indexation (réduit la synchro cloud).
+    #[serde(default = "default_hors_cloud", skip_serializing_if = "skip_si_vrai")]
+    pub hors_cloud: bool,
 }
 
 /// Valeur par defaut du champ `recursive` (vrai) pour les configs anciennes
@@ -166,6 +192,18 @@ fn default_fermer_avec_windows() -> bool {
     true
 }
 
+fn default_hors_cloud() -> bool {
+    true
+}
+
+fn skip_si_faux(v: &bool) -> bool {
+    !*v
+}
+
+fn skip_si_vrai(v: &bool) -> bool {
+    *v
+}
+
 impl Default for Config {
     fn default() -> Self {
         Self {
@@ -176,6 +214,7 @@ impl Default for Config {
             recursive: true,
             theme: ThemeMode::Auto,
             sombre_variante: SombreVariante::Graphite,
+            palette_perso: None,
             folder_sort: FolderSort::Ajout,
             multi_videos: false,
             compact: false,
@@ -188,6 +227,8 @@ impl Default for Config {
             favoris_actif: false,
             pause_plein_ecran: true,
             fermer_avec_windows: true,
+            historique_memoire: false,
+            hors_cloud: true,
         }
     }
 }
@@ -294,6 +335,7 @@ mod tests_persistance_0_15_1 {
             recursive: false,
             theme: ThemeMode::Dark,
             sombre_variante: SombreVariante::Graphite,
+            palette_perso: None,
             folder_sort: FolderSort::Nom,
             multi_videos: true,
             compact: true,
@@ -319,6 +361,8 @@ mod tests_persistance_0_15_1 {
             favoris_actif: false,
             pause_plein_ecran: true,
             fermer_avec_windows: true,
+            historique_memoire: false,
+            hors_cloud: true,
         }
     }
 
@@ -378,6 +422,9 @@ mod tests_persistance_0_15_1 {
         assert!(!loaded.favoris_actif);
         assert!(loaded.pause_plein_ecran);
         assert!(loaded.fermer_avec_windows);
+        assert_eq!(loaded.palette_perso, None);
+        assert!(!loaded.historique_memoire);
+        assert!(loaded.hors_cloud);
     }
 
     #[test]
@@ -437,6 +484,15 @@ mod tests_persistance_0_15_1 {
         // `default_fermer_avec_windows` plutot que `#[serde(default)]`.
         assert!(loaded.pause_plein_ecran);
         assert!(loaded.fermer_avec_windows);
+        assert_eq!(loaded.palette_perso, None);
+        assert!(
+            !loaded.historique_memoire,
+            "historique_memoire absent → false (écrit sur disque)"
+        );
+        assert!(
+            loaded.hors_cloud,
+            "hors_cloud absent → true (défaut, omis du JSON)"
+        );
 
         // `profils`/`profil_actif` absents : `profil::normaliser` cree le profil
         // par defaut implicite (nom vide) a partir des `folders` charges.
@@ -659,6 +715,7 @@ mod tests {
             recursive: false,
             theme: ThemeMode::Light,
             sombre_variante: SombreVariante::Graphite,
+            palette_perso: None,
             folder_sort: FolderSort::Ajout,
             multi_videos: false,
             compact: false,
@@ -677,6 +734,8 @@ mod tests {
             favoris_actif: false,
             pause_plein_ecran: false,
             fermer_avec_windows: false,
+            historique_memoire: false,
+            hors_cloud: true,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -718,6 +777,8 @@ mod tests {
         let path = temp_path("fermer_avec_windows_roundtrip");
         let config = Config {
             fermer_avec_windows: false,
+            historique_memoire: false,
+            hors_cloud: true,
             ..Config::default()
         };
         config.save(&path).unwrap();
@@ -883,6 +944,7 @@ mod tests {
             recursive: true,
             theme: ThemeMode::Auto,
             sombre_variante: SombreVariante::Graphite,
+            palette_perso: None,
             folder_sort: FolderSort::Nom,
             multi_videos: false,
             compact: false,
@@ -895,6 +957,8 @@ mod tests {
             favoris_actif: false,
             pause_plein_ecran: true,
             fermer_avec_windows: true,
+            historique_memoire: false,
+            hors_cloud: true,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -922,6 +986,7 @@ mod tests {
             recursive: true,
             theme: ThemeMode::Auto,
             sombre_variante: SombreVariante::Graphite,
+            palette_perso: None,
             folder_sort: FolderSort::Ajout,
             multi_videos: true,
             compact: false,
@@ -934,6 +999,8 @@ mod tests {
             favoris_actif: false,
             pause_plein_ecran: true,
             fermer_avec_windows: true,
+            historique_memoire: false,
+            hors_cloud: true,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -963,6 +1030,7 @@ mod tests {
             recursive: true,
             theme: ThemeMode::Auto,
             sombre_variante: SombreVariante::Graphite,
+            palette_perso: None,
             folder_sort: FolderSort::Ajout,
             multi_videos: false,
             compact: true,
@@ -975,6 +1043,8 @@ mod tests {
             favoris_actif: false,
             pause_plein_ecran: true,
             fermer_avec_windows: true,
+            historique_memoire: false,
+            hors_cloud: true,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -1002,6 +1072,7 @@ mod tests {
             recursive: true,
             theme: ThemeMode::Auto,
             sombre_variante: SombreVariante::Graphite,
+            palette_perso: None,
             folder_sort: FolderSort::Ajout,
             multi_videos: false,
             compact: false,
@@ -1014,6 +1085,8 @@ mod tests {
             favoris_actif: false,
             pause_plein_ecran: true,
             fermer_avec_windows: true,
+            historique_memoire: false,
+            hors_cloud: true,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -1041,6 +1114,7 @@ mod tests {
             recursive: true,
             theme: ThemeMode::Auto,
             sombre_variante: SombreVariante::Graphite,
+            palette_perso: None,
             folder_sort: FolderSort::Ajout,
             multi_videos: false,
             compact: false,
@@ -1053,6 +1127,8 @@ mod tests {
             favoris_actif: false,
             pause_plein_ecran: true,
             fermer_avec_windows: true,
+            historique_memoire: false,
+            hors_cloud: true,
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -1204,6 +1280,55 @@ mod tests {
     }
 
     #[test]
+    fn config_sans_palette_perso_migre_vers_none() {
+        let path = temp_path("palette_perso_migr");
+        std::fs::write(&path, r#"{"folders":[],"interval_secs":300}"#).unwrap();
+        let loaded = Config::load(&path);
+        assert_eq!(loaded.palette_perso, None);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn round_trip_preserve_palette_perso() {
+        let path = temp_path("palette_perso_rt");
+        let perso = PalettePerso {
+            bg: "#010203".into(),
+            surface: "#040506".into(),
+            hairline: "#070809".into(),
+            ink: "#0A0B0C".into(),
+            ink_muted: "#0D0E0F".into(),
+            oxide: "#D8624A".into(),
+            oxide_dim: "#2B1C19".into(),
+        };
+        let config = Config {
+            sombre_variante: SombreVariante::Perso,
+            palette_perso: Some(perso.clone()),
+            ..Config::default()
+        };
+        config.save(&path).unwrap();
+        let loaded = Config::load(&path);
+        assert_eq!(loaded.sombre_variante, SombreVariante::Perso);
+        assert_eq!(loaded.palette_perso, Some(perso.clone()));
+        let valeur = serde_json::to_value(&loaded).unwrap();
+        let pp = valeur["palette_perso"].as_object().expect("objet perso");
+        let mut cles: Vec<_> = pp.keys().map(String::as_str).collect();
+        cles.sort_unstable();
+        assert_eq!(
+            cles,
+            [
+                "bg",
+                "hairline",
+                "ink",
+                "ink_muted",
+                "oxide",
+                "oxide_dim",
+                "surface"
+            ]
+        );
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
     fn compact_au_demarrage_suit_start_expanded() {
         // Demarrage deterministe : compact sauf si l'option vue etendue est cochee,
         // quel que soit le mode persiste a la fermeture precedente.
@@ -1215,5 +1340,25 @@ mod tests {
         assert!(config.compact_au_demarrage()); // ...mais rouvre en compact
         config.start_expanded = true;
         assert!(!config.compact_au_demarrage());
+    }
+
+    #[test]
+    fn canari_historique_memoire_hors_cloud() {
+        let config = Config {
+            historique_memoire: true,
+            hors_cloud: false,
+            ..Config::default()
+        };
+        let json = serde_json::to_string(&config).unwrap();
+        assert!(json.contains("\"historique_memoire\""));
+        assert!(json.contains("\"hors_cloud\""));
+
+        let defaut = serde_json::to_string(&Config::default()).unwrap();
+        assert!(
+            !defaut.contains("\"historique_memoire\""),
+            "false = défaut, omis"
+        );
+        assert!(!defaut.contains("\"hors_cloud\""), "true = défaut, omis");
+        assert!(!defaut.contains("\"palette_perso\""), "None = omis du JSON");
     }
 }

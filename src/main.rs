@@ -131,7 +131,7 @@ impl App {
         config.compact = config.compact_au_demarrage();
         let lang = config.language.unwrap_or_else(i18n::detect_system_lang);
         let state_path = state_path();
-        let state = state::State::load(&state_path);
+        let mut state = state::State::load(&state_path);
         let seen: HashSet<PathBuf> = state.seen.iter().cloned().collect();
         let unreadable: HashSet<PathBuf> = state.unreadable.iter().cloned().collect();
         let (dw, monitor_count) = match wallpaper::create_desktop_wallpaper() {
@@ -163,15 +163,29 @@ impl App {
         let profil_nom_input = config.profil_actif.clone();
         // Historiques restaures au demarrage (docs/specs/2026-07-25-historique-
         // par-profil.md) : capture avant que `state` et `config` ne soient
-        // deplaces dans `Self` ci-dessous.
-        let historique_initial = historique::lire(
-            &state.historiques,
-            &historique::cle_courante(&config.profil_actif, config.favoris_actif),
-            monitor_count as usize,
-            app_media::HISTORIQUE_MAX,
-        );
+        // deplaces dans `Self` ci-dessous. Memoire seule : pas de restauration,
+        // et on efface ce qui etait deja sur disque.
         let signal_extinction = std::sync::Arc::new(extinction::SignalExtinction::new());
         signal_extinction.definir_option(config.fermer_avec_windows);
+        if config.hors_cloud {
+            crate::paths::appliquer_hors_cloud(&crate::paths::data_dir());
+        }
+        let n_ecrans = monitor_count as usize;
+        let historique_initial = if config.historique_memoire {
+            vec![Vec::new(); n_ecrans]
+        } else {
+            historique::lire(
+                &state.historiques,
+                &historique::cle_courante(&config.profil_actif, config.favoris_actif),
+                n_ecrans,
+                app_media::HISTORIQUE_MAX,
+            )
+        };
+        if config.historique_memoire && (!state.historiques.is_empty() || !state.poses.is_empty()) {
+            state.historiques.clear();
+            state.poses.clear();
+            let _ = state.save(&state_path);
+        }
         Self {
             config,
             config_path,
@@ -368,18 +382,27 @@ impl App {
         // Meme role que les deux recopies ci-dessus, pour l'historique de la
         // source active courante (voir `App::historique` et `src/historique.rs`).
         let cle = historique::cle_courante(&self.config.profil_actif, self.config.favoris_actif);
-        historique::ecrire(
-            &mut self.state.historiques,
-            &cle,
-            &self.historique_state.historique,
-        );
+        if self.config.historique_memoire {
+            self.state.historiques.clear();
+        } else {
+            historique::ecrire(
+                &mut self.state.historiques,
+                &cle,
+                &self.historique_state.historique,
+            );
+        }
         self.historique_state.historique_dirty = false;
         if amorce::doit_recalculer(self.media.playlist.is_some()) {
             if let Some(playlist) = &self.media.playlist {
                 self.state.amorce = amorce::calculer(playlist, self.media.monitor_count as usize);
             }
         }
-        if let Err(e) = self.state.save(&self.state_path) {
+        let mut a_ecrire = self.state.clone();
+        if self.config.historique_memoire {
+            a_ecrire.historiques.clear();
+            a_ecrire.poses.clear();
+        }
+        if let Err(e) = a_ecrire.save(&self.state_path) {
             self.interface.status = format!(
                 "{}{e}",
                 tr(self.interface.lang, TrKey::PrefixeErreurSauvegardeEtat)
@@ -389,6 +412,9 @@ impl App {
 
     /// Sauvegarde la config et signale tout echec dans la barre de statut.
     pub(crate) fn persist(&mut self) {
+        if self.config.hors_cloud {
+            crate::paths::appliquer_hors_cloud(&crate::paths::data_dir());
+        }
         if let Err(e) = self.config.save(&self.config_path) {
             self.interface.status = format!(
                 "{}{e}",
@@ -678,8 +704,7 @@ fn main() -> eframe::Result<()> {
             let mut app = App::new(start_hidden, primary);
             crate::ds::install_fonts(&cc.egui_ctx, app.interface.lang);
             let sys_dark = cc.egui_ctx.theme() == egui::Theme::Dark;
-            let pal =
-                crate::ds::Palette::active(app.config.theme, sys_dark, app.config.sombre_variante);
+            let pal = crate::ds::Palette::depuis_config(&app.config, sys_dark);
             crate::ds::apply_style(&cc.egui_ctx, pal);
             // Ecoute WM_QUERYENDSESSION/WM_ENDSESSION (extinction propre,
             // docs/specs/2026-07-26-gestion-extinction-windows.md) : demarree

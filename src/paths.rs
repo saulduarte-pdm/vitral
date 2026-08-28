@@ -65,6 +65,36 @@ pub(crate) fn state_path() -> PathBuf {
     appdata_path("state.json")
 }
 
+/// Dossier `%APPDATA%\Vitral` (créé par `appdata_path`).
+pub(crate) fn data_dir() -> PathBuf {
+    appdata_path("config.json")
+        .parent()
+        .map(Path::to_path_buf)
+        .unwrap_or_else(appdata_base)
+}
+
+/// Pose `FILE_ATTRIBUTE_NOT_CONTENT_INDEXED` sur le dossier de données
+/// (hors indexation Windows Search ; aide à rester hors synchro OneDrive).
+pub(crate) fn appliquer_hors_cloud(dir: &Path) {
+    use windows::core::PCWSTR;
+    use windows::Win32::Storage::FileSystem::{
+        GetFileAttributesW, SetFileAttributesW, FILE_ATTRIBUTE_NOT_CONTENT_INDEXED,
+        FILE_FLAGS_AND_ATTRIBUTES, INVALID_FILE_ATTRIBUTES,
+    };
+    let mut wide: Vec<u16> = dir.as_os_str().encode_wide().collect();
+    wide.push(0);
+    unsafe {
+        let attrs = GetFileAttributesW(PCWSTR(wide.as_ptr()));
+        if attrs == INVALID_FILE_ATTRIBUTES {
+            return;
+        }
+        let _ = SetFileAttributesW(
+            PCWSTR(wide.as_ptr()),
+            FILE_FLAGS_AND_ATTRIBUTES(attrs) | FILE_ATTRIBUTE_NOT_CONTENT_INDEXED,
+        );
+    }
+}
+
 /// Construit une cle de comparaison de chemin, insensible a la casse et
 /// sans perte, utilisable pour deduplication et tri.
 ///
@@ -230,6 +260,13 @@ mod tests {
         assert_eq!(DATA_DIR_NAME, "Vitral");
 
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn data_dir_est_le_dossier_vitral_sous_appdata() {
+        let dir = data_dir();
+        assert_eq!(dir.file_name().unwrap(), DATA_DIR_NAME);
+        assert_eq!(dir.join("config.json"), config_path());
     }
 
     #[test]

@@ -1,4 +1,4 @@
-use crate::config::{SombreVariante, ThemeMode};
+use crate::config::{PalettePerso, SombreVariante, ThemeMode};
 use egui::Color32;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -18,6 +18,15 @@ fn rgb(h: u32) -> Color32 {
         ((h >> 8) & 0xFF) as u8,
         (h & 0xFF) as u8,
     )
+}
+
+/// `#RRGGBB` uniquement (jetons persistés). Hex invalide → `None`.
+fn parse_hex(s: &str) -> Option<Color32> {
+    let t = s.trim().strip_prefix('#')?;
+    if t.len() != 6 {
+        return None;
+    }
+    u32::from_str_radix(t, 16).ok().map(rgb)
 }
 
 impl Palette {
@@ -57,7 +66,40 @@ impl Palette {
         }
     }
 
-    pub fn active(theme: ThemeMode, sys_dark: bool, v: SombreVariante) -> Self {
+    /// Reconstruit une palette depuis les 7 hex persistés. Tout jeton
+    /// invalide → `None` (repli usine, silencieux).
+    pub fn from_perso(p: &PalettePerso) -> Option<Self> {
+        Some(Self {
+            bg: parse_hex(&p.bg)?,
+            surface: parse_hex(&p.surface)?,
+            hairline: parse_hex(&p.hairline)?,
+            ink: parse_hex(&p.ink)?,
+            ink_muted: parse_hex(&p.ink_muted)?,
+            oxide: parse_hex(&p.oxide)?,
+            oxide_dim: parse_hex(&p.oxide_dim)?,
+        })
+    }
+
+    pub fn depuis_config(config: &crate::config::Config, sys_dark: bool) -> Self {
+        Self::active(
+            config.theme,
+            sys_dark,
+            config.sombre_variante,
+            config.palette_perso.as_ref(),
+        )
+    }
+
+    pub fn active(
+        theme: ThemeMode,
+        sys_dark: bool,
+        v: SombreVariante,
+        perso: Option<&PalettePerso>,
+    ) -> Self {
+        if v == SombreVariante::Perso {
+            if let Some(p) = perso.and_then(Self::from_perso) {
+                return p;
+            }
+        }
         let dark = match theme {
             ThemeMode::Light => false,
             ThemeMode::Dark => true,
@@ -67,7 +109,7 @@ impl Palette {
             return Self::papier();
         }
         match v {
-            SombreVariante::Graphite => Self::graphite(),
+            SombreVariante::Graphite | SombreVariante::Perso => Self::graphite(),
             SombreVariante::Ardoise => Self::ardoise(),
         }
     }
@@ -76,7 +118,7 @@ impl Palette {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::{SombreVariante, ThemeMode};
+    use crate::config::{PalettePerso, SombreVariante, ThemeMode};
 
     fn hex(c: Color32) -> String {
         format!("#{:02X}{:02X}{:02X}", c.r(), c.g(), c.b())
@@ -152,7 +194,7 @@ mod tests {
     #[test]
     fn active_clair_ignore_ardoise() {
         assert_eq!(
-            Palette::active(ThemeMode::Light, true, SombreVariante::Ardoise),
+            Palette::active(ThemeMode::Light, true, SombreVariante::Ardoise, None),
             Palette::papier()
         );
     }
@@ -160,7 +202,7 @@ mod tests {
     #[test]
     fn active_auto_clair_ignore_ardoise() {
         assert_eq!(
-            Palette::active(ThemeMode::Auto, false, SombreVariante::Ardoise),
+            Palette::active(ThemeMode::Auto, false, SombreVariante::Ardoise, None),
             Palette::papier()
         );
     }
@@ -168,7 +210,7 @@ mod tests {
     #[test]
     fn active_sombre_ardoise() {
         assert_eq!(
-            Palette::active(ThemeMode::Dark, false, SombreVariante::Ardoise),
+            Palette::active(ThemeMode::Dark, false, SombreVariante::Ardoise, None),
             Palette::ardoise()
         );
     }
@@ -176,8 +218,25 @@ mod tests {
     #[test]
     fn active_auto_sombre_graphite() {
         assert_eq!(
-            Palette::active(ThemeMode::Auto, true, SombreVariante::Graphite),
+            Palette::active(ThemeMode::Auto, true, SombreVariante::Graphite, None),
             Palette::graphite()
         );
+    }
+
+    #[test]
+    fn perso_hex_invalide_fallback_silencieux() {
+        let perso = PalettePerso {
+            bg: "#GG".into(),
+            surface: "#15171A".into(),
+            hairline: "#2A2D31".into(),
+            ink: "#E4E5E7".into(),
+            ink_muted: "#8F9398".into(),
+            oxide: "#D8624A".into(),
+            oxide_dim: "#2B1C19".into(),
+        };
+        assert_eq!(Palette::from_perso(&perso), None);
+        let palette = Palette::active(ThemeMode::Dark, true, SombreVariante::Perso, Some(&perso));
+        assert_eq!(palette, Palette::graphite());
+        assert_ne!(palette, Palette::papier());
     }
 }
