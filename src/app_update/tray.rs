@@ -16,9 +16,13 @@ pub(in crate::app_update) fn dispatcher_raccourcis(app: &mut App, ctx: &egui::Co
         .as_ref()
         .map(|m| m.poll())
         .unwrap_or_default();
+    if actions.is_empty() {
+        return;
+    }
     for action in actions {
         app.handle_hotkey(action, ctx);
     }
+    ctx.request_repaint();
 }
 
 pub(in crate::app_update) fn dispatcher_tray(app: &mut App, ctx: &egui::Context) {
