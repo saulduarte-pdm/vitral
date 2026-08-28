@@ -290,6 +290,7 @@ pub fn button_utility_sized(ui: &mut Ui, text: impl Into<egui::WidgetText>, w: f
 /// du PRD : le texte etait agrandi a TEXT_BTN_FULL jusqu'au 2026-08-20). Coins
 /// arrondis RADIUS. Modelise sur button_primary_sized ; reserve aux
 /// actions de sortie (Quitter en vue etendue).
+#[allow(dead_code)]
 pub fn button_danger_sized(ui: &mut Ui, text: &str, w: f32) -> Response {
     let bouton = egui::Button::new(
         RichText::new(text)
@@ -370,6 +371,7 @@ pub fn bande_section(ui: &mut egui::Ui, titre: &str, add_contents: impl FnOnce(&
 }
 
 /// Pastille intervalle : libelle nowrap + valeur mono tabulaire (min 38 px).
+#[allow(dead_code)]
 pub fn pastille_intervalle(ui: &mut egui::Ui, label: &str, n: u64) -> egui::Response {
     ui.horizontal(|ui| {
         ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
@@ -428,6 +430,7 @@ pub fn couleur_bouton_primaire(actif: bool, survole: bool, enfonce: bool) -> Col
 }
 
 /// `actif = false` : rendu eteint, aucun clic capte (action lourde en cours).
+#[allow(dead_code)]
 pub fn button_primary_full(ui: &mut Ui, glyph: char, text: &str, actif: bool) -> Response {
     let w = ui.available_width();
     let sense = if actif {

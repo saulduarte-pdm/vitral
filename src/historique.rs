@@ -64,7 +64,6 @@ pub fn maintenant_unix() -> i64 {
 }
 
 /// Minutes west of UTC (`TIME_ZONE_INFORMATION.Bias`).
-#[allow(dead_code)] // colonne HEURE : branchee en vue etendue (commit 5)
 fn fuseau_bias_minutes() -> i32 {
     #[cfg(windows)]
     {
@@ -81,14 +80,12 @@ fn fuseau_bias_minutes() -> i32 {
     }
 }
 
-#[allow(dead_code)] // colonne HEURE : branchee en vue etendue (commit 5)
 pub fn format_heure(at: i64) -> String {
     let local = at - (fuseau_bias_minutes() as i64) * 60;
     let s = local.rem_euclid(86_400);
     format!("{:02}:{:02}", s / 3600, (s % 3600) / 60)
 }
 
-#[allow(dead_code)] // colonne VUE : branchee en vue etendue (commit 5)
 pub fn meta<'a>(poses: &'a [PoseMeta], path: &Path) -> Option<&'a PoseMeta> {
     poses.iter().find(|p| p.path == path)
 }

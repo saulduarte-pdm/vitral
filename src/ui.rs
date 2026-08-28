@@ -274,10 +274,7 @@ impl App {
         }
     }
 
-    /// Action destructrice du mode compact : Quitter seule, pleine largeur.
-    /// « Réinitialiser le cycle » reste dans la vue étendue (`ui_central`).
-    /// Conservée pour le pied compact ultérieur (vue actuelle : engrenage + étendu).
-    #[allow(dead_code)]
+    /// Quitter pleine largeur : pied de la vue étendue (maquette régie).
     pub(crate) fn ui_actions_destructives_compact(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         if button_neutral_sized(
@@ -296,6 +293,7 @@ impl App {
     /// chiffres saisis (mesure galley), avec un minimum pour rester cliquable
     /// a 1-2 chiffres. Partagee entre la carte de statut (vue etendue) et la
     /// ligne compacte Parametres / intervalle / demarrage.
+    #[allow(dead_code)]
     pub(crate) fn largeur_champ_intervalle(&self, ui: &egui::Ui) -> f32 {
         let g = ui.fonts(|f| {
             f.layout_no_wrap(
@@ -310,6 +308,7 @@ impl App {
     /// Champ d'edition de l'intervalle (largeur `field_w`), valide et persiste
     /// a la perte de focus. Marge verticale nulle : la boite colle au texte,
     /// donc le bas de l'ecriture s'aligne sur les textes voisins.
+    #[allow(dead_code)]
     pub(crate) fn ui_champ_intervalle(&mut self, ui: &mut egui::Ui, field_w: f32) {
         let resp = ui.add(
             egui::TextEdit::singleline(&mut self.rotation.interval_input)

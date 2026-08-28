@@ -42,7 +42,6 @@ impl HistoriqueSession {
 /// Miroir de `ui_central` (`list_max_h`) : du haut du scroll jusqu'au panneau
 /// bas, sans s'appuyer sur `Ui::available_height()` (peu fiable dans le
 /// CentralPanel).
-#[allow(dead_code)] // vue etendue : branchee en commit 5
 pub(crate) fn hauteur_corps_table(
     work_h: f32,
     title_bar_h: f32,

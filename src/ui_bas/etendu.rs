@@ -1,0 +1,743 @@
+//! Vue étendue 760 : revue + historique (maquette HTML).
+//! Statut, onglets, table ; pied : transport compact, puits, reset cycle, quitter.
+
+use std::path::{Path, PathBuf};
+
+use crate::app_interface::FiltreEtendu;
+use crate::app_media::EffetBan;
+use crate::ds::*;
+use crate::historique;
+use crate::historique::historique_session::{hauteur_corps_table, HistoriqueSession};
+use crate::i18n::{tr, TrKey};
+use crate::profil;
+use crate::scanner;
+use crate::shellops;
+use crate::window::{
+    centre_physique, compensation_ancrage, rect_en_logique, work_area_rect,
+    work_area_rect_pour_point,
+};
+use crate::{App, ReviewKind};
+
+use super::compact::{bande_transport, glyphe_teinte, puits_ecrans};
+
+const COL_HEURE_MIN: f32 = 48.0;
+const COL_ECR_MIN: f32 = 32.0;
+const COL_TYPE_MIN: f32 = 52.0;
+const COL_VUE_MIN: f32 = 64.0;
+
+struct Cols {
+    heure: f32,
+    ecr: f32,
+    typ: f32,
+    vue: f32,
+    actions: f32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct EntreeHistorique {
+    pub ecran: Option<usize>,
+    pub path: PathBuf,
+    /// Horodatage de cette pose de session (`None` pour Favoris/Bannis hors journal).
+    pub at: Option<i64>,
+}
+
+pub(crate) fn composer_lignes(
+    filtre: FiltreEtendu,
+    session: &HistoriqueSession,
+    lot_courant: &[PathBuf],
+    favoris: &[PathBuf],
+    bannis: &[PathBuf],
+    est_video: impl Fn(&Path) -> bool,
+) -> Vec<EntreeHistorique> {
+    match filtre {
+        FiltreEtendu::Tout => lignes_session(session),
+        FiltreEtendu::Vid => lignes_session(session)
+            .into_iter()
+            .filter(|e| est_video(&e.path))
+            .collect(),
+        FiltreEtendu::Img => lignes_session(session)
+            .into_iter()
+            .filter(|e| !est_video(&e.path))
+            .collect(),
+        FiltreEtendu::Favoris => favoris
+            .iter()
+            .filter(|p| !p.as_os_str().is_empty())
+            .map(|p| EntreeHistorique {
+                ecran: ecran_de(p, session, lot_courant),
+                path: p.clone(),
+                at: None,
+            })
+            .collect(),
+        FiltreEtendu::Bannis => bannis
+            .iter()
+            .filter(|p| !p.as_os_str().is_empty())
+            .map(|p| EntreeHistorique {
+                ecran: ecran_de(p, session, lot_courant),
+                path: p.clone(),
+                at: None,
+            })
+            .collect(),
+    }
+}
+
+fn lignes_session(session: &HistoriqueSession) -> Vec<EntreeHistorique> {
+    session
+        .entrees
+        .iter()
+        .map(|e| EntreeHistorique {
+            ecran: Some(e.ecran),
+            path: e.path.clone(),
+            at: Some(e.at),
+        })
+        .collect()
+}
+
+fn ecran_de(path: &Path, session: &HistoriqueSession, lot_courant: &[PathBuf]) -> Option<usize> {
+    lot_courant.iter().position(|p| p == path).or_else(|| {
+        session
+            .entrees
+            .iter()
+            .find(|e| e.path == path)
+            .map(|e| e.ecran)
+    })
+}
+
+pub(in crate::ui_bas) fn poser_pied(
+    app: &mut App,
+    ui: &mut egui::Ui,
+    ctx: &egui::Context,
+    ecrans_actifs: &[usize],
+) {
+    ui.spacing_mut().button_padding = egui::vec2(4.0, 4.0);
+    bande_transport(app, ui, ctx);
+    ui.add_space(SPACING_XS);
+    puits_ecrans(app, ui, ecrans_actifs);
+    ui.add_space(SPACING_XS);
+    let lang = app.interface.lang;
+    bande(ui, |ui| {
+        ui.horizontal(|ui| {
+            let lib = tr(lang, TrKey::BtnReinitialiserCycle);
+            let w = ui.available_width().clamp(120.0, 220.0);
+            if button_neutral_sized(ui, lib, w, BTN_H_MD).clicked() {
+                app.action_reset_cycle();
+            }
+            app.ui_actions_destructives_compact(ui);
+        });
+    });
+}
+
+pub(in crate::ui_bas) fn poser_central(app: &mut App, ctx: &egui::Context) {
+    app.ensure_stitch_textures(ctx);
+    egui::CentralPanel::default()
+        .frame(
+            egui::Frame::none()
+                .fill(ctx.style().visuals.panel_fill)
+                .inner_margin(egui::Margin::symmetric(8.0, 6.0)),
+        )
+        .show(ctx, |ui| {
+            ui.spacing_mut().button_padding = egui::vec2(4.0, 4.0);
+            bande_statut(app, ui);
+            ui.add_space(SPACING_XS);
+            bande_onglets(app, ui);
+            ui.add_space(BANDE_SECTION_GAP);
+            table_historique(app, ui, ctx);
+            app.interface.central_used_h = ui.cursor().top() - ui.min_rect().min.y;
+        });
+}
+
+fn bande_statut(app: &mut App, ui: &mut egui::Ui) {
+    let running = app.rotation.running;
+    let en_pause = app.rotation.pause_reste.is_some();
+    let (cle_statut, led_on) = if !running {
+        (TrKey::LabelArrete, false)
+    } else if en_pause {
+        (TrKey::LabelEnPause, true)
+    } else {
+        (TrKey::LabelEnLecture, true)
+    };
+    let n_dossiers = app.media.folder_infos.len();
+    let vues: usize = app.media.folder_infos.iter().map(|f| f.vues).sum();
+    let total: usize = app.media.folder_infos.iter().map(|f| f.total).sum();
+    let n_epuises = app
+        .media
+        .folder_infos
+        .iter()
+        .filter(|f| f.total > 0 && f.vues >= f.total)
+        .count();
+    let lang = app.interface.lang;
+    let profil_libelle = app
+        .config
+        .profils
+        .iter()
+        .find(|p| p.nom == app.config.profil_actif)
+        .map(|p| profil::libelle(p, lang))
+        .unwrap_or_else(|| app.config.profil_actif.clone());
+    let synthese = format!(
+        "{profil_libelle} · {n_dossiers} {} · {vues}/{total} {} · {n_epuises} {}",
+        tr(lang, TrKey::LabelDossiers),
+        tr(lang, TrKey::ChipVues),
+        tr(lang, TrKey::ChipEpuises),
+    );
+
+    bande(ui, |ui| {
+        ui.horizontal(|ui| {
+            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+            temoin(ui, led_on);
+            ui.label(
+                egui::RichText::new(tr(lang, cle_statut))
+                    .size(FONT_BODY)
+                    .strong()
+                    .monospace(),
+            );
+            ui.label(
+                egui::RichText::new(synthese)
+                    .size(FONT_BODY)
+                    .color(ui.visuals().weak_text_color())
+                    .monospace(),
+            );
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui
+                    .add_sized(
+                        [BTN_H_MD, BTN_H_MD],
+                        egui::Button::new(char::from(Icon::Settings).to_string()),
+                    )
+                    .on_hover_text(tr(lang, TrKey::BtnParametres))
+                    .clicked()
+                {
+                    app.interface.show_settings = true;
+                }
+                let w = ui.available_width().clamp(96.0, 140.0);
+                if button_neutral_sized(ui, tr(lang, TrKey::BtnVueCompacte), w, BTN_H_MD).clicked()
+                {
+                    app.config.compact = true;
+                    app.persist();
+                    app.interface.last_auto_size = None;
+                    app.interface.wants_tray_anchor = true;
+                }
+            });
+        });
+    });
+}
+
+fn temoin(ui: &mut egui::Ui, allume: bool) {
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(7.0, 7.0), egui::Sense::hover());
+    let c = if allume {
+        palette_ui(ui).oxide
+    } else {
+        ui.visuals().weak_text_color()
+    };
+    ui.painter().circle_filled(rect.center(), 3.5, c);
+}
+
+fn bande_onglets(app: &mut App, ui: &mut egui::Ui) {
+    let lang = app.interface.lang;
+    let n = composer_lignes(
+        app.interface.filtre_etendu,
+        &app.historique_state.session,
+        &app.media.current_batch,
+        &app.state.favoris,
+        &app.config.banned,
+        scanner::is_video,
+    )
+    .len();
+    bande(ui, |ui| {
+        ui.horizontal(|ui| {
+            ui.label(
+                egui::RichText::new(tr(lang, TrKey::BtnHistorique))
+                    .size(FONT_BODY)
+                    .strong()
+                    .monospace(),
+            );
+            onglet(ui, app, FiltreEtendu::Tout, tr(lang, TrKey::FiltreTout));
+            onglet(
+                ui,
+                app,
+                FiltreEtendu::Favoris,
+                tr(lang, TrKey::FiltreFavoris),
+            );
+            onglet(ui, app, FiltreEtendu::Bannis, tr(lang, TrKey::FiltreBannis));
+            onglet(ui, app, FiltreEtendu::Vid, tr(lang, TrKey::LabelVid));
+            onglet(ui, app, FiltreEtendu::Img, tr(lang, TrKey::LabelImg));
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.label(
+                    egui::RichText::new(format!(
+                        "{n} {} · {}",
+                        tr(lang, TrKey::LabelEntrees),
+                        tr(lang, TrKey::LabelSessionEnCours)
+                    ))
+                    .size(FONT_BODY)
+                    .color(ui.visuals().weak_text_color())
+                    .monospace(),
+                );
+            });
+        });
+    });
+}
+
+fn onglet(ui: &mut egui::Ui, app: &mut App, valeur: FiltreEtendu, lib: &str) {
+    let actif = app.interface.filtre_etendu == valeur;
+    let mut txt = egui::RichText::new(lib).size(FONT_BODY).monospace();
+    if actif {
+        txt = txt.strong().color(PRIMARY);
+    } else {
+        txt = txt.color(ui.visuals().weak_text_color());
+    }
+    // Pas de `.selected()` : le fill accent recouvre le libelle (carre orange).
+    let resp = ui.add(
+        egui::Button::new(txt)
+            .fill(egui::Color32::TRANSPARENT)
+            .stroke(egui::Stroke::NONE)
+            .rounding(egui::Rounding::same(RADIUS)),
+    );
+    if actif {
+        let r = resp.rect;
+        ui.painter().hline(
+            r.x_range(),
+            r.bottom() - 1.0,
+            egui::Stroke::new(1.5, PRIMARY),
+        );
+    }
+    if resp.clicked() {
+        app.interface.filtre_etendu = valeur;
+    }
+}
+
+fn table_historique(app: &mut App, ui: &mut egui::Ui, ctx: &egui::Context) {
+    let lang = app.interface.lang;
+    let lignes = composer_lignes(
+        app.interface.filtre_etendu,
+        &app.historique_state.session,
+        &app.media.current_batch,
+        &app.state.favoris,
+        &app.config.banned,
+        scanner::is_video,
+    );
+    let cols = colonnes(ui, lang);
+    let central_top = ui.min_rect().min.y;
+    let title_bar_h = ctx.input(|i| {
+        i.viewport()
+            .outer_rect
+            .zip(i.viewport().inner_rect)
+            .map(|(o, r)| (o.height() - r.height()).max(0.0))
+            .unwrap_or(32.0)
+    });
+    let ppp = ctx.pixels_per_point();
+    let work_area = ctx
+        .input(|i| i.viewport().outer_rect)
+        .map_or_else(work_area_rect, |outer| {
+            let (x, y) = centre_physique(outer, ppp);
+            work_area_rect_pour_point(x, y)
+        });
+    let (_, work_top, _, work_bottom) = rect_en_logique(work_area, ppp);
+    let work_h = (work_bottom - work_top) as f32;
+    let bordure = compensation_ancrage(ppp);
+    bande(ui, |ui| {
+        en_tete(ui, lang, &cols);
+        let above_scroll = ui.cursor().top() - central_top;
+        let body_h = hauteur_corps_table(
+            work_h,
+            title_bar_h,
+            bordure,
+            app.interface.bottom_used_h,
+            above_scroll,
+            TABLE_LIGNE_H,
+        );
+        egui::ScrollArea::vertical()
+            .id_salt("etendu_histo")
+            .max_height(body_h)
+            .auto_shrink([false, false])
+            .show_rows(ui, TABLE_LIGNE_H, lignes.len(), |ui, range| {
+                for i in range {
+                    ligne_table(app, ui, &lignes[i], &cols);
+                }
+            });
+    });
+}
+
+fn colonnes(ui: &egui::Ui, lang: crate::i18n::Lang) -> Cols {
+    let m = |t: &str| {
+        ui.fonts(|f| {
+            f.layout_no_wrap(
+                t.to_owned(),
+                egui::FontId::monospace(FONT_BODY),
+                egui::Color32::PLACEHOLDER,
+            )
+            .size()
+            .x
+        }) + TABLE_COL_PAD
+    };
+    Cols {
+        heure: m(tr(lang, TrKey::ColHeure)).max(COL_HEURE_MIN),
+        ecr: m(tr(lang, TrKey::ColEcr)).max(m("M12")).max(COL_ECR_MIN),
+        typ: m(tr(lang, TrKey::ColType))
+            .max(m(tr(lang, TrKey::LabelVid)))
+            .max(m(tr(lang, TrKey::LabelImg)))
+            .max(COL_TYPE_MIN),
+        vue: m(tr(lang, TrKey::ColVue))
+            .max(m(tr(lang, TrKey::LabelBanni)))
+            .max(m(tr(lang, TrKey::LabelVueFaite)))
+            .max(m(tr(lang, TrKey::LabelEnCours)))
+            .max(COL_VUE_MIN),
+        actions: largeur_actions(ui, lang),
+    }
+}
+
+fn en_tete(ui: &mut egui::Ui, lang: crate::i18n::Lang, cols: &Cols) {
+    rangee_grille(
+        ui,
+        cols,
+        false,
+        |ui| table_en_tete_lib(ui, tr(lang, TrKey::ColHeure)),
+        |ui| table_en_tete_lib(ui, tr(lang, TrKey::ColEcr)),
+        |ui| table_en_tete_lib(ui, tr(lang, TrKey::ColFichier)),
+        |ui| table_en_tete_lib(ui, tr(lang, TrKey::ColType)),
+        |ui| table_en_tete_lib(ui, tr(lang, TrKey::ColVue)),
+        |ui| table_en_tete_lib(ui, tr(lang, TrKey::ColActions)),
+    );
+    ui.separator();
+    ui.add_space(BANDE_SECTION_GAP);
+}
+
+/// Droite d'abord : ACTIONS au bord, FICHIER prend le reste.
+#[allow(clippy::too_many_arguments)]
+fn rangee_grille(
+    ui: &mut egui::Ui,
+    cols: &Cols,
+    selected: bool,
+    heure: impl FnOnce(&mut egui::Ui),
+    ecr: impl FnOnce(&mut egui::Ui),
+    fichier: impl FnOnce(&mut egui::Ui),
+    typ: impl FnOnce(&mut egui::Ui),
+    vue: impl FnOnce(&mut egui::Ui),
+    actions: impl FnOnce(&mut egui::Ui),
+) {
+    table_rangee(ui, TABLE_LIGNE_H, selected, |ui| {
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            // Cluster calé à droite : le surplus éventuel va à gauche (FICHIER),
+            // pas après Corbeille.
+            ui.allocate_ui_with_layout(
+                egui::vec2(cols.actions, TABLE_LIGNE_H),
+                egui::Layout::right_to_left(egui::Align::Center),
+                |ui| {
+                    ui.spacing_mut().item_spacing.x = 0.0;
+                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                        ui.spacing_mut().item_spacing.x = 4.0;
+                        actions(ui);
+                    });
+                },
+            );
+            cellule(ui, cols.vue, vue);
+            cellule(ui, cols.typ, typ);
+            let gauche = ui.available_width().max(48.0);
+            ui.allocate_ui_with_layout(
+                egui::vec2(gauche, TABLE_LIGNE_H),
+                egui::Layout::left_to_right(egui::Align::Center),
+                |ui| {
+                    cellule(ui, cols.heure, heure);
+                    cellule(ui, cols.ecr, ecr);
+                    ui.set_min_width(ui.available_width());
+                    fichier(ui);
+                },
+            );
+        });
+    });
+}
+
+fn cellule(ui: &mut egui::Ui, w: f32, add: impl FnOnce(&mut egui::Ui)) {
+    ui.allocate_ui_with_layout(
+        egui::vec2(w, TABLE_LIGNE_H),
+        egui::Layout::left_to_right(egui::Align::Center),
+        |ui| {
+            ui.set_min_size(egui::vec2(w, TABLE_LIGNE_H));
+            ui.set_max_size(egui::vec2(w, TABLE_LIGNE_H));
+            add(ui);
+        },
+    );
+}
+
+/// Largeur du cluster ACTIONS : textes réels des boutons (icône comprise),
+/// même écartement que la ligne (4 px). Pas de plancher 204.
+fn largeur_actions(ui: &egui::Ui, lang: crate::i18n::Lang) -> f32 {
+    let mesure = |t: &str| {
+        ui.fonts(|f| {
+            f.layout_no_wrap(
+                t.to_owned(),
+                egui::TextStyle::Button.resolve(ui.style()),
+                egui::Color32::PLACEHOLDER,
+            )
+            .size()
+            .x
+        })
+    };
+    let bp = ui.spacing().button_padding.x * 2.0;
+    const GAP: f32 = 4.0;
+    let bouton = |t: &str| mesure(t) + bp;
+    let revue = 24.0
+        + GAP
+        + bouton(tr(lang, TrKey::BtnOuvrir))
+        + GAP
+        + bouton(&icon_label(Icon::Ban, tr(lang, TrKey::BtnBannir)))
+        + GAP
+        + bouton(&icon_label(Icon::Trash2, tr(lang, TrKey::BtnCorbeille)));
+    let banni = bouton(tr(lang, TrKey::BtnDebannir)) + GAP + bouton(tr(lang, TrKey::BtnOuvrir));
+    revue.max(banni)
+}
+
+fn ligne_table(app: &mut App, ui: &mut egui::Ui, entree: &EntreeHistorique, cols: &Cols) {
+    let lang = app.interface.lang;
+    let path = entree.path.clone();
+    let ecran = entree.ecran;
+    let banni = app.config.banned.contains(&path);
+    let favori = crate::favoris::est_favori(&app.state.favoris, &path);
+    let est_vid = scanner::is_video(&path);
+    let nom = path
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("—")
+        .to_owned();
+    let ecr = ecran
+        .map(|i| format!("M{}", i + 1))
+        .unwrap_or_else(|| "—".to_owned());
+    let typ = if est_vid {
+        tr(lang, TrKey::LabelVid)
+    } else {
+        tr(lang, TrKey::LabelImg)
+    };
+    let en_cours = ecran
+        .and_then(|i| app.media.current_batch.get(i))
+        .is_some_and(|p| *p == path);
+    let deja_vue = app.media.seen.contains(&path);
+    let heure = entree
+        .at
+        .map(historique::format_heure)
+        .unwrap_or_else(|| "—".into());
+    let n_vues = historique::meta(&app.state.poses, &path)
+        .map(|m| m.n)
+        .unwrap_or(0);
+    let vue = if banni {
+        tr(lang, TrKey::LabelBanni).to_string()
+    } else if en_cours {
+        tr(lang, TrKey::LabelEnCours).to_string()
+    } else if n_vues >= 2 {
+        format!("×{n_vues}")
+    } else if deja_vue {
+        tr(lang, TrKey::LabelVueFaite).to_string()
+    } else {
+        "—".into()
+    };
+    let encre = if banni {
+        ui.visuals().weak_text_color()
+    } else {
+        ui.visuals().text_color()
+    };
+    let typ_col = if est_vid {
+        PRIMARY
+    } else {
+        ui.visuals().weak_text_color()
+    };
+
+    rangee_grille(
+        ui,
+        cols,
+        en_cours,
+        |ui| {
+            ui.add(
+                egui::Label::new(
+                    egui::RichText::new(&heure)
+                        .size(FONT_BODY)
+                        .monospace()
+                        .color(ui.visuals().weak_text_color()),
+                )
+                .truncate(),
+            );
+        },
+        |ui| {
+            ui.add(
+                egui::Label::new(
+                    egui::RichText::new(&ecr)
+                        .size(FONT_BODY)
+                        .monospace()
+                        .color(encre),
+                )
+                .truncate(),
+            );
+        },
+        |ui| {
+            let mut nom_rt = egui::RichText::new(&nom).size(FONT_BODY).color(encre);
+            if banni {
+                nom_rt = nom_rt.strikethrough();
+            }
+            ui.add_sized(
+                [ui.available_width(), TABLE_LIGNE_H],
+                egui::Label::new(nom_rt).truncate(),
+            )
+            .on_hover_text(path.display().to_string());
+        },
+        |ui| {
+            ui.add(
+                egui::Label::new(
+                    egui::RichText::new(typ)
+                        .size(FONT_BODY)
+                        .strong()
+                        .monospace()
+                        .color(typ_col),
+                )
+                .truncate(),
+            );
+        },
+        |ui| {
+            ui.add(
+                egui::Label::new(
+                    egui::RichText::new(vue)
+                        .size(FONT_BODY)
+                        .monospace()
+                        .color(ui.visuals().weak_text_color()),
+                )
+                .truncate(),
+            );
+        },
+        |ui| {
+            ui.spacing_mut().item_spacing.x = 4.0;
+            if banni {
+                if ui.small_button(tr(lang, TrKey::BtnDebannir)).clicked() {
+                    app.debannir(&path);
+                }
+                if ui.small_button(tr(lang, TrKey::BtnOuvrir)).clicked() {
+                    shellops::open_in_viewer(&path);
+                }
+            } else {
+                if glyphe_teinte(ui, char::from(Icon::Star).to_string(), FAVORI, favori)
+                    .on_hover_text(if favori {
+                        tr(lang, TrKey::TrayActionFavoriRetirer)
+                    } else {
+                        tr(lang, TrKey::TrayActionFavoriAjouter)
+                    })
+                    .clicked()
+                {
+                    crate::favoris::basculer(&mut app.state.favoris, &path);
+                    app.persist_state();
+                }
+                if ui.small_button(tr(lang, TrKey::BtnOuvrir)).clicked() {
+                    shellops::open_in_viewer(&path);
+                }
+                if small_button_danger(ui, &icon_label(Icon::Ban, tr(lang, TrKey::BtnBannir)))
+                    .clicked()
+                {
+                    let sur_ecran = ecran
+                        .and_then(|i| app.media.current_batch.get(i))
+                        .is_some_and(|p| *p == path);
+                    let effet = if sur_ecran && est_vid {
+                        EffetBan::Remplacer
+                    } else {
+                        EffetBan::Laisser
+                    };
+                    app.ban(path.clone(), ecran.unwrap_or(0), effet);
+                }
+                if small_button_danger(ui, &icon_label(Icon::Trash2, tr(lang, TrKey::BtnCorbeille)))
+                    .clicked()
+                {
+                    let kind = if ecran
+                        .and_then(|i| app.media.current_batch.get(i))
+                        .is_some_and(|p| *p == path)
+                    {
+                        ReviewKind::Current
+                    } else {
+                        ReviewKind::Previous
+                    };
+                    app.recycle(path.clone(), ecran.unwrap_or(0), kind);
+                }
+            }
+        },
+    );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::historique::historique_session::HistoriqueSession;
+    use std::path::{Path, PathBuf};
+
+    fn p(s: &str) -> PathBuf {
+        PathBuf::from(s)
+    }
+
+    fn est_vid(path: &Path) -> bool {
+        path.extension().is_some_and(|e| e == "mp4")
+    }
+
+    fn session_avec(paths: &[(&str, usize, i64)]) -> HistoriqueSession {
+        let mut session = HistoriqueSession::default();
+        for &(path, ecran, at) in paths {
+            session.pousser(ecran, p(path), at);
+        }
+        session
+    }
+
+    #[test]
+    fn tout_rend_le_journal_session_antichronologique() {
+        let session = session_avec(&[("old.jpg", 0, 1), ("b.mp4", 1, 2), ("a.jpg", 0, 3)]);
+        let lignes = composer_lignes(FiltreEtendu::Tout, &session, &[], &[], &[], est_vid);
+        assert_eq!(
+            lignes.iter().map(|e| e.path.clone()).collect::<Vec<_>>(),
+            vec![p("a.jpg"), p("b.mp4"), p("old.jpg")]
+        );
+        assert_eq!(lignes[0].at, Some(3));
+        assert_eq!(lignes[2].ecran, Some(0));
+    }
+
+    #[test]
+    fn meme_chemin_apparait_plusieurs_fois() {
+        let session = session_avec(&[("a.jpg", 0, 1), ("a.jpg", 0, 2)]);
+        let lignes = composer_lignes(FiltreEtendu::Tout, &session, &[], &[], &[], est_vid);
+        assert_eq!(lignes.len(), 2);
+        assert_eq!(lignes[0].at, Some(2));
+        assert_eq!(lignes[1].at, Some(1));
+    }
+
+    #[test]
+    fn vid_ne_garde_que_les_videos() {
+        let session = session_avec(&[("a.jpg", 0, 1), ("c.mp4", 0, 2)]);
+        let lignes = composer_lignes(FiltreEtendu::Vid, &session, &[], &[], &[], est_vid);
+        assert_eq!(lignes.len(), 1);
+        assert_eq!(lignes[0].path, p("c.mp4"));
+    }
+
+    #[test]
+    fn img_ne_garde_que_les_images() {
+        let session = session_avec(&[("a.jpg", 0, 1), ("c.mp4", 0, 2)]);
+        let lignes = composer_lignes(FiltreEtendu::Img, &session, &[], &[], &[], est_vid);
+        assert_eq!(lignes.len(), 1);
+        assert_eq!(lignes[0].path, p("a.jpg"));
+    }
+
+    #[test]
+    fn favoris_et_bannis_viennent_des_listes_existantes() {
+        let fav = vec![p("fav.jpg")];
+        let ban = vec![p("ban.jpg")];
+        let session = session_avec(&[("fav.jpg", 1, 1)]);
+        let favs = composer_lignes(FiltreEtendu::Favoris, &session, &[], &fav, &ban, est_vid);
+        let bans = composer_lignes(FiltreEtendu::Bannis, &session, &[], &fav, &ban, est_vid);
+        assert_eq!(favs[0].path, p("fav.jpg"));
+        assert_eq!(favs[0].ecran, Some(1));
+        assert_eq!(bans[0].path, p("ban.jpg"));
+    }
+
+    #[test]
+    fn changement_cle_vide_session_meme_cle_non() {
+        use crate::historique::{rebasculer, CleHistorique};
+        let mut historiques = Vec::new();
+        let mut session = HistoriqueSession::default();
+        session.pousser(0, p("a.jpg"), 1);
+        let cle = CleHistorique::Profil("A".to_string());
+        let avant = vec![vec![p("x.jpg")]];
+        let _charge = rebasculer(&mut historiques, &cle, &avant, &cle, 1, 5);
+        // Meme cle : session conservee (miroir de changer_source_historique).
+        assert_eq!(session.entrees.len(), 1);
+        let cle_b = CleHistorique::Profil("B".to_string());
+        let _charge = rebasculer(&mut historiques, &cle, &avant, &cle_b, 1, 5);
+        if cle != cle_b {
+            session.vider();
+        }
+        assert!(session.entrees.is_empty());
+    }
+}

@@ -261,9 +261,12 @@ pub fn fenetre_en_gabarit_etendu(compact: bool, parametres: bool) -> bool {
 pub const SPACING_XS: f32 = 4.0;
 /// Ecart titre → cadre (maquette paramètres : column gap 7 px).
 pub const BANDE_TITRE_GAP: f32 = 7.0;
-/// Ecart entre deux sections paramètres (maquette : gap 14 px).
-#[allow(dead_code)]
+/// Ecart entre deux sections (maquette : gap 14 px). Table étendue : sous l'en-tête.
 pub const BANDE_SECTION_GAP: f32 = 14.0;
+/// Hauteur d'une ligne de la table session (vue étendue 760).
+pub const TABLE_LIGNE_H: f32 = 28.0;
+/// Marge interne des colonnes de la table session (mesure galley + pad).
+pub const TABLE_COL_PAD: f32 = 10.0;
 /// Titres de bande (maquette 9.5 px JetBrains ; 12 px Segoe pour rester lisible).
 pub const BANDE_TITRE_SIZE: f32 = 12.0;
 /// Tracking des titres de bande (~0.12 em à 12 px).
@@ -426,6 +429,9 @@ mod tests {
         assert!(BANDE_TITRE_GAP < BANDE_SECTION_GAP);
         assert_eq!(BANDE_TITRE_SIZE, 12.0);
         assert!(BANDE_TITRE_SIZE < FONT_BODY);
+        assert_eq!(TABLE_LIGNE_H, 28.0);
+        assert_eq!(TABLE_COL_PAD, 10.0);
+        assert!(TABLE_LIGNE_H > FONT_BODY);
     }
 
     #[test]

@@ -19,6 +19,7 @@ impl App {
     ///   calcul de `list_max_h`. Evite un second appel systeme par frame.
     /// - `title_bar_h` : hauteur de la barre de titre en pixels logiques, calculee
     ///   une seule fois dans update() et necessaire au meme calcul de `list_max_h`.
+    #[allow(dead_code)]
     pub(crate) fn ui_panneau_central(
         &mut self,
         ctx: &egui::Context,

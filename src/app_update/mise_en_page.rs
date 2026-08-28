@@ -56,7 +56,7 @@ pub(in crate::app_update) fn executer(app: &mut App, ctx: &egui::Context) {
             .show(ctx, |_| {});
     } else {
         app.ui_panneau_bas(ctx);
-        app.ui_panneau_central(ctx, work_area, title_bar_h);
+        app.ui_panneau_etendu_central(ctx);
     }
 
     let is_maximized = ctx.input(|i| i.viewport().maximized.unwrap_or(false));

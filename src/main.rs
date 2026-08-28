@@ -247,6 +247,7 @@ impl App {
                 confirm_remove_all: false,
                 show_filter: false,
                 show_settings: false,
+                filtre_etendu: crate::app_interface::FiltreEtendu::Tout,
                 quitting: false,
                 hidden: start_hidden,
                 // Lancement normal (fenetre visible) : ancrer en bas a droite,

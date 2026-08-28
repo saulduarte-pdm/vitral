@@ -37,6 +37,8 @@ pub(crate) struct InterfaceState {
     /// Page Parametres affichee a la place des panneaux habituels (non persiste,
     /// toujours false a l'ouverture de l'application).
     pub(crate) show_settings: bool,
+    /// Onglet de la table d'historique (vue etendue). Non persiste.
+    pub(crate) filtre_etendu: FiltreEtendu,
     /// Vrai quand l'utilisateur a demande a quitter (autorise la fermeture).
     pub(crate) quitting: bool,
     /// Vrai quand la fenetre est "masquee" (deplacee hors ecran). eframe ne tourne
@@ -101,4 +103,15 @@ pub(crate) struct InterfaceState {
     /// Garde mono-instance : conserve les handles vivants et reveille la fenetre
     /// quand une seconde instance est lancee.
     pub(crate) instance: crate::instance::Primary,
+}
+
+/// Filtre de la table d'historique etendu : listes deja en memoire uniquement.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub(crate) enum FiltreEtendu {
+    #[default]
+    Tout,
+    Favoris,
+    Bannis,
+    Vid,
+    Img,
 }
