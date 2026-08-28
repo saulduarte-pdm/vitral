@@ -43,6 +43,9 @@ pub struct State {
     /// memoire (par ecran) que le lot suivant en tirera.
     #[serde(default)]
     pub historiques: Vec<crate::historique::HistoriqueProfil>,
+    /// Heure de dernière pose et nombre de passages (HEURE / ×N).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub poses: Vec<crate::historique::PoseMeta>,
 }
 
 impl State {
@@ -135,6 +138,7 @@ mod tests_persistance_0_15_1 {
                     ],
                 },
             ],
+            poses: Vec::new(),
         }
     }
 
@@ -361,6 +365,7 @@ mod tests {
             amorce: vec![PathBuf::from("C:/a/prochaine.jpg")],
             favoris: vec![PathBuf::from("C:/a/favori.jpg")],
             historiques: Vec::new(),
+            poses: Vec::new(),
         };
         state.save(&path).unwrap();
         let loaded = State::load(&path);
@@ -496,6 +501,7 @@ mod tests {
             amorce: vec![PathBuf::from("C:/a/prochaine.jpg")],
             favoris: vec![PathBuf::from("C:/a/favori.jpg")],
             historiques: Vec::new(),
+            poses: Vec::new(),
         };
         original.save(&path).unwrap();
         let json = std::fs::read_to_string(&path).unwrap();

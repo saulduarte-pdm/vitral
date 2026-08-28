@@ -16,7 +16,11 @@
 //! de sa propre cle, distincte de tout profil reel).
 
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+
+#[path = "historique_session.rs"]
+pub(crate) mod historique_session;
+pub(crate) use historique_session::HistoriqueSession;
 
 /// Cle identifiant la source active pour laquelle un historique est tenu.
 ///
@@ -42,6 +46,68 @@ pub enum CleHistorique {
 pub struct HistoriqueProfil {
     pub cle: CleHistorique,
     pub ecrans: Vec<Vec<PathBuf>>,
+}
+
+/// Horodatage et nombre de poses d'un media (colonnes HEURE / VUE).
+#[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
+pub struct PoseMeta {
+    pub path: PathBuf,
+    pub n: u32,
+    pub at: i64,
+}
+
+pub fn maintenant_unix() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
+}
+
+/// Minutes west of UTC (`TIME_ZONE_INFORMATION.Bias`).
+#[allow(dead_code)] // colonne HEURE : branchee en vue etendue (commit 5)
+fn fuseau_bias_minutes() -> i32 {
+    #[cfg(windows)]
+    {
+        use windows::Win32::System::Time::{GetTimeZoneInformation, TIME_ZONE_INFORMATION};
+        let mut tz = TIME_ZONE_INFORMATION::default();
+        unsafe {
+            let _ = GetTimeZoneInformation(&mut tz);
+        }
+        tz.Bias
+    }
+    #[cfg(not(windows))]
+    {
+        0
+    }
+}
+
+#[allow(dead_code)] // colonne HEURE : branchee en vue etendue (commit 5)
+pub fn format_heure(at: i64) -> String {
+    let local = at - (fuseau_bias_minutes() as i64) * 60;
+    let s = local.rem_euclid(86_400);
+    format!("{:02}:{:02}", s / 3600, (s % 3600) / 60)
+}
+
+#[allow(dead_code)] // colonne VUE : branchee en vue etendue (commit 5)
+pub fn meta<'a>(poses: &'a [PoseMeta], path: &Path) -> Option<&'a PoseMeta> {
+    poses.iter().find(|p| p.path == path)
+}
+
+pub fn noter_pose(poses: &mut Vec<PoseMeta>, path: &Path) {
+    if path.as_os_str().is_empty() {
+        return;
+    }
+    let at = maintenant_unix();
+    if let Some(p) = poses.iter_mut().find(|p| p.path == path) {
+        p.n = p.n.saturating_add(1);
+        p.at = at;
+    } else {
+        poses.push(PoseMeta {
+            path: path.to_path_buf(),
+            n: 1,
+            at,
+        });
+    }
 }
 
 /// Rend la cle d'historique de la source active courante : `Favoris` si le
@@ -507,5 +573,24 @@ mod tests {
             ),
             vec![vec![pb("d.jpg")]]
         );
+    }
+
+    #[test]
+    fn noter_pose_incremente_et_ignore_vide() {
+        let mut poses = Vec::new();
+        noter_pose(&mut poses, Path::new(""));
+        assert!(poses.is_empty());
+        noter_pose(&mut poses, Path::new("a.jpg"));
+        noter_pose(&mut poses, Path::new("a.jpg"));
+        assert_eq!(poses.len(), 1);
+        assert_eq!(poses[0].n, 2);
+        assert!(meta(&poses, Path::new("a.jpg")).is_some());
+    }
+
+    #[test]
+    fn format_heure_stable_sur_minuit_utc_ajuste() {
+        let hhmm = format_heure(0);
+        assert_eq!(hhmm.len(), 5);
+        assert_eq!(hhmm.chars().nth(2), Some(':'));
     }
 }

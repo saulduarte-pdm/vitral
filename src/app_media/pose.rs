@@ -34,6 +34,17 @@ impl App {
         }
     }
 
+    /// Journalise une pose reussie dans l'historique de session (memoire seule).
+    fn noter_pose_session(&mut self, ecran: usize, chemin: &Path) {
+        if chemin.as_os_str().is_empty() {
+            return;
+        }
+        let at = crate::historique::maintenant_unix();
+        self.historique_state
+            .session
+            .pousser(ecran, chemin.to_path_buf(), at);
+    }
+
     /// Pose `chemin` sur `ecran` puis verifie aupres du shell que la pose a
     /// reellement pris effet.
     ///
@@ -290,6 +301,11 @@ impl App {
                                             chemin.to_path_buf(),
                                         );
                                         self.enregistrer_precedent(ecran, old);
+                                        crate::historique::noter_pose(
+                                            &mut self.state.poses,
+                                            chemin,
+                                        );
+                                        self.noter_pose_session(ecran, chemin);
                                     }
                                     None
                                 }
@@ -341,6 +357,8 @@ impl App {
                             chemin.to_path_buf(),
                         );
                         self.enregistrer_precedent(ecran, old);
+                        crate::historique::noter_pose(&mut self.state.poses, chemin);
+                        self.noter_pose_session(ecran, chemin);
                     }
                     None
                 }
@@ -392,6 +410,8 @@ impl App {
                 if i < self.media.current_batch.len() {
                     let old = std::mem::replace(&mut self.media.current_batch[i], path.clone());
                     self.enregistrer_precedent(i, old);
+                    crate::historique::noter_pose(&mut self.state.poses, &path);
+                    self.noter_pose_session(i, &path);
                 }
                 self.marquer_vu(&path);
                 self.media.folder_infos_dirty = true;

@@ -7,6 +7,8 @@
 
 use std::path::PathBuf;
 
+use crate::historique::HistoriqueSession;
+
 /// Etat en memoire de l'historique de la source active, regroupe hors de la
 /// racine plate de `App`.
 #[derive(Default)]
@@ -27,4 +29,6 @@ pub(crate) struct HistoriqueState {
     /// `persist_state` elle-meme : pas de nouveau point d'ecriture disque,
     /// seulement un drapeau qui elargit une condition existante.
     pub(crate) historique_dirty: bool,
+    /// Journal illimite de la session courante (vue etendue). Jamais persisté.
+    pub(crate) session: HistoriqueSession,
 }
