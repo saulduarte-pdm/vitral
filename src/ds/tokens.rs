@@ -299,6 +299,15 @@ pub const BTN_H_LG: f32 = 38.0;
 // Hauteur minimale des boutons de navigation a demi-largeur (Fond suivant, etc.).
 pub const BTN_H_MD: f32 = 32.0;
 
+/// Hauteur du pied console (intervalle, bascule, engrenage).
+pub const PIED_H: f32 = 26.0;
+/// Boutons carres du pied (±, icones bascule / engrenage).
+pub const PIED_BTN: f32 = 26.0;
+/// Carres ± du pied (plus petits que PIED_BTN pour la mediane).
+pub const PIED_PLUSMOINS_S: f32 = 20.0;
+/// Ecart horizontal entre boutons du pied.
+pub const PIED_GAP: f32 = 4.0;
+
 // Scroll area heights
 pub const SCROLL_REVIEW_H: f32 = 112.0;
 pub const SCROLL_BAN_H: f32 = 91.0;

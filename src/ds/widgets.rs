@@ -1,9 +1,10 @@
 use egui::{Color32, Response, RichText, Ui};
 
+use crate::ds::icons::Icon;
 use crate::ds::palette::palette_ui;
 use crate::ds::tokens::{
     BANDE_TITRE_GAP, BANDE_TITRE_SIZE, BANDE_TITRE_TRACKING, BTN_H_LG, BTN_H_MD, COLOR_EMPTY,
-    COLOR_ERROR, COLOR_WARNING, FONT_BODY, FONT_BUTTON, LABEL_SLOT_W, PRESET_CARTE_PAD,
+    COLOR_ERROR, COLOR_WARNING, FONT_BODY, FONT_BUTTON, LABEL_SLOT_W, PIED_BTN, PRESET_CARTE_PAD,
     PRESET_CARTE_RADIUS, PRIMARY, PRIMARY_ACTIVE, PRIMARY_HOVER, PRIMARY_INERTE, RADIUS,
     SLIDER_BANDE_H, SLIDER_BANDE_THUMB, TEXT_SUR_PRIMARY_INERTE,
 };
@@ -731,6 +732,24 @@ pub fn apercu_bandes_couleur(ui: &mut Ui, progression: Color32, statut: Color32,
             }
         }
     });
+}
+
+/// Bouton carre icone du pied (rayon RADIUS, hover via style egui).
+pub fn bouton_icone_pied(ui: &mut Ui, glyphe: char) -> Response {
+    let bouton = egui::Button::new(glyphe.to_string())
+        .min_size(egui::vec2(PIED_BTN, PIED_BTN))
+        .rounding(egui::Rounding::same(RADIUS));
+    ui.add(bouton)
+}
+
+/// Bascule compact ↔ etendu (double fleche, tooltip cible).
+pub fn bouton_basculer_vue_pied(ui: &mut Ui, tip: &str) -> Response {
+    bouton_icone_pied(ui, char::from(Icon::ArrowLeftRight)).on_hover_text(tip)
+}
+
+/// Engrenage ouvrant Parametres.
+pub fn bouton_parametres_pied(ui: &mut Ui, tip: &str) -> Response {
+    bouton_icone_pied(ui, char::from(Icon::Settings)).on_hover_text(tip)
 }
 
 #[cfg(test)]

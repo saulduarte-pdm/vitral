@@ -312,6 +312,25 @@ impl App {
         self.interface.tray_anchor_frames = 0;
     }
 
+    /// Bascule entre vue compacte et vue etendue ; persiste le mode et
+    /// reinitialise le layout (auto-resize + ancrage tray).
+    pub(crate) fn action_basculer_vue(&mut self, compact: bool) {
+        self.config.compact = compact;
+        self.persist();
+        self.interface.last_auto_size = None;
+        self.interface.wants_tray_anchor = true;
+    }
+
+    /// Ouvre la page Parametres (remplace les panneaux habituels).
+    pub(crate) fn action_ouvrir_parametres(&mut self) {
+        self.interface.show_settings = true;
+    }
+
+    /// Ferme Parametres et retourne a la console.
+    pub(crate) fn action_fermer_parametres(&mut self) {
+        self.interface.show_settings = false;
+    }
+
     /// Logique commune de fermeture demandee par l'utilisateur (bouton Quitter
     /// dans la fenetre ou menu tray) : coupe la rotation avant tout tick
     /// supplementaire, passe tous les ecrans au noir, tue les videos, puis

@@ -19,6 +19,7 @@ use crate::window::{
 use crate::{App, ReviewKind};
 
 use super::compact::{bande_transport, glyphe_teinte, puits_ecrans};
+use super::pied;
 
 const COL_HEURE_MIN: f32 = 48.0;
 const COL_ECR_MIN: f32 = 32.0;
@@ -113,17 +114,7 @@ pub(in crate::ui_bas) fn poser_pied(
     ui.add_space(SPACING_XS);
     puits_ecrans(app, ui, ecrans_actifs);
     ui.add_space(SPACING_XS);
-    let lang = app.interface.lang;
-    bande(ui, |ui| {
-        ui.horizontal(|ui| {
-            let lib = tr(lang, TrKey::BtnReinitialiserCycle);
-            let w = ui.available_width().clamp(120.0, 220.0);
-            if button_neutral_sized(ui, lib, w, BTN_H_MD).clicked() {
-                app.action_reset_cycle();
-            }
-            app.ui_actions_destructives_compact(ui);
-        });
-    });
+    pied::poser_etendu(app, ui);
 }
 
 pub(in crate::ui_bas) fn poser_central(app: &mut App, ctx: &egui::Context) {
@@ -195,26 +186,6 @@ fn bande_statut(app: &mut App, ui: &mut egui::Ui) {
                     .color(ui.visuals().weak_text_color())
                     .monospace(),
             );
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui
-                    .add_sized(
-                        [BTN_H_MD, BTN_H_MD],
-                        egui::Button::new(char::from(Icon::Settings).to_string()),
-                    )
-                    .on_hover_text(tr(lang, TrKey::BtnParametres))
-                    .clicked()
-                {
-                    app.interface.show_settings = true;
-                }
-                let w = ui.available_width().clamp(96.0, 140.0);
-                if button_neutral_sized(ui, tr(lang, TrKey::BtnVueCompacte), w, BTN_H_MD).clicked()
-                {
-                    app.config.compact = true;
-                    app.persist();
-                    app.interface.last_auto_size = None;
-                    app.interface.wants_tray_anchor = true;
-                }
-            });
         });
     });
 }

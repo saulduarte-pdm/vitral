@@ -3,7 +3,7 @@
 //! INTERVALLE ± / Vue étendue / engrenage). La bande transport est aussi
 //! posée au pied de l'étendu. Hors compact : historique, langue, dossiers.
 
-use crate::config::MIN_INTERVAL_SECS;
+use super::pied;
 use crate::ds::*;
 use crate::i18n::{tr, TrKey};
 use crate::profil;
@@ -21,9 +21,6 @@ const SEEK_H: f32 = 22.0;
 /// Meme largeur pour −10 et +1 : des largeurs 24/28 decalaient la ligne de base.
 const SEEK_W: f32 = 30.0;
 const GUTTER: f32 = 6.0;
-/// Hauteur unique du pied : Intervalle, ± et Vue etendue partagent cette mediane.
-const PIED_H: f32 = 26.0;
-const PLUSMOINS_S: f32 = 20.0;
 
 pub(in crate::ui_bas) fn poser(
     app: &mut App,
@@ -40,7 +37,7 @@ pub(in crate::ui_bas) fn poser(
     ui.add_space(SPACING_XS);
     puits_ecrans(app, ui, ecrans_actifs);
     ui.add_space(SPACING_XS);
-    bande_pied(app, ui);
+    pied::poser_compact(app, ui);
 }
 
 /// Maquette : Démarrer = surface + filet ; Arrêter = oxide_dim + LED (oxide).
@@ -376,63 +373,6 @@ fn seek_txt(
     }
 }
 
-fn bande_pied(app: &mut App, ui: &mut egui::Ui) {
-    let lang = app.interface.lang;
-    let n = app.config.interval_secs;
-    let lbl_int = tr(lang, TrKey::TitreIntervalle);
-    let valeur = format!("{n} {}", tr(lang, TrKey::LabelSecondes));
-    bande(ui, |ui| {
-        ui.allocate_ui_with_layout(
-            egui::vec2(ui.available_width(), PIED_H),
-            egui::Layout::left_to_right(egui::Align::Center),
-            |ui| {
-                ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-                texte_median(
-                    ui,
-                    lbl_int,
-                    FONT_BODY,
-                    ui.visuals().weak_text_color(),
-                    PIED_H,
-                );
-                texte_median(ui, &valeur, FONT_BODY, ui.visuals().text_color(), PIED_H);
-                plus_moins_median(ui, PIED_H, PLUSMOINS_S, false, || bump_interval(app, -1));
-                plus_moins_median(ui, PIED_H, PLUSMOINS_S, true, || bump_interval(app, 1));
-
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if bouton_slot(
-                        ui,
-                        PIED_H,
-                        PIED_H,
-                        egui::Button::new(char::from(Icon::Settings).to_string()),
-                    )
-                    .on_hover_text(tr(lang, TrKey::BtnParametres))
-                    .clicked()
-                    {
-                        app.interface.show_settings = true;
-                    }
-                    let w = ui.available_width().max(80.0);
-                    let lib_vue = tr(lang, TrKey::BtnVueEtendue);
-                    if bouton_texte_centre(ui, lib_vue, w, PIED_H, true, ui.visuals().text_color())
-                        .clicked()
-                    {
-                        app.config.compact = false;
-                        app.persist();
-                        app.interface.last_auto_size = None;
-                        app.interface.wants_tray_anchor = true;
-                    }
-                });
-            },
-        );
-    });
-}
-
-fn bump_interval(app: &mut App, delta: i64) {
-    let v = (app.config.interval_secs as i64 + delta).max(MIN_INTERVAL_SECS as i64) as u64;
-    app.config.interval_secs = v;
-    app.rotation.interval_input = v.to_string();
-    app.persist();
-}
-
 /// Texte des seeks : Y identique pour les 4 cases (pas le centre de chaque
 /// galley — « -10 » et « +1 » n'ont pas la meme boite, d'ou le zigzag).
 fn bouton_texte_centre(
@@ -474,76 +414,6 @@ fn bouton_texte_centre(
     );
     ui.painter().galley(pos, galley, couleur);
     resp
-}
-
-/// Libelle du pied, hauteur `h` : meme mediane que Vue etendue.
-fn texte_median(ui: &mut egui::Ui, texte: &str, size: f32, couleur: egui::Color32, h: f32) {
-    let font = egui::FontId::monospace(size);
-    let galley = ui.fonts(|f| f.layout_no_wrap(texte.to_owned(), font, couleur));
-    let (rect, _) =
-        ui.allocate_exact_size(egui::vec2(galley.size().x + 4.0, h), egui::Sense::hover());
-    let pos = egui::pos2(rect.left() + 2.0, rect.center().y - size * 0.5);
-    ui.painter().galley(pos, galley, couleur);
-}
-
-fn plus_moins_median(
-    ui: &mut egui::Ui,
-    rangee_h: f32,
-    bouton_s: f32,
-    plus: bool,
-    mut on_click: impl FnMut(),
-) {
-    ui.allocate_ui_with_layout(
-        egui::vec2(bouton_s, rangee_h),
-        egui::Layout::centered_and_justified(egui::Direction::LeftToRight),
-        |ui| {
-            let resp = if plus {
-                bouton_plus(ui, bouton_s)
-            } else {
-                bouton_moins(ui, bouton_s)
-            };
-            if resp.clicked() {
-                on_click();
-            }
-        },
-    );
-}
-
-/// Moins dessine (barre), pas le glyphe « − » qui colle au bord haut du bouton.
-fn bouton_moins(ui: &mut egui::Ui, s: f32) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(egui::vec2(s, s), egui::Sense::click());
-    peindre_fond_bouton(ui, rect, &resp);
-    let barre = egui::Rect::from_center_size(rect.center(), egui::vec2(9.0, 1.5));
-    ui.painter()
-        .rect_filled(barre, 0.0, ui.style().interact(&resp).text_color());
-    resp
-}
-
-fn bouton_plus(ui: &mut egui::Ui, s: f32) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(egui::vec2(s, s), egui::Sense::click());
-    peindre_fond_bouton(ui, rect, &resp);
-    let c = ui.style().interact(&resp).text_color();
-    ui.painter().rect_filled(
-        egui::Rect::from_center_size(rect.center(), egui::vec2(9.0, 1.5)),
-        0.0,
-        c,
-    );
-    ui.painter().rect_filled(
-        egui::Rect::from_center_size(rect.center(), egui::vec2(1.5, 9.0)),
-        0.0,
-        c,
-    );
-    resp
-}
-
-fn peindre_fond_bouton(ui: &egui::Ui, rect: egui::Rect, resp: &egui::Response) {
-    let vis = ui.style().interact(resp);
-    ui.painter()
-        .rect_filled(rect, egui::Rounding::same(RADIUS), vis.bg_fill);
-    if vis.bg_stroke.width > 0.0 {
-        ui.painter()
-            .rect_stroke(rect, egui::Rounding::same(RADIUS), vis.bg_stroke);
-    }
 }
 
 /// Slot a largeur EXACTE : le Button egui gonfle avec `button_padding` et
@@ -607,9 +477,7 @@ fn format_mmss(secs: u64) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        cta_transport, format_mmss, CARRE_W, GUTTER, NOIR_W, PIED_H, PLUSMOINS_S, SEEK_H, SEEK_W,
-    };
+    use super::{cta_transport, format_mmss, CARRE_W, GUTTER, NOIR_W, SEEK_H, SEEK_W};
     use crate::ds::{Palette, COMPACT_W};
 
     #[test]
@@ -634,9 +502,6 @@ mod tests {
     fn seeks_meme_case() {
         assert_eq!(SEEK_W, 30.0);
         assert_eq!(SEEK_H, 22.0);
-        assert_eq!(PIED_H, 26.0);
-        assert_eq!(PLUSMOINS_S, 20.0);
-        const { assert!(PLUSMOINS_S < PIED_H) };
     }
 
     #[test]

@@ -152,3 +152,43 @@ mod tests_params {
         assert_eq!(session.repetitions, 4);
     }
 }
+
+#[cfg(test)]
+mod tests_vue_parametres {
+    use crate::app_update::tests_support;
+
+    #[test]
+    fn bascule_vue_active_le_mode_compact() {
+        let mut app = tests_support::fixture_test();
+        app.config.compact = false;
+        app.action_basculer_vue(true);
+        assert!(app.config.compact);
+        assert!(app.interface.wants_tray_anchor);
+        assert!(app.interface.last_auto_size.is_none());
+    }
+
+    #[test]
+    fn bascule_vue_active_le_mode_etendu() {
+        let mut app = tests_support::fixture_test();
+        app.config.compact = true;
+        app.action_basculer_vue(false);
+        assert!(!app.config.compact);
+        assert!(app.interface.wants_tray_anchor);
+    }
+
+    #[test]
+    fn ouvrir_parametres_active_show_settings() {
+        let mut app = tests_support::fixture_test();
+        app.interface.show_settings = false;
+        app.action_ouvrir_parametres();
+        assert!(app.interface.show_settings);
+    }
+
+    #[test]
+    fn fermer_parametres_desactive_show_settings() {
+        let mut app = tests_support::fixture_test();
+        app.interface.show_settings = true;
+        app.action_fermer_parametres();
+        assert!(!app.interface.show_settings);
+    }
+}

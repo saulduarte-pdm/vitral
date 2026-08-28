@@ -5,6 +5,7 @@
 
 mod compact;
 mod etendu;
+mod pied;
 #[allow(dead_code)]
 mod prolonger;
 #[allow(dead_code)]

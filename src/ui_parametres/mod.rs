@@ -53,7 +53,7 @@ impl App {
                             )
                             .clicked()
                             {
-                                self.interface.show_settings = false;
+                                self.action_fermer_parametres();
                             }
                             // Reste sur la page Parametres (retour utilisateur) :
                             // seule la fenetre bascule en gabarit etendu, Retour
@@ -67,10 +67,7 @@ impl App {
                             )
                             .clicked()
                             {
-                                self.config.compact = false;
-                                self.persist();
-                                self.interface.last_auto_size = None;
-                                self.interface.wants_tray_anchor = true;
+                                self.action_basculer_vue(false);
                             }
                         });
                     } else if button_neutral_sized(
@@ -85,7 +82,7 @@ impl App {
                     )
                     .clicked()
                     {
-                        self.interface.show_settings = false;
+                        self.action_fermer_parametres();
                     }
 
                     ui.add_space(BANDE_SECTION_GAP);
