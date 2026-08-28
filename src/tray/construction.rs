@@ -116,8 +116,12 @@ impl Tray {
             crate::APP_NAME,
             tr(lang, TrKey::TrayTooltipRotationPause)
         );
+        // Clic droit : menu contextuel. Clic gauche : pas de menu (le
+        // defaut de tray-icon ouvrirait le menu au premier clic d'un
+        // double-clic, ce qui empecherait d'ouvrir le compact).
         let tray = TrayIconBuilder::new()
             .with_menu(Box::new(menu))
+            .with_menu_on_left_click(false)
             .with_tooltip(tooltip_initial)
             .with_icon(make_icon(true))
             .build()

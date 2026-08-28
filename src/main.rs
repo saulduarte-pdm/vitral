@@ -298,6 +298,8 @@ impl App {
             window::appliquer_ex_style_masquage(hwnd, false);
         }
         ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+        self.config.compact = true;
+        self.interface.show_settings = false;
         self.interface.hidden = false;
         self.interface.last_auto_size = None;
         // OuterPosition differe jusqu'a ce que l'auto-sizing ait stabilise la taille

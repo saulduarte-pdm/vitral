@@ -113,6 +113,24 @@ impl Palette {
             SombreVariante::Ardoise => Self::ardoise(),
         }
     }
+
+    /// Encre oxide lisible : saumon sur fond sombre, brique sur Papier.
+    pub fn oxide_label(self) -> Color32 {
+        if self.bg.r() > 128 {
+            rgb(0x8E3520)
+        } else {
+            rgb(0xF0A493)
+        }
+    }
+}
+
+/// Palette posée par `apply_style` pour les widgets sans `App`.
+pub const PALETTE_MEM_ID: &str = "vitral.palette";
+
+pub fn palette_ui(ui: &egui::Ui) -> Palette {
+    ui.ctx()
+        .data(|d| d.get_temp::<Palette>(egui::Id::new(PALETTE_MEM_ID)))
+        .unwrap_or_else(Palette::graphite)
 }
 
 #[cfg(test)]
@@ -134,6 +152,8 @@ mod tests {
     fn graphite_oxide_depuis_maquette() {
         assert_eq!(hex(Palette::graphite().oxide), "#D8624A");
         assert_eq!(hex(Palette::graphite().bg), "#111315");
+        assert_eq!(hex(Palette::graphite().oxide_label()), "#F0A493");
+        assert_eq!(hex(Palette::papier().oxide_label()), "#8E3520");
     }
 
     #[test]

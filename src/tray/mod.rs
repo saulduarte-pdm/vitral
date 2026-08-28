@@ -38,8 +38,8 @@ pub enum TrayAction {
     Next,
     Previous,
     Pause,
-    /// Action interne uniquement : clic sur l'en-tete "Vitral", qui ouvre
-    /// la fenetre. Plus exposee comme item de menu distinct.
+    /// Ouvre la fenetre en mode compact : en-tete "Vitral" du menu, ou
+    /// double-clic gauche sur l'icone (le clic droit reste le menu).
     Show,
     Blackout,
     Quit,

@@ -1,13 +1,23 @@
-//! Installation du handler d'evenements de menu et drainage des actions.
+//! Installation des handlers d'evenements tray et drainage des actions.
 //!
-//! Contient `Tray::install_handler` (thread waker + handler `MenuEvent`) et
-//! `Tray::poll`, qui draine les actions en attente pour `App::update`.
+//! Contient `Tray::install_handler` (thread waker + handlers `MenuEvent` et
+//! `TrayIconEvent`) et `Tray::poll`, qui draine les actions en attente pour
+//! `App::update`.
 
 use std::sync::Arc;
 
 use tray_icon::menu::MenuEvent;
+use tray_icon::{MouseButton, TrayIconEvent};
 
-use super::{Tray, TrayAction};
+use super::{SharedState, Tray, TrayAction};
+
+fn enfiler(shared: &Arc<SharedState>, action: TrayAction) {
+    let mut guard = shared.inner.lock().unwrap();
+    guard.pending.push(action);
+    guard.wake = true;
+    drop(guard);
+    shared.cv.notify_one();
+}
 
 impl Tray {
     /// Installe le handler de menu et lance le thread waker (a appeler une seule
@@ -65,11 +75,20 @@ impl Tray {
                 None
             };
             if let Some(a) = action {
-                let mut guard = shared.inner.lock().unwrap();
-                guard.pending.push(a);
-                guard.wake = true;
-                drop(guard);
-                shared.cv.notify_one();
+                enfiler(&shared, a);
+            }
+        }));
+
+        let shared_icone = Arc::clone(&self.shared);
+        TrayIconEvent::set_event_handler(Some(move |event| {
+            if matches!(
+                event,
+                TrayIconEvent::DoubleClick {
+                    button: MouseButton::Left,
+                    ..
+                }
+            ) {
+                enfiler(&shared_icone, TrayAction::Show);
             }
         }));
     }

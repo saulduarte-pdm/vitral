@@ -1,9 +1,10 @@
 use egui::{Color32, Response, RichText, Ui};
 
+use crate::ds::palette::palette_ui;
 use crate::ds::tokens::{
-    ACCENT, BTN_H_LG, BTN_H_MD, COLOR_EMPTY, COLOR_ERROR, COLOR_WARNING, FONT_BODY, FONT_BUTTON,
-    LABEL_SLOT_W, PRIMARY, PRIMARY_ACTIVE, PRIMARY_HOVER, PRIMARY_INERTE, RADIUS,
-    TEXT_SUR_PRIMARY_INERTE,
+    BANDE_TITRE_GAP, BANDE_TITRE_SIZE, BANDE_TITRE_TRACKING, BTN_H_LG, BTN_H_MD, COLOR_EMPTY,
+    COLOR_ERROR, COLOR_WARNING, FONT_BODY, FONT_BUTTON, LABEL_SLOT_W, PRIMARY, PRIMARY_ACTIVE,
+    PRIMARY_HOVER, PRIMARY_INERTE, RADIUS, TEXT_SUR_PRIMARY_INERTE,
 };
 
 /// Libelle fort dans un slot de largeur fixe `LABEL_SLOT_W`, aligne a gauche et
@@ -173,24 +174,22 @@ pub fn button_primary(ui: &mut Ui, text: &str) -> Response {
     ui.add(egui::Button::new(RichText::new(text).color(egui::Color32::WHITE)).fill(PRIMARY))
 }
 
-/// Bouton plein en couleur d'accent (violet), texte blanc. Action utilitaire
-/// (navigation, revoir, gestion dossiers). Taille normale.
-#[allow(dead_code)]
+/// Bouton utilitaire : chrome du theme (surface + filet), pas d'oxide.
+/// L'oxyde est reserve au transport en lecture.
 pub fn button_utility(ui: &mut Ui, text: &str) -> Response {
-    ui.add(egui::Button::new(RichText::new(text).color(egui::Color32::WHITE)).fill(ACCENT))
+    ui.add(egui::Button::new(text).rounding(egui::Rounding::same(RADIUS)))
 }
 
 /// Variante compacte de `button_utility`. Taille small.
 pub fn small_button_utility(ui: &mut Ui, text: &str) -> Response {
     ui.add(
-        egui::Button::new(RichText::new(text).color(egui::Color32::WHITE))
-            .fill(ACCENT)
-            .small(),
+        egui::Button::new(text)
+            .small()
+            .rounding(egui::Rounding::same(RADIUS)),
     )
 }
 
 /// Bouton danger : fond secondaire du theme, texte en COLOR_ERROR. Taille normale.
-#[allow(dead_code)]
 pub fn button_danger(ui: &mut Ui, text: &str) -> Response {
     ui.add(egui::Button::new(RichText::new(text).color(COLOR_ERROR)))
 }
@@ -277,11 +276,10 @@ pub fn button_primary_sized(ui: &mut Ui, text: impl Into<egui::WidgetText>, w: f
     add_button_centered(ui, w, BTN_H_MD, bouton)
 }
 
-/// Bouton taille explicite (w, h) en couleur d'accent (violet), texte blanc centre.
+/// Bouton taille explicite (w, h), chrome du theme, texte centre.
 /// Coins arrondis RADIUS. Modelise sur button_neutral_sized.
 pub fn button_utility_sized(ui: &mut Ui, text: impl Into<egui::WidgetText>, w: f32) -> Response {
     let bouton = egui::Button::new(text)
-        .fill(ACCENT)
         .min_size(egui::vec2(w, BTN_H_MD))
         .rounding(egui::Rounding::same(RADIUS));
     add_button_centered(ui, w, BTN_H_MD, bouton)
@@ -335,20 +333,40 @@ pub fn largeur_cluster_actions(needed: f32) -> f32 {
     ACTIONS_REVUE_MIN_W.max(needed)
 }
 
-/// Bande de regie : surface + filet 1 px, pleine largeur, rayon unique.
+/// Bande de regie : puits au fond page + filet hairline, pleine largeur.
 pub fn bande(ui: &mut egui::Ui, add_contents: impl FnOnce(&mut egui::Ui)) {
+    let pal = palette_ui(ui);
     egui::Frame::none()
-        .fill(ui.visuals().faint_bg_color)
-        .stroke(egui::Stroke::new(
-            1.0,
-            ui.visuals().widgets.noninteractive.bg_stroke.color,
-        ))
+        .fill(ui.visuals().extreme_bg_color)
+        .stroke(egui::Stroke::new(1.0, pal.hairline))
         .rounding(egui::Rounding::same(RADIUS))
         .inner_margin(egui::Margin::symmetric(8.0, 6.0))
         .show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             add_contents(ui);
         });
+}
+
+/// Titre de bande paramètres (mono, tracking, ink-muted), hors du cadre.
+#[allow(dead_code)]
+pub fn titre_bande(ui: &mut egui::Ui, texte: &str) {
+    let pal = palette_ui(ui);
+    ui.label(
+        egui::RichText::new(texte)
+            .size(BANDE_TITRE_SIZE)
+            .strong()
+            .monospace()
+            .extra_letter_spacing(BANDE_TITRE_TRACKING)
+            .color(pal.ink_muted),
+    );
+}
+
+/// Section paramètres : titre au-dessus du filet, contenu dans le cadre.
+#[allow(dead_code)]
+pub fn bande_section(ui: &mut egui::Ui, titre: &str, add_contents: impl FnOnce(&mut egui::Ui)) {
+    titre_bande(ui, titre);
+    ui.add_space(BANDE_TITRE_GAP);
+    bande(ui, add_contents);
 }
 
 /// Pastille intervalle : libelle nowrap + valeur mono tabulaire (min 38 px).
@@ -460,13 +478,12 @@ pub fn button_primary_full(ui: &mut Ui, glyph: char, text: &str, actif: bool) ->
     response
 }
 
-/// Bouton pleine largeur en couleur d'accent (violet), texte blanc centre.
+/// Bouton pleine largeur, chrome du theme, texte centre.
 /// Hauteur minimale BTN_H_LG, coins arrondis RADIUS.
 #[allow(dead_code)]
 pub fn button_utility_full(ui: &mut Ui, text: &str) -> Response {
     let w = ui.available_width();
-    let bouton = egui::Button::new(RichText::new(text).color(egui::Color32::WHITE))
-        .fill(ACCENT)
+    let bouton = egui::Button::new(text)
         .min_size(egui::vec2(w, BTN_H_LG))
         .rounding(egui::Rounding::same(RADIUS));
     add_button_centered(ui, w, BTN_H_LG, bouton)
@@ -575,22 +592,25 @@ pub fn button_icon_text_centered(
     response
 }
 
-/// Option d'un selecteur segmente : si selectionnee, fond ACCENT et texte
-/// blanc ; sinon fond transparent (pour s'inserer dans la piste d'un
-/// selecteur segmente). Coins au rayon unique RADIUS (docs/DESIGN.md, zone
-/// Ossature : plus de forme pilule sur le selecteur de theme).
+/// Option d'un selecteur segmente. Selection : puits oxide_dim + encre
+/// saumon (maquette), pas le violet ni un aplats oxide plein.
 pub fn pill_selected(ui: &mut Ui, selected: bool, text: &str) -> Response {
+    let h = ui.spacing().interact_size.y;
+    let pal = palette_ui(ui);
     if selected {
         ui.add(
-            egui::Button::new(RichText::new(text).color(egui::Color32::WHITE))
-                .fill(ACCENT)
+            egui::Button::new(RichText::new(text).color(pal.oxide_label()))
+                .fill(pal.oxide_dim)
+                .stroke(egui::Stroke::new(1.0, pal.oxide))
+                .min_size(egui::vec2(0.0, h))
                 .rounding(egui::Rounding::same(RADIUS)),
         )
     } else {
         ui.add(
-            egui::Button::new(text)
+            egui::Button::new(RichText::new(text).color(pal.ink))
                 .fill(egui::Color32::TRANSPARENT)
                 .stroke(egui::Stroke::NONE)
+                .min_size(egui::vec2(0.0, h))
                 .rounding(egui::Rounding::same(RADIUS)),
         )
     }
@@ -605,6 +625,11 @@ pub fn segmented_track(ui: &mut Ui, add_contents: impl FnOnce(&mut Ui)) {
         .rounding(egui::Rounding::same(RADIUS))
         .inner_margin(egui::Margin::same(4.0))
         .show(ui, |ui| {
+            // Pleine largeur : permet d'aligner un groupe à droite sans
+            // `with_layout(left_to_right)` (celui-ci prend toute la hauteur
+            // d'un ScrollArea Paramètres). `horizontal` se cale sur les puces.
+            ui.set_min_width(ui.available_width());
+            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
             ui.horizontal(|ui| add_contents(ui));
         });
 }

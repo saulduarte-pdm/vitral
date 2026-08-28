@@ -91,3 +91,25 @@ mod tests_ordre_cycle {
         );
     }
 }
+
+#[cfg(test)]
+mod tests_tray_afficher {
+    use super::*;
+
+    #[test]
+    fn show_from_tray_ouvre_le_mode_compact() {
+        let mut app = tests_support::fixture_test();
+        app.config.compact = false;
+        app.interface.show_settings = true;
+        app.interface.hidden = true;
+
+        let ctx = egui::Context::default();
+        tests_support::preparer_contexte_egui(&ctx, app.interface.lang);
+        app.show_from_tray(&ctx);
+
+        assert!(app.config.compact);
+        assert!(!app.interface.show_settings);
+        assert!(!app.interface.hidden);
+        assert!(app.interface.wants_tray_anchor);
+    }
+}

@@ -2,7 +2,8 @@
 //! auto-resize/ancrage de la fenetre.
 
 use crate::ds::{
-    COMPACT_PADDING_H, COMPACT_W, PARAMS_MIN_W, REVIEW_W, TRAY_MARGIN, WINDOW_MIN_H, WINDOW_MIN_W,
+    fenetre_en_gabarit_etendu, largeur_fenetre_console, COMPACT_PADDING_H, REVIEW_W, TRAY_MARGIN,
+    WINDOW_MIN_H,
 };
 use crate::window::{
     ancrage_atteint, centre_physique, clamp_pos_to_work_area, compensation_ancrage,
@@ -47,6 +48,12 @@ pub(in crate::app_update) fn executer(app: &mut App, ctx: &egui::Context) {
 
     if app.interface.show_settings {
         app.ui_page_parametres(ctx);
+    } else if app.config.compact {
+        app.ui_panneau_bas(ctx);
+        app.interface.central_used_h = 0.0;
+        egui::CentralPanel::default()
+            .frame(egui::Frame::none())
+            .show(ctx, |_| {});
     } else {
         app.ui_panneau_bas(ctx);
         app.ui_panneau_central(ctx, work_area, title_bar_h);
@@ -77,29 +84,18 @@ pub(in crate::app_update) fn executer(app: &mut App, ctx: &egui::Context) {
                 base
             }
         };
-        // Largeur contextuelle de la page Parametres (Phase 9, audit du
-        // 2026-08-17) : carte Profils et lignes Raccourcis ont besoin de
-        // plus de largeur que COMPACT_W/WINDOW_MIN_W ne leur en laissent.
-        // Plancher applique uniquement sur la largeur, jamais sur la
-        // hauteur ni sur COMPACT_W/WINDOW_MIN_W eux-memes.
-        let base_compact = if app.interface.show_settings {
-            COMPACT_W.max(PARAMS_MIN_W)
-        } else {
-            COMPACT_W
-        };
-        let base_etendu = if app.interface.show_settings {
-            WINDOW_MIN_W.max(PARAMS_MIN_W)
-        } else {
-            WINDOW_MIN_W
-        };
-        let desired = if app.config.compact {
+        // Largeur / hauteur Parametres : meme gabarit que l'etendu, y compris
+        // ouverts depuis le compact (sinon mini-fenetre a la hauteur du pied).
+        let base = largeur_fenetre_console(app.config.compact, app.interface.show_settings);
+        let desired = if !fenetre_en_gabarit_etendu(app.config.compact, app.interface.show_settings)
+        {
             // Mode compact : la fenetre se retracte a la hauteur reellement
             // occupee par les deux panels (central + bas) plus les marges.
             let compact_h =
                 (app.interface.central_used_h + app.interface.bottom_used_h + COMPACT_PADDING_H)
                     .min(max_h)
                     .max(WINDOW_MIN_H);
-            egui::vec2(largeur(base_compact), compact_h)
+            egui::vec2(largeur(base), compact_h)
         } else {
             // Mode etendu : du HAUT au BAS de la zone de travail (retour
             // utilisateur 2026-07-19), quel que soit le nombre de dossiers.
@@ -109,7 +105,7 @@ pub(in crate::app_update) fn executer(app: &mut App, ctx: &egui::Context) {
             // haut. `desired` etant constant d'une frame a l'autre, un
             // redimensionnement manuel n'est pas combattu.
             let etendu_h = (work_h - title_bar_h + bordure).max(WINDOW_MIN_H);
-            egui::vec2(largeur(base_etendu), etendu_h)
+            egui::vec2(largeur(base), etendu_h)
         };
         let size_stable = Some(desired) == app.interface.last_auto_size;
         if !size_stable {

@@ -1,20 +1,15 @@
 //! Panneau du bas de l'interface (`App::ui_panneau_bas`).
 //!
-//! Commandes, revue, prolonger, statut, raccourcis, bannissements, options,
-//! theme. Extrait de ui.rs sans changement de comportement.
-//!
-//! Les deux sections les plus volumineuses vivent dans des sous-modules dedies
-//! (meme motif que `src/app_update/`) : la section Revue (`revue`) et la carte
-//! Prolonger (`prolonger`). Toutes deux consomment `ecrans_actifs`, calcule
-//! UNE SEULE fois par frame ici et passe par reference : elles ne doivent
-//! jamais le recalculer.
+//! Compact : console de régie (`compact`). Étendu : transport, revue,
+//! prolonger, pied (démarrage / paramètres / intervalle / quitter).
+//! `ecrans_actifs` est calculé une seule fois par frame ici.
 
+mod compact;
 mod prolonger;
 mod revue;
 
 use crate::ds::*;
 use crate::i18n::{tr, TrKey};
-use crate::profil;
 use crate::rotation::indices_ecrans_actifs;
 use crate::{App, ReviewKind};
 
@@ -32,42 +27,20 @@ impl App {
                 self.ecran_utilisable(i)
             });
         // REGLE EGUI : TopBottomPanel doit etre declare AVANT le CentralPanel.
-        egui::TopBottomPanel::bottom("panneau_bas").show(ctx, |ui| {
-            section_separator(ui);
-
-            // Compact : témoin profil (lecture seule) + écran noir latched.
+        let mut panneau = egui::TopBottomPanel::bottom("panneau_bas");
+        panneau = panneau.frame(
+            egui::Frame::none()
+                .fill(ctx.style().visuals.panel_fill)
+                .inner_margin(egui::Margin::symmetric(8.0, 6.0)),
+        );
+        panneau.show(ctx, |ui| {
             if self.config.compact {
-                let profil_libelle = self
-                    .config
-                    .profils
-                    .iter()
-                    .find(|p| p.nom == self.config.profil_actif)
-                    .map(|p| profil::libelle(p, self.interface.lang))
-                    .unwrap_or_else(|| self.config.profil_actif.clone());
-                bande(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            let bouton_noir = egui::Button::new(
-                                egui::RichText::new(tr(
-                                    self.interface.lang,
-                                    TrKey::BtnEcranNoir,
-                                ))
-                                .size(FONT_BUTTON)
-                                .color(egui::Color32::WHITE),
-                            )
-                            .small()
-                            .fill(PRIMARY);
-                            if ui.add(bouton_noir).clicked() {
-                                self.rotation.running = false;
-                                self.blacken_all_screens();
-                            }
-                            label_elide_px(ui, &profil_libelle, &profil_libelle);
-                        });
-                    });
-                });
-                ui.add_space(SPACING_XS);
+                compact::poser(self, ui, ctx, &ecrans_actifs);
+                self.interface.bottom_used_h = ui.min_rect().height();
+                return;
             }
+
+            section_separator(ui);
 
             // Transport : Démarrer/Arrêter + précédent / suivant, une bande.
             bande(ui, |ui| {
@@ -368,31 +341,17 @@ impl App {
                 self.apply_startup_setting();
             }
 
-            // 8bis. Vue etendue uniquement : bouton Quitter pleine largeur rouge
-            // sous Parametres (meme gabarit), echo visuel du bouton plein
-            // Demarrer/Arreter en couleur d'erreur. Meme logique que le tray
-            // (App::action_quitter). Le mode compact garde son propre Quitter
-            // (voir ui_actions_destructives_compact).
-            if !self.config.compact {
-                // Meme respiration qu'entre Demarrer/Arreter et la ligne
-                // Fond precedent/suivant (harmonisation demandee).
-                ui.add_space(SPACING_XS);
-                let ctx_quit = ui.ctx().clone();
-                if button_danger_sized(
-                    ui,
-                    tr(self.interface.lang, TrKey::BtnQuitter),
-                    ui.available_width(),
-                )
-                .clicked()
-                {
-                    self.action_quitter(&ctx_quit, "quit-bouton-etendu");
-                }
-            }
-
-            // 11. Mode compact uniquement : Quitter / Reinitialiser le cycle.
-            if self.config.compact {
-                section_separator(ui);
-                self.ui_actions_destructives_compact(ui);
+            // Quitter pleine largeur rouge sous Parametres (vue étendue).
+            ui.add_space(SPACING_XS);
+            let ctx_quit = ui.ctx().clone();
+            if button_danger_sized(
+                ui,
+                tr(self.interface.lang, TrKey::BtnQuitter),
+                ui.available_width(),
+            )
+            .clicked()
+            {
+                self.action_quitter(&ctx_quit, "quit-bouton-etendu");
             }
 
             // Plus de bandeau de statut en vue etendue : « Fond appliqué »

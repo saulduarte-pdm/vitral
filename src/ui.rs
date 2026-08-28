@@ -276,6 +276,8 @@ impl App {
 
     /// Action destructrice du mode compact : Quitter seule, pleine largeur.
     /// « Réinitialiser le cycle » reste dans la vue étendue (`ui_central`).
+    /// Conservée pour le pied compact ultérieur (vue actuelle : engrenage + étendu).
+    #[allow(dead_code)]
     pub(crate) fn ui_actions_destructives_compact(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         if button_neutral_sized(

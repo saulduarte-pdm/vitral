@@ -2,9 +2,8 @@ use egui::{Color32, FontFamily, FontId, Rounding, TextStyle};
 
 use super::palette::Palette;
 
-/// FontId de la famille d'accent (Bahnschrift, voir install_fonts), reservee au
-/// SEUL titre "Vitral" (`src/ui_central.rs`). Elle ne sert plus aux libelles
-/// forts "Ecran N" et "Theme", passes a la police proportionnelle au lot F1.
+/// FontId de la famille d'accent (Public Sans via `install_fonts`), reservee au
+/// SEUL titre "Vitral" (`src/ui_central.rs`).
 pub fn accent_font(size: f32) -> FontId {
     FontId::new(size, FontFamily::Name("accent".into()))
 }
@@ -46,6 +45,8 @@ pub fn apply_style(ctx: &egui::Context, palette: Palette) {
         style.visuals.widgets.active.weak_bg_fill = eclaircir(palette.surface, 40);
         style.visuals.widgets.active.fg_stroke.color = palette.ink;
         style.visuals.widgets.noninteractive.fg_stroke.color = palette.ink;
+        style.visuals.widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0, palette.hairline);
+        style.visuals.widgets.inactive.bg_stroke = egui::Stroke::new(1.0, palette.hairline);
 
         style.visuals.selection.bg_fill = palette.oxide;
         style.visuals.hyperlink_color = palette.oxide;
@@ -64,6 +65,7 @@ pub fn apply_style(ctx: &egui::Context, palette: Palette) {
             .text_styles
             .insert(TextStyle::Small, FontId::proportional(TEXT_SMALL));
     });
+    ctx.data_mut(|d| d.insert_temp(egui::Id::new(super::palette::PALETTE_MEM_ID), palette));
 }
 
 // Semantic color palette
@@ -95,13 +97,18 @@ pub const PRIMARY_INERTE: Color32 = Color32::from_rgb(176, 67, 43);
 /// Texte du bouton primaire inerte : blanc attenue.
 pub const TEXT_SUR_PRIMARY_INERTE: Color32 = Color32::from_rgb(216, 216, 216);
 
-// Accent : violet maquette #AE72F8 (call sites historiques). apply_style
-// n'en sert plus pour la selection ni les liens : oxide a la place.
+// Accent : violet historique #AE72F8. Plus consomme par l'UI (oxide unique).
+#[allow(dead_code)]
 pub const ACCENT: Color32 = Color32::from_rgb(174, 114, 248);
 
 /// Glyphe etoile deja favorite : or #FDC500. Distinct de `AMBER` (#EAB308,
 /// avertissement / vide) : meme famille chaude, role different.
 pub const FAVORI: Color32 = Color32::from_rgb(253, 197, 0);
+
+/// Seeks arriere compact : cyan de console, pas l'oxyde (reserve Demarrer).
+pub const SEEK_REWIND: Color32 = Color32::from_rgb(122, 168, 186);
+/// Seeks avant compact : sable chaud, distinct du CTA oxyde.
+pub const SEEK_FORWARD: Color32 = Color32::from_rgb(214, 154, 122);
 
 // Fond des boutons neutres et des cartes (#2E2E2E, theme sombre).
 // Plus consomme par l'UI : `apply_style` lit `Palette.surface`. Garde pour
@@ -225,13 +232,42 @@ pub const REVIEW_SLACK_W: f32 = 8.0;
 pub const WINDOW_MIN_H: f32 = 180.0;
 // Largeur minimale contextuelle de la page Parametres (contenu dense : carte
 // Profils, lignes Raccourcis) - s'applique par-dessus COMPACT_W/WINDOW_MIN_W
-// quand cette vue est ouverte, sans modifier ces deux constantes ni la
-// hauteur de fenetre (voir app_update.rs, calcul de `desired`).
+// quand cette vue est ouverte, sans modifier ces deux constantes (voir
+// `largeur_fenetre_console` / `fenetre_en_gabarit_etendu`).
 pub const PARAMS_MIN_W: f32 = 760.0;
 pub const TRAY_MARGIN: f32 = 8.0;
 
+/// Largeur de base de la fenetre console (avant plafond revue / zone de travail).
+/// Parametres = `PARAMS_MIN_W` quel que soit le mode compact, pour aligner
+/// l'ecran Parametres ouvert depuis le compact sur l'etendu.
+pub fn largeur_fenetre_console(compact: bool, parametres: bool) -> f32 {
+    if parametres {
+        PARAMS_MIN_W
+    } else if compact {
+        COMPACT_W
+    } else {
+        WINDOW_MIN_W
+    }
+}
+
+/// Hauteur "zone de travail" (etendu) vs hauteur au contenu (compact).
+/// Les Parametres occupent toujours le gabarit etendu, y compris ouverts
+/// depuis la vue compacte.
+pub fn fenetre_en_gabarit_etendu(compact: bool, parametres: bool) -> bool {
+    !compact || parametres
+}
+
 // Vertical spacing
 pub const SPACING_XS: f32 = 4.0;
+/// Ecart titre → cadre (maquette paramètres : column gap 7 px).
+pub const BANDE_TITRE_GAP: f32 = 7.0;
+/// Ecart entre deux sections paramètres (maquette : gap 14 px).
+#[allow(dead_code)]
+pub const BANDE_SECTION_GAP: f32 = 14.0;
+/// Titres de bande (maquette 9.5 px JetBrains ; 12 px Segoe pour rester lisible).
+pub const BANDE_TITRE_SIZE: f32 = 12.0;
+/// Tracking des titres de bande (~0.12 em à 12 px).
+pub const BANDE_TITRE_TRACKING: f32 = 1.44;
 // Reserve pour les espacement intermediaires (non utilise dans le binaire pour l'instant).
 #[allow(dead_code)]
 pub const SPACING_SM: f32 = 6.0;
@@ -317,6 +353,9 @@ mod tests {
         assert_eq!(FAVORI.b(), 0);
         assert_ne!(FAVORI, AMBER);
         assert_ne!(FAVORI, PRIMARY);
+        assert_ne!(SEEK_REWIND, PRIMARY);
+        assert_ne!(SEEK_FORWARD, PRIMARY);
+        assert_ne!(SEEK_REWIND, SEEK_FORWARD);
     }
 
     #[test]
@@ -348,12 +387,16 @@ mod tests {
     fn largeurs_fenetre_console_regie() {
         // compact sans parametres
         assert_eq!(COMPACT_W, 480.0);
+        assert_eq!(largeur_fenetre_console(true, false), COMPACT_W);
         // compact + parametres : plancher PARAMS, jamais retrecir
         assert_eq!(COMPACT_W.max(PARAMS_MIN_W), 760.0);
+        assert_eq!(largeur_fenetre_console(true, true), PARAMS_MIN_W);
         // etendu
         assert_eq!(WINDOW_MIN_W, 760.0);
+        assert_eq!(largeur_fenetre_console(false, false), WINDOW_MIN_W);
         // etendu + parametres : meme largeur
         assert_eq!(WINDOW_MIN_W.max(PARAMS_MIN_W), 760.0);
+        assert_eq!(largeur_fenetre_console(false, true), PARAMS_MIN_W);
         // revue : plafond aligne sur l'etendu
         assert_eq!(REVIEW_W, 760.0);
         assert!(REVIEW_W >= WINDOW_MIN_W);
@@ -361,9 +404,28 @@ mod tests {
     }
 
     #[test]
+    fn parametres_utilisent_le_gabarit_etendu_meme_depuis_compact() {
+        assert!(
+            !fenetre_en_gabarit_etendu(true, false),
+            "compact hors parametres : hauteur au contenu"
+        );
+        assert!(
+            fenetre_en_gabarit_etendu(true, true),
+            "parametres depuis compact : meme hauteur que l'etendu"
+        );
+        assert!(fenetre_en_gabarit_etendu(false, false));
+        assert!(fenetre_en_gabarit_etendu(false, true));
+    }
+
+    #[test]
     fn spacing_ordered() {
         assert!(SPACING_XS < SPACING_SM);
         assert!(SPACING_SM < SPACING_MD);
+        assert_eq!(BANDE_TITRE_GAP, 7.0);
+        assert_eq!(BANDE_SECTION_GAP, 14.0);
+        assert!(BANDE_TITRE_GAP < BANDE_SECTION_GAP);
+        assert_eq!(BANDE_TITRE_SIZE, 12.0);
+        assert!(BANDE_TITRE_SIZE < FONT_BODY);
     }
 
     #[test]
@@ -423,6 +485,10 @@ mod tests {
         assert_eq!(style.visuals.faint_bg_color, pal.surface);
         assert_eq!(style.visuals.selection.bg_fill, pal.oxide);
         assert_eq!(style.visuals.hyperlink_color, pal.oxide);
+        assert_eq!(
+            style.visuals.widgets.noninteractive.bg_stroke.color,
+            pal.hairline
+        );
         assert_ne!(style.visuals.selection.bg_fill, ACCENT);
         assert_eq!(style.visuals.widgets.inactive.fg_stroke.color, pal.ink);
         assert_eq!(style.visuals.window_rounding, Rounding::same(RADIUS));
