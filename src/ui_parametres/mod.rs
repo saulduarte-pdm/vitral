@@ -67,10 +67,7 @@ impl App {
                             )
                             .clicked()
                             {
-                                self.config.compact = false;
-                                self.persist();
-                                self.interface.last_auto_size = None;
-                                self.interface.wants_tray_anchor = true;
+                                self.action_basculer_vue(false);
                             }
                         });
                     } else if button_neutral_sized(

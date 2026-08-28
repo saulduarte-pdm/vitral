@@ -209,10 +209,7 @@ fn bande_statut(app: &mut App, ui: &mut egui::Ui) {
                 let w = ui.available_width().clamp(96.0, 140.0);
                 if button_neutral_sized(ui, tr(lang, TrKey::BtnVueCompacte), w, BTN_H_MD).clicked()
                 {
-                    app.config.compact = true;
-                    app.persist();
-                    app.interface.last_auto_size = None;
-                    app.interface.wants_tray_anchor = true;
+                    app.action_basculer_vue(true);
                 }
             });
         });

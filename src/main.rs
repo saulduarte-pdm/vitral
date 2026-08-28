@@ -333,6 +333,14 @@ impl App {
         self.action_quitter(ctx, "blackout");
     }
 
+    /// Compacte ↔ étendue : persiste, invalide l'auto-size et ré-ancre au tray.
+    pub(crate) fn action_basculer_vue(&mut self, compact: bool) {
+        self.config.compact = compact;
+        self.persist();
+        self.interface.last_auto_size = None;
+        self.interface.wants_tray_anchor = true;
+    }
+
     /// Ouvre le dialogue natif de selection de dossiers (multi) et ajoute les resultats.
     fn pick_folders(&mut self) {
         if let Some(folders) = rfd::FileDialog::new().pick_folders() {

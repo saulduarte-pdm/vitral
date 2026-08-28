@@ -415,10 +415,7 @@ fn bande_pied(app: &mut App, ui: &mut egui::Ui) {
                     if bouton_texte_centre(ui, lib_vue, w, PIED_H, true, ui.visuals().text_color())
                         .clicked()
                     {
-                        app.config.compact = false;
-                        app.persist();
-                        app.interface.last_auto_size = None;
-                        app.interface.wants_tray_anchor = true;
+                        app.action_basculer_vue(false);
                     }
                 });
             },

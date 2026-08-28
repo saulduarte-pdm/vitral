@@ -76,10 +76,7 @@ impl App {
                     self.ui_selecteur_langue(ui, 40.0, h_btn, egui::vec2(24.0, 16.0));
                 });
                 if clicked {
-                    self.config.compact = false;
-                    self.persist();
-                    self.interface.last_auto_size = None;
-                    self.interface.wants_tray_anchor = true;
+                    self.action_basculer_vue(false);
                 }
             } else {
                 // Mode etendu : en-tete centre, icone applicative en grand devant
@@ -348,10 +345,7 @@ impl App {
                             egui::RichText::new(tr(self.interface.lang, TrKey::BtnVueCompacte))
                                 .color(egui::Color32::WHITE);
                         if button_utility_sized(ui, label_masquer, w).clicked() {
-                            self.config.compact = true;
-                            self.persist();
-                            self.interface.last_auto_size = None;
-                            self.interface.wants_tray_anchor = true;
+                            self.action_basculer_vue(true);
                         }
                     });
                 }
