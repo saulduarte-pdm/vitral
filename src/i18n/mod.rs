@@ -329,6 +329,35 @@ pub enum TrKey {
     StatutHistoriqueEfface,
     TitreConfirmEffacerHistorique,
     CorpsConfirmEffacerHistorique,
+    // --- Console de régie (commit 3) : clés régie dédiées ---
+    // Onglets table session
+    FiltreVid,
+    FiltreImg,
+    // En-têtes table session
+    ColEcran,
+    Chemin,
+    // Statut session
+    SessionActuelle,
+    AucunePose,
+    // Dialogue effacer historique
+    EffacerHistorique,
+    EffacerHistoriqueTitre,
+    EffacerHistoriqueMessage,
+    // Paramètres thème
+    ThemePerso,
+    PalettePerso,
+    // Paramètres dossiers
+    HorsCloud,
+    MemoireSeule,
+    // Modes vue
+    Compacte,
+    Etendue,
+    // Sections compacte
+    Transport,
+    Puits,
+    Pied,
+    // Infobulle tray
+    DoubleClicTray,
 }
 
 impl TrKey {
@@ -549,6 +578,25 @@ impl TrKey {
         TrKey::StatutHistoriqueEfface,
         TrKey::TitreConfirmEffacerHistorique,
         TrKey::CorpsConfirmEffacerHistorique,
+        TrKey::FiltreVid,
+        TrKey::FiltreImg,
+        TrKey::ColEcran,
+        TrKey::Chemin,
+        TrKey::SessionActuelle,
+        TrKey::AucunePose,
+        TrKey::EffacerHistorique,
+        TrKey::EffacerHistoriqueTitre,
+        TrKey::EffacerHistoriqueMessage,
+        TrKey::ThemePerso,
+        TrKey::PalettePerso,
+        TrKey::HorsCloud,
+        TrKey::MemoireSeule,
+        TrKey::Compacte,
+        TrKey::Etendue,
+        TrKey::Transport,
+        TrKey::Puits,
+        TrKey::Pied,
+        TrKey::DoubleClicTray,
     ];
 }
 
