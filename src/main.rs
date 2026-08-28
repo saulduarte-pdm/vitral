@@ -31,6 +31,7 @@ mod hotkeys;
 mod i18n;
 mod instance;
 mod mpv_integrite;
+mod params;
 mod paths;
 mod plein_ecran;
 mod profil;
@@ -248,6 +249,7 @@ impl App {
                 show_filter: false,
                 show_settings: false,
                 filtre_etendu: crate::app_interface::FiltreEtendu::Tout,
+                params_onglet: crate::params::OngletParams::General,
                 quitting: false,
                 hidden: start_hidden,
                 // Lancement normal (fenetre visible) : ancrer en bas a droite,

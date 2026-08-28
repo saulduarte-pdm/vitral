@@ -113,3 +113,42 @@ mod tests_tray_afficher {
         assert!(app.interface.wants_tray_anchor);
     }
 }
+
+#[cfg(test)]
+mod tests_params {
+    use crate::app_update::tests_support;
+    use crate::config::{CouleursBandes, IntervallesSession, PresetIntervalle};
+
+    #[test]
+    fn fixture_params_onglet_general_par_defaut() {
+        let app = tests_support::fixture_test();
+        assert_eq!(
+            app.interface.params_onglet,
+            crate::params::OngletParams::General
+        );
+    }
+
+    #[test]
+    fn couleurs_bandes_reinitialisables() {
+        let mut app = tests_support::fixture_test();
+        app.config.couleurs_bandes.progression = "#010203".into();
+        app.config.couleurs_bandes = CouleursBandes::defaut();
+        assert_eq!(app.config.couleurs_bandes, CouleursBandes::defaut());
+    }
+
+    #[test]
+    fn preset_pomodoro_fixe_duree_et_pause() {
+        let (d, p, r) =
+            IntervallesSession::valeurs_preset(PresetIntervalle::Pomodoro).expect("preset");
+        let mut session = IntervallesSession {
+            duree_secs: d,
+            pause_secs: p,
+            repetitions: r,
+            ..IntervallesSession::default()
+        };
+        session.normaliser();
+        assert_eq!(session.duree_secs, 25 * 60);
+        assert_eq!(session.pause_secs, 5 * 60);
+        assert_eq!(session.repetitions, 4);
+    }
+}

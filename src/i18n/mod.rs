@@ -358,6 +358,25 @@ pub enum TrKey {
     Pied,
     // Infobulle tray
     DoubleClicTray,
+    // --- Paramètres : onglets Bandes + Intervalles (commit 6) ---
+    OngletParamsGeneral,
+    OngletParamsApparence,
+    OngletParamsBandes,
+    OngletParamsIntervalles,
+    TitreBandesCouleurs,
+    TitreApercuBandes,
+    LabelCouleurProgression,
+    LabelCouleurStatut,
+    LabelCouleurAlerte,
+    BtnReinitialiserBandes,
+    TitreBandeIntervalles,
+    PresetPomodoro,
+    PresetCinquanteDix,
+    PresetQuatreVingtVingt,
+    PresetPersonnalise,
+    LabelDureeSession,
+    LabelPauseSession,
+    LabelRepetitions,
 }
 
 impl TrKey {
@@ -597,6 +616,24 @@ impl TrKey {
         TrKey::Puits,
         TrKey::Pied,
         TrKey::DoubleClicTray,
+        TrKey::OngletParamsGeneral,
+        TrKey::OngletParamsApparence,
+        TrKey::OngletParamsBandes,
+        TrKey::OngletParamsIntervalles,
+        TrKey::TitreBandesCouleurs,
+        TrKey::TitreApercuBandes,
+        TrKey::LabelCouleurProgression,
+        TrKey::LabelCouleurStatut,
+        TrKey::LabelCouleurAlerte,
+        TrKey::BtnReinitialiserBandes,
+        TrKey::TitreBandeIntervalles,
+        TrKey::PresetPomodoro,
+        TrKey::PresetCinquanteDix,
+        TrKey::PresetQuatreVingtVingt,
+        TrKey::PresetPersonnalise,
+        TrKey::LabelDureeSession,
+        TrKey::LabelPauseSession,
+        TrKey::LabelRepetitions,
     ];
 }
 
