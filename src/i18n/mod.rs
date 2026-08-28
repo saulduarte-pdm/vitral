@@ -47,6 +47,19 @@ impl Lang {
         }
     }
 
+    /// Nom dans la langue elle-même (puces Paramètres, commit UI suivant).
+    #[allow(dead_code)]
+    pub fn nom_natif(self) -> &'static str {
+        match self {
+            Lang::Fr => "Français",
+            Lang::En => "English",
+            Lang::Pt => "Português",
+            Lang::Es => "Español",
+            Lang::Hi => "हिन्दी",
+            Lang::Zh => "中文",
+        }
+    }
+
     /// Identifiant de langue primaire Windows (LANGID & 0x3FF) correspondant.
     pub fn langid_primaire(self) -> u16 {
         match self {
@@ -270,6 +283,52 @@ pub enum TrKey {
     TitreFavorisListe,
     LabelAucunFavori,
     BtnEcranNoir,
+    LabelEnLecture,
+    LabelEnPause,
+    LabelArrete,
+    LabelNoir,
+    LabelVid,
+    LabelImg,
+    LabelDossiers,
+    FiltreTout,
+    FiltreFavoris,
+    FiltreBannis,
+    ColHeure,
+    ColEcr,
+    ColFichier,
+    ColType,
+    ColVue,
+    ColActions,
+    LabelEntrees,
+    LabelSessionEnCours,
+    LabelBanni,
+    LabelVueFaite,
+    LabelEnCours,
+    BtnJetons,
+    TitreEditeurJetons,
+    BtnFermer,
+    TitreBandeTheme,
+    TitreBandeLangue,
+    TitreBandeDossiers,
+    TitreBandeSysteme,
+    TitreBandeProfil,
+    BtnRetirerDossier,
+    JetonUsageBg,
+    JetonUsageSurface,
+    JetonUsageHairline,
+    JetonUsageInk,
+    JetonUsageInkMuted,
+    JetonUsageOxide,
+    JetonUsageOxideDim,
+    HabillagePapier,
+    HabillagePerso,
+    BtnSauverCouleurs,
+    ChkHistoriqueMemoire,
+    BtnEffacerHistorique,
+    ChkHorsCloud,
+    StatutHistoriqueEfface,
+    TitreConfirmEffacerHistorique,
+    CorpsConfirmEffacerHistorique,
 }
 
 impl TrKey {
@@ -444,6 +503,52 @@ impl TrKey {
         TrKey::TitreFavorisListe,
         TrKey::LabelAucunFavori,
         TrKey::BtnEcranNoir,
+        TrKey::LabelEnLecture,
+        TrKey::LabelEnPause,
+        TrKey::LabelArrete,
+        TrKey::LabelNoir,
+        TrKey::LabelVid,
+        TrKey::LabelImg,
+        TrKey::LabelDossiers,
+        TrKey::FiltreTout,
+        TrKey::FiltreFavoris,
+        TrKey::FiltreBannis,
+        TrKey::ColHeure,
+        TrKey::ColEcr,
+        TrKey::ColFichier,
+        TrKey::ColType,
+        TrKey::ColVue,
+        TrKey::ColActions,
+        TrKey::LabelEntrees,
+        TrKey::LabelSessionEnCours,
+        TrKey::LabelBanni,
+        TrKey::LabelVueFaite,
+        TrKey::LabelEnCours,
+        TrKey::BtnJetons,
+        TrKey::TitreEditeurJetons,
+        TrKey::BtnFermer,
+        TrKey::TitreBandeTheme,
+        TrKey::TitreBandeLangue,
+        TrKey::TitreBandeDossiers,
+        TrKey::TitreBandeSysteme,
+        TrKey::TitreBandeProfil,
+        TrKey::BtnRetirerDossier,
+        TrKey::JetonUsageBg,
+        TrKey::JetonUsageSurface,
+        TrKey::JetonUsageHairline,
+        TrKey::JetonUsageInk,
+        TrKey::JetonUsageInkMuted,
+        TrKey::JetonUsageOxide,
+        TrKey::JetonUsageOxideDim,
+        TrKey::HabillagePapier,
+        TrKey::HabillagePerso,
+        TrKey::BtnSauverCouleurs,
+        TrKey::ChkHistoriqueMemoire,
+        TrKey::BtnEffacerHistorique,
+        TrKey::ChkHorsCloud,
+        TrKey::StatutHistoriqueEfface,
+        TrKey::TitreConfirmEffacerHistorique,
+        TrKey::CorpsConfirmEffacerHistorique,
     ];
 }
 
@@ -472,6 +577,15 @@ mod tests {
         assert_eq!(lang_from_langid(0x0C0C), Lang::Fr);
         assert_eq!(lang_from_langid(0x0409), Lang::En);
         assert_eq!(lang_from_langid(0x0407), Lang::En); // de-DE -> defaut En
+    }
+
+    #[test]
+    fn toutes_les_langues_ont_un_nom_natif() {
+        for lang in Lang::TOUTES {
+            assert!(!lang.nom_natif().is_empty());
+        }
+        assert_eq!(Lang::Fr.nom_natif(), "Français");
+        assert_eq!(Lang::Zh.nom_natif(), "中文");
     }
 
     #[test]
@@ -554,6 +668,8 @@ mod tests {
             TrKey::LabelPlus1m,
             TrKey::LabelMoins1m,
             TrKey::LabelMoins10m,
+            TrKey::LabelVid,
+            TrKey::LabelImg,
         ];
         for key in TrKey::ALL {
             if exemptions.contains(key) {
@@ -592,6 +708,8 @@ mod tests {
             TrKey::LabelPlus1m,
             TrKey::LabelMoins1m,
             TrKey::LabelMoins10m,
+            TrKey::LabelVid,
+            TrKey::LabelImg,
         ];
         for key in TrKey::ALL {
             if exemptions.contains(key) {
