@@ -335,6 +335,19 @@ impl App {
 
     /// Compacte ↔ étendue : persiste, invalide l'auto-size et ré-ancre au tray.
     pub(crate) fn action_basculer_vue(&mut self, compact: bool) {
+        if let Ok(n) = wallpaper::monitor_count(&self.media.dw) {
+            let n = n as usize;
+            if n != self.media.monitor_count as usize {
+                self.media.monitor_count = n as u32;
+                self.media
+                    .current_batch
+                    .resize(n, std::path::PathBuf::new());
+                self.media
+                    .previous_batch
+                    .resize(n, std::path::PathBuf::new());
+                self.historique_state.historique.resize(n, Vec::new());
+            }
+        }
         self.config.compact = compact;
         self.persist();
         self.interface.last_auto_size = None;
