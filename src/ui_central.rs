@@ -11,6 +11,337 @@ use crate::i18n::{tr, TrKey};
 use crate::App;
 
 impl App {
+    /// Gestion des dossiers (chips, ajout, scan, filtre, liste) sans `CentralPanel`.
+    ///
+    /// Extraite de `ui_panneau_central` pour être posée dans le CentralPanel
+    /// déjà ouvert de la vue étendue (table Historique). Réemploie
+    /// `pick_folders`, `refresh`, `persist` et `action_tout_retirer`.
+    pub(crate) fn ui_gestion_dossiers(&mut self, ui: &mut egui::Ui) {
+        // Synthese et tri : utilise le cache folder_infos.
+        let compteurs: Vec<(usize, usize)> = self
+            .media
+            .folder_infos
+            .iter()
+            .map(|fi| (fi.vues, fi.total))
+            .collect();
+        let ordre = ordre_dossiers(
+            &self.media.folder_infos,
+            self.config.folder_sort,
+            &self.interface.filter_input,
+        );
+
+        let n_dossiers = compteurs.len();
+        let n_epuises = compteurs
+            .iter()
+            .filter(|(vues, total)| *total > 0 && vues >= total)
+            .count();
+        let total_vues: usize = compteurs.iter().map(|(vues, _)| vues).sum();
+        let total_images: usize = compteurs.iter().map(|(_, total)| total).sum();
+        let n_affiches = ordre.len();
+
+        // Chips de synthese : 3 chips (+ 1 si filtre actif) qui se
+        // partagent TOUTE la largeur disponible, au prorata de la
+        // longueur de leur texte ("vues" peut porter beaucoup de
+        // chiffres et recoit donc plus de place). PIEGE : avec
+        // Align::Center la hauteur de rangee grandit a chaque Frame et
+        // le centrage decale chaque chip suivante vers le bas (effet
+        // escalier) ; Align::Min ancre toutes les chips sur le haut.
+        {
+            // Epuises en ambre si > 0 (docs/DESIGN.md : plus d'orange
+            // hors Demarrer/Arreter).
+            let epuises_color = if n_epuises > 0 { Some(AMBER) } else { None };
+            let mut chips: Vec<(String, &str, Option<egui::Color32>)> = vec![
+                (
+                    n_dossiers.to_string(),
+                    tr(self.interface.lang, TrKey::ChipDossiers),
+                    None,
+                ),
+                (
+                    n_epuises.to_string(),
+                    tr(self.interface.lang, TrKey::ChipEpuises),
+                    epuises_color,
+                ),
+                (
+                    format!("{total_vues}/{total_images}"),
+                    tr(self.interface.lang, TrKey::ChipVues),
+                    None,
+                ),
+            ];
+            if !self.interface.filter_input.is_empty() {
+                chips.push((
+                    format!("{n_affiches}/{n_dossiers}"),
+                    tr(self.interface.lang, TrKey::ChipAffiches),
+                    None,
+                ));
+            }
+            let spacing = ui.spacing().item_spacing.x;
+            let avail = ui.available_width() - spacing * (chips.len() as f32 - 1.0);
+            let poids: Vec<f32> = chips
+                .iter()
+                .map(|(v, l, _)| (v.chars().count() + l.chars().count() + 1) as f32)
+                .collect();
+            let total_poids: f32 = poids.iter().sum();
+            ui.with_layout(egui::Layout::left_to_right(egui::Align::Min), |ui| {
+                for ((value, label, color), p) in chips.iter().zip(&poids) {
+                    stat_chip(ui, value, label, *color, avail * p / total_poids);
+                }
+            });
+        }
+
+        ui.add_space(SPACING_XS);
+
+        // Toolbar 2x2 : Ligne 1 (Ajouter / Rafraichir).
+        {
+            let w = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
+            ui.horizontal(|ui| {
+                let label_ajouter = egui::RichText::new(icon_label(
+                    Icon::FolderPlus,
+                    tr(self.interface.lang, TrKey::BtnAjouterDossier),
+                ))
+                .color(egui::Color32::WHITE);
+                if button_utility_sized(ui, label_ajouter, w).clicked() {
+                    self.pick_folders();
+                }
+                if button_neutral_sized(
+                    ui,
+                    tr(self.interface.lang, TrKey::BtnRafraichir),
+                    w,
+                    BTN_H_MD,
+                )
+                .clicked()
+                {
+                    self.refresh();
+                }
+            });
+        }
+
+        ui.add_space(SPACING_XS);
+
+        // Toolbar 2x2 : Ligne 2 (Filtrer / Tout supprimer ou confirmation).
+        {
+            let w = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
+            ui.horizontal(|ui| {
+                if self.interface.confirm_remove_all {
+                    // Mode confirmation : deux boutons (Confirmer / Annuler).
+                    if button_neutral_sized(
+                        ui,
+                        egui::RichText::new(tr(
+                            self.interface.lang,
+                            TrKey::BtnConfirmerRetraitTout,
+                        ))
+                        .color(egui::Color32::LIGHT_RED),
+                        w,
+                        BTN_H_MD,
+                    )
+                    .clicked()
+                    {
+                        self.action_tout_retirer();
+                    }
+                    if button_neutral_sized(
+                        ui,
+                        egui::RichText::new(tr(self.interface.lang, TrKey::BtnAnnuler))
+                            .color(COLOR_ERROR),
+                        w,
+                        BTN_H_MD,
+                    )
+                    .clicked()
+                    {
+                        self.interface.confirm_remove_all = false;
+                    }
+                } else {
+                    // Mode normal : Filtrer + Tout supprimer.
+                    let label_filtrer =
+                        egui::RichText::new(tr(self.interface.lang, TrKey::BtnFiltrer))
+                            .color(egui::Color32::WHITE);
+                    if button_utility_sized(ui, label_filtrer, w).clicked() {
+                        self.interface.show_filter = !self.interface.show_filter;
+                    }
+                    ui.add_enabled_ui(!self.config.folders.is_empty(), |ui| {
+                        if button_neutral_sized(
+                            ui,
+                            egui::RichText::new(tr(self.interface.lang, TrKey::BtnToutSupprimer))
+                                .color(COLOR_ERROR),
+                            w,
+                            BTN_H_MD,
+                        )
+                        .clicked()
+                        {
+                            self.interface.confirm_remove_all = true;
+                        }
+                    });
+                }
+            });
+        }
+
+        ui.add_space(SPACING_XS);
+
+        // Controles tri + filtre : visibles seulement si show_filter est vrai.
+        if self.interface.show_filter {
+            ui.horizontal(|ui| {
+                let mut sort_changed = false;
+                let lbl_ordre_ajout = tr(self.interface.lang, TrKey::TriOrdreAjout);
+                let lbl_nom = tr(self.interface.lang, TrKey::TriNom);
+                let lbl_avancement = tr(self.interface.lang, TrKey::TriAvancement);
+                egui::ComboBox::from_label(tr(self.interface.lang, TrKey::TriLabel))
+                    .selected_text(match self.config.folder_sort {
+                        FolderSort::Ajout => lbl_ordre_ajout,
+                        FolderSort::Nom => lbl_nom,
+                        FolderSort::Avancement => lbl_avancement,
+                    })
+                    .show_ui(ui, |ui| {
+                        sort_changed |= ui
+                            .selectable_value(
+                                &mut self.config.folder_sort,
+                                FolderSort::Ajout,
+                                lbl_ordre_ajout,
+                            )
+                            .clicked();
+                        sort_changed |= ui
+                            .selectable_value(
+                                &mut self.config.folder_sort,
+                                FolderSort::Nom,
+                                lbl_nom,
+                            )
+                            .clicked();
+                        sort_changed |= ui
+                            .selectable_value(
+                                &mut self.config.folder_sort,
+                                FolderSort::Avancement,
+                                lbl_avancement,
+                            )
+                            .clicked();
+                    });
+                if sort_changed {
+                    self.persist();
+                }
+                ui.label(tr(self.interface.lang, TrKey::LabelFiltrerDeuxPoints));
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.interface.filter_input)
+                        .desired_width(FILTER_INPUT_W),
+                );
+                if ui
+                    .button(tr(self.interface.lang, TrKey::BtnEffacer))
+                    .clicked()
+                {
+                    self.interface.filter_input.clear();
+                }
+            });
+        }
+
+        // Liste des dossiers : hauteur bornee pour laisser la table Historique
+        // visible en dessous (l'ancien panneau central exclusif absorbait le
+        // reste de la zone de travail).
+        let list_max_h = 160.0;
+        let mut to_remove = None;
+        let mut reset_folder = None;
+        egui::ScrollArea::vertical()
+            .auto_shrink([false, true])
+            .max_height(list_max_h)
+            .show(ui, |ui| {
+                for &idx in &ordre {
+                    let f = &self.config.folders[idx];
+                    // Compteur vues/total : reutilise le cache (compteurs extrait
+                    // en debut de frame, jamais de recompte par image ici).
+                    // scanned : vrai si folder_images contient une entree pour
+                    // ce dossier (cache rempli apres le 1er refresh).
+                    let scanned = self.media.folder_images.get(idx).is_some();
+                    let (seen, total) = compteurs.get(idx).copied().unwrap_or((0, 0));
+                    let full = f.display().to_string();
+                    // Nom du dossier : composant final du chemin, repli sur le chemin complet.
+                    let nom = f
+                        .file_name()
+                        .map(|n| n.to_string_lossy().into_owned())
+                        .unwrap_or_else(|| full.clone());
+                    ui.horizontal(|ui| {
+                        // Icone dossier coloree (ambre) ancree a gauche.
+                        ui.colored_label(AMBER, char::from(Icon::Folder).to_string());
+                        // Layout droite-a-gauche : croix (droite), Recommencer, compteur,
+                        // puis nom + chemin sur deux lignes (gauche, largeur restante).
+                        // Troncature manuelle : `Label::truncate()` provoque une
+                        // boucle de repaint permanente (piege documente).
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            // (1) Croix rouge de suppression ancree a droite (RTL : premier).
+                            // Phase 8 (quota d'icones) : glyphe retire, libelle
+                            // texte ajoute (le bouton n'en portait aucun avant).
+                            if small_button_danger(ui, tr(self.interface.lang, TrKey::BtnSupprimer))
+                                .clicked()
+                            {
+                                to_remove = Some(idx);
+                            }
+                            // (2) Recommencer ce dossier : toujours visible, inactif
+                            // tant qu'aucune image de ce dossier n'est vue.
+                            if ui
+                                .add_enabled(
+                                    seen > 0,
+                                    egui::Button::new(tr(
+                                        self.interface.lang,
+                                        TrKey::BtnRecommencer,
+                                    ))
+                                    .small(),
+                                )
+                                .clicked()
+                            {
+                                reset_folder = Some(idx);
+                            }
+                            // (3) Compteur vues/total ; orange si epuise, rouge si vide.
+                            if scanned && total == 0 {
+                                status_label(
+                                    ui,
+                                    tr(self.interface.lang, TrKey::LabelAucuneImage),
+                                    StatusKind::Empty,
+                                );
+                            } else if total > 0 && seen >= total {
+                                status_label(
+                                    ui,
+                                    &format!(
+                                        "{}{seen}/{total}",
+                                        tr(self.interface.lang, TrKey::PrefixeEpuise)
+                                    ),
+                                    StatusKind::Warning,
+                                );
+                            } else {
+                                ui.label(format!("{seen}/{total}"));
+                            }
+                            // (4) Nom (ligne 1) + chemin elide (ligne 2) dans un
+                            // sous-layout LTR, largeur restante.
+                            ui.with_layout(
+                                egui::Layout::left_to_right(egui::Align::Center),
+                                |ui| {
+                                    ui.vertical(|ui| {
+                                        // Espacement reduit entre les deux lignes.
+                                        ui.spacing_mut().item_spacing.y = 2.0;
+                                        ui.label(&nom).on_hover_text(&full);
+                                        label_elide_px_weak(ui, &full, &full);
+                                    });
+                                },
+                            );
+                        });
+                    });
+                    ui.add_space(SPACING_XS);
+                }
+            });
+        if let Some(i) = to_remove {
+            self.config.folders.remove(i);
+            // Garder le cache aligne sur la liste des dossiers.
+            if i < self.media.folder_images.len() {
+                self.media.folder_images.remove(i);
+            }
+            crate::profil::synchroniser_actif(&mut self.config);
+            self.persist();
+            self.refresh();
+        }
+        if let Some(i) = reset_folder {
+            if let Some(images) = self.media.folder_images.get(i) {
+                for p in images.clone() {
+                    self.media.seen.remove(&p);
+                }
+                self.media.folder_infos_dirty = true;
+            }
+            self.persist_state();
+            self.refresh();
+        }
+    }
+
     /// Affiche le panneau central (titre, dossiers, liste scrollable).
     ///
     /// Parametres supplementaires issus de update() :
@@ -23,8 +354,8 @@ impl App {
     pub(crate) fn ui_panneau_central(
         &mut self,
         ctx: &egui::Context,
-        work_area: windows::Win32::Foundation::RECT,
-        title_bar_h: f32,
+        _work_area: windows::Win32::Foundation::RECT,
+        _title_bar_h: f32,
     ) {
         self.ensure_stitch_textures(ctx);
         egui::CentralPanel::default().show(ctx, |ui| {
@@ -162,378 +493,7 @@ impl App {
                 }
 
                 section_separator(ui);
-
-                // Synthese et tri : utilise le cache folder_infos.
-                let compteurs: Vec<(usize, usize)> = self
-                    .media
-                    .folder_infos
-                    .iter()
-                    .map(|fi| (fi.vues, fi.total))
-                    .collect();
-                let ordre = ordre_dossiers(
-                    &self.media.folder_infos,
-                    self.config.folder_sort,
-                    &self.interface.filter_input,
-                );
-
-                let n_dossiers = compteurs.len();
-                let n_epuises = compteurs
-                    .iter()
-                    .filter(|(vues, total)| *total > 0 && vues >= total)
-                    .count();
-                let total_vues: usize = compteurs.iter().map(|(vues, _)| vues).sum();
-                let total_images: usize = compteurs.iter().map(|(_, total)| total).sum();
-                let n_affiches = ordre.len();
-
-                // Chips de synthese : 3 chips (+ 1 si filtre actif) qui se
-                // partagent TOUTE la largeur disponible, au prorata de la
-                // longueur de leur texte ("vues" peut porter beaucoup de
-                // chiffres et recoit donc plus de place). PIEGE : avec
-                // Align::Center la hauteur de rangee grandit a chaque Frame et
-                // le centrage decale chaque chip suivante vers le bas (effet
-                // escalier) ; Align::Min ancre toutes les chips sur le haut.
-                {
-                    // Epuises en ambre si > 0 (docs/DESIGN.md : plus d'orange
-                    // hors Demarrer/Arreter).
-                    let epuises_color = if n_epuises > 0 { Some(AMBER) } else { None };
-                    let mut chips: Vec<(String, &str, Option<egui::Color32>)> = vec![
-                        (
-                            n_dossiers.to_string(),
-                            tr(self.interface.lang, TrKey::ChipDossiers),
-                            None,
-                        ),
-                        (
-                            n_epuises.to_string(),
-                            tr(self.interface.lang, TrKey::ChipEpuises),
-                            epuises_color,
-                        ),
-                        (
-                            format!("{total_vues}/{total_images}"),
-                            tr(self.interface.lang, TrKey::ChipVues),
-                            None,
-                        ),
-                    ];
-                    if !self.interface.filter_input.is_empty() {
-                        chips.push((
-                            format!("{n_affiches}/{n_dossiers}"),
-                            tr(self.interface.lang, TrKey::ChipAffiches),
-                            None,
-                        ));
-                    }
-                    let spacing = ui.spacing().item_spacing.x;
-                    let avail = ui.available_width() - spacing * (chips.len() as f32 - 1.0);
-                    let poids: Vec<f32> = chips
-                        .iter()
-                        .map(|(v, l, _)| (v.chars().count() + l.chars().count() + 1) as f32)
-                        .collect();
-                    let total_poids: f32 = poids.iter().sum();
-                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Min), |ui| {
-                        for ((value, label, color), p) in chips.iter().zip(&poids) {
-                            stat_chip(ui, value, label, *color, avail * p / total_poids);
-                        }
-                    });
-                }
-
-                ui.add_space(SPACING_XS);
-
-                // Toolbar 2x2 : Ligne 1 (Ajouter / Rafraichir).
-                {
-                    let w = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
-                    ui.horizontal(|ui| {
-                        let label_ajouter = egui::RichText::new(icon_label(
-                            Icon::FolderPlus,
-                            tr(self.interface.lang, TrKey::BtnAjouterDossier),
-                        ))
-                        .color(egui::Color32::WHITE);
-                        if button_utility_sized(ui, label_ajouter, w).clicked() {
-                            self.pick_folders();
-                        }
-                        if button_neutral_sized(
-                            ui,
-                            tr(self.interface.lang, TrKey::BtnRafraichir),
-                            w,
-                            BTN_H_MD,
-                        )
-                        .clicked()
-                        {
-                            self.refresh();
-                        }
-                    });
-                }
-
-                ui.add_space(SPACING_XS);
-
-                // Toolbar 2x2 : Ligne 2 (Filtrer / Tout supprimer ou confirmation).
-                {
-                    let w = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
-                    ui.horizontal(|ui| {
-                        if self.interface.confirm_remove_all {
-                            // Mode confirmation : deux boutons (Confirmer / Annuler).
-                            if button_neutral_sized(
-                                ui,
-                                egui::RichText::new(tr(
-                                    self.interface.lang,
-                                    TrKey::BtnConfirmerRetraitTout,
-                                ))
-                                .color(egui::Color32::LIGHT_RED),
-                                w,
-                                BTN_H_MD,
-                            )
-                            .clicked()
-                            {
-                                self.action_tout_retirer();
-                            }
-                            if button_neutral_sized(
-                                ui,
-                                egui::RichText::new(tr(self.interface.lang, TrKey::BtnAnnuler))
-                                    .color(COLOR_ERROR),
-                                w,
-                                BTN_H_MD,
-                            )
-                            .clicked()
-                            {
-                                self.interface.confirm_remove_all = false;
-                            }
-                        } else {
-                            // Mode normal : Filtrer + Tout supprimer.
-                            let label_filtrer =
-                                egui::RichText::new(tr(self.interface.lang, TrKey::BtnFiltrer))
-                                    .color(egui::Color32::WHITE);
-                            if button_utility_sized(ui, label_filtrer, w).clicked() {
-                                self.interface.show_filter = !self.interface.show_filter;
-                            }
-                            ui.add_enabled_ui(!self.config.folders.is_empty(), |ui| {
-                                if button_neutral_sized(
-                                    ui,
-                                    egui::RichText::new(tr(
-                                        self.interface.lang,
-                                        TrKey::BtnToutSupprimer,
-                                    ))
-                                    .color(COLOR_ERROR),
-                                    w,
-                                    BTN_H_MD,
-                                )
-                                .clicked()
-                                {
-                                    self.interface.confirm_remove_all = true;
-                                }
-                            });
-                        }
-                    });
-                }
-
-                ui.add_space(SPACING_XS);
-
-                // Toolbar 2x2 : Ligne 3 (Reinitialiser le cycle / Vue compacte).
-                {
-                    let w = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
-                    ui.horizontal(|ui| {
-                        if button_neutral_sized(
-                            ui,
-                            tr(self.interface.lang, TrKey::BtnReinitialiserCycle),
-                            w,
-                            BTN_H_MD,
-                        )
-                        .clicked()
-                        {
-                            self.action_reset_cycle();
-                        }
-                        // "Vue compacte" (ex "Masquer les dossiers") : dit ou on
-                        // va plutot que ce qui disparait (retour utilisateur),
-                        // miroir du bouton "Vue étendue" du mode compact.
-                        let label_masquer =
-                            egui::RichText::new(tr(self.interface.lang, TrKey::BtnVueCompacte))
-                                .color(egui::Color32::WHITE);
-                        if button_utility_sized(ui, label_masquer, w).clicked() {
-                            self.action_basculer_vue(true);
-                        }
-                    });
-                }
-
-                // Controles tri + filtre : visibles seulement si show_filter est vrai.
-                if self.interface.show_filter {
-                    ui.horizontal(|ui| {
-                        let mut sort_changed = false;
-                        let lbl_ordre_ajout = tr(self.interface.lang, TrKey::TriOrdreAjout);
-                        let lbl_nom = tr(self.interface.lang, TrKey::TriNom);
-                        let lbl_avancement = tr(self.interface.lang, TrKey::TriAvancement);
-                        egui::ComboBox::from_label(tr(self.interface.lang, TrKey::TriLabel))
-                            .selected_text(match self.config.folder_sort {
-                                FolderSort::Ajout => lbl_ordre_ajout,
-                                FolderSort::Nom => lbl_nom,
-                                FolderSort::Avancement => lbl_avancement,
-                            })
-                            .show_ui(ui, |ui| {
-                                sort_changed |= ui
-                                    .selectable_value(
-                                        &mut self.config.folder_sort,
-                                        FolderSort::Ajout,
-                                        lbl_ordre_ajout,
-                                    )
-                                    .clicked();
-                                sort_changed |= ui
-                                    .selectable_value(
-                                        &mut self.config.folder_sort,
-                                        FolderSort::Nom,
-                                        lbl_nom,
-                                    )
-                                    .clicked();
-                                sort_changed |= ui
-                                    .selectable_value(
-                                        &mut self.config.folder_sort,
-                                        FolderSort::Avancement,
-                                        lbl_avancement,
-                                    )
-                                    .clicked();
-                            });
-                        if sort_changed {
-                            self.persist();
-                        }
-                        ui.label(tr(self.interface.lang, TrKey::LabelFiltrerDeuxPoints));
-                        ui.add(
-                            egui::TextEdit::singleline(&mut self.interface.filter_input)
-                                .desired_width(FILTER_INPUT_W),
-                        );
-                        if ui
-                            .button(tr(self.interface.lang, TrKey::BtnEffacer))
-                            .clicked()
-                        {
-                            self.interface.filter_input.clear();
-                        }
-                    });
-                }
-
-                // Liste des dossiers : occupe tout l'espace disponible jusqu'au
-                // bord de la zone de travail, puis scrolle.
-                // above_list_h = hauteur de tout le contenu place avant la liste.
-                let above_list_h = ui.cursor().top() - ui.min_rect().min.y;
-                let list_max_h = {
-                    let w = work_area;
-                    let ppp = ctx.pixels_per_point();
-                    let work_h = (w.bottom - w.top) as f32 / ppp;
-                    // Miroir de la hauteur etendue de update() (zone - barre de
-                    // titre + compensation de bordure, plus de marges TRAY_MARGIN
-                    // depuis le passage pleine hauteur) : soustrait panneau bas
-                    // et contenu au-dessus de la liste.
-                    (work_h - title_bar_h + crate::window::compensation_ancrage(ppp)
-                        - self.interface.bottom_used_h
-                        - above_list_h)
-                        .max(100.0)
-                };
-                let mut to_remove = None;
-                let mut reset_folder = None;
-                egui::ScrollArea::vertical()
-                    .auto_shrink([false, true])
-                    .max_height(list_max_h)
-                    .show(ui, |ui| {
-                        for &idx in &ordre {
-                            let f = &self.config.folders[idx];
-                            // Compteur vues/total : reutilise le cache (compteurs extrait
-                            // en debut de frame, jamais de recompte par image ici).
-                            // scanned : vrai si folder_images contient une entree pour
-                            // ce dossier (cache rempli apres le 1er refresh).
-                            let scanned = self.media.folder_images.get(idx).is_some();
-                            let (seen, total) = compteurs.get(idx).copied().unwrap_or((0, 0));
-                            let full = f.display().to_string();
-                            // Nom du dossier : composant final du chemin, repli sur le chemin complet.
-                            let nom = f
-                                .file_name()
-                                .map(|n| n.to_string_lossy().into_owned())
-                                .unwrap_or_else(|| full.clone());
-                            ui.horizontal(|ui| {
-                                // Icone dossier coloree (ambre) ancree a gauche.
-                                ui.colored_label(AMBER, char::from(Icon::Folder).to_string());
-                                // Layout droite-a-gauche : croix (droite), Recommencer, compteur,
-                                // puis nom + chemin sur deux lignes (gauche, largeur restante).
-                                // Troncature manuelle : `Label::truncate()` provoque une
-                                // boucle de repaint permanente (piege documente).
-                                ui.with_layout(
-                                    egui::Layout::right_to_left(egui::Align::Center),
-                                    |ui| {
-                                        // (1) Croix rouge de suppression ancree a droite (RTL : premier).
-                                        // Phase 8 (quota d'icones) : glyphe retire, libelle
-                                        // texte ajoute (le bouton n'en portait aucun avant).
-                                        if small_button_danger(
-                                            ui,
-                                            tr(self.interface.lang, TrKey::BtnSupprimer),
-                                        )
-                                        .clicked()
-                                        {
-                                            to_remove = Some(idx);
-                                        }
-                                        // (2) Recommencer ce dossier : toujours visible, inactif
-                                        // tant qu'aucune image de ce dossier n'est vue.
-                                        if ui
-                                            .add_enabled(
-                                                seen > 0,
-                                                egui::Button::new(tr(
-                                                    self.interface.lang,
-                                                    TrKey::BtnRecommencer,
-                                                ))
-                                                .small(),
-                                            )
-                                            .clicked()
-                                        {
-                                            reset_folder = Some(idx);
-                                        }
-                                        // (3) Compteur vues/total ; orange si epuise, rouge si vide.
-                                        if scanned && total == 0 {
-                                            status_label(
-                                                ui,
-                                                tr(self.interface.lang, TrKey::LabelAucuneImage),
-                                                StatusKind::Empty,
-                                            );
-                                        } else if total > 0 && seen >= total {
-                                            status_label(
-                                                ui,
-                                                &format!(
-                                                    "{}{seen}/{total}",
-                                                    tr(self.interface.lang, TrKey::PrefixeEpuise)
-                                                ),
-                                                StatusKind::Warning,
-                                            );
-                                        } else {
-                                            ui.label(format!("{seen}/{total}"));
-                                        }
-                                        // (4) Nom (ligne 1) + chemin elide (ligne 2) dans un
-                                        // sous-layout LTR, largeur restante.
-                                        ui.with_layout(
-                                            egui::Layout::left_to_right(egui::Align::Center),
-                                            |ui| {
-                                                ui.vertical(|ui| {
-                                                    // Espacement reduit entre les deux lignes.
-                                                    ui.spacing_mut().item_spacing.y = 2.0;
-                                                    ui.label(&nom).on_hover_text(&full);
-                                                    label_elide_px_weak(ui, &full, &full);
-                                                });
-                                            },
-                                        );
-                                    },
-                                );
-                            });
-                            ui.add_space(SPACING_XS);
-                        }
-                    });
-                if let Some(i) = to_remove {
-                    self.config.folders.remove(i);
-                    // Garder le cache aligne sur la liste des dossiers.
-                    if i < self.media.folder_images.len() {
-                        self.media.folder_images.remove(i);
-                    }
-                    crate::profil::synchroniser_actif(&mut self.config);
-                    self.persist();
-                    self.refresh();
-                }
-                if let Some(i) = reset_folder {
-                    if let Some(images) = self.media.folder_images.get(i) {
-                        for p in images.clone() {
-                            self.media.seen.remove(&p);
-                        }
-                        self.media.folder_infos_dirty = true;
-                    }
-                    self.persist_state();
-                    self.refresh();
-                }
+                self.ui_gestion_dossiers(ui);
             }
 
             // Capture apres le dernier widget : hauteur du contenu reellement
