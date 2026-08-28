@@ -123,6 +123,7 @@ pub(in crate::app_update) fn fixture_test() -> App {
             last_auto_size: None,
             bottom_used_h: 0.0,
             central_used_h: 0.0,
+            cached_palette: None,
             stitch_tex: None,
             hwnd: None,
             tray: None,

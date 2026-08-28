@@ -32,6 +32,10 @@ silencieux entre deux changements, aucune image chargée en RAM.
   fermer ou réduire la fenêtre masque l'interface sans arrêter la rotation ; menu
   tray pour les actions principales ; argument `--tray` pour démarrer masqué.
 
+### Console de régie
+
+Vue compacte (mini-lecteur) et vue étendue (tableau complet). Bascule via bouton dédié, tray, ou raccourci. Onglet Paramètres : bandes, intervalles, i18n. Ancrage tray intelligent, persistance profils/favoris/historique. Sobriété MAO : zéro image en RAM, disque silencieux entre ticks.
+
 ## Contraintes de conception (parti pris MAO)
 
 L'application est pensée pour ne jamais perturber un traitement audio temps réel :

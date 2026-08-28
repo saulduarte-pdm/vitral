@@ -98,6 +98,27 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
   porte la zone de notification (recherché via la fenêtre du tray), et non
   plus systématiquement celui de l'écran primaire.
 
+## [0.16.0] — 2026-08-28
+
+### Nouveautés
+
+- Console régie : vue compacte / vue étendue, bascule via bouton ou tray
+- Onglet Paramètres dans la console : bandes (intervalles rotation), i18n « régie »
+- Cache de palette : `apply_style` appelé uniquement au changement de thème (perf idle)
+- Hotkeys : repaint unique par action enfilée (CPU stable en idle)
+- Traduction espagnole complétée (`FiltreTout` → `"TODOS"`)
+
+### Corrections
+
+- COM multi-écran : synchronisation `monitor_count` avant bascule UI, pas d'invalidation `GetWallpaper`
+- Persistance : démarrage déterministe piloté par `start_expanded`, documenté dans `config.rs`
+- Vidéo : intégrité mpv non-bloquante, z-order tolérant (pas de double spawn)
+
+### Technique
+
+- 580 tests auto, CI Windows complète
+- Fichiers modifiés : `main.rs`, `tray.rs`, `config.rs`, `mod.rs`, `app_interface.rs`, `es.rs`
+
 ## [0.15.1] - 2026-07-18
 
 ### Corrigé

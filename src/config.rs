@@ -330,8 +330,10 @@ impl Default for Config {
 
 impl Config {
     /// Mode d'affichage au lancement : compact sauf si l'utilisateur a coche
-    /// "Toujours demarrer en vue etendue". Le mode persiste (`compact`) ne
-    /// compte pas au demarrage, seulement pour les bascules en cours de session.
+    /// "Toujours demarrer en vue etendue".
+    ///
+    /// `compact` persiste l'etat de session ; au boot, seul `start_expanded`
+    /// decide via cette methode. Ne pas restaurer le compact post-crash.
     pub fn compact_au_demarrage(&self) -> bool {
         !self.start_expanded
     }

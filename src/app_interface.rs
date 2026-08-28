@@ -68,6 +68,9 @@ pub(crate) struct InterfaceState {
     pub(crate) last_auto_size: Option<egui::Vec2>,
     pub(crate) bottom_used_h: f32,
     pub(crate) central_used_h: f32,
+    /// Derniere palette appliquee par `apply_style` ; evite de reposer le
+    /// theme egui a chaque frame quand rien n'a change.
+    pub(crate) cached_palette: Option<crate::ds::Palette>,
     /// Textures bitmap stitch (icone appli + icones +1/+10 min). None avant le premier
     /// rendu (egui::Context requis pour creer les textures).
     pub(crate) stitch_tex: Option<crate::ui::StitchTextures>,
