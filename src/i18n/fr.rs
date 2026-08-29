@@ -180,8 +180,8 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::BtnEcranNoir => "Écran noir",
         TrKey::LabelEnLecture => "EN LECTURE",
         TrKey::LabelEnPause => "EN PAUSE",
-        TrKey::LabelArrete => "ARRÊTÉ",
-        TrKey::LabelNoir => "Écran noir",
+        TrKey::LabelArrete => "À L'ARRÊT",
+        TrKey::LabelNoir => "NOIR",
         TrKey::LabelVid => "VID",
         TrKey::LabelImg => "IMG",
         TrKey::LabelDossiers => "dossiers",
@@ -244,5 +244,10 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::Puits => "Puits",
         TrKey::Pied => "Pied",
         TrKey::DoubleClicTray => "Double-clic pour afficher",
+        TrKey::LabelAucuneSource => "AUCUNE SOURCE",
+        TrKey::TexteAucuneSource =>
+            "Aucun dossier n'est déclaré. Vitral ne peut rien afficher tant qu'une source n'est pas ajoutée.",
+        TrKey::LabelCycleArrete => "cycle arrêté",
+        TrKey::LabelTransportIndisponible => "transport indisponible",
     }
 }

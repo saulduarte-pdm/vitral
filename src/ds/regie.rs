@@ -11,8 +11,8 @@ use egui::{Color32, Response, RichText, Ui};
 
 use crate::ds::palette::{palette_ui, Palette};
 use crate::ds::tokens::{
-    ACTION_BTN_H, FONT_MONO_MICRO, FONT_UI_SMALL, MONO_TRACKING, PILL_H, PISTE_H, PISTE_MARGE,
-    RADIUS,
+    ACTION_BTN_H, CHIP_H, CHIP_W, FONT_MONO_MICRO, FONT_UI_SMALL, MONO_TRACKING, PILL_H, PISTE_H,
+    PISTE_MARGE, RADIUS,
 };
 
 /// Interpole `a` vers `b` par `t` (0 = `a`, 1 = `b`), canal par canal.
@@ -30,16 +30,66 @@ pub fn filet_badge_video(pal: Palette) -> Color32 {
     melange(pal.oxide, pal.bg, 0.55)
 }
 
-/// Temoin d'etat de la bande statut : pastille de 7 px, oxyde en lecture,
-/// encre attenuee a l'arret (maquette : `width:7px;border-radius:50%`).
-pub fn temoin(ui: &mut Ui, allume: bool) {
+/// Pastille 7 px de la bande statut (maquette).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TemoinEtat {
+    /// Cycle arrêté ou aucune source : pastille pleine, encre atténuée.
+    Eteint,
+    /// En lecture : pastille pleine oxyde.
+    Lecture,
+    /// En pause : anneau oxyde, centre vide (maquette 1b).
+    Pause,
+}
+
+/// Témoin d'état : 7 px, oxyde plein / anneau / éteint.
+pub fn temoin(ui: &mut Ui, etat: TemoinEtat) {
     let (rect, _) = ui.allocate_exact_size(egui::vec2(7.0, 7.0), egui::Sense::hover());
-    let couleur = if allume {
-        palette_ui(ui).oxide
+    let pal = palette_ui(ui);
+    match etat {
+        TemoinEtat::Eteint => {
+            ui.painter()
+                .circle_filled(rect.center(), 3.5, ui.visuals().weak_text_color());
+        }
+        TemoinEtat::Lecture => {
+            ui.painter().circle_filled(rect.center(), 3.5, pal.oxide);
+        }
+        TemoinEtat::Pause => {
+            ui.painter()
+                .circle_stroke(rect.center(), 2.75, egui::Stroke::new(1.5, pal.oxide));
+        }
+    }
+}
+
+/// Étoile / ban d'un puits : chrome neutre au repos, puits oxide_dim + filet
+/// oxide + encre saumon une fois enclenché (maquette : l'oxyde ne sert qu'à
+/// « en lecture / enclenché »).
+pub fn glyphe_teinte(ui: &mut Ui, glyphe: String, allume: bool) -> Response {
+    let pal = palette_ui(ui);
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(CHIP_W, CHIP_H), egui::Sense::click());
+    let vis = ui.style().interact(&resp);
+    let (fond, filet, encre) = if allume {
+        (
+            pal.oxide_dim,
+            egui::Stroke::new(1.0, pal.oxide),
+            pal.oxide_label(),
+        )
     } else {
-        ui.visuals().weak_text_color()
+        (vis.bg_fill, vis.bg_stroke, vis.text_color())
     };
-    ui.painter().circle_filled(rect.center(), 3.5, couleur);
+    ui.painter()
+        .rect_filled(rect, egui::Rounding::same(RADIUS), fond);
+    if filet.width > 0.0 {
+        ui.painter()
+            .rect_stroke(rect, egui::Rounding::same(RADIUS), filet);
+    }
+    let galley =
+        ui.fonts(|f| f.layout_no_wrap(glyphe, egui::FontId::proportional(FONT_UI_SMALL), encre));
+    let pos = egui::pos2(
+        rect.center().x - galley.size().x / 2.0,
+        rect.center().y - galley.size().y / 2.0,
+    );
+    ui.painter().galley(pos, galley, encre);
+    resp
 }
 
 /// Libelle mono capitale de la maquette : `FONT_MONO_MICRO`, gras, tracking.
@@ -298,6 +348,12 @@ mod tests {
         let filet = filet_badge_video(pal);
         assert!(filet.r() > pal.oxide.r());
         assert!(filet.r() < pal.bg.r());
+    }
+
+    #[test]
+    fn temoin_pause_n_est_pas_lecture() {
+        assert_ne!(TemoinEtat::Pause, TemoinEtat::Lecture);
+        assert_ne!(TemoinEtat::Pause, TemoinEtat::Eteint);
     }
 
     #[test]

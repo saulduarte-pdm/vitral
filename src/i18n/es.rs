@@ -181,7 +181,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::LabelEnLecture => "EN REPROD.",
         TrKey::LabelEnPause => "PAUSA",
         TrKey::LabelArrete => "DETENIDO",
-        TrKey::LabelNoir => "Pantalla negra",
+        TrKey::LabelNoir => "NEGRO",
         TrKey::LabelVid => "VID",
         TrKey::LabelImg => "IMG",
         TrKey::LabelDossiers => "carpetas",
@@ -244,5 +244,10 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::Puits => "Pozo",
         TrKey::Pied => "Pie",
         TrKey::DoubleClicTray => "Doble clic para mostrar",
+        TrKey::LabelAucuneSource => "SIN FUENTE",
+        TrKey::TexteAucuneSource =>
+            "No hay ninguna carpeta. Vitral no puede mostrar nada hasta que se añada una fuente.",
+        TrKey::LabelCycleArrete => "ciclo detenido",
+        TrKey::LabelTransportIndisponible => "transporte no disponible",
     }
 }

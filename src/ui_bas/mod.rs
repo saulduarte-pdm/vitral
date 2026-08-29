@@ -25,7 +25,7 @@ impl App {
         panneau = panneau.frame(
             egui::Frame::none()
                 .fill(ctx.style().visuals.panel_fill)
-                .inner_margin(egui::Margin::symmetric(8.0, 6.0)),
+                .inner_margin(egui::Margin::symmetric(12.0, 10.0)),
         );
         panneau.show(ctx, |ui| {
             if self.config.compact {

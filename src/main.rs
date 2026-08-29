@@ -356,7 +356,7 @@ impl App {
     }
 
     /// Ouvre le dialogue natif de selection de dossiers (multi) et ajoute les resultats.
-    fn pick_folders(&mut self) {
+    pub(crate) fn pick_folders(&mut self) {
         if let Some(folders) = rfd::FileDialog::new().pick_folders() {
             // HashSet des chemins deja presents (cle insensible a la casse,
             // sans perte via cle_comparaison) : test O(1) au lieu d'un scan

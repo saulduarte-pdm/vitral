@@ -89,8 +89,9 @@ pub(in crate::app_update) fn executer(app: &mut App, ctx: &egui::Context) {
         let base = largeur_fenetre_console(app.config.compact, app.interface.show_settings);
         let desired = if !fenetre_en_gabarit_etendu(app.config.compact, app.interface.show_settings)
         {
-            // Mode compact : la fenetre se retracte a la hauteur reellement
-            // occupee par les deux panels (central + bas) plus les marges.
+            // Mode compact : hauteur au contenu (maquette 480×322 y compris
+            // barre de titre native ~30 px). Auto-size, pas de hauteur fixe :
+            // l'état vide (1d) et 1 ou 2 puits ne font pas la même hauteur.
             let compact_h =
                 (app.interface.central_used_h + app.interface.bottom_used_h + COMPACT_PADDING_H)
                     .min(max_h)

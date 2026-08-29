@@ -18,7 +18,7 @@ use crate::window::{
 };
 use crate::{App, ReviewKind};
 
-use super::compact::{bande_transport, glyphe_teinte, puits_ecrans};
+use super::compact::{bande_transport, puits_ecrans};
 
 const COL_HEURE_MIN: f32 = 48.0;
 const COL_ECR_MIN: f32 = 32.0;
@@ -116,12 +116,25 @@ pub(in crate::ui_bas) fn poser_pied(
     let lang = app.interface.lang;
     bande(ui, |ui| {
         ui.horizontal(|ui| {
-            let lib = tr(lang, TrKey::BtnReinitialiserCycle);
-            let w = ui.available_width().clamp(120.0, 220.0);
-            if button_neutral_sized(ui, lib, w, BTN_H_MD).clicked() {
-                app.action_reset_cycle();
-            }
-            app.ui_actions_destructives_compact(ui);
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.spacing_mut().item_spacing.x = 6.0;
+                app.ui_actions_destructives_compact(ui);
+                let lib = tr(lang, TrKey::BtnReinitialiserCycle);
+                if ui
+                    .add(
+                        egui::Button::new(
+                            egui::RichText::new(lib)
+                                .size(FONT_UI_SMALL)
+                                .color(ui.visuals().weak_text_color()),
+                        )
+                        .min_size(egui::vec2(0.0, BTN_H_MD))
+                        .rounding(egui::Rounding::same(RADIUS)),
+                    )
+                    .clicked()
+                {
+                    app.action_reset_cycle();
+                }
+            });
         });
     });
 }
@@ -132,7 +145,7 @@ pub(in crate::ui_bas) fn poser_central(app: &mut App, ctx: &egui::Context) {
         .frame(
             egui::Frame::none()
                 .fill(ctx.style().visuals.panel_fill)
-                .inner_margin(egui::Margin::symmetric(8.0, 6.0)),
+                .inner_margin(egui::Margin::symmetric(12.0, 10.0)),
         )
         .show(ctx, |ui| {
             ui.spacing_mut().button_padding = egui::vec2(4.0, 4.0);
@@ -150,12 +163,12 @@ pub(in crate::ui_bas) fn poser_central(app: &mut App, ctx: &egui::Context) {
 fn bande_statut(app: &mut App, ui: &mut egui::Ui) {
     let running = app.rotation.running;
     let en_pause = app.rotation.pause_reste.is_some();
-    let (cle_statut, led_on) = if !running {
-        (TrKey::LabelArrete, false)
+    let (cle_statut, led) = if !running {
+        (TrKey::LabelArrete, TemoinEtat::Eteint)
     } else if en_pause {
-        (TrKey::LabelEnPause, true)
+        (TrKey::LabelEnPause, TemoinEtat::Pause)
     } else {
-        (TrKey::LabelEnLecture, true)
+        (TrKey::LabelEnLecture, TemoinEtat::Lecture)
     };
     let n_dossiers = app.media.folder_infos.len();
     let vues: usize = app.media.folder_infos.iter().map(|f| f.vues).sum();
@@ -181,11 +194,16 @@ fn bande_statut(app: &mut App, ui: &mut egui::Ui) {
         tr(lang, TrKey::ChipEpuises),
     );
 
-    bande(ui, |ui| {
+    bande_surface(ui, |ui| {
         ui.horizontal(|ui| {
             ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-            temoin(ui, led_on);
-            libelle_capitale(ui, tr(lang, cle_statut), ui.visuals().text_color());
+            temoin(ui, led);
+            let encre = if matches!(led, TemoinEtat::Eteint) {
+                ui.visuals().weak_text_color()
+            } else {
+                ui.visuals().text_color()
+            };
+            libelle_capitale(ui, tr(lang, cle_statut), encre);
             ui.label(
                 egui::RichText::new(synthese)
                     .size(FONT_MONO_SMALL)
@@ -597,7 +615,7 @@ fn ligne_table(app: &mut App, ui: &mut egui::Ui, entree: &EntreeHistorique, cols
                     shellops::open_in_viewer(&path);
                 }
             } else {
-                if glyphe_teinte(ui, char::from(Icon::Star).to_string(), FAVORI, favori)
+                if glyphe_teinte(ui, char::from(Icon::Star).to_string(), favori)
                     .on_hover_text(if favori {
                         tr(lang, TrKey::TrayActionFavoriRetirer)
                     } else {

@@ -238,5 +238,10 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::Puits => "井",
         TrKey::Pied => "页脚",
         TrKey::DoubleClicTray => "双击显示",
+        TrKey::LabelAucuneSource => "没有来源",
+        TrKey::TexteAucuneSource =>
+            "尚未添加文件夹。添加来源之前，本程序无法显示任何内容。",
+        TrKey::LabelCycleArrete => "循环已停止",
+        TrKey::LabelTransportIndisponible => "播放控制不可用",
     }
 }

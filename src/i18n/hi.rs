@@ -180,7 +180,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::LabelEnLecture => "चल रहा",
         TrKey::LabelEnPause => "रुका",
         TrKey::LabelArrete => "रुका हुआ",
-        TrKey::LabelNoir => "काली स्क्रीन",
+        TrKey::LabelNoir => "काला",
         TrKey::LabelVid => "VID",
         TrKey::LabelImg => "IMG",
         TrKey::LabelDossiers => "फ़ोल्डर",
@@ -243,5 +243,10 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::Puits => "कुआं",
         TrKey::Pied => "पैर",
         TrKey::DoubleClicTray => "दिखाने के लिए डबल-क्लिक करें",
+        TrKey::LabelAucuneSource => "कोई स्रोत नहीं",
+        TrKey::TexteAucuneSource =>
+            "कोई फ़ोल्डर घोषित नहीं है। स्रोत जोड़ने तक विट्रल कुछ नहीं दिखा सकता।",
+        TrKey::LabelCycleArrete => "चक्र रुका",
+        TrKey::LabelTransportIndisponible => "नियंत्रण अनुपलब्ध",
     }
 }

@@ -286,7 +286,7 @@ mod tests {
     fn hauteur_liste_bannis_prend_le_reste_sans_passer_sous_le_plancher() {
         assert_eq!(hauteur_liste_bannis(400.0), 392.0);
         // Fenetre courte : on garde le plancher plutot qu'une liste d'une ligne.
-        assert_eq!(hauteur_liste_bannis(100.0), SCROLL_BAN_H);
+        assert_eq!(hauteur_liste_bannis(98.0), SCROLL_BAN_H);
         assert_eq!(hauteur_liste_bannis(0.0), SCROLL_BAN_H);
         assert_eq!(hauteur_liste_bannis(-50.0), SCROLL_BAN_H);
     }

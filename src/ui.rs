@@ -274,16 +274,23 @@ impl App {
         }
     }
 
-    /// Quitter pleine largeur : pied de la vue étendue (maquette régie).
+    /// Quitter du pied étendu : chrome neutre, encre saumon (maquette).
     pub(crate) fn ui_actions_destructives_compact(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
-        if button_neutral_sized(
-            ui,
-            egui::RichText::new(tr(self.interface.lang, TrKey::BtnQuitter)).color(COLOR_ERROR),
-            ui.available_width(),
-            BTN_H_MD,
-        )
-        .clicked()
+        let pal = palette_ui(ui);
+        let lib = tr(self.interface.lang, TrKey::BtnQuitter);
+        if ui
+            .add(
+                egui::Button::new(
+                    egui::RichText::new(lib)
+                        .size(FONT_UI_SMALL)
+                        .color(pal.oxide_label()),
+                )
+                .stroke(egui::Stroke::new(1.0, pal.oxide.gamma_multiply(0.45)))
+                .min_size(egui::vec2(0.0, BTN_H_MD))
+                .rounding(egui::Rounding::same(RADIUS)),
+            )
+            .clicked()
         {
             self.action_quitter(&ctx, "quit-bouton");
         }

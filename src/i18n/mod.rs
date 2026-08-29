@@ -358,6 +358,11 @@ pub enum TrKey {
     Pied,
     // Infobulle tray
     DoubleClicTray,
+    // États compact maquette 1c / 1d
+    LabelAucuneSource,
+    TexteAucuneSource,
+    LabelCycleArrete,
+    LabelTransportIndisponible,
 }
 
 impl TrKey {
@@ -597,6 +602,10 @@ impl TrKey {
         TrKey::Puits,
         TrKey::Pied,
         TrKey::DoubleClicTray,
+        TrKey::LabelAucuneSource,
+        TrKey::TexteAucuneSource,
+        TrKey::LabelCycleArrete,
+        TrKey::LabelTransportIndisponible,
     ];
 }
 
@@ -705,9 +714,8 @@ mod tests {
     fn traductions_hindi_contiennent_devanagari() {
         // Plage Unicode du devanagari : U+0900 a U+097F.
         let est_devanagari = |c: char| ('\u{0900}'..='\u{097F}').contains(&c);
-        // Exemptions : abreviations de touches clavier universelles, gardees
-        // en latin comme dans les autres langues (ex. es.rs garde aussi
-        // Ctrl/Alt/Win non traduits).
+        // Exemptions : abreviations d'unites et de types de media, gardees en
+        // latin comme dans les autres langues. Ctrl/Alt/Win aussi (pastilles).
         let exemptions = [
             TrKey::ModCtrl,
             TrKey::ModAlt,
@@ -742,11 +750,8 @@ mod tests {
     fn traductions_chinois_contiennent_sinogrammes() {
         // Plage Unicode des sinogrammes CJK unifies : U+4E00 a U+9FFF.
         let est_sinogramme = |c: char| ('\u{4E00}'..='\u{9FFF}').contains(&c);
-        // Exemptions : abreviations de touches clavier universelles, gardees
-        // en latin comme dans les autres langues (ex. hi.rs garde aussi
-        // Ctrl/Alt/Win non traduits). Maj en fait partie en chinois : les
-        // quatre pastilles s'affichent cote a cote, traduire la seule Maj
-        // casserait la rangee.
+        // Exemptions : abreviations d'unites et de types de media, gardees en
+        // latin comme dans les autres langues. Ctrl/Alt/Maj/Win aussi.
         let exemptions = [
             TrKey::ModCtrl,
             TrKey::ModAlt,

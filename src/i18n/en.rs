@@ -180,7 +180,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::LabelEnLecture => "PLAYING",
         TrKey::LabelEnPause => "PAUSED",
         TrKey::LabelArrete => "STOPPED",
-        TrKey::LabelNoir => "Black screen",
+        TrKey::LabelNoir => "BLK",
         TrKey::LabelVid => "VID",
         TrKey::LabelImg => "IMG",
         TrKey::LabelDossiers => "folders",
@@ -243,5 +243,10 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::Puits => "Well",
         TrKey::Pied => "Footer",
         TrKey::DoubleClicTray => "Double-click to show",
+        TrKey::LabelAucuneSource => "NO SOURCE",
+        TrKey::TexteAucuneSource =>
+            "No folder is declared. Vitral cannot display anything until a source is added.",
+        TrKey::LabelCycleArrete => "cycle stopped",
+        TrKey::LabelTransportIndisponible => "transport unavailable",
     }
 }

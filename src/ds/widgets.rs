@@ -327,11 +327,11 @@ pub fn largeur_cluster_actions(needed: f32) -> f32 {
     ACTIONS_REVUE_MIN_W.max(needed)
 }
 
-/// Bande de regie : puits au fond page + filet hairline, pleine largeur.
-pub fn bande(ui: &mut egui::Ui, add_contents: impl FnOnce(&mut egui::Ui)) {
+/// Bande de régie : filet hairline, pleine largeur, fond `fill`.
+fn bande_fill(ui: &mut egui::Ui, fill: Color32, add_contents: impl FnOnce(&mut egui::Ui)) {
     let pal = palette_ui(ui);
     egui::Frame::none()
-        .fill(ui.visuals().extreme_bg_color)
+        .fill(fill)
         .stroke(egui::Stroke::new(1.0, pal.hairline))
         .rounding(egui::Rounding::same(RADIUS))
         .inner_margin(egui::Margin::symmetric(8.0, 6.0))
@@ -339,6 +339,16 @@ pub fn bande(ui: &mut egui::Ui, add_contents: impl FnOnce(&mut egui::Ui)) {
             ui.set_min_width(ui.available_width());
             add_contents(ui);
         });
+}
+
+/// Puits (wells, table) : fond page, plus sombre que la bande statut.
+pub fn bande(ui: &mut egui::Ui, add_contents: impl FnOnce(&mut egui::Ui)) {
+    bande_fill(ui, ui.visuals().extreme_bg_color, add_contents);
+}
+
+/// Bande statut (maquette : surface #15171A, hauteur ~30 px).
+pub fn bande_surface(ui: &mut egui::Ui, add_contents: impl FnOnce(&mut egui::Ui)) {
+    bande_fill(ui, palette_ui(ui).surface, add_contents);
 }
 
 /// Titre de bande paramètres (mono, tracking, ink-muted), hors du cadre.

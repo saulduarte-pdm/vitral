@@ -181,7 +181,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::LabelEnLecture => "A REPRODUZIR",
         TrKey::LabelEnPause => "PAUSA",
         TrKey::LabelArrete => "PARADO",
-        TrKey::LabelNoir => "Tela preta",
+        TrKey::LabelNoir => "PRETO",
         TrKey::LabelVid => "VID",
         TrKey::LabelImg => "IMG",
         TrKey::LabelDossiers => "pastas",
@@ -244,5 +244,10 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::Puits => "Poço",
         TrKey::Pied => "Rodapé",
         TrKey::DoubleClicTray => "Clique duplo para mostrar",
+        TrKey::LabelAucuneSource => "SEM FONTE",
+        TrKey::TexteAucuneSource =>
+            "Nenhuma pasta foi declarada. O Vitral não pode exibir nada até que uma fonte seja adicionada.",
+        TrKey::LabelCycleArrete => "ciclo parado",
+        TrKey::LabelTransportIndisponible => "transporte indisponível",
     }
 }

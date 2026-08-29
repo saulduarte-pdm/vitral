@@ -14,8 +14,11 @@ use super::prolonger::{etats_ligne_ecran, EtatsLigneEcran};
 
 /// Carres transport : 44 px (maquette). L'ancienne valeur, 36, serrait ◀◀.
 const CARRE_W: f32 = TRANSPORT_CARRE_W;
-/// Bouton « Écran noir » (libellé explicite, plus large que le NOIR maquette).
-const NOIR_W: f32 = 108.0;
+/// Bouton NOIR : 60 px maquette + LED 6 px. Les libellés i18n longs
+/// (« Écran noir ») débordent : 72 px tient FR/EN courts, pas la phrase.
+const NOIR_W: f32 = 72.0;
+/// Diode du bouton NOIR (maquette : 6 px).
+const NOIR_LED: f32 = 6.0;
 /// Ecart entre pieces d'une bande (maquette : gap 6).
 const GUTTER: f32 = 6.0;
 /// Hauteur unique du pied : Intervalle, ± et Vue etendue partagent cette
@@ -34,11 +37,17 @@ pub(in crate::ui_bas) fn poser(
     ctx: &egui::Context,
     ecrans_actifs: &[usize],
 ) {
-    // Padding global 12 px : les carres 36/56 debordent et coupent Écran noir.
+    // Maquette : padding 10–12 px. Les carres 44 px + CTA tiennent a 480.
     ui.spacing_mut().button_padding = egui::vec2(4.0, 4.0);
     ui.spacing_mut().item_spacing.x = GUTTER;
     bande_statut(app, ui);
     ui.add_space(SPACING_XS);
+    if app.config.folders.is_empty() {
+        etat_vide(app, ui);
+        ui.add_space(SPACING_XS);
+        bande_pied_vide(app, ui);
+        return;
+    }
     bande_transport(app, ui, ctx);
     ui.add_space(SPACING_XS);
     puits_ecrans(app, ui, ecrans_actifs);
@@ -60,14 +69,17 @@ fn cta_transport(
 }
 
 fn bande_statut(app: &mut App, ui: &mut egui::Ui) {
+    let vide = app.config.folders.is_empty();
     let running = app.rotation.running;
     let en_pause = app.rotation.pause_reste.is_some();
-    let (cle_statut, led_on) = if !running {
-        (TrKey::LabelArrete, false)
+    let (cle_statut, led) = if vide {
+        (TrKey::LabelAucuneSource, TemoinEtat::Eteint)
+    } else if !running {
+        (TrKey::LabelArrete, TemoinEtat::Eteint)
     } else if en_pause {
-        (TrKey::LabelEnPause, true)
+        (TrKey::LabelEnPause, TemoinEtat::Pause)
     } else {
-        (TrKey::LabelEnLecture, true)
+        (TrKey::LabelEnLecture, TemoinEtat::Lecture)
     };
     let n_dossiers = app.media.folder_infos.len();
     let vues: usize = app.media.folder_infos.iter().map(|f| f.vues).sum();
@@ -85,29 +97,75 @@ fn bande_statut(app: &mut App, ui: &mut egui::Ui) {
         .map(|p| profil::libelle(p, lang))
         .unwrap_or_else(|| app.config.profil_actif.clone());
 
-    bande(ui, |ui| {
+    bande_surface(ui, |ui| {
         ui.horizontal(|ui| {
             ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-            temoin(ui, led_on);
-            libelle_capitale(ui, tr(lang, cle_statut), ui.visuals().text_color());
-            ui.label(
-                egui::RichText::new(comptes)
-                    .size(FONT_MONO_SMALL)
-                    .color(ui.visuals().weak_text_color())
-                    .monospace(),
-            );
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.allocate_ui(egui::vec2(96.0, ui.spacing().interact_size.y), |ui| {
-                    label_elide_px(ui, &profil_libelle, &profil_libelle);
-                });
-                libelle_capitale(
-                    ui,
-                    tr(lang, TrKey::LabelProfil),
-                    ui.visuals().weak_text_color(),
+            temoin(ui, led);
+            let encre = if matches!(led, TemoinEtat::Eteint) {
+                ui.visuals().weak_text_color()
+            } else {
+                ui.visuals().text_color()
+            };
+            libelle_capitale(ui, tr(lang, cle_statut), encre);
+            if !vide {
+                ui.label(
+                    egui::RichText::new(comptes)
+                        .size(FONT_MONO_SMALL)
+                        .color(ui.visuals().weak_text_color())
+                        .monospace(),
                 );
-            });
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.allocate_ui(egui::vec2(96.0, ui.spacing().interact_size.y), |ui| {
+                        label_elide_px(ui, &profil_libelle, &profil_libelle);
+                    });
+                    libelle_capitale(
+                        ui,
+                        tr(lang, TrKey::LabelProfil),
+                        ui.visuals().weak_text_color(),
+                    );
+                });
+            }
         });
     });
+}
+
+fn etat_vide(app: &mut App, ui: &mut egui::Ui) {
+    let lang = app.interface.lang;
+    ui.add_space(16.0);
+    ui.label(
+        egui::RichText::new(tr(lang, TrKey::TexteAucuneSource))
+            .size(FONT_UI_SMALL)
+            .color(ui.visuals().weak_text_color()),
+    );
+    ui.add_space(12.0);
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = GUTTER;
+        let pal = palette_ui(ui);
+        let ajouter = egui::Button::new(
+            egui::RichText::new(tr(lang, TrKey::BtnAjouterDossier))
+                .size(FONT_BUTTON)
+                .color(pal.oxide_label()),
+        )
+        .fill(pal.oxide_dim)
+        .stroke(egui::Stroke::new(1.0, pal.oxide))
+        .rounding(egui::Rounding::same(RADIUS));
+        if ui.add(ajouter).clicked() {
+            app.pick_folders();
+        }
+        if ui
+            .add(
+                egui::Button::new(
+                    egui::RichText::new(tr(lang, TrKey::BtnParametres)).size(FONT_BUTTON),
+                )
+                .min_size(egui::vec2(0.0, 28.0))
+                .rounding(egui::Rounding::same(RADIUS)),
+            )
+            .clicked()
+        {
+            app.interface.show_settings = true;
+        }
+    });
+    ui.add_space(8.0);
 }
 
 pub(in crate::ui_bas) fn bande_transport(app: &mut App, ui: &mut egui::Ui, ctx: &egui::Context) {
@@ -123,34 +181,22 @@ pub(in crate::ui_bas) fn bande_transport(app: &mut App, ui: &mut egui::Ui, ctx: 
             // prend le reste. Calculer Arrêter avant la bande ignorait
             // les 16 px de marge et coupait le libellé.
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let noir = egui::Button::new(
-                    egui::RichText::new(tr(lang, TrKey::LabelNoir))
-                        .size(FONT_MONO_MICRO)
-                        .strong()
-                        .monospace()
-                        .extra_letter_spacing(MONO_TRACKING),
-                )
-                .min_size(egui::vec2(NOIR_W, TRANSPORT_H))
-                .rounding(egui::Rounding::same(RADIUS));
-                if bouton_slot(ui, NOIR_W, TRANSPORT_H, noir)
-                    .on_hover_text(tr(lang, TrKey::BtnEcranNoir))
-                    .clicked()
-                {
-                    app.rotation.running = false;
-                    app.blacken_all_screens();
-                }
-                if bouton_slot(
-                    ui,
-                    CARRE_W,
-                    TRANSPORT_H,
-                    egui::Button::new("▶▶").min_size(egui::vec2(CARRE_W, TRANSPORT_H)),
-                )
-                .clicked()
-                {
-                    app.action_next();
-                }
-                let pause_txt = if en_pause { "▶" } else { "❙❙" };
                 ui.add_enabled_ui(running, |ui| {
+                    if bouton_noir(ui, lang).clicked() {
+                        app.rotation.running = false;
+                        app.blacken_all_screens();
+                    }
+                    if bouton_slot(
+                        ui,
+                        CARRE_W,
+                        TRANSPORT_H,
+                        egui::Button::new("▶▶").min_size(egui::vec2(CARRE_W, TRANSPORT_H)),
+                    )
+                    .clicked()
+                    {
+                        app.action_next();
+                    }
+                    let pause_txt = if en_pause { "▶" } else { "❙❙" };
                     if bouton_slot(
                         ui,
                         CARRE_W,
@@ -161,17 +207,17 @@ pub(in crate::ui_bas) fn bande_transport(app: &mut App, ui: &mut egui::Ui, ctx: 
                     {
                         app.basculer_pause();
                     }
+                    if bouton_slot(
+                        ui,
+                        CARRE_W,
+                        TRANSPORT_H,
+                        egui::Button::new("◀◀").min_size(egui::vec2(CARRE_W, TRANSPORT_H)),
+                    )
+                    .clicked()
+                    {
+                        app.action_previous();
+                    }
                 });
-                if bouton_slot(
-                    ui,
-                    CARRE_W,
-                    TRANSPORT_H,
-                    egui::Button::new("◀◀").min_size(egui::vec2(CARRE_W, TRANSPORT_H)),
-                )
-                .clicked()
-                {
-                    app.action_previous();
-                }
 
                 let w_cta = ui.available_width().max(72.0);
                 let pal = palette_ui(ui);
@@ -229,17 +275,8 @@ pub(in crate::ui_bas) fn puits_ecrans(app: &mut App, ui: &mut egui::Ui, ecrans_a
             .find(|v| v.screen == i)
             .map(|v| (v.position_secs(), v.duration_secs()));
         let e = etats_ligne_ecran(a_un_fond, video);
-        let chrono = video
-            .map(|(pos, _)| format_mmss(pos))
-            .unwrap_or_else(|| "00:00".to_string());
-        let duree_totale = if est_vid {
-            video
-                .and_then(|(_, d)| d)
-                .map(format_mmss)
-                .unwrap_or_else(|| "—".to_string())
-        } else {
-            "—".to_string()
-        };
+        let running = app.rotation.running;
+        let chrono = chrono_puits(est_vid, running, video.map(|(pos, _)| pos));
         let deja_favori = fond.is_some_and(|p| crate::favoris::est_favori(&app.state.favoris, p));
         let deja_banni = fond.is_some_and(|p| app.config.banned.contains(p));
         let tip_fav = if deja_favori {
@@ -258,63 +295,71 @@ pub(in crate::ui_bas) fn puits_ecrans(app: &mut App, ui: &mut egui::Ui, ecrans_a
             tr(lang, TrKey::LabelImg)
         };
 
-        bande(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-                ui.add_sized(
-                    [PUITS_ECRAN_W, TRANSPORT_H],
-                    egui::Label::new(
-                        egui::RichText::new(format!("M{}", i + 1))
-                            .size(FONT_MONO_MICRO)
-                            .strong()
-                            .monospace()
-                            .color(ui.visuals().weak_text_color()),
-                    ),
-                );
-                ui.add_sized(
-                    [PUITS_CHRONO_W, TRANSPORT_H],
-                    egui::Label::new(egui::RichText::new(chrono).size(FONT_CHRONO).monospace()),
-                );
-                badge_type(ui, badge, est_vid);
-                ui.add_sized(
-                    [PUITS_CHRONO_W, TRANSPORT_H],
-                    egui::Label::new(
-                        egui::RichText::new(duree_totale)
-                            .size(FONT_CHRONO)
-                            .monospace()
-                            .color(ui.visuals().weak_text_color()),
-                    ),
-                );
+        let opacite = if running { 1.0 } else { 0.55 };
+        ui.scope(|ui| {
+            ui.set_opacity(opacite);
+            bande(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+                    ui.add_sized(
+                        [PUITS_ECRAN_W, TRANSPORT_H],
+                        egui::Label::new(
+                            egui::RichText::new(format!("M{}", i + 1))
+                                .size(FONT_MONO_MICRO)
+                                .strong()
+                                .monospace()
+                                .color(ui.visuals().weak_text_color()),
+                        ),
+                    );
+                    ui.add_sized(
+                        [PUITS_CHRONO_W, TRANSPORT_H],
+                        egui::Label::new(
+                            egui::RichText::new(chrono)
+                                .size(FONT_CHRONO)
+                                .monospace()
+                                .color(if est_vid && running {
+                                    ui.visuals().text_color()
+                                } else {
+                                    ui.visuals().weak_text_color()
+                                }),
+                        ),
+                    );
+                    if running {
+                        badge_type(ui, badge, est_vid);
+                    } else {
+                        ui.label(
+                            egui::RichText::new(tr(lang, TrKey::LabelCycleArrete))
+                                .size(FONT_UI_SMALL)
+                                .color(ui.visuals().weak_text_color()),
+                        );
+                    }
 
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.spacing_mut().item_spacing.x = 4.0;
-                    groupe_seek(ui, app, i, e, unite);
-                    ui.add_enabled_ui(e.ban, |ui| {
-                        if glyphe_teinte(
-                            ui,
-                            char::from(Icon::Ban).to_string(),
-                            COLOR_ERROR,
-                            deja_banni,
-                        )
-                        .on_hover_text(tip_ban)
-                        .clicked()
-                        {
-                            app.basculer_ban_ecran(i);
-                        }
-                    });
-                    ui.add_enabled_ui(e.favori, |ui| {
-                        if glyphe_teinte(
-                            ui,
-                            char::from(Icon::Star).to_string(),
-                            FAVORI,
-                            deja_favori,
-                        )
-                        .on_hover_text(tip_fav)
-                        .clicked()
-                        {
-                            app.basculer_favori_ecran(i);
-                        }
-                    });
+                    if running {
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.spacing_mut().item_spacing.x = 4.0;
+                            groupe_seek(ui, app, i, e, unite);
+                            ui.add_enabled_ui(e.ban, |ui| {
+                                if glyphe_teinte(ui, char::from(Icon::Ban).to_string(), deja_banni)
+                                    .on_hover_text(tip_ban)
+                                    .clicked()
+                                {
+                                    app.basculer_ban_ecran(i);
+                                }
+                            });
+                            ui.add_enabled_ui(e.favori, |ui| {
+                                if glyphe_teinte(
+                                    ui,
+                                    char::from(Icon::Star).to_string(),
+                                    deja_favori,
+                                )
+                                .on_hover_text(tip_fav)
+                                .clicked()
+                                {
+                                    app.basculer_favori_ecran(i);
+                                }
+                            });
+                        });
+                    }
                 });
             });
         });
@@ -338,20 +383,10 @@ fn groupe_seek(ui: &mut egui::Ui, app: &mut App, ecran: usize, e: EtatsLigneEcra
                 |ui| {
                     let l = SEEK_W_LARGE;
                     let p = SEEK_W_PETIT;
-                    seek_txt(
-                        ui,
-                        app,
-                        ecran,
-                        e.moins10,
-                        "-10",
-                        -600,
-                        unite,
-                        SEEK_REWIND,
-                        l,
-                    );
-                    seek_txt(ui, app, ecran, e.moins1, "-1", -60, unite, SEEK_REWIND, p);
-                    seek_txt(ui, app, ecran, e.plus1, "+1", 60, unite, SEEK_FORWARD, p);
-                    seek_txt(ui, app, ecran, e.plus10, "+10", 600, unite, SEEK_FORWARD, l);
+                    seek_txt(ui, app, ecran, e.moins10, "-10", -600, unite, l);
+                    seek_txt(ui, app, ecran, e.moins1, "-1", -60, unite, p);
+                    seek_txt(ui, app, ecran, e.plus1, "+1", 60, unite, p);
+                    seek_txt(ui, app, ecran, e.plus10, "+10", 600, unite, l);
                 },
             );
         });
@@ -372,10 +407,10 @@ fn seek_txt(
     label: &str,
     secs: i64,
     unite: &str,
-    encre: egui::Color32,
     w: f32,
 ) {
-    // Pas de add_enabled_ui : le wrapper change la hauteur et casse la ligne.
+    // Maquette : même encre ink pour les quatre cases, atténuée si éteintes.
+    let encre = ui.visuals().text_color();
     let resp = bouton_texte_centre(ui, label, w, SEEK_H, actif, encre)
         .on_hover_text(format!("{label} {unite}"));
     if actif && resp.clicked() {
@@ -388,52 +423,93 @@ fn bande_pied(app: &mut App, ui: &mut egui::Ui) {
     let n = app.config.interval_secs;
     let lbl_int = tr(lang, TrKey::TitreIntervalle);
     let valeur = format!("{n} {}", tr(lang, TrKey::LabelSecondes));
-    bande(ui, |ui| {
-        ui.allocate_ui_with_layout(
-            egui::vec2(ui.available_width(), PIED_H),
-            egui::Layout::left_to_right(egui::Align::Center),
-            |ui| {
-                ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-                texte_median(
-                    ui,
-                    lbl_int,
-                    FONT_MONO_MICRO,
-                    ui.visuals().weak_text_color(),
-                    PIED_H,
-                );
-                texte_median(
-                    ui,
-                    &valeur,
-                    FONT_MONO_SMALL,
-                    ui.visuals().text_color(),
-                    PIED_H,
-                );
-                plus_moins_median(ui, PIED_H, PLUSMOINS_S, false, || bump_interval(app, -1));
-                plus_moins_median(ui, PIED_H, PLUSMOINS_S, true, || bump_interval(app, 1));
-
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if bouton_slot(
+    ui.allocate_ui_with_layout(
+        egui::vec2(ui.available_width(), PIED_H + 8.0),
+        egui::Layout::left_to_right(egui::Align::Center),
+        |ui| {
+            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+            let pal = palette_ui(ui);
+            egui::Frame::none()
+                .fill(pal.surface)
+                .stroke(egui::Stroke::new(1.0, pal.hairline))
+                .rounding(egui::Rounding::same(RADIUS))
+                .inner_margin(egui::Margin {
+                    left: 8.0,
+                    right: 4.0,
+                    top: 3.0,
+                    bottom: 3.0,
+                })
+                .show(ui, |ui| {
+                    ui.spacing_mut().item_spacing.x = 6.0;
+                    texte_median(
                         ui,
+                        lbl_int,
+                        FONT_MONO_MICRO,
+                        ui.visuals().weak_text_color(),
                         PIED_H,
+                    );
+                    texte_median(
+                        ui,
+                        &valeur,
+                        FONT_MONO_SMALL,
+                        ui.visuals().text_color(),
                         PIED_H,
-                        egui::Button::new(char::from(Icon::Settings).to_string()),
-                    )
-                    .on_hover_text(tr(lang, TrKey::BtnParametres))
-                    .clicked()
-                    {
-                        app.interface.show_settings = true;
-                    }
-                    let w = ui.available_width().max(80.0);
-                    let lib_vue = tr(lang, TrKey::BtnVueEtendue);
-                    if bouton_texte_centre(ui, lib_vue, w, PIED_H, true, ui.visuals().text_color())
-                        .clicked()
-                    {
-                        app.action_basculer_vue(false);
-                    }
+                    );
+                    plus_moins_median(ui, PIED_H, PLUSMOINS_S, false, || bump_interval(app, -1));
+                    plus_moins_median(ui, PIED_H, PLUSMOINS_S, true, || bump_interval(app, 1));
                 });
-            },
-        );
-    });
+
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if bouton_slot(
+                    ui,
+                    PIED_H,
+                    PIED_H,
+                    egui::Button::new(char::from(Icon::Settings).to_string()),
+                )
+                .on_hover_text(tr(lang, TrKey::BtnParametres))
+                .clicked()
+                {
+                    app.interface.show_settings = true;
+                }
+                let w = ui.available_width().max(80.0);
+                let lib_vue = tr(lang, TrKey::BtnVueEtendue);
+                if bouton_texte_centre(ui, lib_vue, w, PIED_H, true, ui.visuals().text_color())
+                    .clicked()
+                {
+                    app.action_basculer_vue(false);
+                }
+            });
+        },
+    );
+}
+
+fn bande_pied_vide(app: &mut App, ui: &mut egui::Ui) {
+    let lang = app.interface.lang;
+    ui.allocate_ui_with_layout(
+        egui::vec2(ui.available_width(), PIED_H),
+        egui::Layout::left_to_right(egui::Align::Center),
+        |ui| {
+            ui.label(
+                egui::RichText::new(tr(lang, TrKey::LabelTransportIndisponible))
+                    .size(FONT_MONO_SMALL)
+                    .color(ui.visuals().weak_text_color())
+                    .monospace(),
+            );
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if bouton_slot(
+                    ui,
+                    PIED_H,
+                    PIED_H,
+                    egui::Button::new(char::from(Icon::Settings).to_string()),
+                )
+                .on_hover_text(tr(lang, TrKey::BtnParametres))
+                .clicked()
+                {
+                    app.interface.show_settings = true;
+                }
+            });
+        },
+    );
 }
 
 fn bump_interval(app: &mut App, delta: i64) {
@@ -570,35 +646,37 @@ fn bouton_slot(ui: &mut egui::Ui, w: f32, h: f32, bouton: egui::Button<'_>) -> e
     .inner
 }
 
-/// Etoile toujours or, ban toujours rouge. `allume` = deja actif : fond
-/// teinte. Clic = fond egui (hover / pressed), pas un changement de glyphe.
-pub(in crate::ui_bas) fn glyphe_teinte(
-    ui: &mut egui::Ui,
-    glyphe: String,
-    teinte: egui::Color32,
-    allume: bool,
-) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(egui::vec2(CHIP_W, CHIP_H), egui::Sense::click());
-    let vis = ui.style().interact(&resp);
-    let fond = if allume {
-        teinte.gamma_multiply(0.22)
-    } else {
-        vis.bg_fill
-    };
+/// NOIR : LED 6 px + libellé capitale (maquette 60×34, élargi à 72 pour i18n).
+fn bouton_noir(ui: &mut egui::Ui, lang: crate::i18n::Lang) -> egui::Response {
+    let (rect, resp) =
+        ui.allocate_exact_size(egui::vec2(NOIR_W, TRANSPORT_H), egui::Sense::click());
+    peindre_fond_bouton(ui, rect, &resp);
+    let pal = palette_ui(ui);
+    let led = egui::pos2(rect.left() + 10.0, rect.center().y);
     ui.painter()
-        .rect_filled(rect, egui::Rounding::same(RADIUS), fond);
-    if vis.bg_stroke.width > 0.0 {
-        ui.painter()
-            .rect_stroke(rect, egui::Rounding::same(RADIUS), vis.bg_stroke);
-    }
-    let galley =
-        ui.fonts(|f| f.layout_no_wrap(glyphe, egui::FontId::proportional(FONT_UI_SMALL), teinte));
+        .circle_filled(led, NOIR_LED / 2.0, pal.ink_muted);
+    let encre = ui.style().interact(&resp).text_color();
+    let galley = ui.fonts(|f| {
+        f.layout_no_wrap(
+            tr(lang, TrKey::LabelNoir).to_owned(),
+            egui::FontId::monospace(FONT_MONO_MICRO),
+            encre,
+        )
+    });
     let pos = egui::pos2(
-        rect.center().x - galley.size().x / 2.0,
+        led.x + NOIR_LED / 2.0 + 5.0,
         rect.center().y - galley.size().y / 2.0,
     );
-    ui.painter().galley(pos, galley, teinte);
-    resp
+    ui.painter().galley(pos, galley, encre);
+    resp.on_hover_text(tr(lang, TrKey::BtnEcranNoir))
+}
+
+fn chrono_puits(est_vid: bool, running: bool, pos: Option<u64>) -> String {
+    if est_vid && running {
+        format_mmss(pos.unwrap_or(0))
+    } else {
+        "—:—".into()
+    }
 }
 
 fn format_mmss(secs: u64) -> String {
@@ -608,8 +686,8 @@ fn format_mmss(secs: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::{
-        cta_transport, format_mmss, largeur_groupe_seek, CARRE_W, GUTTER, NOIR_W, PIED_H,
-        PLUSMOINS_S,
+        chrono_puits, cta_transport, format_mmss, largeur_groupe_seek, CARRE_W, GUTTER, NOIR_W,
+        PIED_H, PLUSMOINS_S,
     };
     use crate::ds::{Palette, COMPACT_W, SEEK_H, SEEK_W_LARGE, SEEK_W_PETIT, TRANSPORT_CARRE_W};
 
@@ -622,13 +700,23 @@ mod tests {
 
     #[test]
     fn transport_tient_dans_le_compact() {
-        // 480 − 2×8 (panneau) − 2×8 (bande) = 448 de contenu.
-        let interieur = COMPACT_W - 32.0;
+        // 480 − 2×12 (panneau) − 2×8 (bande) = 440 de contenu.
+        let interieur = COMPACT_W - 40.0;
         let fixes = CARRE_W * 3.0 + NOIR_W + GUTTER * 4.0;
         assert!(
             fixes + 72.0 <= interieur,
             "fixes={fixes} + CTA min > interieur {interieur}"
         );
+        assert_eq!(NOIR_W, 72.0);
+    }
+
+    #[test]
+    fn chrono_puits_video_en_lecture_sinon_placeholder() {
+        assert_eq!(chrono_puits(true, true, Some(72)), "01:12");
+        assert_eq!(chrono_puits(true, true, Some(4)), "00:04");
+        assert_eq!(chrono_puits(false, true, Some(4)), "—:—");
+        assert_eq!(chrono_puits(true, false, Some(72)), "—:—");
+        assert_eq!(chrono_puits(false, false, None), "—:—");
     }
 
     #[test]
