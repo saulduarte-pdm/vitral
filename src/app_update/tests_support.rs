@@ -132,10 +132,6 @@ pub(in crate::app_update) fn fixture_test() -> App {
             hotkey_conflicts: Vec::new(),
             hotkey_handler_set: false,
             capturing: None,
-            capture_ctrl: false,
-            capture_alt: false,
-            capture_shift: false,
-            capture_win: false,
             instance: instance::Primary::dummy_pour_tests(),
         },
     }

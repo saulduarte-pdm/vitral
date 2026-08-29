@@ -15,8 +15,7 @@
 //! `bottom_used_h`, `central_used_h`), textures (`stitch_tex`) et handle
 //! Win32 de la fenetre principale (`hwnd`) ; la zone de notification
 //! (`tray`, `tray_state_envoye`, `tray_lang_envoyee`) ; les raccourcis globaux (`hotkeys`,
-//! `hotkey_conflicts`, `hotkey_handler_set`, `capturing`, `capture_ctrl`,
-//! `capture_alt`, `capture_shift`, `capture_win`) ; et la garde
+//! `hotkey_conflicts`, `hotkey_handler_set`, `capturing`) ; et la garde
 //! mono-instance (`instance`).
 
 /// Etat en memoire de la fenetre, de la mise en page et des panneaux,
@@ -96,12 +95,6 @@ pub(crate) struct InterfaceState {
     pub(crate) hotkey_handler_set: bool,
     /// Action en cours de capture (attend la prochaine touche pressée).
     pub(crate) capturing: Option<crate::hotkeys::HotkeyAction>,
-    /// Modificateurs sélectionnés dans l'UI de capture.
-    pub(crate) capture_ctrl: bool,
-    pub(crate) capture_alt: bool,
-    pub(crate) capture_shift: bool,
-    /// Touche Windows / Super (non remontée par egui, gérée via case à cocher).
-    pub(crate) capture_win: bool,
     // --- Garde mono-instance ---
     /// Garde mono-instance : conserve les handles vivants et reveille la fenetre
     /// quand une seconde instance est lancee.

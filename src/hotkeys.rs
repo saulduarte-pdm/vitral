@@ -134,6 +134,54 @@ impl HotkeyManager {
     }
 }
 
+/// Issue d'une frappe clavier pendant la capture d'un raccourci.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum IssueCapture {
+    /// Touche sans code physique connu (modificateur seul, touche systeme) :
+    /// la capture reste ouverte.
+    Ignoree,
+    /// Echap : la capture s'arrete sans rien ecrire dans la config.
+    Annulee,
+    /// Combinaison complete, prete a etre enregistree.
+    Validee(String),
+}
+
+/// Decide du sort d'une frappe pendant une capture. `win` porte l'etat de la
+/// touche Windows : egui 0.29 ne la remonte pas dans `Modifiers` (aucun champ
+/// `super` ; `command` vaut `ctrl` hors macOS) et `egui::Key` n'a aucune
+/// variante modificatrice. Voir `touche_win_enfoncee`.
+pub fn issue_frappe(key: egui::Key, modifiers: &egui::Modifiers, win: bool) -> IssueCapture {
+    if key == egui::Key::Escape {
+        return IssueCapture::Annulee;
+    }
+    match egui_key_to_code(key) {
+        Some(code) => IssueCapture::Validee(build_combo_str(
+            modifiers.ctrl,
+            modifiers.alt,
+            modifiers.shift,
+            win,
+            code,
+        )),
+        None => IssueCapture::Ignoree,
+    }
+}
+
+/// Etat instantane de la touche Windows gauche ou droite, lu directement dans
+/// l'etat clavier Win32 : c'est la seule voie, egui ne l'expose pas.
+#[cfg(windows)]
+pub fn touche_win_enfoncee() -> bool {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LWIN, VK_RWIN};
+    // Bit de poids fort = touche actuellement enfoncee.
+    let enfoncee = |vk: u16| unsafe { (GetAsyncKeyState(vk as i32) as u16) & 0x8000 != 0 };
+    enfoncee(VK_LWIN.0) || enfoncee(VK_RWIN.0)
+}
+
+/// Repli hors Windows : aucune touche Windows a lire.
+#[cfg(not(windows))]
+pub fn touche_win_enfoncee() -> bool {
+    false
+}
+
 /// Convertit une touche egui en code physique global-hotkey ("KeyV", "Space", etc.).
 /// Renvoie None pour les touches non prises en charge (modificateurs, touches systeme, etc.).
 pub fn egui_key_to_code(key: egui::Key) -> Option<&'static str> {
@@ -236,7 +284,7 @@ pub fn build_combo_str(ctrl: bool, alt: bool, shift: bool, win: bool, code: &str
 
 #[cfg(test)]
 mod hotkey_ui_tests {
-    use super::{build_combo_str, display_combo, egui_key_to_code};
+    use super::{build_combo_str, display_combo, egui_key_to_code, issue_frappe, IssueCapture};
 
     #[test]
     fn mappe_lettres_et_espace() {
@@ -275,6 +323,73 @@ mod hotkey_ui_tests {
     #[test]
     fn display_combo_super_shift_key() {
         assert_eq!(display_combo("super+shift+KeyV"), "Win+Maj+V");
+    }
+
+    /// Modificateurs reels -> combo, sans passer par des cases a cocher.
+    #[test]
+    fn issue_frappe_construit_le_combo_frappe() {
+        let mods = |ctrl, alt, shift| egui::Modifiers {
+            alt,
+            ctrl,
+            shift,
+            mac_cmd: false,
+            command: ctrl,
+        };
+        let cas: [(egui::Modifiers, bool, egui::Key, &str); 4] = [
+            (mods(false, false, false), false, egui::Key::X, "KeyX"),
+            (
+                mods(true, false, false),
+                false,
+                egui::Key::Z,
+                "control+KeyZ",
+            ),
+            (
+                mods(true, true, false),
+                false,
+                egui::Key::X,
+                "control+alt+KeyX",
+            ),
+            (
+                mods(false, false, true),
+                true,
+                egui::Key::V,
+                "super+shift+KeyV",
+            ),
+        ];
+        for (m, win, key, attendu) in cas {
+            assert_eq!(
+                issue_frappe(key, &m, win),
+                IssueCapture::Validee(attendu.to_string()),
+                "combo attendu pour {key:?} (win={win})"
+            );
+        }
+    }
+
+    /// Une touche sans code physique connu laisse la capture ouverte. egui n'a
+    /// aucune variante de `Key` pour Ctrl / Alt / Maj / Win : les modificateurs
+    /// seuls n'emettent donc jamais d'evenement terminant la capture.
+    #[test]
+    fn issue_frappe_ignore_les_touches_non_mappees() {
+        let m = egui::Modifiers::default();
+        assert_eq!(
+            issue_frappe(egui::Key::F1, &m, false),
+            IssueCapture::Ignoree
+        );
+        assert_eq!(
+            issue_frappe(egui::Key::Tab, &m, false),
+            IssueCapture::Ignoree
+        );
+    }
+
+    /// Echap annule : aucune combinaison produite, l'appelant laisse la config
+    /// inchangee.
+    #[test]
+    fn issue_frappe_echap_annule() {
+        let m = egui::Modifiers::default();
+        assert_eq!(
+            issue_frappe(egui::Key::Escape, &m, false),
+            IssueCapture::Annulee
+        );
     }
 
     #[test]

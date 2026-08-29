@@ -1,11 +1,9 @@
 //! Carte Raccourcis de la page Parametres.
 //!
-//! Modificateurs communs de la capture, table des six actions avec leur
-//! combinaison courante (signalee en rouge si en conflit) et bouton de
-//! reinitialisation. Extrait de `ui_parametres.rs` sans changement de
-//! comportement : meme ordre d'emission des widgets, memes mutations.
+//! Table des six actions avec leur combinaison courante (signalee en rouge si
+//! en conflit) et bouton de capture. La capture lit la combinaison reellement
+//! frappee : ni cases de modificateurs, ni bouton de reinitialisation.
 
-use crate::config::Hotkeys;
 use crate::ds::*;
 use crate::hotkeys;
 use crate::i18n::{tr, TrKey};
@@ -15,28 +13,6 @@ use crate::App;
 /// reste a la charge du parent.
 pub(in crate::ui_parametres) fn poser(app: &mut App, ui: &mut egui::Ui) {
     bande_section(ui, tr(app.interface.lang, TrKey::TitreRaccourcis), |ui| {
-        // Modificateurs communs aux cases de la capture.
-        ui.horizontal(|ui| {
-            ui.label(tr(app.interface.lang, TrKey::LabelModificateurs));
-            ui.checkbox(
-                &mut app.interface.capture_ctrl,
-                tr(app.interface.lang, TrKey::ModCtrl),
-            );
-            ui.checkbox(
-                &mut app.interface.capture_alt,
-                tr(app.interface.lang, TrKey::ModAlt),
-            );
-            ui.checkbox(
-                &mut app.interface.capture_shift,
-                tr(app.interface.lang, TrKey::ModMaj),
-            );
-            ui.checkbox(
-                &mut app.interface.capture_win,
-                tr(app.interface.lang, TrKey::ModWin),
-            );
-        });
-        ui.add_space(SPACING_XS);
-
         let action_defs: [(hotkeys::HotkeyAction, &str); 6] = [
             (
                 hotkeys::HotkeyAction::ReviewCurrent,
@@ -72,7 +48,6 @@ pub(in crate::ui_parametres) fn poser(app: &mut App, ui: &mut egui::Ui) {
             app.config.hotkeys.window.clone(),
         ];
 
-        let mut reset = false;
         let mut set_action: Option<hotkeys::HotkeyAction> = None;
 
         // Libelle a gauche, puis un cluster ancre a l'EXTREME DROITE de la
@@ -159,23 +134,8 @@ pub(in crate::ui_parametres) fn poser(app: &mut App, ui: &mut egui::Ui) {
             });
         }
 
-        ui.add_space(SPACING_XS);
-        if bouton_action(
-            ui,
-            tr(app.interface.lang, TrKey::BtnReinitialiserRaccourcis),
-            false,
-        )
-        .clicked()
-        {
-            reset = true;
-        }
-
         if let Some(action) = set_action {
             app.interface.capturing = Some(action);
-        }
-        if reset {
-            app.config.hotkeys = Hotkeys::default();
-            app.reapply_hotkeys();
         }
     });
 }

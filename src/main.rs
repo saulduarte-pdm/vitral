@@ -269,10 +269,6 @@ impl App {
                 hotkey_conflicts,
                 hotkey_handler_set: false,
                 capturing: None,
-                capture_ctrl: false,
-                capture_alt: false,
-                capture_shift: true,
-                capture_win: true,
                 instance,
             },
         }

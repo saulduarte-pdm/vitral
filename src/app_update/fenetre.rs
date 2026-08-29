@@ -71,48 +71,57 @@ pub(in crate::app_update) fn fermeture_minimisation(app: &mut App, ctx: &egui::C
 }
 
 pub(in crate::app_update) fn capture_touche(app: &mut App, ctx: &egui::Context) {
-    // Capture de touche pour redéfinir un raccourci : lit la prochaine
-    // Event::Key pressée et construit la chaîne combo.
-    if app.interface.capturing.is_some() {
-        let pressed_code: Option<&'static str> = ctx.input(|i| {
-            i.events.iter().find_map(|e| match e {
-                egui::Event::Key {
-                    key, pressed: true, ..
-                } => hotkeys::egui_key_to_code(*key),
-                _ => None,
-            })
-        });
-        if let Some(code) = pressed_code {
-            let combo = hotkeys::build_combo_str(
-                app.interface.capture_ctrl,
-                app.interface.capture_alt,
-                app.interface.capture_shift,
-                app.interface.capture_win,
-                code,
-            );
-            if let Some(action) = app.interface.capturing.take() {
-                match action {
-                    hotkeys::HotkeyAction::ReviewCurrent => {
-                        app.config.hotkeys.review_current = combo;
-                    }
-                    hotkeys::HotkeyAction::ReviewPrevious => {
-                        app.config.hotkeys.review_previous = combo;
-                    }
-                    hotkeys::HotkeyAction::Next => {
-                        app.config.hotkeys.next = combo;
-                    }
-                    hotkeys::HotkeyAction::Previous => {
-                        app.config.hotkeys.previous = combo;
-                    }
-                    hotkeys::HotkeyAction::Pause => {
-                        app.config.hotkeys.pause = combo;
-                    }
-                    hotkeys::HotkeyAction::ToggleWindow => {
-                        app.config.hotkeys.window = combo;
-                    }
-                }
-                app.reapply_hotkeys();
+    // Capture de touche : la combinaison est lue TELLE QU'ELLE EST FRAPPEE.
+    // Les modificateurs viennent de l'evenement egui, la touche Windows de
+    // l'etat clavier Win32 (egui ne la remonte pas). Echap annule sans rien
+    // ecrire ; une touche sans code connu laisse la capture ouverte.
+    if app.interface.capturing.is_none() {
+        return;
+    }
+    let win = hotkeys::touche_win_enfoncee();
+    let issue = ctx.input(|i| {
+        i.events.iter().find_map(|e| match e {
+            egui::Event::Key {
+                key,
+                pressed: true,
+                modifiers,
+                ..
+            } => match hotkeys::issue_frappe(*key, modifiers, win) {
+                hotkeys::IssueCapture::Ignoree => None,
+                autre => Some(autre),
+            },
+            _ => None,
+        })
+    });
+    let combo = match issue {
+        Some(hotkeys::IssueCapture::Validee(combo)) => combo,
+        Some(hotkeys::IssueCapture::Annulee) => {
+            app.interface.capturing = None;
+            return;
+        }
+        _ => return,
+    };
+    if let Some(action) = app.interface.capturing.take() {
+        match action {
+            hotkeys::HotkeyAction::ReviewCurrent => {
+                app.config.hotkeys.review_current = combo;
+            }
+            hotkeys::HotkeyAction::ReviewPrevious => {
+                app.config.hotkeys.review_previous = combo;
+            }
+            hotkeys::HotkeyAction::Next => {
+                app.config.hotkeys.next = combo;
+            }
+            hotkeys::HotkeyAction::Previous => {
+                app.config.hotkeys.previous = combo;
+            }
+            hotkeys::HotkeyAction::Pause => {
+                app.config.hotkeys.pause = combo;
+            }
+            hotkeys::HotkeyAction::ToggleWindow => {
+                app.config.hotkeys.window = combo;
             }
         }
+        app.reapply_hotkeys();
     }
 }
