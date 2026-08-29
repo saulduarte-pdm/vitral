@@ -47,6 +47,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::ChkDemarrerVueEtendue => "Always start in expanded view",
         TrKey::TitreEcrans => "SCREENS",
         TrKey::ChkUtiliserEcranPrefixe => "Use screen",
+        TrKey::ChkFixerFenetreEcranPrefixe => "Pin window to screen",
         TrKey::TitreRaccourcis => "GLOBAL SHORTCUTS",
         TrKey::LabelModificateurs => "Modifiers:",
         TrKey::ModCtrl => "Ctrl",

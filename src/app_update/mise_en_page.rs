@@ -8,7 +8,8 @@ use crate::ds::{
 use crate::window::{
     ancrage_atteint, centre_physique, clamp_pos_to_work_area, compensation_ancrage,
     pos_preserving_bottom_right, predicted_outer_size, rect_en_logique, tray_anchor_pos,
-    tray_anchor_pos_from_rect, work_area_rect, work_area_rect_pour_point, work_area_rect_tray,
+    tray_anchor_pos_from_rect, work_area_rect, work_area_rect_pour_moniteur,
+    work_area_rect_pour_point, work_area_rect_tray, zone_travail_pour_placement,
     TRAY_ANCHOR_MAX_FRAMES,
 };
 use crate::App;
@@ -39,12 +40,18 @@ pub(in crate::app_update) fn executer(app: &mut App, ctx: &egui::Context) {
     // clamp). Sans outer_rect mesure (viewport pas encore rempli), on
     // retombe sur la zone de travail primaire.
     let ppp_courant = ctx.pixels_per_point();
-    let work_area = ctx
-        .input(|i| i.viewport().outer_rect)
-        .map_or_else(work_area_rect, |outer| {
-            let (x, y) = centre_physique(outer, ppp_courant);
-            work_area_rect_pour_point(x, y)
-        });
+    let zone_courante =
+        ctx.input(|i| i.viewport().outer_rect)
+            .map_or_else(work_area_rect, |outer| {
+                let (x, y) = centre_physique(outer, ppp_courant);
+                work_area_rect_pour_point(x, y)
+            });
+    let zone_pin = app.config.ecran_fenetre.and_then(|i| {
+        crate::wallpaper::monitor_rect(&app.media.dw, i as u32)
+            .ok()
+            .map(work_area_rect_pour_moniteur)
+    });
+    let work_area = zone_travail_pour_placement(app.config.ecran_fenetre, zone_pin, zone_courante);
 
     if app.interface.show_settings {
         app.ui_page_parametres(ctx);
@@ -127,11 +134,13 @@ pub(in crate::app_update) fn executer(app: &mut App, ctx: &egui::Context) {
             // du resultat reel (arrondi DPI, contraintes de l'OS).
             let predicted = predicted_outer_size(desired, outer, inner, title_bar_h);
             let pos = if app.interface.wants_tray_anchor {
-                // Rectangle d'ancrage tray calcule seulement ici : c'est le
-                // seul chemin (avec `tray_anchor_pos` plus bas) qui en a
-                // besoin, pas question de faire cet appel systeme a
-                // chaque frame de la boucle idle.
-                let (_, _, tray_right, tray_bottom) = rect_en_logique(work_area_rect_tray(), ppp);
+                // Pin : coin bas-droit de l'écran choisi. Sinon : écran du tray.
+                let zone_ancrage = if app.config.ecran_fenetre.is_some() {
+                    work_area
+                } else {
+                    work_area_rect_tray()
+                };
+                let (_, _, tray_right, tray_bottom) = rect_en_logique(zone_ancrage, ppp);
                 Some(tray_anchor_pos_from_rect(
                     tray_right,
                     tray_bottom,
@@ -172,7 +181,15 @@ pub(in crate::app_update) fn executer(app: &mut App, ctx: &egui::Context) {
             // dans la branche clamp avec un outer_rect encore a la position
             // d'avant l'ancrage, et la restaurait -- la fenetre repartait
             // la ou l'utilisateur l'avait laissee au lieu du coin bas-droit.
-            let pos = tray_anchor_pos(ctx);
+            let pos = if app.config.ecran_fenetre.is_some() {
+                let win_size = ctx
+                    .input(|i| i.viewport().outer_rect.map(|r| r.size()))
+                    .unwrap_or(egui::vec2(crate::ds::WINDOW_MIN_W, crate::ds::WINDOW_MIN_H));
+                let (_, _, right, bottom) = rect_en_logique(work_area, ppp);
+                tray_anchor_pos_from_rect(right, bottom, win_size, bordure)
+            } else {
+                tray_anchor_pos(ctx)
+            };
             let outer_min = ctx.input(|i| i.viewport().outer_rect).map(|r| r.min);
             if ancrage_atteint(outer_min, pos)
                 || app.interface.tray_anchor_frames >= TRAY_ANCHOR_MAX_FRAMES

@@ -131,48 +131,76 @@ impl App {
                         let n = self.media.monitor_count as usize;
                         let mut a_persister = false;
                         let mut ecran_desactive: Option<usize> = None;
-                        // Une seule ligne : deux ou trois cases n'ont aucune
-                        // raison d'occuper autant de hauteur que la bande
-                        // SYSTÈME (maquette : bandes denses).
-                        ui.horizontal_wrapped(|ui| {
-                            for i in 0..n {
-                                let actuellement_utilise =
-                                    !self.config.disabled_screens.contains(&i);
-                                // Nombre d'ecrans actuellement actifs : recalcule a chaque
-                                // ligne (une case peut avoir ete decochee juste avant, dans
-                                // la meme frame, si on itere apres un changement).
-                                let nb_actifs = (0..n)
-                                    .filter(|j| !self.config.disabled_screens.contains(j))
-                                    .count();
-                                let derniere_case = actuellement_utilise && nb_actifs <= 1;
-                                let mut utilise = actuellement_utilise;
-                                ui.add_enabled_ui(!derniere_case, |ui| {
+                        let mut pin_change = false;
+                        ui.columns(2, |colonnes| {
+                            colonnes[0].vertical(|ui| {
+                                for i in 0..n {
+                                    let actuellement_utilise =
+                                        !self.config.disabled_screens.contains(&i);
+                                    let nb_actifs = (0..n)
+                                        .filter(|j| !self.config.disabled_screens.contains(j))
+                                        .count();
+                                    let derniere_case = actuellement_utilise && nb_actifs <= 1;
+                                    let mut utilise = actuellement_utilise;
+                                    ui.add_enabled_ui(!derniere_case, |ui| {
+                                        if setting_checkbox(
+                                            ui,
+                                            &mut utilise,
+                                            &format!(
+                                                "{} {}",
+                                                tr(
+                                                    self.interface.lang,
+                                                    TrKey::ChkUtiliserEcranPrefixe
+                                                ),
+                                                i + 1
+                                            ),
+                                        ) {
+                                            if utilise {
+                                                self.config.disabled_screens.retain(|&x| x != i);
+                                            } else {
+                                                self.config.disabled_screens.push(i);
+                                                ecran_desactive = Some(i);
+                                            }
+                                            a_persister = true;
+                                        }
+                                    });
+                                }
+                            });
+                            colonnes[1].vertical(|ui| {
+                                for i in 0..n {
+                                    let mut fixer = self.config.ecran_fenetre == Some(i);
                                     if setting_checkbox(
                                         ui,
-                                        &mut utilise,
+                                        &mut fixer,
                                         &format!(
                                             "{} {}",
-                                            tr(self.interface.lang, TrKey::ChkUtiliserEcranPrefixe),
+                                            tr(
+                                                self.interface.lang,
+                                                TrKey::ChkFixerFenetreEcranPrefixe
+                                            ),
                                             i + 1
                                         ),
                                     ) {
-                                        if utilise {
-                                            self.config.disabled_screens.retain(|&x| x != i);
-                                        } else {
-                                            self.config.disabled_screens.push(i);
-                                            ecran_desactive = Some(i);
-                                        }
+                                        self.config.ecran_fenetre =
+                                            crate::window::bascule_ecran_fenetre(
+                                                self.config.ecran_fenetre,
+                                                i,
+                                                fixer,
+                                            );
+                                        pin_change = true;
                                         a_persister = true;
                                     }
-                                });
-                            }
+                                }
+                            });
                         });
+                        if pin_change {
+                            self.interface.wants_tray_anchor = true;
+                            self.interface.tray_anchor_frames = 0;
+                        }
                         if a_persister {
                             self.persist();
                         }
                         if let Some(i) = ecran_desactive {
-                            // Coupe immediatement la video en cours sur l'ecran
-                            // exclu, sans attendre le prochain lot de rotation.
                             self.kill_video_on_screen(i);
                         }
                     });

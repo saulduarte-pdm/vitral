@@ -327,13 +327,67 @@ pub(crate) fn tray_anchor_pos(ctx: &egui::Context) -> egui::Pos2 {
     tray_anchor_pos_from_rect(right, bottom, win_size, compensation_ancrage(ppp))
 }
 
+/// Zone de travail utilisée pour clamp et ancrage : l'écran figé s'il est
+/// choisi, sinon celui du point courant (comportement historique).
+pub(crate) fn zone_travail_pour_placement(
+    ecran_fenetre: Option<usize>,
+    zone_pin: Option<windows::Win32::Foundation::RECT>,
+    zone_courante: windows::Win32::Foundation::RECT,
+) -> windows::Win32::Foundation::RECT {
+    if ecran_fenetre.is_some() {
+        zone_pin.unwrap_or(zone_courante)
+    } else {
+        zone_courante
+    }
+}
+
+/// Clic exclusif « Fixer la fenêtre sur l'écran N » : cocher sélectionne,
+/// décocher le courant revient à aucun (ancrage tray).
+pub(crate) fn bascule_ecran_fenetre(actuel: Option<usize>, i: usize, fixer: bool) -> Option<usize> {
+    if fixer {
+        Some(i)
+    } else if actuel == Some(i) {
+        None
+    } else {
+        actuel
+    }
+}
+
+/// Zone de travail du moniteur dont `bounds` est le rectangle d'affichage
+/// (`IDesktopWallpaper::GetMonitorRECT`).
+pub(crate) fn work_area_rect_pour_moniteur(
+    bounds: windows::Win32::Foundation::RECT,
+) -> windows::Win32::Foundation::RECT {
+    use windows::Win32::Graphics::Gdi::{
+        GetMonitorInfoW, MonitorFromRect, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+    };
+
+    unsafe {
+        let monitor = MonitorFromRect(&bounds, MONITOR_DEFAULTTONEAREST);
+        if monitor.is_invalid() {
+            return work_area_rect();
+        }
+        let mut info = MONITORINFO {
+            cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+            ..Default::default()
+        };
+        if GetMonitorInfoW(monitor, &mut info as *mut _).as_bool() {
+            info.rcWork
+        } else {
+            work_area_rect()
+        }
+    }
+}
+
 #[cfg(test)]
 mod tray_tests {
     use super::{
-        ancrage_atteint, centre_physique, clamp_pos_to_work_area,
+        ancrage_atteint, bascule_ecran_fenetre, centre_physique, clamp_pos_to_work_area,
         compensation_ancrage_from_bordure, ex_style_pour_etat, pos_preserving_bottom_right,
         predicted_outer_size, rect_en_logique, tray_anchor_pos_from_rect,
+        zone_travail_pour_placement,
     };
+    use windows::Win32::Foundation::RECT;
 
     #[test]
     fn rect_en_logique_echelle_100_pourcent() {
@@ -610,5 +664,54 @@ mod tray_tests {
         // y = 1040 - 300 + 8 = 748
         let pos = tray_anchor_pos_from_rect(3840, 1040, egui::vec2(520.0, 300.0), 8.0);
         assert_eq!(pos, egui::pos2(3328.0, 748.0));
+    }
+
+    #[test]
+    fn zone_travail_sans_pin_reste_celle_du_point_courant() {
+        let courant = RECT {
+            left: 0,
+            top: 0,
+            right: 1920,
+            bottom: 1080,
+        };
+        let pin = RECT {
+            left: 1920,
+            top: 0,
+            right: 3840,
+            bottom: 1080,
+        };
+        assert_eq!(
+            zone_travail_pour_placement(None, Some(pin), courant),
+            courant
+        );
+    }
+
+    #[test]
+    fn zone_travail_avec_pin_prend_l_ecran_fixe() {
+        let courant = RECT {
+            left: 0,
+            top: 0,
+            right: 1920,
+            bottom: 1080,
+        };
+        let pin = RECT {
+            left: 1920,
+            top: 0,
+            right: 3840,
+            bottom: 1080,
+        };
+        assert_eq!(
+            zone_travail_pour_placement(Some(1), Some(pin), courant),
+            pin
+        );
+        assert_eq!(zone_travail_pour_placement(Some(1), None, courant), courant);
+    }
+
+    #[test]
+    fn bascule_ecran_fenetre_est_exclusive_avec_aucun() {
+        assert_eq!(bascule_ecran_fenetre(None, 0, true), Some(0));
+        assert_eq!(bascule_ecran_fenetre(Some(0), 1, true), Some(1));
+        assert_eq!(bascule_ecran_fenetre(Some(1), 1, false), None);
+        assert_eq!(bascule_ecran_fenetre(Some(0), 1, false), Some(0));
     }
 }

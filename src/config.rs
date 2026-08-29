@@ -134,6 +134,9 @@ pub struct Config {
     /// Indices des ecrans exclus manuellement de la rotation (0-based).
     #[serde(default)]
     pub disabled_screens: Vec<usize>,
+    /// Écran (0-based) sur lequel figer la fenêtre. `None` = ancrage au tray.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ecran_fenetre: Option<usize>,
     /// Langue de l'interface. None = jamais choisie, suivre la locale systeme.
     #[serde(default)]
     pub language: Option<crate::i18n::Lang>,
@@ -220,6 +223,7 @@ impl Default for Config {
             compact: false,
             autoplay: false,
             disabled_screens: Vec::new(),
+            ecran_fenetre: None,
             language: None,
             start_expanded: false,
             profils: Vec::new(),
@@ -341,6 +345,7 @@ mod tests_persistance_0_15_1 {
             compact: true,
             autoplay: true,
             disabled_screens: vec![1],
+            ecran_fenetre: None,
             language: Some(crate::i18n::Lang::Hi),
             start_expanded: true,
             profils: vec![
@@ -469,6 +474,7 @@ mod tests_persistance_0_15_1 {
         assert!(!loaded.compact);
         assert!(!loaded.autoplay);
         assert!(loaded.disabled_screens.is_empty());
+        assert_eq!(loaded.ecran_fenetre, None);
         assert_eq!(loaded.language, None);
         assert!(!loaded.start_expanded);
         assert!(!loaded.favoris_actif);
@@ -721,6 +727,7 @@ mod tests {
             compact: false,
             autoplay: false,
             disabled_screens: Vec::new(),
+            ecran_fenetre: None,
             language: None,
             start_expanded: false,
             // Profils deja normalises (nom vide portant les memes folders,
@@ -950,6 +957,7 @@ mod tests {
             compact: false,
             autoplay: false,
             disabled_screens: Vec::new(),
+            ecran_fenetre: None,
             language: None,
             start_expanded: false,
             profils: Vec::new(),
@@ -992,6 +1000,7 @@ mod tests {
             compact: false,
             autoplay: false,
             disabled_screens: Vec::new(),
+            ecran_fenetre: None,
             language: None,
             start_expanded: false,
             profils: Vec::new(),
@@ -1036,6 +1045,7 @@ mod tests {
             compact: true,
             autoplay: false,
             disabled_screens: Vec::new(),
+            ecran_fenetre: None,
             language: None,
             start_expanded: false,
             profils: Vec::new(),
@@ -1078,6 +1088,7 @@ mod tests {
             compact: false,
             autoplay: true,
             disabled_screens: Vec::new(),
+            ecran_fenetre: None,
             language: None,
             start_expanded: false,
             profils: Vec::new(),
@@ -1120,6 +1131,7 @@ mod tests {
             compact: false,
             autoplay: false,
             disabled_screens: vec![0, 2],
+            ecran_fenetre: None,
             language: None,
             start_expanded: false,
             profils: Vec::new(),
@@ -1133,6 +1145,30 @@ mod tests {
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
         assert_eq!(loaded.disabled_screens, vec![0, 2]);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn config_sans_ecran_fenetre_migre_vers_none() {
+        let path = temp_path("ecran_fenetre_migr");
+        std::fs::write(&path, r#"{"folders":[],"interval_secs":300}"#).unwrap();
+        let loaded = Config::load(&path);
+        assert_eq!(loaded.ecran_fenetre, None);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn round_trip_preserve_ecran_fenetre() {
+        let path = temp_path("ecran_fenetre_rt");
+        let config = Config {
+            ecran_fenetre: Some(1),
+            ..Config::default()
+        };
+        config.save(&path).unwrap();
+        let loaded = Config::load(&path);
+        assert_eq!(loaded.ecran_fenetre, Some(1));
+        let json = std::fs::read_to_string(&path).unwrap();
+        assert!(json.contains("\"ecran_fenetre\""));
         let _ = std::fs::remove_file(&path);
     }
 

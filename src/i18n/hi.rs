@@ -47,6 +47,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::ChkDemarrerVueEtendue => "हमेशा विस्तृत दृश्य में आरंभ करें",
         TrKey::TitreEcrans => "स्क्रीनें",
         TrKey::ChkUtiliserEcranPrefixe => "स्क्रीन उपयोग करें",
+        TrKey::ChkFixerFenetreEcranPrefixe => "विंडो को स्क्रीन पर स्थिर करें",
         TrKey::TitreRaccourcis => "वैश्विक शॉर्टकट",
         TrKey::LabelModificateurs => "संशोधक:",
         TrKey::ModCtrl => "Ctrl",

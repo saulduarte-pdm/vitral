@@ -47,6 +47,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::ChkDemarrerVueEtendue => "始终以展开视图启动",
         TrKey::TitreEcrans => "屏幕",
         TrKey::ChkUtiliserEcranPrefixe => "使用屏幕",
+        TrKey::ChkFixerFenetreEcranPrefixe => "将窗口固定到屏幕",
         TrKey::TitreRaccourcis => "全局快捷键",
         TrKey::LabelModificateurs => "修饰键：",
         TrKey::ModCtrl => "Ctrl",
