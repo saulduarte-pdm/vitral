@@ -52,7 +52,6 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::OngletDossiers => "Dossiers",
         TrKey::OngletFavoris => "Favoris",
         TrKey::OngletBannis => "Bannis",
-        TrKey::OngletRaccourcis => "Raccourcis",
         TrKey::TitreRaccourcis => "RACCOURCIS GLOBAUX",
         TrKey::LabelModificateurs => "Modificateurs :",
         TrKey::ModCtrl => "Ctrl",

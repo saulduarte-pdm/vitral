@@ -52,7 +52,6 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::OngletDossiers => "फ़ोल्डर",
         TrKey::OngletFavoris => "पसंदीदा",
         TrKey::OngletBannis => "प्रतिबंधित",
-        TrKey::OngletRaccourcis => "शॉर्टकट",
         TrKey::TitreRaccourcis => "वैश्विक शॉर्टकट",
         TrKey::LabelModificateurs => "संशोधक:",
         TrKey::ModCtrl => "Ctrl",

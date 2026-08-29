@@ -1,7 +1,7 @@
 //! Page Parametres de l'interface (`App::ui_page_parametres`).
 //!
 //! Remplace les panneaux habituels quand `show_settings` est vrai : bouton
-//! Retour, barre d'onglets (Général · Dossiers · Favoris · Bannis · Raccourcis),
+//! Retour, barre d'onglets (Général · Dossiers · Favoris · Bannis),
 //! contenu de l'onglet courant. Chaque onglet vit dans son module.
 
 mod bannis;
@@ -48,13 +48,6 @@ impl App {
                 OngletParametres::Dossiers => dossiers::poser(self, ui),
                 OngletParametres::Favoris => favoris::poser(self, ui),
                 OngletParametres::Bannis => bannis::poser(self, ui),
-                OngletParametres::Raccourcis => {
-                    egui::ScrollArea::vertical()
-                        .auto_shrink([false, false])
-                        .show(ui, |ui| {
-                            raccourcis::poser(self, ui);
-                        });
-                }
             }
         });
     }
@@ -155,6 +148,9 @@ fn poser_general(app: &mut App, ui: &mut egui::Ui, sys_dark: bool) {
 
     section_separator(ui);
     ecrans::poser(app, ui);
+
+    section_separator(ui);
+    raccourcis::poser(app, ui);
 }
 
 #[cfg(test)]
