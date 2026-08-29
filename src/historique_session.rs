@@ -39,9 +39,10 @@ impl HistoriqueSession {
 
 /// Hauteur du corps scrollable de la table Historique (vue etendue).
 ///
-/// Miroir de `ui_central` (`list_max_h`) : du haut du scroll jusqu'au panneau
-/// bas, sans s'appuyer sur `Ui::available_height()` (peu fiable dans le
-/// CentralPanel).
+/// Du haut du scroll jusqu'au panneau bas, sans s'appuyer sur
+/// `Ui::available_height()` (peu fiable dans le CentralPanel). `above_scroll_h`
+/// est le chrome au-dessus du corps (statut + onglets + en-tête), mesuré à
+/// l'écran : plus il est bas, plus la table s'étire.
 pub(crate) fn hauteur_corps_table(
     work_h: f32,
     title_bar_h: f32,
@@ -145,6 +146,23 @@ mod tests {
             hauteur_corps_table(work, title, bordure, bottom, 900.0, h),
             h
         );
+    }
+
+    #[test]
+    fn retrait_bande_dossiers_rend_la_hauteur_au_corps() {
+        // Lot 4 : la liste dossiers (160 px + écart) quitte le CentralPanel.
+        // `above_scroll` baisse d'autant ; le corps de table grandit d'autant.
+        let h = 28.0;
+        let work = 1000.0;
+        let title = 32.0;
+        let bordure = 8.0;
+        let bottom = 180.0;
+        let avec = 120.0 + 160.0 + 8.0;
+        let sans = 120.0;
+        let h_avec = hauteur_corps_table(work, title, bordure, bottom, avec, h);
+        let h_sans = hauteur_corps_table(work, title, bordure, bottom, sans, h);
+        assert_eq!(h_sans - h_avec, avec - sans);
+        assert!(h_sans > h_avec);
     }
 
     #[test]
