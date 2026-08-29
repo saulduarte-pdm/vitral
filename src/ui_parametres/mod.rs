@@ -167,7 +167,17 @@ impl App {
                                 }
                             });
                             colonnes[1].vertical(|ui| {
+                                let tray = crate::window::work_area_rect_tray();
+                                let ecran_tray = (0..n).find(|&i| {
+                                    crate::wallpaper::monitor_rect(&self.media.dw, i as u32)
+                                        .ok()
+                                        .map(crate::window::work_area_rect_pour_moniteur)
+                                        .is_some_and(|z| crate::window::meme_ecran(z, tray))
+                                });
                                 for i in 0..n {
+                                    if !crate::window::doit_proposer_pin(i, ecran_tray) {
+                                        continue;
+                                    }
                                     let mut fixer = self.config.ecran_fenetre == Some(i);
                                     if setting_checkbox(
                                         ui,
@@ -196,6 +206,9 @@ impl App {
                         if pin_change {
                             self.interface.wants_tray_anchor = true;
                             self.interface.tray_anchor_frames = 0;
+                            self.interface.wants_clamp = false;
+                            self.interface.clamp_anchor_br = None;
+                            self.interface.last_auto_size = None;
                         }
                         if a_persister {
                             self.persist();

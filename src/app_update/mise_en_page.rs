@@ -6,8 +6,8 @@ use crate::ds::{
     WINDOW_MIN_H,
 };
 use crate::window::{
-    ancrage_atteint, centre_physique, clamp_pos_to_work_area, compensation_ancrage,
-    pos_preserving_bottom_right, predicted_outer_size, rect_en_logique, tray_anchor_pos,
+    ancrage_atteint, centre_physique, compensation_ancrage, pos_preserving_bottom_right,
+    pos_si_hors_zone_ancrer_bas_droite, predicted_outer_size, rect_en_logique, tray_anchor_pos,
     tray_anchor_pos_from_rect, work_area_rect, work_area_rect_pour_moniteur,
     work_area_rect_pour_point, work_area_rect_tray, zone_travail_pour_placement,
     TRAY_ANCHOR_MAX_FRAMES,
@@ -133,9 +133,10 @@ pub(in crate::app_update) fn executer(app: &mut App, ctx: &egui::Context) {
             // ci-dessous restent comme correctif si la prediction differe
             // du resultat reel (arrondi DPI, contraintes de l'OS).
             let predicted = predicted_outer_size(desired, outer, inner, title_bar_h);
-            let pos = if app.interface.wants_tray_anchor {
+            let pin_actif = app.config.ecran_fenetre.is_some();
+            let pos = if app.interface.wants_tray_anchor || pin_actif {
                 // Pin : coin bas-droit de l'écran choisi. Sinon : écran du tray.
-                let zone_ancrage = if app.config.ecran_fenetre.is_some() {
+                let zone_ancrage = if pin_actif {
                     work_area
                 } else {
                     work_area_rect_tray()
@@ -149,7 +150,7 @@ pub(in crate::app_update) fn executer(app: &mut App, ctx: &egui::Context) {
                 ))
             } else {
                 outer.map(|o| {
-                    clamp_pos_to_work_area(
+                    pos_si_hors_zone_ancrer_bas_droite(
                         work_left,
                         work_top,
                         work_right,
@@ -181,12 +182,11 @@ pub(in crate::app_update) fn executer(app: &mut App, ctx: &egui::Context) {
             // dans la branche clamp avec un outer_rect encore a la position
             // d'avant l'ancrage, et la restaurait -- la fenetre repartait
             // la ou l'utilisateur l'avait laissee au lieu du coin bas-droit.
+            let win_size = ctx
+                .input(|i| i.viewport().outer_rect.map(|r| r.size()))
+                .unwrap_or(egui::vec2(crate::ds::WINDOW_MIN_W, crate::ds::WINDOW_MIN_H));
             let pos = if app.config.ecran_fenetre.is_some() {
-                let win_size = ctx
-                    .input(|i| i.viewport().outer_rect.map(|r| r.size()))
-                    .unwrap_or(egui::vec2(crate::ds::WINDOW_MIN_W, crate::ds::WINDOW_MIN_H));
-                let (_, _, right, bottom) = rect_en_logique(work_area, ppp);
-                tray_anchor_pos_from_rect(right, bottom, win_size, bordure)
+                tray_anchor_pos_from_rect(work_right, work_bottom, win_size, bordure)
             } else {
                 tray_anchor_pos(ctx)
             };
@@ -212,15 +212,19 @@ pub(in crate::app_update) fn executer(app: &mut App, ctx: &egui::Context) {
             // haut et par la gauche) puis clampe dans la zone de travail.
             app.interface.wants_clamp = false;
             if let Some(outer) = ctx.input(|i| i.viewport().outer_rect) {
-                let pos = clamp_pos_to_work_area(
-                    work_left,
-                    work_top,
-                    work_right,
-                    work_bottom,
-                    outer.size(),
-                    pos_preserving_bottom_right(outer, app.interface.clamp_anchor_br),
-                    bordure,
-                );
+                let pos = if app.config.ecran_fenetre.is_some() {
+                    tray_anchor_pos_from_rect(work_right, work_bottom, outer.size(), bordure)
+                } else {
+                    pos_si_hors_zone_ancrer_bas_droite(
+                        work_left,
+                        work_top,
+                        work_right,
+                        work_bottom,
+                        outer.size(),
+                        pos_preserving_bottom_right(outer, app.interface.clamp_anchor_br),
+                        bordure,
+                    )
+                };
                 if pos != outer.min {
                     ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos));
                 }

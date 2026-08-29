@@ -353,6 +353,48 @@ pub(crate) fn bascule_ecran_fenetre(actuel: Option<usize>, i: usize, fixer: bool
     }
 }
 
+/// L'écran du tray est déjà la position par défaut : pas de case « Fixer ».
+pub(crate) fn doit_proposer_pin(ecran: usize, ecran_tray: Option<usize>) -> bool {
+    ecran_tray != Some(ecran)
+}
+
+/// Centres dans le même rectangle de travail.
+pub(crate) fn meme_ecran(
+    a: windows::Win32::Foundation::RECT,
+    b: windows::Win32::Foundation::RECT,
+) -> bool {
+    let cx = (a.left + a.right) / 2;
+    let cy = (a.top + a.bottom) / 2;
+    cx >= b.left && cx < b.right && cy >= b.top && cy < b.bottom
+}
+
+/// Si `pos` n'est plus sur la zone cible (changement d'écran), ancre bas-droite
+/// au lieu de coller au bord gauche.
+pub(crate) fn pos_si_hors_zone_ancrer_bas_droite(
+    work_left: i32,
+    work_top: i32,
+    work_right: i32,
+    work_bottom: i32,
+    win_size: egui::Vec2,
+    pos: egui::Pos2,
+    bordure: f32,
+) -> egui::Pos2 {
+    let cx = pos.x + win_size.x / 2.0;
+    if cx < work_left as f32 || cx > work_right as f32 {
+        tray_anchor_pos_from_rect(work_right, work_bottom, win_size, bordure)
+    } else {
+        clamp_pos_to_work_area(
+            work_left,
+            work_top,
+            work_right,
+            work_bottom,
+            win_size,
+            pos,
+            bordure,
+        )
+    }
+}
+
 /// Zone de travail du moniteur dont `bounds` est le rectangle d'affichage
 /// (`IDesktopWallpaper::GetMonitorRECT`).
 pub(crate) fn work_area_rect_pour_moniteur(
@@ -383,9 +425,9 @@ pub(crate) fn work_area_rect_pour_moniteur(
 mod tray_tests {
     use super::{
         ancrage_atteint, bascule_ecran_fenetre, centre_physique, clamp_pos_to_work_area,
-        compensation_ancrage_from_bordure, ex_style_pour_etat, pos_preserving_bottom_right,
-        predicted_outer_size, rect_en_logique, tray_anchor_pos_from_rect,
-        zone_travail_pour_placement,
+        compensation_ancrage_from_bordure, doit_proposer_pin, ex_style_pour_etat,
+        pos_preserving_bottom_right, pos_si_hors_zone_ancrer_bas_droite, predicted_outer_size,
+        rect_en_logique, tray_anchor_pos_from_rect, zone_travail_pour_placement,
     };
     use windows::Win32::Foundation::RECT;
 
@@ -713,5 +755,43 @@ mod tray_tests {
         assert_eq!(bascule_ecran_fenetre(Some(0), 1, true), Some(1));
         assert_eq!(bascule_ecran_fenetre(Some(1), 1, false), None);
         assert_eq!(bascule_ecran_fenetre(Some(0), 1, false), Some(0));
+    }
+
+    #[test]
+    fn pas_de_pin_sur_l_ecran_du_tray() {
+        assert!(!doit_proposer_pin(0, Some(0)));
+        assert!(doit_proposer_pin(1, Some(0)));
+        assert!(doit_proposer_pin(0, Some(1)));
+        assert!(doit_proposer_pin(0, None));
+    }
+
+    #[test]
+    fn changement_d_ecran_ancre_bas_droite_pas_a_gauche() {
+        // Fenêtre à droite de l'écran 1 (BR 1920×1040, taille 520×300 → min 1400).
+        // Zone cible = écran 2 (1920–3840). Un clamp naïf la plaque en x=1928.
+        let pos = pos_si_hors_zone_ancrer_bas_droite(
+            1920,
+            0,
+            3840,
+            1040,
+            egui::vec2(520.0, 300.0),
+            egui::pos2(1400.0, 740.0),
+            8.0,
+        );
+        assert_eq!(pos, egui::pos2(3328.0, 748.0));
+    }
+
+    #[test]
+    fn deja_sur_l_ecran_cible_le_clamp_conserve_le_bas_droit() {
+        let pos = pos_si_hors_zone_ancrer_bas_droite(
+            1920,
+            0,
+            3840,
+            1040,
+            egui::vec2(520.0, 300.0),
+            egui::pos2(3328.0, 748.0),
+            8.0,
+        );
+        assert_eq!(pos, egui::pos2(3328.0, 748.0));
     }
 }
