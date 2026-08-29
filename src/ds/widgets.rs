@@ -4,9 +4,8 @@ use crate::ds::icons::Icon;
 use crate::ds::palette::palette_ui;
 use crate::ds::tokens::{
     BANDE_TITRE_GAP, BANDE_TITRE_SIZE, BANDE_TITRE_TRACKING, BTN_H_LG, BTN_H_MD, COLOR_EMPTY,
-    COLOR_ERROR, COLOR_WARNING, FONT_BODY, FONT_BUTTON, LABEL_SLOT_W, PIED_BTN, PRESET_CARTE_PAD,
-    PRESET_CARTE_RADIUS, PRIMARY, PRIMARY_ACTIVE, PRIMARY_HOVER, PRIMARY_INERTE, RADIUS,
-    SLIDER_BANDE_H, SLIDER_BANDE_THUMB, TEXT_SUR_PRIMARY_INERTE,
+    COLOR_ERROR, COLOR_WARNING, FONT_BODY, FONT_BUTTON, LABEL_SLOT_W, PIED_BTN, PRIMARY,
+    PRIMARY_ACTIVE, PRIMARY_HOVER, PRIMARY_INERTE, RADIUS, TEXT_SUR_PRIMARY_INERTE,
 };
 
 /// Libelle fort dans un slot de largeur fixe `LABEL_SLOT_W`, aligne a gauche et
@@ -596,145 +595,6 @@ pub fn button_icon_text_centered(
         ui.painter().galley(text_pos, galley, txt_color);
     }
     response
-}
-
-/// Option d'un selecteur segmente. Selection : puits oxide_dim + encre
-/// saumon (maquette), pas le violet ni un aplats oxide plein.
-pub fn pill_selected(ui: &mut Ui, selected: bool, text: &str) -> Response {
-    let h = ui.spacing().interact_size.y;
-    let pal = palette_ui(ui);
-    if selected {
-        ui.add(
-            egui::Button::new(RichText::new(text).color(pal.oxide_label()))
-                .fill(pal.oxide_dim)
-                .stroke(egui::Stroke::new(1.0, pal.oxide))
-                .min_size(egui::vec2(0.0, h))
-                .rounding(egui::Rounding::same(RADIUS)),
-        )
-    } else {
-        ui.add(
-            egui::Button::new(RichText::new(text).color(pal.ink))
-                .fill(egui::Color32::TRANSPARENT)
-                .stroke(egui::Stroke::NONE)
-                .min_size(egui::vec2(0.0, h))
-                .rounding(egui::Rounding::same(RADIUS)),
-        )
-    }
-}
-
-/// Piste d'un selecteur segmente : cadre sombre au rayon unique RADIUS qui
-/// contient les options (voir `pill_selected`). Reproduit le selecteur de
-/// theme de la maquette, sans forme pilule (docs/DESIGN.md, zone Ossature).
-pub fn segmented_track(ui: &mut Ui, add_contents: impl FnOnce(&mut Ui)) {
-    egui::Frame::none()
-        .fill(ui.visuals().extreme_bg_color)
-        .rounding(egui::Rounding::same(RADIUS))
-        .inner_margin(egui::Margin::same(4.0))
-        .show(ui, |ui| {
-            // Pleine largeur : permet d'aligner un groupe à droite sans
-            // `with_layout(left_to_right)` (celui-ci prend toute la hauteur
-            // d'un ScrollArea Paramètres). `horizontal` se cale sur les puces.
-            ui.set_min_width(ui.available_width());
-            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-            ui.horizontal(|ui| add_contents(ui));
-        });
-}
-
-/// Slider oxide pour une composante RGB (0–255) d'une couleur de bande.
-pub fn slider_composante_bande(ui: &mut Ui, label: &str, composante: &mut u8) -> bool {
-    let pal = palette_ui(ui);
-    ui.horizontal(|ui| {
-        ui.add(
-            egui::Label::new(label)
-                .wrap_mode(egui::TextWrapMode::Extend)
-                .sense(egui::Sense::hover()),
-        );
-        ui.add_space(8.0);
-        let mut changed = false;
-        let slider = egui::Slider::new(composante, 0..=255)
-            .show_value(true)
-            .text("")
-            .custom_formatter(|n, _| format!("{n}"));
-        let resp = ui.add_sized([ui.available_width(), SLIDER_BANDE_H], slider);
-        if resp.changed() {
-            changed = true;
-        }
-        // Style oxide sur la piste (via visuals temporaires du widget).
-        if resp.hovered() || resp.dragged() {
-            ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
-        }
-        let _ = pal;
-        changed
-    })
-    .inner
-}
-
-/// Carte cliquable pour un preset d'intervalles (sélection radio visuelle).
-pub fn carte_preset_intervalle(
-    ui: &mut Ui,
-    selected: bool,
-    titre: &str,
-    detail: &str,
-    w: f32,
-) -> Response {
-    let pal = palette_ui(ui);
-    let h = BTN_H_MD + PRESET_CARTE_PAD * 2.0;
-    let (rect, response) = ui.allocate_exact_size(egui::vec2(w, h), egui::Sense::click());
-    if ui.is_rect_visible(rect) {
-        let fill = if selected {
-            pal.oxide_dim
-        } else {
-            ui.visuals().extreme_bg_color
-        };
-        let stroke = if selected {
-            egui::Stroke::new(1.0, pal.oxide)
-        } else {
-            egui::Stroke::new(1.0, pal.hairline)
-        };
-        ui.painter()
-            .rect_filled(rect, egui::Rounding::same(PRESET_CARTE_RADIUS), fill);
-        ui.painter()
-            .rect_stroke(rect, egui::Rounding::same(PRESET_CARTE_RADIUS), stroke);
-        let titre_color = if selected { pal.oxide_label() } else { pal.ink };
-        let titre_pos = egui::pos2(
-            rect.left() + PRESET_CARTE_PAD,
-            rect.top() + PRESET_CARTE_PAD,
-        );
-        ui.painter().text(
-            titre_pos,
-            egui::Align2::LEFT_TOP,
-            titre,
-            egui::FontId::proportional(FONT_BUTTON),
-            titre_color,
-        );
-        ui.painter().text(
-            egui::pos2(rect.left() + PRESET_CARTE_PAD, rect.center().y),
-            egui::Align2::LEFT_CENTER,
-            detail,
-            egui::FontId::proportional(FONT_BODY),
-            pal.ink_muted,
-        );
-    }
-    response
-}
-
-/// Aperçu horizontal de trois bandes colorées (progression / statut / alerte).
-pub fn apercu_bandes_couleur(ui: &mut Ui, progression: Color32, statut: Color32, alerte: Color32) {
-    let w = ui.available_width();
-    let h = SLIDER_BANDE_THUMB + 8.0;
-    let third = (w - 8.0) / 3.0;
-    ui.horizontal(|ui| {
-        for (i, color) in [progression, statut, alerte].into_iter().enumerate() {
-            let (rect, _) = ui.allocate_exact_size(egui::vec2(third, h), egui::Sense::hover());
-            if ui.is_rect_visible(rect) {
-                ui.painter()
-                    .rect_filled(rect, egui::Rounding::same(RADIUS), color);
-            }
-            if i < 2 {
-                ui.add_space(4.0);
-            }
-        }
-    });
 }
 
 /// Bouton carre icone du pied (rayon RADIUS, hover via style egui).

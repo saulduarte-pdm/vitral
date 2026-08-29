@@ -275,7 +275,7 @@ impl App {
     }
 
     /// Quitter du pied étendu : chrome neutre, encre saumon (maquette).
-    pub(crate) fn ui_actions_destructives_compact(&mut self, ui: &mut egui::Ui) {
+    pub(crate) fn ui_actions_destructives_compact(&mut self, ui: &mut egui::Ui, largeur: f32) {
         let ctx = ui.ctx().clone();
         let pal = palette_ui(ui);
         let lib = tr(self.interface.lang, TrKey::BtnQuitter);
@@ -287,7 +287,7 @@ impl App {
                         .color(pal.oxide_label()),
                 )
                 .stroke(egui::Stroke::new(1.0, pal.oxide.gamma_multiply(0.45)))
-                .min_size(egui::vec2(0.0, BTN_H_MD))
+                .min_size(egui::vec2(largeur, BTN_H_MD))
                 .rounding(egui::Rounding::same(RADIUS)),
             )
             .clicked()

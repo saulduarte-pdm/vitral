@@ -50,7 +50,7 @@ pub(in crate::ui_bas) fn poser(
     }
     bande_transport(app, ui, ctx);
     ui.add_space(SPACING_XS);
-    puits_ecrans(app, ui, ecrans_actifs);
+    puits_ecrans(app, ui, ecrans_actifs, false);
     ui.add_space(SPACING_XS);
     bande_pied(app, ui);
 }
@@ -256,125 +256,222 @@ pub(in crate::ui_bas) fn bande_transport(app: &mut App, ui: &mut egui::Ui, ctx: 
     });
 }
 
-pub(in crate::ui_bas) fn puits_ecrans(app: &mut App, ui: &mut egui::Ui, ecrans_actifs: &[usize]) {
+pub(in crate::ui_bas) fn puits_en_deux_colonnes(etendu: bool, n_ecrans: usize) -> bool {
+    etendu && n_ecrans >= 2
+}
+
+pub(in crate::ui_bas) fn puits_ecrans(
+    app: &mut App,
+    ui: &mut egui::Ui,
+    ecrans_actifs: &[usize],
+    deux_colonnes: bool,
+) {
     if ecrans_actifs.is_empty() {
         return;
     }
     let courants = app.media.current_batch.clone();
     let lang = app.interface.lang;
-    let unite = tr(lang, TrKey::LabelUniteMinutes);
+    let unite = tr(lang, TrKey::LabelUniteMinutes).to_owned();
+
+    let serre = puits_en_deux_colonnes(deux_colonnes, ecrans_actifs.len());
+    if serre {
+        let ecrans: Vec<usize> = ecrans_actifs.to_vec();
+        ui.columns(2, |cols| {
+            for (k, &i) in ecrans.iter().enumerate() {
+                puits_un_ecran(app, &mut cols[k % 2], i, &courants, lang, &unite, true);
+            }
+        });
+        return;
+    }
 
     for &i in ecrans_actifs {
-        let fond = courants.get(i).filter(|p| !p.as_os_str().is_empty());
-        let a_un_fond = fond.is_some();
-        let est_vid = fond.is_some_and(|p| scanner::is_video(p));
-        let video = app
-            .media
-            .videos
-            .iter()
-            .find(|v| v.screen == i)
-            .map(|v| (v.position_secs(), v.duration_secs()));
-        let e = etats_ligne_ecran(a_un_fond, video);
-        let running = app.rotation.running;
-        let chrono = chrono_puits(est_vid, running, video.map(|(pos, _)| pos));
-        let duree_totale = duree_totale_puits(est_vid, video.and_then(|(_, d)| d));
-        let deja_favori = fond.is_some_and(|p| crate::favoris::est_favori(&app.state.favoris, p));
-        let deja_banni = fond.is_some_and(|p| app.config.banned.contains(p));
-        let tip_fav = if deja_favori {
-            tr(lang, TrKey::TrayActionFavoriRetirer)
-        } else {
-            tr(lang, TrKey::TrayActionFavoriAjouter)
-        };
-        let tip_ban = if deja_banni {
-            tr(lang, TrKey::BtnDebannir)
-        } else {
-            tr(lang, TrKey::BtnBannir)
-        };
-        let badge = if est_vid {
-            tr(lang, TrKey::LabelVid)
-        } else {
-            tr(lang, TrKey::LabelImg)
-        };
+        puits_un_ecran(app, ui, i, &courants, lang, &unite, false);
+    }
+}
 
-        let opacite = if running { 1.0 } else { 0.55 };
-        ui.scope(|ui| {
-            ui.set_opacity(opacite);
-            bande(ui, |ui| {
-                ui.horizontal(|ui| {
-                    ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-                    ui.add_sized(
-                        [PUITS_ECRAN_W, TRANSPORT_H],
-                        egui::Label::new(
-                            egui::RichText::new(format!("M{}", i + 1))
-                                .size(FONT_MONO_MICRO)
-                                .strong()
-                                .monospace()
-                                .color(ui.visuals().weak_text_color()),
-                        ),
+fn puits_un_ecran(
+    app: &mut App,
+    ui: &mut egui::Ui,
+    i: usize,
+    courants: &[std::path::PathBuf],
+    lang: crate::i18n::Lang,
+    unite: &str,
+    serre: bool,
+) {
+    let fond = courants.get(i).filter(|p| !p.as_os_str().is_empty());
+    let a_un_fond = fond.is_some();
+    let est_vid = fond.is_some_and(|p| scanner::is_video(p));
+    let video = app
+        .media
+        .videos
+        .iter()
+        .find(|v| v.screen == i)
+        .map(|v| (v.position_secs(), v.duration_secs()));
+    let e = etats_ligne_ecran(a_un_fond, video);
+    let running = app.rotation.running;
+    let chrono = chrono_puits(est_vid, running, video.map(|(pos, _)| pos));
+    let duree_totale = duree_totale_puits(est_vid, video.and_then(|(_, d)| d));
+    let chrono_2col = chrono_serre(
+        est_vid,
+        running,
+        video.map(|(pos, _)| pos),
+        video.and_then(|(_, d)| d),
+    );
+    let deja_favori = fond.is_some_and(|p| crate::favoris::est_favori(&app.state.favoris, p));
+    let deja_banni = fond.is_some_and(|p| app.config.banned.contains(p));
+    let tip_fav = if deja_favori {
+        tr(lang, TrKey::TrayActionFavoriRetirer)
+    } else {
+        tr(lang, TrKey::TrayActionFavoriAjouter)
+    };
+    let tip_ban = if deja_banni {
+        tr(lang, TrKey::BtnDebannir)
+    } else {
+        tr(lang, TrKey::BtnBannir)
+    };
+    let badge = if est_vid {
+        tr(lang, TrKey::LabelVid)
+    } else {
+        tr(lang, TrKey::LabelImg)
+    };
+
+    let opacite = if running { 1.0 } else { 0.55 };
+    ui.scope(|ui| {
+        ui.set_opacity(opacite);
+        bande(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+                ui.add_sized(
+                    [PUITS_ECRAN_W, TRANSPORT_H],
+                    egui::Label::new(
+                        egui::RichText::new(format!("M{}", i + 1))
+                            .size(FONT_MONO_MICRO)
+                            .strong()
+                            .monospace()
+                            .color(ui.visuals().weak_text_color()),
+                    ),
+                );
+                if !running {
+                    ui.label(
+                        egui::RichText::new(tr(lang, TrKey::LabelCycleArrete))
+                            .size(FONT_UI_SMALL)
+                            .color(ui.visuals().weak_text_color()),
                     );
+                } else if serre {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.spacing_mut().item_spacing.x = 4.0;
+                        actions_fav_ban_seek(
+                            ui,
+                            app,
+                            i,
+                            e,
+                            unite,
+                            deja_favori,
+                            deja_banni,
+                            tip_fav,
+                            tip_ban,
+                        );
+                        badge_type(ui, badge, est_vid);
+                        let rest = ui.available_width();
+                        let tip = format!("{chrono} / {duree_totale}");
+                        ui.allocate_ui_with_layout(
+                            egui::vec2(rest.max(1.0), TRANSPORT_H),
+                            egui::Layout::left_to_right(egui::Align::Center),
+                            |ui| {
+                                ui.add(egui::Label::new(
+                                    egui::RichText::new(&chrono_2col)
+                                        .size(FONT_MONO_MICRO)
+                                        .monospace()
+                                        .color(ui.visuals().text_color()),
+                                ))
+                                .on_hover_text(tip);
+                            },
+                        );
+                    });
+                } else {
                     ui.add_sized(
                         [PUITS_CHRONO_W, TRANSPORT_H],
                         egui::Label::new(
                             egui::RichText::new(chrono)
                                 .size(FONT_CHRONO)
                                 .monospace()
-                                .color(if est_vid && running {
+                                .color(if est_vid {
                                     ui.visuals().text_color()
                                 } else {
                                     ui.visuals().weak_text_color()
                                 }),
                         ),
                     );
-                    if running {
-                        badge_type(ui, badge, est_vid);
-                        ui.add_sized(
-                            [PUITS_CHRONO_W, TRANSPORT_H],
-                            egui::Label::new(
-                                egui::RichText::new(duree_totale)
-                                    .size(FONT_CHRONO)
-                                    .monospace()
-                                    .color(ui.visuals().weak_text_color()),
-                            ),
-                        );
-                    } else {
-                        ui.label(
-                            egui::RichText::new(tr(lang, TrKey::LabelCycleArrete))
-                                .size(FONT_UI_SMALL)
+                    badge_type(ui, badge, est_vid);
+                    ui.add_sized(
+                        [PUITS_CHRONO_W, TRANSPORT_H],
+                        egui::Label::new(
+                            egui::RichText::new(duree_totale)
+                                .size(FONT_CHRONO)
+                                .monospace()
                                 .color(ui.visuals().weak_text_color()),
+                        ),
+                    );
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.spacing_mut().item_spacing.x = 4.0;
+                        actions_fav_ban_seek(
+                            ui,
+                            app,
+                            i,
+                            e,
+                            unite,
+                            deja_favori,
+                            deja_banni,
+                            tip_fav,
+                            tip_ban,
                         );
-                    }
-
-                    if running {
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            ui.spacing_mut().item_spacing.x = 4.0;
-                            groupe_seek(ui, app, i, e, unite);
-                            ui.add_enabled_ui(e.ban, |ui| {
-                                if glyphe_teinte(ui, char::from(Icon::Ban).to_string(), deja_banni)
-                                    .on_hover_text(tip_ban)
-                                    .clicked()
-                                {
-                                    app.basculer_ban_ecran(i);
-                                }
-                            });
-                            ui.add_enabled_ui(e.favori, |ui| {
-                                if glyphe_teinte(
-                                    ui,
-                                    char::from(Icon::Star).to_string(),
-                                    deja_favori,
-                                )
-                                .on_hover_text(tip_fav)
-                                .clicked()
-                                {
-                                    app.basculer_favori_ecran(i);
-                                }
-                            });
-                        });
-                    }
-                });
+                    });
+                }
             });
         });
-        ui.add_space(4.0);
-    }
+    });
+    ui.add_space(4.0);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn actions_fav_ban_seek(
+    ui: &mut egui::Ui,
+    app: &mut App,
+    i: usize,
+    e: EtatsLigneEcran,
+    unite: &str,
+    deja_favori: bool,
+    deja_banni: bool,
+    tip_fav: &str,
+    tip_ban: &str,
+) {
+    groupe_seek(ui, app, i, e, unite);
+    ui.add_enabled_ui(e.ban, |ui| {
+        if glyphe_teinte(
+            ui,
+            char::from(Icon::Ban).to_string(),
+            deja_banni,
+            TeinteGlyphe::Ban,
+        )
+        .on_hover_text(tip_ban)
+        .clicked()
+        {
+            app.basculer_ban_ecran(i);
+        }
+    });
+    ui.add_enabled_ui(e.favori, |ui| {
+        if glyphe_teinte(
+            ui,
+            char::from(Icon::Star).to_string(),
+            deja_favori,
+            TeinteGlyphe::Favori,
+        )
+        .on_hover_text(tip_fav)
+        .clicked()
+        {
+            app.basculer_favori_ecran(i);
+        }
+    });
 }
 
 fn groupe_seek(ui: &mut egui::Ui, app: &mut App, ecran: usize, e: EtatsLigneEcran, unite: &str) {
@@ -745,6 +842,21 @@ fn duree_totale_puits(est_vid: bool, duree: Option<u64>) -> String {
     }
 }
 
+fn format_min_dixieme(secs: u64) -> String {
+    format!("{:.1}", secs as f32 / 60.0).replace('.', ",")
+}
+
+/// Vue étendue 2 colonnes : position / durée en minutes (0,2 / 4,6).
+fn chrono_serre(est_vid: bool, running: bool, pos: Option<u64>, duree: Option<u64>) -> String {
+    if est_vid && running {
+        let a = format_min_dixieme(pos.unwrap_or(0));
+        let b = duree.map(format_min_dixieme).unwrap_or_else(|| "—".into());
+        format!("{a} / {b}")
+    } else {
+        chrono_puits(est_vid, running, pos)
+    }
+}
+
 fn format_mmss(secs: u64) -> String {
     format!("{:02}:{:02}", secs / 60, secs % 60)
 }
@@ -752,13 +864,30 @@ fn format_mmss(secs: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::{
-        chrono_puits, cta_transport, duree_totale_puits, encre_seek, format_mmss,
-        largeur_groupe_seek, CARRE_W, GUTTER, NOIR_W, PIED_H, PLUSMOINS_S,
+        chrono_puits, chrono_serre, cta_transport, duree_totale_puits, encre_seek,
+        format_min_dixieme, format_mmss, largeur_groupe_seek, puits_en_deux_colonnes, CARRE_W,
+        GUTTER, NOIR_W, PIED_H, PLUSMOINS_S,
     };
     use crate::ds::{
         Palette, COMPACT_W, SEEK_FORWARD, SEEK_H, SEEK_REWIND, SEEK_W_LARGE, SEEK_W_PETIT,
         TRANSPORT_CARRE_W,
     };
+
+    #[test]
+    fn format_min_dixieme_virgule_fr() {
+        assert_eq!(format_min_dixieme(0), "0,0");
+        assert_eq!(format_min_dixieme(6), "0,1");
+        assert_eq!(format_min_dixieme(30), "0,5");
+        assert_eq!(format_min_dixieme(72), "1,2");
+    }
+
+    #[test]
+    fn chrono_serre_video_slash_minutes_image_placeholder() {
+        assert_eq!(chrono_serre(true, true, Some(14), Some(30)), "0,2 / 0,5");
+        assert_eq!(chrono_serre(true, true, Some(0), None), "0,0 / —");
+        assert_eq!(chrono_serre(false, true, Some(14), Some(30)), "—:—");
+        assert_eq!(chrono_serre(true, false, Some(72), Some(72)), "—:—");
+    }
 
     #[test]
     fn format_mmss_tabulaire() {
@@ -834,5 +963,14 @@ mod tests {
         assert_eq!(fill, pal.oxide_dim);
         assert_eq!(stroke, pal.oxide);
         assert_eq!(fg, pal.oxide_label());
+    }
+
+    #[test]
+    fn puits_deux_colonnes_seulement_en_etendu_avec_deux_ecrans() {
+        assert!(!puits_en_deux_colonnes(false, 2));
+        assert!(!puits_en_deux_colonnes(true, 1));
+        assert!(!puits_en_deux_colonnes(true, 0));
+        assert!(puits_en_deux_colonnes(true, 2));
+        assert!(puits_en_deux_colonnes(true, 3));
     }
 }

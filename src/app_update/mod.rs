@@ -123,20 +123,11 @@ mod tests_params {
     use crate::config::{CouleursBandes, IntervallesSession, PresetIntervalle};
 
     #[test]
-    fn fixture_params_onglet_general_par_defaut() {
-        let app = tests_support::fixture_test();
-        assert_eq!(
-            app.interface.params_onglet,
-            crate::params::OngletParams::General
-        );
-    }
-
-    #[test]
     fn couleurs_bandes_reinitialisables() {
         let mut app = tests_support::fixture_test();
         app.config.couleurs_bandes.progression = "#010203".into();
-        app.config.couleurs_bandes = CouleursBandes::defaut();
-        assert_eq!(app.config.couleurs_bandes, CouleursBandes::defaut());
+        app.config.couleurs_bandes = CouleursBandes::default();
+        assert_eq!(app.config.couleurs_bandes, CouleursBandes::default());
     }
 
     #[test]

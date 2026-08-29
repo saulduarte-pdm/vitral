@@ -100,10 +100,6 @@ impl Default for CouleursBandes {
 }
 
 impl CouleursBandes {
-    pub fn defaut() -> Self {
-        Self::default()
-    }
-
     pub fn est_defaut(&self) -> bool {
         *self == Self::default()
     }
@@ -130,6 +126,7 @@ pub struct IntervallesSession {
     pub repetitions: u32,
 }
 
+#[allow(dead_code)]
 pub const MIN_PAUSE_SECS: u64 = 0;
 pub const MAX_REPETITIONS: u32 = 99;
 pub const MIN_REPETITIONS: u32 = 1;
@@ -147,6 +144,7 @@ impl Default for IntervallesSession {
 
 impl IntervallesSession {
     /// Valeurs associées à un preset (hors Libre / Personnalisé).
+    #[cfg(test)]
     pub fn valeurs_preset(preset: PresetIntervalle) -> Option<(u64, u64, u32)> {
         match preset {
             PresetIntervalle::Pomodoro => Some((25 * 60, 5 * 60, 4)),
@@ -1516,7 +1514,7 @@ mod tests {
         let path = temp_path("couleurs_bandes_migr");
         std::fs::write(&path, r#"{"folders":[],"interval_secs":300}"#).unwrap();
         let loaded = Config::load(&path);
-        assert_eq!(loaded.couleurs_bandes, CouleursBandes::defaut());
+        assert_eq!(loaded.couleurs_bandes, CouleursBandes::default());
         let _ = std::fs::remove_file(&path);
     }
 

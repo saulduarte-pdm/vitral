@@ -115,7 +115,6 @@ pub(in crate::app_update) fn fixture_test() -> App {
             jetons_ouverts: false,
             onglet_parametres: crate::app_interface::OngletParametres::General,
             filtre_etendu: crate::app_interface::FiltreEtendu::Tout,
-            params_onglet: crate::params::OngletParams::General,
             quitting: false,
             hidden: true,
             wants_tray_anchor: false,

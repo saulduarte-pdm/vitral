@@ -43,8 +43,6 @@ pub(crate) struct InterfaceState {
     pub(crate) onglet_parametres: OngletParametres,
     /// Onglet de la table d'historique (vue etendue). Non persiste.
     pub(crate) filtre_etendu: FiltreEtendu,
-    /// Onglet actif dans la page Paramètres (Bandes, Intervalles, etc.). Non persiste.
-    pub(crate) params_onglet: crate::params::OngletParams,
     /// Vrai quand l'utilisateur a demande a quitter (autorise la fermeture).
     pub(crate) quitting: bool,
     /// Vrai quand la fenetre est "masquee" (deplacee hors ecran). eframe ne tourne

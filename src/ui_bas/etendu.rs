@@ -111,30 +111,30 @@ pub(in crate::ui_bas) fn poser_pied(
     ui.spacing_mut().button_padding = egui::vec2(4.0, 4.0);
     bande_transport(app, ui, ctx);
     ui.add_space(SPACING_XS);
-    puits_ecrans(app, ui, ecrans_actifs);
+    puits_ecrans(app, ui, ecrans_actifs, true);
     ui.add_space(SPACING_XS);
     let lang = app.interface.lang;
     bande(ui, |ui| {
+        let gap = 6.0;
+        let w = ((ui.available_width() - gap) / 2.0).max(80.0);
         ui.horizontal(|ui| {
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.spacing_mut().item_spacing.x = 6.0;
-                app.ui_actions_destructives_compact(ui);
-                let lib = tr(lang, TrKey::BtnReinitialiserCycle);
-                if ui
-                    .add(
-                        egui::Button::new(
-                            egui::RichText::new(lib)
-                                .size(FONT_UI_SMALL)
-                                .color(ui.visuals().weak_text_color()),
-                        )
-                        .min_size(egui::vec2(0.0, BTN_H_MD))
-                        .rounding(egui::Rounding::same(RADIUS)),
+            ui.spacing_mut().item_spacing.x = gap;
+            let lib = tr(lang, TrKey::BtnReinitialiserCycle);
+            if ui
+                .add(
+                    egui::Button::new(
+                        egui::RichText::new(lib)
+                            .size(FONT_UI_SMALL)
+                            .color(ui.visuals().weak_text_color()),
                     )
-                    .clicked()
-                {
-                    app.action_reset_cycle();
-                }
-            });
+                    .min_size(egui::vec2(w, BTN_H_MD))
+                    .rounding(egui::Rounding::same(RADIUS)),
+                )
+                .clicked()
+            {
+                app.action_reset_cycle();
+            }
+            app.ui_actions_destructives_compact(ui, w);
         });
     });
 }
@@ -242,11 +242,7 @@ fn bande_onglets(app: &mut App, ui: &mut egui::Ui) {
     .len();
     bande(ui, |ui| {
         ui.horizontal(|ui| {
-            libelle_capitale(
-                ui,
-                tr(lang, TrKey::BtnHistorique),
-                ui.visuals().weak_text_color(),
-            );
+            titre_historique(ui, tr(lang, TrKey::BtnHistorique));
             // Maquette : les filtres vivent dans UNE piste segmentee, l'onglet
             // actif etant un puits oxide_dim a encre saumon -- pas un
             // soulignement oxide sous un bouton transparent.
@@ -267,6 +263,18 @@ fn bande_onglets(app: &mut App, ui: &mut egui::Ui) {
     });
 }
 
+/// Titre « HISTORIQUE » : même corps et même médiane que les puces TOUT / FAVORIS.
+fn titre_historique(ui: &mut egui::Ui, texte: &str) {
+    let h = SEEK_H + 4.0;
+    let couleur = ui.visuals().weak_text_color();
+    let font = egui::FontId::monospace(FONT_MONO_SMALL);
+    let galley = ui.fonts(|f| f.layout_no_wrap(texte.to_owned(), font, couleur));
+    let (rect, _) =
+        ui.allocate_exact_size(egui::vec2(galley.size().x + 4.0, h), egui::Sense::hover());
+    let pos = egui::pos2(rect.left(), rect.center().y - FONT_MONO_SMALL * 0.5);
+    ui.painter().galley(pos, galley, couleur);
+}
+
 /// Piste segmentee des filtres d'historique (maquette : cadre au fond puits,
 /// marge interne 2 px, ecart 2 px entre options).
 fn piste_onglets(ui: &mut egui::Ui, app: &mut App, lang: crate::i18n::Lang) {
@@ -274,8 +282,8 @@ fn piste_onglets(ui: &mut egui::Ui, app: &mut App, lang: crate::i18n::Lang) {
         (FiltreEtendu::Tout, tr(lang, TrKey::FiltreTout)),
         (FiltreEtendu::Favoris, tr(lang, TrKey::FiltreFavoris)),
         (FiltreEtendu::Bannis, tr(lang, TrKey::FiltreBannis)),
-        (FiltreEtendu::Vid, tr(lang, TrKey::LabelVid)),
-        (FiltreEtendu::Img, tr(lang, TrKey::LabelImg)),
+        (FiltreEtendu::Vid, tr(lang, TrKey::FiltreVideos)),
+        (FiltreEtendu::Img, tr(lang, TrKey::FiltreImages)),
     ];
     egui::Frame::none()
         .fill(ui.visuals().extreme_bg_color)
@@ -288,7 +296,7 @@ fn piste_onglets(ui: &mut egui::Ui, app: &mut App, lang: crate::i18n::Lang) {
             ui.horizontal(|ui| {
                 for (valeur, lib) in filtres {
                     let actif = app.interface.filtre_etendu == valeur;
-                    if onglet(ui, actif, lib).clicked() {
+                    if onglet(ui, actif, lib, valeur).clicked() {
                         app.interface.filtre_etendu = valeur;
                     }
                 }
@@ -296,19 +304,34 @@ fn piste_onglets(ui: &mut egui::Ui, app: &mut App, lang: crate::i18n::Lang) {
         });
 }
 
-/// Option de la piste : puits oxide_dim + encre saumon quand elle est active,
-/// transparente sinon (maquette). Jamais `.selected()` : le fill accent d'egui
-/// recouvre le libelle.
-fn onglet(ui: &mut egui::Ui, actif: bool, lib: &str) -> egui::Response {
+/// Encre HISTORIQUE : VID/IMG toujours sable/cyan ; les autres suivent l'actif.
+fn encre_filtre(
+    filtre: FiltreEtendu,
+    actif: bool,
+    oxide_label: egui::Color32,
+    weak: egui::Color32,
+) -> egui::Color32 {
+    match filtre {
+        FiltreEtendu::Vid => SEEK_FORWARD,
+        FiltreEtendu::Img => SEEK_REWIND,
+        _ if actif => oxide_label,
+        _ => weak,
+    }
+}
+
+/// Puits oxide_dim + filet oxide à la sélection ; mot VID/IMG toujours teinté.
+fn onglet(ui: &mut egui::Ui, actif: bool, lib: &str, filtre: FiltreEtendu) -> egui::Response {
     let pal = palette_ui(ui);
+    let encre = encre_filtre(
+        filtre,
+        actif,
+        pal.oxide_label(),
+        ui.visuals().weak_text_color(),
+    );
     let txt = egui::RichText::new(lib)
         .size(FONT_MONO_SMALL)
         .monospace()
-        .color(if actif {
-            pal.oxide_label()
-        } else {
-            ui.visuals().weak_text_color()
-        });
+        .color(encre);
     let (fill, stroke) = if actif {
         (pal.oxide_dim, egui::Stroke::new(1.0, pal.oxide))
     } else {
@@ -613,13 +636,18 @@ fn ligne_table(app: &mut App, ui: &mut egui::Ui, entree: &EntreeHistorique, cols
                     shellops::open_in_viewer(&path);
                 }
             } else {
-                if glyphe_teinte(ui, char::from(Icon::Star).to_string(), favori)
-                    .on_hover_text(if favori {
-                        tr(lang, TrKey::TrayActionFavoriRetirer)
-                    } else {
-                        tr(lang, TrKey::TrayActionFavoriAjouter)
-                    })
-                    .clicked()
+                if glyphe_teinte(
+                    ui,
+                    char::from(Icon::Star).to_string(),
+                    favori,
+                    TeinteGlyphe::Favori,
+                )
+                .on_hover_text(if favori {
+                    tr(lang, TrKey::TrayActionFavoriRetirer)
+                } else {
+                    tr(lang, TrKey::TrayActionFavoriAjouter)
+                })
+                .clicked()
                 {
                     crate::favoris::basculer(&mut app.state.favoris, &path);
                     app.persist_state();
@@ -745,5 +773,24 @@ mod tests {
             session.vider();
         }
         assert!(session.entrees.is_empty());
+    }
+
+    #[test]
+    fn titre_historique_meme_hauteur_que_la_piste() {
+        // Piste : marge interne 2 px de part et d'autre des puces SEEK_H.
+        assert_eq!(SEEK_H + 4.0, 24.0);
+    }
+
+    #[test]
+    fn encre_filtre_vid_img_toujours_teintes_autres_suivent_actif() {
+        let s = egui::Color32::from_rgb(1, 2, 3);
+        let g = egui::Color32::from_rgb(4, 5, 6);
+        assert_eq!(encre_filtre(FiltreEtendu::Vid, false, s, g), SEEK_FORWARD);
+        assert_eq!(encre_filtre(FiltreEtendu::Vid, true, s, g), SEEK_FORWARD);
+        assert_eq!(encre_filtre(FiltreEtendu::Img, true, s, g), SEEK_REWIND);
+        assert_eq!(encre_filtre(FiltreEtendu::Tout, true, s, g), s);
+        assert_eq!(encre_filtre(FiltreEtendu::Tout, false, s, g), g);
+        assert_eq!(encre_filtre(FiltreEtendu::Favoris, true, s, g), s);
+        assert_eq!(encre_filtre(FiltreEtendu::Bannis, false, s, g), g);
     }
 }

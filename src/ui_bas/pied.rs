@@ -44,7 +44,7 @@ pub(in crate::ui_bas) fn poser_etendu(app: &mut App, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ajouter_controles_vue_parametres(app, ui);
-                app.ui_actions_destructives_compact(ui);
+                app.ui_actions_destructives_compact(ui, 0.0);
                 let lib = tr(lang, TrKey::BtnReinitialiserCycle);
                 let w = ui.available_width().clamp(120.0, 220.0);
                 if button_neutral_sized(ui, lib, w, BTN_H_MD).clicked() {

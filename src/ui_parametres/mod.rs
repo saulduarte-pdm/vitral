@@ -151,12 +151,6 @@ fn poser_general(app: &mut App, ui: &mut egui::Ui, sys_dark: bool) {
 
     section_separator(ui);
     raccourcis::poser(app, ui);
-
-    section_separator(ui);
-    crate::params::poser_bandes(app, ui);
-
-    section_separator(ui);
-    crate::params::poser_intervalles(app, ui);
 }
 
 #[cfg(test)]

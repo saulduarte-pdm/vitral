@@ -9,10 +9,12 @@
 
 use egui::{Color32, Response, RichText, Ui};
 
-use crate::ds::palette::{palette_ui, Palette};
+use crate::ds::palette::palette_ui;
+#[cfg(test)]
+use crate::ds::palette::Palette;
 use crate::ds::tokens::{
-    ACTION_BTN_H, CHIP_H, CHIP_W, FONT_MONO_MICRO, FONT_UI_SMALL, MONO_TRACKING, PILL_H, PISTE_H,
-    PISTE_MARGE, RADIUS,
+    ACTION_BTN_H, CHIP_H, CHIP_W, COLOR_ERROR, FAVORI, FONT_MONO_MICRO, FONT_UI_SMALL,
+    MONO_TRACKING, PILL_H, PISTE_H, PISTE_MARGE, RADIUS, SEEK_FORWARD, SEEK_REWIND,
 };
 
 /// Interpole `a` vers `b` par `t` (0 = `a`, 1 = `b`), canal par canal.
@@ -24,10 +26,18 @@ pub fn melange(a: Color32, b: Color32, t: f32) -> Color32 {
     Color32::from_rgb(c(a.r(), b.r()), c(a.g(), b.g()), c(a.b(), b.b()))
 }
 
-/// Filet du badge VID : oxyde tire vers le fond de fenetre (maquette :
-/// #6D3327 sur Night Graphite). Jamais l'oxyde plein, reserve au transport.
-pub fn filet_badge_video(pal: Palette) -> Color32 {
-    melange(pal.oxide, pal.bg, 0.55)
+/// Filet d'un badge de type : accent (sable / cyan) tiré vers le fond.
+pub fn filet_badge_type(bg: Color32, accent: Color32) -> Color32 {
+    melange(accent, bg, 0.55)
+}
+
+/// Encre VID (sable +10) / IMG (cyan −10). L'oxyde reste au transport.
+pub fn encre_type_media(est_video: bool) -> Color32 {
+    if est_video {
+        SEEK_FORWARD
+    } else {
+        SEEK_REWIND
+    }
 }
 
 /// Pastille 7 px de la bande statut (maquette).
@@ -60,22 +70,50 @@ pub fn temoin(ui: &mut Ui, etat: TemoinEtat) {
     }
 }
 
-/// Étoile / ban d'un puits : chrome neutre au repos, puits oxide_dim + filet
-/// oxide + encre saumon une fois enclenché (maquette : l'oxyde ne sert qu'à
-/// « en lecture / enclenché »).
-pub fn glyphe_teinte(ui: &mut Ui, glyphe: String, allume: bool) -> Response {
+/// Rôle d'un chip glyphe : or pour l'étoile, rouge pour le ban.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TeinteGlyphe {
+    Favori,
+    Ban,
+}
+
+/// Accent du glyphe (or / rouge). Fonction pure, testable hors egui.
+pub fn accent_glyphe(teinte: TeinteGlyphe) -> Color32 {
+    match teinte {
+        TeinteGlyphe::Favori => FAVORI,
+        TeinteGlyphe::Ban => COLOR_ERROR,
+    }
+}
+
+/// Fond, filet et encre d'un chip étoile / ban.
+/// Repos : chrome neutre, glyphe déjà teinté. Enclenché : case teintée,
+/// glyphe blanc (contraste sur l'or / le rouge).
+pub fn couleurs_glyphe(
+    allume: bool,
+    teinte: TeinteGlyphe,
+    bg: Color32,
+    chrome_fond: Color32,
+    chrome_filet: egui::Stroke,
+) -> (Color32, egui::Stroke, Color32) {
+    let accent = accent_glyphe(teinte);
+    if allume {
+        (
+            melange(accent, bg, 0.55),
+            egui::Stroke::new(1.0, accent),
+            Color32::WHITE,
+        )
+    } else {
+        (chrome_fond, chrome_filet, accent)
+    }
+}
+
+/// Étoile / ban d'un puits : glyphe or ou rouge au repos ; case teintée
+/// et glyphe blanc une fois enclenché.
+pub fn glyphe_teinte(ui: &mut Ui, glyphe: String, allume: bool, teinte: TeinteGlyphe) -> Response {
     let pal = palette_ui(ui);
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(CHIP_W, CHIP_H), egui::Sense::click());
     let vis = ui.style().interact(&resp);
-    let (fond, filet, encre) = if allume {
-        (
-            pal.oxide_dim,
-            egui::Stroke::new(1.0, pal.oxide),
-            pal.oxide_label(),
-        )
-    } else {
-        (vis.bg_fill, vis.bg_stroke, vis.text_color())
-    };
+    let (fond, filet, encre) = couleurs_glyphe(allume, teinte, pal.bg, vis.bg_fill, vis.bg_stroke);
     ui.painter()
         .rect_filled(rect, egui::Rounding::same(RADIUS), fond);
     if filet.width > 0.0 {
@@ -106,17 +144,12 @@ pub fn libelle_capitale(ui: &mut Ui, texte: &str, couleur: Color32) -> Response 
     )
 }
 
-/// Badge de type d'un media (VID / IMG) : mono capitale bordee, encre oxyde
-/// pour la video, encre attenuee pour l'image. La maquette le dessine avec un
-/// filet de 1 px et une marge interne de 2 x 5 px, sans aplat : l'oxyde plein
-/// reste reserve au transport.
+/// Badge de type (VID / IMG) : encre sable / cyan des seeks, filet dérivé.
+/// Sans aplat : l'oxyde plein reste réservé au transport.
 pub fn badge_type(ui: &mut Ui, texte: &str, est_video: bool) -> Response {
     let pal = palette_ui(ui);
-    let (encre, filet) = if est_video {
-        (pal.oxide, filet_badge_video(pal))
-    } else {
-        (pal.ink_muted, pal.hairline)
-    };
+    let encre = encre_type_media(est_video);
+    let filet = filet_badge_type(pal.bg, encre);
     egui::Frame::none()
         .stroke(egui::Stroke::new(1.0, filet))
         .rounding(egui::Rounding::same(RADIUS))
@@ -166,11 +199,9 @@ pub fn bouton_action(ui: &mut Ui, texte: &str, accent: bool) -> Response {
     )
 }
 
-/// Piste segmentee qui EPOUSE son contenu, contrairement a
-/// `widgets::segmented_track` qui occupe toute la largeur disponible (utile
-/// pour caler un groupe a droite, mais qui pousse les options au bord). La
-/// maquette aligne les pistes a GAUCHE et en pose plusieurs sur une meme
-/// ligne : il faut donc une piste qui ne reclame que sa propre largeur.
+/// Piste segmentee qui EPOUSE son contenu. La maquette aligne les pistes a
+/// GAUCHE et en pose plusieurs sur une meme ligne : il faut donc une piste
+/// qui ne reclame que sa propre largeur.
 pub fn piste_segmentee(ui: &mut Ui, add_contents: impl FnOnce(&mut Ui)) {
     egui::Frame::none()
         .fill(ui.visuals().extreme_bg_color)
@@ -329,25 +360,35 @@ mod tests {
     }
 
     #[test]
-    fn filet_badge_video_entre_oxyde_et_fond() {
-        // Le filet du badge VID est plus sombre que l'oxyde et plus clair que
-        // le fond : c'est un filet, pas un aplat (maquette #6D3327).
+    fn encre_type_media_suit_les_seeks() {
+        assert_eq!(encre_type_media(true), SEEK_FORWARD);
+        assert_eq!(encre_type_media(false), SEEK_REWIND);
+    }
+
+    #[test]
+    fn filet_badge_type_entre_accent_et_fond_sombre() {
+        // Nuit : le filet est plus sombre que l'accent (sable / cyan) et plus
+        // clair que le fond — jamais un aplat.
         for pal in [Palette::graphite(), Palette::ardoise()] {
-            let filet = filet_badge_video(pal);
-            assert!(filet.r() < pal.oxide.r());
-            assert!(filet.r() > pal.bg.r());
-            assert_ne!(filet, pal.oxide);
+            for accent in [SEEK_FORWARD, SEEK_REWIND] {
+                let filet = filet_badge_type(pal.bg, accent);
+                assert!(filet.r() < accent.r());
+                assert!(filet.r() > pal.bg.r());
+                assert_ne!(filet, accent);
+            }
         }
     }
 
     #[test]
-    fn filet_badge_video_suit_la_palette_papier() {
-        // Sur Day Paper le fond est clair : le filet remonte vers le papier
-        // au lieu de descendre. L'invariant est qu'il reste entre les deux.
+    fn filet_badge_type_suit_la_palette_papier() {
+        // Jour : le fond est plus clair que les accents ; le filet remonte
+        // vers le papier au lieu de descendre.
         let pal = Palette::papier();
-        let filet = filet_badge_video(pal);
-        assert!(filet.r() > pal.oxide.r());
-        assert!(filet.r() < pal.bg.r());
+        for accent in [SEEK_FORWARD, SEEK_REWIND] {
+            let filet = filet_badge_type(pal.bg, accent);
+            assert!(filet.r() > accent.r());
+            assert!(filet.r() < pal.bg.r());
+        }
     }
 
     #[test]
@@ -379,5 +420,38 @@ mod tests {
         });
         assert!((mesure - (brut + 2.0 * pad)).abs() < f32::EPSILON);
         assert!(mesure > 2.0 * pad);
+    }
+
+    #[test]
+    fn glyphe_favori_or_au_repos_case_or_enclenchee() {
+        let chrome = Color32::from_rgb(34, 37, 40);
+        let filet_neutre = egui::Stroke::new(1.0, Color32::from_rgb(49, 53, 58));
+        let bg = Palette::graphite().bg;
+        let (_, _, encre) = couleurs_glyphe(false, TeinteGlyphe::Favori, bg, chrome, filet_neutre);
+        assert_eq!(encre, FAVORI);
+        let (fond, filet, encre_on) =
+            couleurs_glyphe(true, TeinteGlyphe::Favori, bg, chrome, filet_neutre);
+        assert_eq!(encre_on, Color32::WHITE);
+        assert_eq!(filet.color, FAVORI);
+        assert_ne!(fond, chrome);
+        assert_ne!(fond, FAVORI);
+    }
+
+    #[test]
+    fn glyphe_ban_rouge_au_repos_case_rouge_enclenchee() {
+        let chrome = Color32::from_rgb(34, 37, 40);
+        let filet_neutre = egui::Stroke::new(1.0, Color32::from_rgb(49, 53, 58));
+        let bg = Palette::graphite().bg;
+        let (_, _, encre) = couleurs_glyphe(false, TeinteGlyphe::Ban, bg, chrome, filet_neutre);
+        assert_eq!(encre, COLOR_ERROR);
+        let (fond, filet, encre_on) =
+            couleurs_glyphe(true, TeinteGlyphe::Ban, bg, chrome, filet_neutre);
+        assert_eq!(encre_on, Color32::WHITE);
+        assert_eq!(filet.color, COLOR_ERROR);
+        assert_ne!(fond, chrome);
+        assert_ne!(
+            accent_glyphe(TeinteGlyphe::Favori),
+            accent_glyphe(TeinteGlyphe::Ban)
+        );
     }
 }
