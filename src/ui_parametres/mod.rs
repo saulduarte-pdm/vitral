@@ -12,14 +12,23 @@
 //! pour que l'ordre des cartes reste lisible ici.
 
 mod favoris;
+mod jetons;
 mod profils;
 mod raccourcis;
+mod systeme;
+mod theme;
 
-use crate::config::{SombreVariante, ThemeMode};
 use crate::ds::*;
 use crate::folders::ordre_bans;
 use crate::i18n::{tr, TrKey};
 use crate::{shellops, App};
+
+/// Hauteur de la liste des bannissements : tout l'espace restant sous la
+/// bande, moins la respiration du bas, sans jamais descendre sous le plancher
+/// historique `SCROLL_BAN_H` (fenetre courte, ou page deja remplie).
+fn hauteur_liste_bannis(dispo: f32) -> f32 {
+    (dispo - 8.0).max(SCROLL_BAN_H)
+}
 
 impl App {
     /// Affiche la page Parametres, en remplacement des panneaux habituels
@@ -85,93 +94,16 @@ impl App {
                         self.interface.show_settings = false;
                     }
 
-                    // Bande THÈME de la maquette : titre mono capitale au-dessus
-                    // du cadre, sélecteur segmenté Clair/Sombre/Auto à l'intérieur,
-                    // au rayon unique RADIUS (docs/DESIGN.md, zone Ossature).
+                    // Bande THÈME : rangée unique (pistes + aperçu des
+                    // couleurs), rendue et appliquée par son propre module.
                     section_separator(ui);
-                    bande_section(ui, tr(self.interface.lang, TrKey::TitreBandeTheme), |ui| {
-                        ui.horizontal(|ui| {
-                            let mut changed = false;
-                            let cur = self.config.theme;
-                            // Le libelle de la bande est desormais porte par le
-                            // titre mono capitale au-dessus du cadre (maquette) :
-                            // la ligne ne contient plus que la piste segmentee.
-                            ui.with_layout(
-                                egui::Layout::right_to_left(egui::Align::Center),
-                                |ui| {
-                                    segmented_track(ui, |ui| {
-                                        if pill_selected(
-                                            ui,
-                                            cur == ThemeMode::Light,
-                                            tr(self.interface.lang, TrKey::PilleClair),
-                                        )
-                                        .clicked()
-                                        {
-                                            self.config.theme = ThemeMode::Light;
-                                            changed = true;
-                                        }
-                                        if pill_selected(
-                                            ui,
-                                            cur == ThemeMode::Dark,
-                                            tr(self.interface.lang, TrKey::PilleSombre),
-                                        )
-                                        .clicked()
-                                        {
-                                            self.config.theme = ThemeMode::Dark;
-                                            changed = true;
-                                        }
-                                        if pill_selected(
-                                            ui,
-                                            cur == ThemeMode::Auto,
-                                            tr(self.interface.lang, TrKey::PilleAuto),
-                                        )
-                                        .clicked()
-                                        {
-                                            self.config.theme = ThemeMode::Auto;
-                                            changed = true;
-                                        }
-                                    });
-                                },
-                            );
-                            if changed {
-                                self.persist();
-                            }
-                        });
-                        let sombre_visible = matches!(self.config.theme, ThemeMode::Dark)
-                            || (self.config.theme == ThemeMode::Auto && ui.visuals().dark_mode);
-                        if sombre_visible {
-                            ui.add_space(SPACING_XS);
-                            let mut variante_changed = false;
-                            let cur_var = self.config.sombre_variante;
-                            ui.horizontal(|ui| {
-                                segmented_track(ui, |ui| {
-                                    if pill_selected(
-                                        ui,
-                                        cur_var == SombreVariante::Graphite,
-                                        tr(self.interface.lang, TrKey::HabillageGraphite),
-                                    )
-                                    .clicked()
-                                    {
-                                        self.config.sombre_variante = SombreVariante::Graphite;
-                                        variante_changed = true;
-                                    }
-                                    if pill_selected(
-                                        ui,
-                                        cur_var == SombreVariante::Ardoise,
-                                        tr(self.interface.lang, TrKey::HabillageArdoise),
-                                    )
-                                    .clicked()
-                                    {
-                                        self.config.sombre_variante = SombreVariante::Ardoise;
-                                        variante_changed = true;
-                                    }
-                                });
-                            });
-                            if variante_changed {
-                                self.persist();
-                            }
-                        }
-                    });
+                    let sys_dark = ctx.style().visuals.dark_mode;
+                    let choix = theme::poser(self, ui);
+                    theme::appliquer(self, choix, sys_dark);
+                    if self.interface.jetons_ouverts {
+                        section_separator(ui);
+                        jetons::poser(self, ui);
+                    }
 
                     // Carte Profils : ComboBox du profil actif + gestion
                     // (Nouveau / Renommer / Supprimer). config.folders reste
@@ -189,91 +121,7 @@ impl App {
                     // Cases a cocher systeme, dans la bande titree SYSTÈME de
                     // la maquette (titre mono capitale au-dessus du cadre).
                     section_separator(ui);
-                    bande_section(
-                        ui,
-                        tr(self.interface.lang, TrKey::TitreBandeSysteme),
-                        |ui| {
-                            {
-                                let mut recursive = self.config.recursive;
-                                if setting_checkbox(
-                                    ui,
-                                    &mut recursive,
-                                    tr(self.interface.lang, TrKey::ChkInclureSousDossiers),
-                                ) {
-                                    self.config.recursive = recursive;
-                                    self.persist();
-                                    self.refresh();
-                                }
-                            }
-                            {
-                                let mut multi_videos = self.config.multi_videos;
-                                if setting_checkbox(
-                                    ui,
-                                    &mut multi_videos,
-                                    tr(self.interface.lang, TrKey::ChkPlusieursVideos),
-                                ) {
-                                    // Pas de refresh : le quota s'applique au prochain apply_next ;
-                                    // les videos deja en cours finissent normalement.
-                                    self.config.multi_videos = multi_videos;
-                                    self.persist();
-                                }
-                            }
-                            if setting_checkbox(
-                                ui,
-                                &mut self.interface.launch_at_startup,
-                                tr(self.interface.lang, TrKey::TooltipLancerDemarrage),
-                            ) {
-                                self.apply_startup_setting();
-                            }
-                            {
-                                let mut autoplay = self.config.autoplay;
-                                if setting_checkbox(
-                                    ui,
-                                    &mut autoplay,
-                                    tr(self.interface.lang, TrKey::ChkLancerRotationDemarrage),
-                                ) {
-                                    self.config.autoplay = autoplay;
-                                    self.persist();
-                                }
-                            }
-                            {
-                                // N'affecte que le prochain lancement (App::new) :
-                                // pas de bascule de vue en cours de session.
-                                let mut start_expanded = self.config.start_expanded;
-                                if setting_checkbox(
-                                    ui,
-                                    &mut start_expanded,
-                                    tr(self.interface.lang, TrKey::ChkDemarrerVueEtendue),
-                                ) {
-                                    self.config.start_expanded = start_expanded;
-                                    self.persist();
-                                }
-                            }
-                            {
-                                let mut pause_plein_ecran = self.config.pause_plein_ecran;
-                                if setting_checkbox(
-                                    ui,
-                                    &mut pause_plein_ecran,
-                                    tr(self.interface.lang, TrKey::LabelPausePleinEcran),
-                                ) {
-                                    self.config.pause_plein_ecran = pause_plein_ecran;
-                                    self.persist();
-                                }
-                            }
-                            {
-                                let mut fermer_avec_windows = self.config.fermer_avec_windows;
-                                if setting_checkbox(
-                                    ui,
-                                    &mut fermer_avec_windows,
-                                    tr(self.interface.lang, TrKey::LabelFermerAvecWindows),
-                                ) {
-                                    self.config.fermer_avec_windows = fermer_avec_windows;
-                                    self.rotation.extinction.definir_option(fermer_avec_windows);
-                                    self.persist();
-                                }
-                            }
-                        },
-                    );
+                    systeme::poser(self, ui);
 
                     // Ecrans : une case a cocher par ecran compte par le shell,
                     // pour exclure manuellement un ecran allume mais eteint
@@ -283,36 +131,42 @@ impl App {
                         let n = self.media.monitor_count as usize;
                         let mut a_persister = false;
                         let mut ecran_desactive: Option<usize> = None;
-                        for i in 0..n {
-                            let actuellement_utilise = !self.config.disabled_screens.contains(&i);
-                            // Nombre d'ecrans actuellement actifs : recalcule a chaque
-                            // ligne (une case peut avoir ete decochee juste avant, dans
-                            // la meme frame, si on itere apres un changement).
-                            let nb_actifs = (0..n)
-                                .filter(|j| !self.config.disabled_screens.contains(j))
-                                .count();
-                            let derniere_case = actuellement_utilise && nb_actifs <= 1;
-                            let mut utilise = actuellement_utilise;
-                            ui.add_enabled_ui(!derniere_case, |ui| {
-                                if setting_checkbox(
-                                    ui,
-                                    &mut utilise,
-                                    &format!(
-                                        "{} {}",
-                                        tr(self.interface.lang, TrKey::ChkUtiliserEcranPrefixe),
-                                        i + 1
-                                    ),
-                                ) {
-                                    if utilise {
-                                        self.config.disabled_screens.retain(|&x| x != i);
-                                    } else {
-                                        self.config.disabled_screens.push(i);
-                                        ecran_desactive = Some(i);
+                        // Une seule ligne : deux ou trois cases n'ont aucune
+                        // raison d'occuper autant de hauteur que la bande
+                        // SYSTÈME (maquette : bandes denses).
+                        ui.horizontal_wrapped(|ui| {
+                            for i in 0..n {
+                                let actuellement_utilise =
+                                    !self.config.disabled_screens.contains(&i);
+                                // Nombre d'ecrans actuellement actifs : recalcule a chaque
+                                // ligne (une case peut avoir ete decochee juste avant, dans
+                                // la meme frame, si on itere apres un changement).
+                                let nb_actifs = (0..n)
+                                    .filter(|j| !self.config.disabled_screens.contains(j))
+                                    .count();
+                                let derniere_case = actuellement_utilise && nb_actifs <= 1;
+                                let mut utilise = actuellement_utilise;
+                                ui.add_enabled_ui(!derniere_case, |ui| {
+                                    if setting_checkbox(
+                                        ui,
+                                        &mut utilise,
+                                        &format!(
+                                            "{} {}",
+                                            tr(self.interface.lang, TrKey::ChkUtiliserEcranPrefixe),
+                                            i + 1
+                                        ),
+                                    ) {
+                                        if utilise {
+                                            self.config.disabled_screens.retain(|&x| x != i);
+                                        } else {
+                                            self.config.disabled_screens.push(i);
+                                            ecran_desactive = Some(i);
+                                        }
+                                        a_persister = true;
                                     }
-                                    a_persister = true;
-                                }
-                            });
-                        }
+                                });
+                            }
+                        });
                         if a_persister {
                             self.persist();
                         }
@@ -345,7 +199,11 @@ impl App {
                             ui.label(tr(self.interface.lang, TrKey::LabelAucuneImageBannie));
                         } else {
                             let ordre = ordre_bans(&self.config.banned);
-                            bounded_scroll(ui, "ban_scroll", SCROLL_BAN_H, |ui| {
+                            // Derniere bande de la page : elle descend jusqu'en
+                            // bas de la zone visible plutot que de s'arreter a
+                            // 91 px en laissant du vide sous elle.
+                            let h = hauteur_liste_bannis(ui.available_height());
+                            bounded_scroll(ui, "ban_scroll", h, |ui| {
                                 for &idx_reel in &ordre {
                                     let path = &self.config.banned[idx_reel];
                                     let full = path.display().to_string();
@@ -415,72 +273,21 @@ impl App {
                             }
                         }
                     }
-
-                    // Integrite de mpv.exe : lecture seule, le calcul est fait
-                    // en tache de fond au premier lancement video
-                    // (app_media::apply_media_on). Verrou court : on copie le
-                    // resultat puis on relache immediatement le mutex.
-                    section_separator(ui);
-                    let resultat = self
-                        .media
-                        .integrite_mpv
-                        .try_lock()
-                        .ok()
-                        .and_then(|guard| guard.clone());
-                    bande_section(
-                        ui,
-                        tr(self.interface.lang, TrKey::TitreIntegriteMpv),
-                        |ui| match resultat {
-                            None => {
-                                ui.label(tr(
-                                    self.interface.lang,
-                                    TrKey::StatutIntegritePasEncoreVerifiee,
-                                ));
-                            }
-                            Some((etat, calcule)) => {
-                                let (libelle_etat, key) = match etat {
-                                    crate::mpv_integrite::EtatIntegriteMpv::Conforme => (
-                                        tr(self.interface.lang, TrKey::StatutIntegriteConforme),
-                                        None,
-                                    ),
-                                    crate::mpv_integrite::EtatIntegriteMpv::NonConforme => (
-                                        tr(self.interface.lang, TrKey::StatutIntegriteNonConforme),
-                                        Some(TrKey::AlerteIntegriteNonConforme),
-                                    ),
-                                    crate::mpv_integrite::EtatIntegriteMpv::Inconnu => (
-                                        tr(self.interface.lang, TrKey::StatutIntegriteInconnu),
-                                        None,
-                                    ),
-                                    crate::mpv_integrite::EtatIntegriteMpv::Indisponible => (
-                                        tr(self.interface.lang, TrKey::StatutIntegriteIndisponible),
-                                        None,
-                                    ),
-                                };
-                                ui.label(libelle_etat);
-                                if let Some(empreinte) = &calcule {
-                                    ui.label(format!(
-                                        "{}{empreinte}",
-                                        tr(self.interface.lang, TrKey::LabelEmpreinteCalculee)
-                                    ));
-                                }
-                                if let Some(attendue) = crate::mpv_integrite::empreinte_attendue() {
-                                    ui.label(format!(
-                                        "{}{attendue}",
-                                        tr(self.interface.lang, TrKey::LabelEmpreinteAttendue)
-                                    ));
-                                }
-                                if let Some(alerte_key) = key {
-                                    ui.add_space(SPACING_XS);
-                                    ui.label(
-                                        egui::RichText::new(tr(self.interface.lang, alerte_key))
-                                            .color(COLOR_ERROR)
-                                            .strong(),
-                                    );
-                                }
-                            }
-                        },
-                    );
                 });
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hauteur_liste_bannis_prend_le_reste_sans_passer_sous_le_plancher() {
+        assert_eq!(hauteur_liste_bannis(400.0), 392.0);
+        // Fenetre courte : on garde le plancher plutot qu'une liste d'une ligne.
+        assert_eq!(hauteur_liste_bannis(100.0), SCROLL_BAN_H);
+        assert_eq!(hauteur_liste_bannis(0.0), SCROLL_BAN_H);
+        assert_eq!(hauteur_liste_bannis(-50.0), SCROLL_BAN_H);
     }
 }

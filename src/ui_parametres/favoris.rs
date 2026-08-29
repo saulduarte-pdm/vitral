@@ -13,13 +13,10 @@ use crate::{shellops, App};
 pub(in crate::ui_parametres) fn poser(app: &mut App, ui: &mut egui::Ui) {
     let mut a_retirer: Option<std::path::PathBuf> = None;
     let mut a_ouvrir: Option<std::path::PathBuf> = None;
-    card(ui, |ui| {
-        ui.label(
-            egui::RichText::new(tr(app.interface.lang, TrKey::TitreFavorisListe))
-                .size(FONT_TITLE)
-                .strong(),
-        );
-        ui.add_space(SPACING_XS);
+    // Bande titree comme les autres sections (titre mono capitale au-dessus
+    // du cadre), et boutons au meme gabarit que ceux de la table session :
+    // Ouvrir neutre, retrait des favoris a l'encre saumon.
+    bande_section(ui, tr(app.interface.lang, TrKey::TitreFavorisListe), |ui| {
         if app.state.favoris.is_empty() {
             ui.label(tr(app.interface.lang, TrKey::LabelAucunFavori));
         } else {
@@ -29,17 +26,17 @@ pub(in crate::ui_parametres) fn poser(app: &mut App, ui: &mut egui::Ui) {
                     let full = path.display().to_string();
                     ui.horizontal(|ui| {
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui
-                                .small_button(tr(
-                                    app.interface.lang,
-                                    TrKey::TrayActionFavoriRetirer,
-                                ))
-                                .clicked()
+                            ui.spacing_mut().item_spacing.x = ACTION_BTN_GAP;
+                            if bouton_action(
+                                ui,
+                                tr(app.interface.lang, TrKey::TrayActionFavoriRetirer),
+                                true,
+                            )
+                            .clicked()
                             {
                                 a_retirer = Some(path.clone());
                             }
-                            if ui
-                                .small_button(tr(app.interface.lang, TrKey::BtnOuvrir))
+                            if bouton_action(ui, tr(app.interface.lang, TrKey::BtnOuvrir), false)
                                 .clicked()
                             {
                                 a_ouvrir = Some(path.clone());

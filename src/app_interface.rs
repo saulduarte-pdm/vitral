@@ -37,6 +37,9 @@ pub(crate) struct InterfaceState {
     /// Page Parametres affichee a la place des panneaux habituels (non persiste,
     /// toujours false a l'ouverture de l'application).
     pub(crate) show_settings: bool,
+    /// Editeur de couleurs deplie sous la bande THEME (non persiste : la page
+    /// Parametres se rouvre toujours repliee).
+    pub(crate) jetons_ouverts: bool,
     /// Onglet de la table d'historique (vue etendue). Non persiste.
     pub(crate) filtre_etendu: FiltreEtendu,
     /// Vrai quand l'utilisateur a demande a quitter (autorise la fermeture).

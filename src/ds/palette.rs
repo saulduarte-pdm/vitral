@@ -21,7 +21,7 @@ fn rgb(h: u32) -> Color32 {
 }
 
 /// `#RRGGBB` uniquement (jetons persistés). Hex invalide → `None`.
-fn parse_hex(s: &str) -> Option<Color32> {
+pub fn parse_hex(s: &str) -> Option<Color32> {
     let t = s.trim().strip_prefix('#')?;
     if t.len() != 6 {
         return None;
@@ -120,6 +120,28 @@ impl Palette {
             rgb(0x8E3520)
         } else {
             rgb(0xF0A493)
+        }
+    }
+}
+
+/// Formate un jeton sous sa forme persistée `#RRGGBB` (majuscules).
+/// Réciproque de `parse_hex` : `parse_hex(&hex(c)) == Some(c)`.
+pub fn hex(c: Color32) -> String {
+    format!("#{:02X}{:02X}{:02X}", c.r(), c.g(), c.b())
+}
+
+impl Palette {
+    /// Les sept jetons de cette palette sous leur forme persistée, prêts à
+    /// servir de point de départ à l'éditeur de couleurs.
+    pub fn vers_perso(self) -> PalettePerso {
+        PalettePerso {
+            bg: hex(self.bg),
+            surface: hex(self.surface),
+            hairline: hex(self.hairline),
+            ink: hex(self.ink),
+            ink_muted: hex(self.ink_muted),
+            oxide: hex(self.oxide),
+            oxide_dim: hex(self.oxide_dim),
         }
     }
 }
@@ -241,6 +263,15 @@ mod tests {
             Palette::active(ThemeMode::Auto, true, SombreVariante::Graphite, None),
             Palette::graphite()
         );
+    }
+
+    #[test]
+    fn vers_perso_est_la_reciproque_de_from_perso() {
+        for pal in [Palette::graphite(), Palette::papier(), Palette::ardoise()] {
+            let perso = pal.vers_perso();
+            assert_eq!(Palette::from_perso(&perso), Some(pal));
+        }
+        assert_eq!(Palette::graphite().vers_perso().oxide, "#D8624A");
     }
 
     #[test]

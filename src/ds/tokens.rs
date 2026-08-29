@@ -197,10 +197,20 @@ pub const SEEK_W_PETIT: f32 = 30.0;
 pub const SEEK_H: f32 = 20.0;
 /// Hauteur des boutons d'action d'une ligne de table (maquette : 22 px).
 pub const ACTION_BTN_H: f32 = 22.0;
-/// Marge horizontale interne des boutons d'action (maquette : padding 0 8px).
-pub const ACTION_BTN_PAD_X: f32 = 8.0;
 /// Ecart entre deux boutons d'action d'une meme ligne (maquette : gap 4).
 pub const ACTION_BTN_GAP: f32 = 4.0;
+/// Hauteur d'une puce de piste segmentee (maquette : option de 20 px, portee
+/// a 24 pour Segoe UI). Valeur IMPOSEE, jamais `interact_size.y` : deux pistes
+/// voisines doivent avoir exactement la meme hauteur, quel que soit le
+/// contenu de leurs puces.
+pub const PILL_H: f32 = 24.0;
+/// Marge interne du cadre d'une piste segmentee (maquette : padding 2 px).
+pub const PISTE_MARGE: f32 = 2.0;
+/// Hauteur hors-tout d'une piste segmentee : la puce plus les deux marges du
+/// cadre. Le filet du cadre est peint SUR le rectangle et ne l'agrandit pas.
+/// Sert aussi de hauteur aux boutons poses sur la meme rangee, pour que la
+/// bande THEME s'aligne au pixel.
+pub const PISTE_H: f32 = PILL_H + 2.0 * PISTE_MARGE;
 /// Hauteur de l'en-tete de la table session (maquette : 6px + 9px + 6px).
 pub const TABLE_ENTETE_H: f32 = 22.0;
 /// Tracking des libelles mono capitales (~0.12 em a FONT_MONO_MICRO).
@@ -610,9 +620,15 @@ mod tests {
         assert_eq!(SEEK_W_PETIT, 30.0);
         assert_eq!(SEEK_H, 20.0);
         assert_eq!(ACTION_BTN_H, 22.0);
-        assert_eq!(ACTION_BTN_PAD_X, 8.0);
         assert_eq!(ACTION_BTN_GAP, 4.0);
         assert_eq!(TABLE_ENTETE_H, 22.0);
+        assert_eq!(PILL_H, 24.0);
+        assert_eq!(PISTE_MARGE, 2.0);
+        assert_eq!(PISTE_H, 28.0);
+        // Une piste est exactement sa puce plus ses deux marges : les pieces
+        // d'une meme rangee peuvent donc partager PISTE_H sans mesure.
+        assert_eq!(PISTE_H, PILL_H + 2.0 * PISTE_MARGE);
+        assert!(ACTION_BTN_H < PISTE_H);
         // Les seeks larges portent trois caracteres, les petits deux.
         assert!(SEEK_W_LARGE > SEEK_W_PETIT);
         // Une pastille tient dans un carre de transport.

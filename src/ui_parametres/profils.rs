@@ -12,10 +12,19 @@ use crate::i18n::{tr, TrKey};
 use crate::profil;
 use crate::App;
 
+/// Largeur du selecteur de profil : assez pour un libelle courant sans
+/// s'etirer avec le nom le plus long de la liste.
+const PROFIL_COMBO_W: f32 = 140.0;
+/// Largeur plancher du champ de nom, une fois les boutons servis a droite.
+const PROFIL_NOM_MIN_W: f32 = 120.0;
+
 /// Pose la carte Profils dans `ui`. Le separateur de section qui la precede
 /// reste a la charge du parent.
 pub(in crate::ui_parametres) fn poser(app: &mut App, ui: &mut egui::Ui) {
-    card(ui, |ui| {
+    // Bande titree PROFIL de la maquette : le titre mono capitale remplace le
+    // libelle inline, qui ne pouvait pas se centrer proprement sur la hauteur
+    // de la ComboBox.
+    bande_section(ui, tr(app.interface.lang, TrKey::TitreBandeProfil), |ui| {
         let profil_actif_nom = app.config.profil_actif.clone();
         let profil_actif_libelle = app
             .config
@@ -37,9 +46,25 @@ pub(in crate::ui_parametres) fn poser(app: &mut App, ui: &mut egui::Ui) {
             .map(|p| (p.nom.clone(), profil::libelle(p, app.interface.lang)))
             .collect();
         let mut bascule_vers: Option<String> = None;
+        // Case a cocher du profil virtuel "Favoris" (lot 4c-c
+        // chantier profils) : superpose au profil reel sans
+        // le remplacer dans l'interface (App::basculer_favoris
+        // ne touche ni config.folders ni profil_nom_input).
+        // Meme motif d'emprunt que le reste de la carte :
+        // action notee en locale, executee apres la closure.
+        let mut action_favoris: Option<bool> = None;
+        let mut action_nouveau = false;
+        let mut action_renommer = false;
+        let mut action_supprimer = false;
+
+        // UNE seule rangee : selecteur, case Favoris et champ de nom a
+        // gauche, les trois actions ancrees a DROITE. La disposition
+        // precedente (trois rangees, tout cale a gauche) laissait la moitie
+        // droite de la bande vide et poussait les boutons trois lignes plus
+        // bas que le selecteur auquel ils se rapportent.
         ui.horizontal(|ui| {
-            ui.label(tr(app.interface.lang, TrKey::LabelProfil));
             egui::ComboBox::from_id_salt("profil_actif_combo")
+                .width(PROFIL_COMBO_W)
                 .selected_text(profil_actif_libelle)
                 .show_ui(ui, |ui| {
                     for (nom, libelle) in &profils_choix {
@@ -51,50 +76,41 @@ pub(in crate::ui_parametres) fn poser(app: &mut App, ui: &mut egui::Ui) {
                         }
                     }
                 });
-        });
-
-        // Case a cocher du profil virtuel "Favoris" (lot 4c-c
-        // chantier profils) : superpose au profil reel sans
-        // le remplacer dans l'interface (App::basculer_favoris
-        // ne touche ni config.folders ni profil_nom_input).
-        // Meme motif d'emprunt que le reste de la carte :
-        // action notee en locale, executee apres la closure.
-        let mut action_favoris: Option<bool> = None;
-        {
-            let mut favoris_actif = app.config.favoris_actif;
-            if setting_checkbox(
-                ui,
-                &mut favoris_actif,
-                tr(app.interface.lang, TrKey::ProfilFavoris),
-            ) {
-                action_favoris = Some(favoris_actif);
+            {
+                let mut favoris_actif = app.config.favoris_actif;
+                if setting_checkbox(
+                    ui,
+                    &mut favoris_actif,
+                    tr(app.interface.lang, TrKey::ProfilFavoris),
+                ) {
+                    action_favoris = Some(favoris_actif);
+                }
             }
-        }
-
-        let mut action_nouveau = false;
-        let mut action_renommer = false;
-        let mut action_supprimer = false;
-        // Deux lignes plutot qu'une (Phase 9, audit de largeur
-        // du 2026-08-17) : label + champ mesures a 618 px de
-        // large au pire cas (francais), superieur a toute
-        // largeur de fenetre envisagee (400/520/560) -- le
-        // repli sur deux lignes est donc inconditionnel, pas
-        // une adaptation dynamique a la largeur disponible.
-        ui.horizontal(|ui| {
-            ui.label(tr(app.interface.lang, TrKey::LabelNomProfil));
+            // Tout en left_to_right, avec la largeur du champ CALCULEE : un
+            // sous-layout `right_to_left` reclamait toute la largeur restante
+            // et poussait la page au-dela du bord de la fenetre (colonnes
+            // tronquees, boutons hors champ).
+            let l_nouveau = tr(app.interface.lang, TrKey::BtnProfilNouveau);
+            let l_renommer = tr(app.interface.lang, TrKey::BtnProfilRenommer);
+            let l_supprimer = tr(app.interface.lang, TrKey::BtnProfilSupprimer);
+            let gap = ui.spacing().item_spacing.x;
+            let w_boutons = largeur_bouton_action(ui, l_nouveau)
+                + largeur_bouton_action(ui, l_renommer)
+                + largeur_bouton_action(ui, l_supprimer)
+                + 3.0 * gap;
+            let w_champ = (ui.available_width() - w_boutons).max(PROFIL_NOM_MIN_W);
             ui.add(
                 egui::TextEdit::singleline(&mut app.profils_state.profil_nom_input)
-                    .desired_width(ui.available_width()),
+                    .hint_text(tr(app.interface.lang, TrKey::LabelNomProfil))
+                    .desired_width(w_champ),
             );
-        });
-        ui.horizontal(|ui| {
-            if button_utility(ui, tr(app.interface.lang, TrKey::BtnProfilNouveau)).clicked() {
+            if bouton_action(ui, l_nouveau, false).clicked() {
                 action_nouveau = true;
             }
-            if button_utility(ui, tr(app.interface.lang, TrKey::BtnProfilRenommer)).clicked() {
+            if bouton_action(ui, l_renommer, false).clicked() {
                 action_renommer = true;
             }
-            if button_danger(ui, tr(app.interface.lang, TrKey::BtnProfilSupprimer)).clicked() {
+            if bouton_action(ui, l_supprimer, true).clicked() {
                 action_supprimer = true;
             }
         });

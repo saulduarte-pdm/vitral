@@ -153,6 +153,10 @@ pub fn label_elide_px_weak(ui: &mut egui::Ui, full: &str, tooltip: &str) -> egui
 
 /// Semantic status kind for colored labels.
 pub enum StatusKind {
+    /// Plus construit depuis que la carte Raccourcis peint elle-meme sa
+    /// colonne de combinaisons (encre COLOR_ERROR sur un libelle dimensionne).
+    /// Reserve comme ses voisins : le PRD exclut la chasse au code mort.
+    #[allow(dead_code)]
     Error,
     Warning,
     Empty,
@@ -174,12 +178,6 @@ pub fn button_primary(ui: &mut Ui, text: &str) -> Response {
     ui.add(egui::Button::new(RichText::new(text).color(egui::Color32::WHITE)).fill(PRIMARY))
 }
 
-/// Bouton utilitaire : chrome du theme (surface + filet), pas d'oxide.
-/// L'oxyde est reserve au transport en lecture.
-pub fn button_utility(ui: &mut Ui, text: &str) -> Response {
-    ui.add(egui::Button::new(text).rounding(egui::Rounding::same(RADIUS)))
-}
-
 /// Variante compacte de `button_utility`. Taille small.
 pub fn small_button_utility(ui: &mut Ui, text: &str) -> Response {
     ui.add(
@@ -187,11 +185,6 @@ pub fn small_button_utility(ui: &mut Ui, text: &str) -> Response {
             .small()
             .rounding(egui::Rounding::same(RADIUS)),
     )
-}
-
-/// Bouton danger : fond secondaire du theme, texte en COLOR_ERROR. Taille normale.
-pub fn button_danger(ui: &mut Ui, text: &str) -> Response {
-    ui.add(egui::Button::new(RichText::new(text).color(COLOR_ERROR)))
 }
 
 /// Bouton danger compact : fond secondaire du theme, texte en COLOR_ERROR. Taille small.
@@ -591,48 +584,6 @@ pub fn button_icon_text_centered(
         ui.painter().galley(text_pos, galley, txt_color);
     }
     response
-}
-
-/// Option d'un selecteur segmente. Selection : puits oxide_dim + encre
-/// saumon (maquette), pas le violet ni un aplats oxide plein.
-pub fn pill_selected(ui: &mut Ui, selected: bool, text: &str) -> Response {
-    let h = ui.spacing().interact_size.y;
-    let pal = palette_ui(ui);
-    if selected {
-        ui.add(
-            egui::Button::new(RichText::new(text).color(pal.oxide_label()))
-                .fill(pal.oxide_dim)
-                .stroke(egui::Stroke::new(1.0, pal.oxide))
-                .min_size(egui::vec2(0.0, h))
-                .rounding(egui::Rounding::same(RADIUS)),
-        )
-    } else {
-        ui.add(
-            egui::Button::new(RichText::new(text).color(pal.ink))
-                .fill(egui::Color32::TRANSPARENT)
-                .stroke(egui::Stroke::NONE)
-                .min_size(egui::vec2(0.0, h))
-                .rounding(egui::Rounding::same(RADIUS)),
-        )
-    }
-}
-
-/// Piste d'un selecteur segmente : cadre sombre au rayon unique RADIUS qui
-/// contient les options (voir `pill_selected`). Reproduit le selecteur de
-/// theme de la maquette, sans forme pilule (docs/DESIGN.md, zone Ossature).
-pub fn segmented_track(ui: &mut Ui, add_contents: impl FnOnce(&mut Ui)) {
-    egui::Frame::none()
-        .fill(ui.visuals().extreme_bg_color)
-        .rounding(egui::Rounding::same(RADIUS))
-        .inner_margin(egui::Margin::same(4.0))
-        .show(ui, |ui| {
-            // Pleine largeur : permet d'aligner un groupe à droite sans
-            // `with_layout(left_to_right)` (celui-ci prend toute la hauteur
-            // d'un ScrollArea Paramètres). `horizontal` se cale sur les puces.
-            ui.set_min_width(ui.available_width());
-            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-            ui.horizontal(|ui| add_contents(ui));
-        });
 }
 
 #[cfg(test)]

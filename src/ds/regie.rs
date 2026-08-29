@@ -11,9 +11,9 @@ use egui::{Color32, Response, RichText, Ui};
 
 use crate::ds::palette::{palette_ui, Palette};
 use crate::ds::tokens::{
-    ACTION_BTN_H, ACTION_BTN_PAD_X, FONT_MONO_MICRO, FONT_UI_SMALL, MONO_TRACKING, RADIUS,
+    ACTION_BTN_H, FONT_MONO_MICRO, FONT_UI_SMALL, MONO_TRACKING, PILL_H, PISTE_H, PISTE_MARGE,
+    RADIUS,
 };
-use crate::ds::widgets::add_button_centered;
 
 /// Interpole `a` vers `b` par `t` (0 = `a`, 1 = `b`), canal par canal.
 /// Fonction pure : sert a deriver un filet a partir d'un jeton sans
@@ -78,9 +78,9 @@ pub fn badge_type(ui: &mut Ui, texte: &str, est_video: bool) -> Response {
         .response
 }
 
-/// Largeur d'un bouton d'action de ligne : galley reelle + `2 x
-/// ACTION_BTN_PAD_X` (maquette : `padding:0 8px`). Sert aussi au calcul de la
-/// largeur du cluster ACTIONS, pour que la mesure et le rendu coincident.
+/// Largeur REELLE d'un bouton d'action : galley + les deux marges de bouton
+/// du theme courant. Sert a mesurer un cluster AVANT de le poser (colonne
+/// ACTIONS, rangee de boutons), pour que la mesure et le rendu coincident.
 pub fn largeur_bouton_action(ui: &Ui, texte: &str) -> f32 {
     let galley = ui.fonts(|f| {
         f.layout_no_wrap(
@@ -91,24 +91,169 @@ pub fn largeur_bouton_action(ui: &Ui, texte: &str) -> f32 {
         .size()
         .x
     });
-    galley + 2.0 * ACTION_BTN_PAD_X
+    galley + 2.0 * ui.spacing().button_padding.x
 }
 
-/// Bouton d'action d'une ligne de table : hauteur `ACTION_BTN_H`, chrome du
+/// Bouton d'action d'une ligne : hauteur minimale `ACTION_BTN_H`, chrome du
 /// theme (surface + filet hairline), texte a `FONT_UI_SMALL`. `accent` porte
-/// l'encre saumon de la maquette (Corbeille) ; le fond reste neutre, l'oxyde
-/// plein etant reserve au transport.
+/// l'encre saumon de la maquette (Corbeille, Supprimer) ; le fond reste
+/// neutre, l'oxyde plein etant reserve au transport.
+///
+/// PIEGE EGUI : ce bouton s'ajoute DIRECTEMENT, sans `allocate_ui` imbrique.
+/// Un sous-layout a largeur imposee pose dans un parent `right_to_left`
+/// decale le curseur du parent : les boutons voisins se chevauchent et le
+/// cluster deborde de sa bande (constate sur Favoris et Bannis).
 pub fn bouton_action(ui: &mut Ui, texte: &str, accent: bool) -> Response {
     let couleur = if accent {
         palette_ui(ui).oxide_label()
     } else {
         ui.visuals().text_color()
     };
-    let w = largeur_bouton_action(ui, texte);
-    let bouton = egui::Button::new(RichText::new(texte).size(FONT_UI_SMALL).color(couleur))
-        .min_size(egui::vec2(w, ACTION_BTN_H))
-        .rounding(egui::Rounding::same(RADIUS));
-    add_button_centered(ui, w, ACTION_BTN_H, bouton)
+    ui.add(
+        egui::Button::new(RichText::new(texte).size(FONT_UI_SMALL).color(couleur))
+            .min_size(egui::vec2(0.0, ACTION_BTN_H))
+            .rounding(egui::Rounding::same(RADIUS)),
+    )
+}
+
+/// Piste segmentee qui EPOUSE son contenu, contrairement a
+/// `widgets::segmented_track` qui occupe toute la largeur disponible (utile
+/// pour caler un groupe a droite, mais qui pousse les options au bord). La
+/// maquette aligne les pistes a GAUCHE et en pose plusieurs sur une meme
+/// ligne : il faut donc une piste qui ne reclame que sa propre largeur.
+pub fn piste_segmentee(ui: &mut Ui, add_contents: impl FnOnce(&mut Ui)) {
+    egui::Frame::none()
+        .fill(ui.visuals().extreme_bg_color)
+        .stroke(egui::Stroke::new(1.0, palette_ui(ui).hairline))
+        .rounding(egui::Rounding::same(RADIUS))
+        .inner_margin(egui::Margin::same(PISTE_MARGE))
+        .show(ui, |ui| {
+            ui.spacing_mut().item_spacing.x = PUCE_GAP;
+            // Hauteur EXACTE : les puces sont peintes a `PILL_H` (voir `puce`),
+            // donc le cadre mesure toujours PISTE_H hors-tout, quel que soit
+            // le texte des puces ou le `button_padding` du theme.
+            ui.set_height(PILL_H);
+            ui.horizontal(|ui| add_contents(ui));
+        });
+}
+
+/// Marge horizontale interne d'une puce de piste (maquette : padding 0 10px).
+pub const PUCE_PAD_X: f32 = 10.0;
+/// Ecart entre deux puces d'une meme piste (maquette : gap 2).
+pub const PUCE_GAP: f32 = 2.0;
+
+/// Largeur NATURELLE d'une puce : galley + les deux marges. Sert a repartir la
+/// largeur disponible entre les puces d'une rangee avant de les poser.
+pub fn largeur_puce(ui: &Ui, texte: &str) -> f32 {
+    let galley = ui.fonts(|f| {
+        f.layout_no_wrap(
+            texte.to_owned(),
+            egui::FontId::proportional(FONT_UI_SMALL),
+            Color32::PLACEHOLDER,
+        )
+        .size()
+        .x
+    });
+    galley + 2.0 * PUCE_PAD_X
+}
+
+/// Puce d'une piste segmentee, PEINTE A LA MAIN : taille exactement `w` x
+/// `PILL_H`. Ne passe pas par `egui::Button`, dont la hauteur vaut
+/// `max(min_size.y, texte + 2 x button_padding.y)` -- elle depend donc du
+/// theme et du contenu, ce qui faisait diverger la hauteur de deux pistes
+/// voisines. Selection : puits oxide_dim + filet oxide + encre saumon.
+pub fn puce(ui: &mut Ui, selected: bool, texte: &str, w: f32) -> Response {
+    let pal = palette_ui(ui);
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(w, PILL_H), egui::Sense::click());
+    let survol_fill = ui.visuals().widgets.hovered.weak_bg_fill;
+    let encre_repos = ui.visuals().text_color();
+    let (fond, filet, encre) = if selected {
+        (
+            pal.oxide_dim,
+            egui::Stroke::new(1.0, pal.oxide),
+            pal.oxide_label(),
+        )
+    } else if resp.hovered() {
+        (survol_fill, egui::Stroke::NONE, encre_repos)
+    } else {
+        (Color32::TRANSPARENT, egui::Stroke::NONE, encre_repos)
+    };
+    if fond != Color32::TRANSPARENT {
+        ui.painter()
+            .rect_filled(rect, egui::Rounding::same(RADIUS), fond);
+    }
+    if filet.width > 0.0 {
+        ui.painter()
+            .rect_stroke(rect, egui::Rounding::same(RADIUS), filet);
+    }
+    let galley = ui.painter().layout_no_wrap(
+        texte.to_owned(),
+        egui::FontId::proportional(FONT_UI_SMALL),
+        encre,
+    );
+    let pos = egui::pos2(
+        rect.center().x - galley.size().x / 2.0,
+        rect.center().y - galley.size().y / 2.0,
+    );
+    ui.painter().galley(pos, galley, encre);
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+/// Cote de la pastille temoin d'un bouton (maquette : carre de 9 px devant
+/// le libelle du CTA de transport).
+pub const PASTILLE_TEMOIN_S: f32 = 9.0;
+
+/// Largeur d'un `bouton_action_temoin` : celle du bouton plus la pastille et
+/// son ecart. Sert a mesurer la rangee THEME avant de la poser.
+pub fn largeur_bouton_action_temoin(ui: &Ui, texte: &str) -> f32 {
+    largeur_bouton_action(ui, texte) + PASTILLE_TEMOIN_S + 6.0
+}
+
+/// Bouton d'action precede d'une pastille carree oxyde. Meme chrome que
+/// `bouton_action` ; la pastille signale que le bouton ouvre quelque chose de
+/// lie a la couleur (maquette : le bouton « Jetons… » porte ce temoin).
+/// `allume` passe le libelle a l'encre saumon quand le volet est deplie.
+pub fn bouton_action_temoin(ui: &mut Ui, texte: &str, allume: bool) -> Response {
+    let pal = palette_ui(ui);
+    let w = largeur_bouton_action_temoin(ui, texte);
+    // PISTE_H et non ACTION_BTN_H : ce bouton partage sa rangee avec les
+    // pistes segmentees de la bande THEME et doit faire la meme hauteur.
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(w, PISTE_H), egui::Sense::click());
+    // Copie des trois champs de style AVANT de peindre : `interact` emprunte
+    // le style, le painter emprunte l'ui.
+    let (fond, filet, encre_repos) = {
+        let v = ui.style().interact(&resp);
+        (v.weak_bg_fill, v.bg_stroke, v.text_color())
+    };
+    let encre = if allume {
+        pal.oxide_label()
+    } else {
+        encre_repos
+    };
+    ui.painter()
+        .rect_filled(rect, egui::Rounding::same(RADIUS), fond);
+    if filet.width > 0.0 {
+        ui.painter()
+            .rect_stroke(rect, egui::Rounding::same(RADIUS), filet);
+    }
+    let galley = ui.painter().layout_no_wrap(
+        texte.to_owned(),
+        egui::FontId::proportional(FONT_UI_SMALL),
+        encre,
+    );
+    let total = PASTILLE_TEMOIN_S + 6.0 + galley.size().x;
+    let x = rect.center().x - total / 2.0;
+    let carre = egui::Rect::from_center_size(
+        egui::pos2(x + PASTILLE_TEMOIN_S / 2.0, rect.center().y),
+        egui::vec2(PASTILLE_TEMOIN_S, PASTILLE_TEMOIN_S),
+    );
+    ui.painter().rect_filled(carre, 0.0, pal.oxide);
+    let pos = egui::pos2(
+        x + PASTILLE_TEMOIN_S + 6.0,
+        rect.center().y - galley.size().y / 2.0,
+    );
+    ui.painter().galley(pos, galley, encre);
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
 #[cfg(test)]
@@ -160,9 +305,11 @@ mod tests {
         let ctx = egui::Context::default();
         let mut mesure = 0.0;
         let mut brut = 0.0;
+        let mut pad = 0.0;
         let _ = ctx.run(Default::default(), |ctx| {
             egui::CentralPanel::default().show(ctx, |ui| {
                 mesure = largeur_bouton_action(ui, "Ouvrir");
+                pad = ui.spacing().button_padding.x;
                 brut = ui.fonts(|f| {
                     f.layout_no_wrap(
                         "Ouvrir".to_owned(),
@@ -174,7 +321,7 @@ mod tests {
                 });
             });
         });
-        assert!((mesure - (brut + 2.0 * ACTION_BTN_PAD_X)).abs() < f32::EPSILON);
-        assert!(mesure > 2.0 * ACTION_BTN_PAD_X);
+        assert!((mesure - (brut + 2.0 * pad)).abs() < f32::EPSILON);
+        assert!(mesure > 2.0 * pad);
     }
 }
