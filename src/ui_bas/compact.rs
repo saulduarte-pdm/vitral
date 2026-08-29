@@ -12,18 +12,21 @@ use crate::App;
 
 use super::prolonger::{etats_ligne_ecran, EtatsLigneEcran};
 
-const TRANSPORT_H: f32 = 34.0;
-/// Carres transport : 36 px tiennent ◀◀ avec padding compact 4 px.
-const CARRE_W: f32 = 36.0;
-/// Bouton « Écran noir » (libellé explicite, plus NOIRCIR).
+/// Carres transport : 44 px (maquette). L'ancienne valeur, 36, serrait ◀◀.
+const CARRE_W: f32 = TRANSPORT_CARRE_W;
+/// Bouton « Écran noir » (libellé explicite, plus large que le NOIR maquette).
 const NOIR_W: f32 = 108.0;
-const SEEK_H: f32 = 22.0;
-/// Meme largeur pour −10 et +1 : des largeurs 24/28 decalaient la ligne de base.
-const SEEK_W: f32 = 30.0;
+/// Ecart entre pieces d'une bande (maquette : gap 6).
 const GUTTER: f32 = 6.0;
-/// Hauteur unique du pied : Intervalle, ± et Vue etendue partagent cette mediane.
+/// Hauteur unique du pied : Intervalle, ± et Vue etendue partagent cette
+/// mediane (maquette : bandeau de pied a 26 px).
 const PIED_H: f32 = 26.0;
+/// Cote des boutons ± de l'intervalle (maquette : 20 x 20).
 const PLUSMOINS_S: f32 = 20.0;
+/// Largeur du slot « M1 / M2 » d'un puits d'ecran (maquette : 20 px).
+const PUITS_ECRAN_W: f32 = 22.0;
+/// Largeur du slot chronometre d'un puits d'ecran (maquette : 52 px).
+const PUITS_CHRONO_W: f32 = 52.0;
 
 pub(in crate::ui_bas) fn poser(
     app: &mut App,
@@ -86,15 +89,10 @@ fn bande_statut(app: &mut App, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
             temoin(ui, led_on);
-            ui.label(
-                egui::RichText::new(tr(lang, cle_statut))
-                    .size(FONT_BODY)
-                    .strong()
-                    .monospace(),
-            );
+            libelle_capitale(ui, tr(lang, cle_statut), ui.visuals().text_color());
             ui.label(
                 egui::RichText::new(comptes)
-                    .size(FONT_BODY)
+                    .size(FONT_MONO_SMALL)
                     .color(ui.visuals().weak_text_color())
                     .monospace(),
             );
@@ -102,11 +100,10 @@ fn bande_statut(app: &mut App, ui: &mut egui::Ui) {
                 ui.allocate_ui(egui::vec2(96.0, ui.spacing().interact_size.y), |ui| {
                     label_elide_px(ui, &profil_libelle, &profil_libelle);
                 });
-                ui.label(
-                    egui::RichText::new(tr(lang, TrKey::LabelProfil))
-                        .size(FONT_BODY)
-                        .color(ui.visuals().weak_text_color())
-                        .monospace(),
+                libelle_capitale(
+                    ui,
+                    tr(lang, TrKey::LabelProfil),
+                    ui.visuals().weak_text_color(),
                 );
             });
         });
@@ -128,8 +125,10 @@ pub(in crate::ui_bas) fn bande_transport(app: &mut App, ui: &mut egui::Ui, ctx: 
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let noir = egui::Button::new(
                     egui::RichText::new(tr(lang, TrKey::LabelNoir))
-                        .size(FONT_BODY)
-                        .strong(),
+                        .size(FONT_MONO_MICRO)
+                        .strong()
+                        .monospace()
+                        .extra_letter_spacing(MONO_TRACKING),
                 )
                 .min_size(egui::vec2(NOIR_W, TRANSPORT_H))
                 .rounding(egui::Rounding::same(RADIUS));
@@ -258,41 +257,30 @@ pub(in crate::ui_bas) fn puits_ecrans(app: &mut App, ui: &mut egui::Ui, ecrans_a
         } else {
             tr(lang, TrKey::LabelImg)
         };
-        let badge_col = if est_vid {
-            PRIMARY
-        } else {
-            ui.visuals().weak_text_color()
-        };
 
         bande(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
                 ui.add_sized(
-                    [22.0, TRANSPORT_H],
+                    [PUITS_ECRAN_W, TRANSPORT_H],
                     egui::Label::new(
                         egui::RichText::new(format!("M{}", i + 1))
-                            .size(FONT_BODY)
+                            .size(FONT_MONO_MICRO)
                             .strong()
                             .monospace()
                             .color(ui.visuals().weak_text_color()),
                     ),
                 );
                 ui.add_sized(
-                    [52.0, TRANSPORT_H],
-                    egui::Label::new(egui::RichText::new(chrono).size(FONT_TITLE).monospace()),
+                    [PUITS_CHRONO_W, TRANSPORT_H],
+                    egui::Label::new(egui::RichText::new(chrono).size(FONT_CHRONO).monospace()),
                 );
-                ui.label(
-                    egui::RichText::new(badge)
-                        .size(FONT_BODY)
-                        .strong()
-                        .monospace()
-                        .color(badge_col),
-                );
+                badge_type(ui, badge, est_vid);
                 ui.add_sized(
-                    [52.0, TRANSPORT_H],
+                    [PUITS_CHRONO_W, TRANSPORT_H],
                     egui::Label::new(
                         egui::RichText::new(duree_totale)
-                            .size(FONT_TITLE)
+                            .size(FONT_CHRONO)
                             .monospace()
                             .color(ui.visuals().weak_text_color()),
                     ),
@@ -345,16 +333,34 @@ fn groupe_seek(ui: &mut egui::Ui, app: &mut App, ecran: usize, e: EtatsLigneEcra
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
             ui.allocate_ui_with_layout(
-                egui::vec2(SEEK_W * 4.0 + 6.0, SEEK_H),
+                egui::vec2(largeur_groupe_seek(), SEEK_H),
                 egui::Layout::left_to_right(egui::Align::Center),
                 |ui| {
-                    seek_txt(ui, app, ecran, e.moins10, "-10", -600, unite, SEEK_REWIND);
-                    seek_txt(ui, app, ecran, e.moins1, "-1", -60, unite, SEEK_REWIND);
-                    seek_txt(ui, app, ecran, e.plus1, "+1", 60, unite, SEEK_FORWARD);
-                    seek_txt(ui, app, ecran, e.plus10, "+10", 600, unite, SEEK_FORWARD);
+                    let l = SEEK_W_LARGE;
+                    let p = SEEK_W_PETIT;
+                    seek_txt(
+                        ui,
+                        app,
+                        ecran,
+                        e.moins10,
+                        "-10",
+                        -600,
+                        unite,
+                        SEEK_REWIND,
+                        l,
+                    );
+                    seek_txt(ui, app, ecran, e.moins1, "-1", -60, unite, SEEK_REWIND, p);
+                    seek_txt(ui, app, ecran, e.plus1, "+1", 60, unite, SEEK_FORWARD, p);
+                    seek_txt(ui, app, ecran, e.plus10, "+10", 600, unite, SEEK_FORWARD, l);
                 },
             );
         });
+}
+
+/// Largeur du groupe de seek : deux cases larges, deux etroites, plus les
+/// trois ecarts de 2 px de la maquette.
+fn largeur_groupe_seek() -> f32 {
+    2.0 * SEEK_W_LARGE + 2.0 * SEEK_W_PETIT + 6.0
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -367,9 +373,10 @@ fn seek_txt(
     secs: i64,
     unite: &str,
     encre: egui::Color32,
+    w: f32,
 ) {
     // Pas de add_enabled_ui : le wrapper change la hauteur et casse la ligne.
-    let resp = bouton_texte_centre(ui, label, SEEK_W, SEEK_H, actif, encre)
+    let resp = bouton_texte_centre(ui, label, w, SEEK_H, actif, encre)
         .on_hover_text(format!("{label} {unite}"));
     if actif && resp.clicked() {
         app.seek_video_on(ecran, secs);
@@ -390,11 +397,17 @@ fn bande_pied(app: &mut App, ui: &mut egui::Ui) {
                 texte_median(
                     ui,
                     lbl_int,
-                    FONT_BODY,
+                    FONT_MONO_MICRO,
                     ui.visuals().weak_text_color(),
                     PIED_H,
                 );
-                texte_median(ui, &valeur, FONT_BODY, ui.visuals().text_color(), PIED_H);
+                texte_median(
+                    ui,
+                    &valeur,
+                    FONT_MONO_SMALL,
+                    ui.visuals().text_color(),
+                    PIED_H,
+                );
                 plus_moins_median(ui, PIED_H, PLUSMOINS_S, false, || bump_interval(app, -1));
                 plus_moins_median(ui, PIED_H, PLUSMOINS_S, true, || bump_interval(app, 1));
 
@@ -461,13 +474,13 @@ fn bouton_texte_centre(
     let galley = ui.fonts(|f| {
         f.layout_no_wrap(
             label.to_owned(),
-            egui::FontId::monospace(FONT_BODY),
+            egui::FontId::monospace(FONT_MONO_SMALL),
             couleur,
         )
     });
     let pos = egui::pos2(
         rect.center().x - galley.size().x / 2.0,
-        rect.center().y - FONT_BODY * 0.5,
+        rect.center().y - FONT_MONO_SMALL * 0.5,
     );
     ui.painter().galley(pos, galley, couleur);
     resp
@@ -565,7 +578,7 @@ pub(in crate::ui_bas) fn glyphe_teinte(
     teinte: egui::Color32,
     allume: bool,
 ) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(egui::vec2(24.0, 24.0), egui::Sense::click());
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(CHIP_W, CHIP_H), egui::Sense::click());
     let vis = ui.style().interact(&resp);
     let fond = if allume {
         teinte.gamma_multiply(0.22)
@@ -579,23 +592,13 @@ pub(in crate::ui_bas) fn glyphe_teinte(
             .rect_stroke(rect, egui::Rounding::same(RADIUS), vis.bg_stroke);
     }
     let galley =
-        ui.fonts(|f| f.layout_no_wrap(glyphe, egui::FontId::proportional(FONT_BUTTON), teinte));
+        ui.fonts(|f| f.layout_no_wrap(glyphe, egui::FontId::proportional(FONT_UI_SMALL), teinte));
     let pos = egui::pos2(
         rect.center().x - galley.size().x / 2.0,
         rect.center().y - galley.size().y / 2.0,
     );
     ui.painter().galley(pos, galley, teinte);
     resp
-}
-
-fn temoin(ui: &mut egui::Ui, allume: bool) {
-    let (rect, _) = ui.allocate_exact_size(egui::vec2(7.0, 7.0), egui::Sense::hover());
-    let c = if allume {
-        palette_ui(ui).oxide
-    } else {
-        ui.visuals().weak_text_color()
-    };
-    ui.painter().circle_filled(rect.center(), 3.5, c);
 }
 
 fn format_mmss(secs: u64) -> String {
@@ -605,9 +608,10 @@ fn format_mmss(secs: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::{
-        cta_transport, format_mmss, CARRE_W, GUTTER, NOIR_W, PIED_H, PLUSMOINS_S, SEEK_H, SEEK_W,
+        cta_transport, format_mmss, largeur_groupe_seek, CARRE_W, GUTTER, NOIR_W, PIED_H,
+        PLUSMOINS_S,
     };
-    use crate::ds::{Palette, COMPACT_W};
+    use crate::ds::{Palette, COMPACT_W, SEEK_H, SEEK_W_LARGE, SEEK_W_PETIT, TRANSPORT_CARRE_W};
 
     #[test]
     fn format_mmss_tabulaire() {
@@ -628,12 +632,21 @@ mod tests {
     }
 
     #[test]
-    fn seeks_meme_case() {
-        assert_eq!(SEEK_W, 30.0);
-        assert_eq!(SEEK_H, 22.0);
+    fn seeks_a_la_mesure_maquette() {
+        // Maquette : ±10 sur 34 px, ±1 sur 30 px, hauteur 20, ecarts de 2 px.
+        assert_eq!(SEEK_W_LARGE, 34.0);
+        assert_eq!(SEEK_W_PETIT, 30.0);
+        assert_eq!(SEEK_H, 20.0);
+        assert_eq!(largeur_groupe_seek(), 34.0 * 2.0 + 30.0 * 2.0 + 6.0);
         assert_eq!(PIED_H, 26.0);
         assert_eq!(PLUSMOINS_S, 20.0);
         const { assert!(PLUSMOINS_S < PIED_H) };
+    }
+
+    #[test]
+    fn carres_transport_a_la_mesure_maquette() {
+        assert_eq!(CARRE_W, TRANSPORT_CARRE_W);
+        assert_eq!(CARRE_W, 44.0);
     }
 
     #[test]

@@ -1,7 +1,7 @@
 use egui::{Color32, RichText, Ui};
 
 use crate::ds::palette::palette_ui;
-use crate::ds::tokens::{FONT_BODY, SPACING_XS};
+use crate::ds::tokens::{FONT_MONO_MICRO, MONO_TRACKING, SPACING_XS};
 
 /// Vertical scroll area bounded to `max_h` pixels with a stable egui ID.
 /// Returns the value produced by `content`.
@@ -64,14 +64,16 @@ pub fn table_rangee(ui: &mut Ui, h: f32, selected: bool, add: impl FnOnce(&mut U
     );
 }
 
-/// Libellé d'en-tête de colonne (mono, strong, muted).
+/// Libellé d'en-tête de colonne : mono capitale de la maquette
+/// (`FONT_MONO_MICRO`, gras, tracking, encre atténuée).
 pub fn table_en_tete_lib(ui: &mut Ui, texte: &str) {
     ui.add(
         egui::Label::new(
             RichText::new(texte)
-                .size(FONT_BODY)
+                .size(FONT_MONO_MICRO)
                 .strong()
                 .monospace()
+                .extra_letter_spacing(MONO_TRACKING)
                 .color(ui.visuals().weak_text_color()),
         )
         .truncate(),

@@ -185,15 +185,10 @@ fn bande_statut(app: &mut App, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
             temoin(ui, led_on);
-            ui.label(
-                egui::RichText::new(tr(lang, cle_statut))
-                    .size(FONT_BODY)
-                    .strong()
-                    .monospace(),
-            );
+            libelle_capitale(ui, tr(lang, cle_statut), ui.visuals().text_color());
             ui.label(
                 egui::RichText::new(synthese)
-                    .size(FONT_BODY)
+                    .size(FONT_MONO_SMALL)
                     .color(ui.visuals().weak_text_color())
                     .monospace(),
             );
@@ -218,16 +213,6 @@ fn bande_statut(app: &mut App, ui: &mut egui::Ui) {
     });
 }
 
-fn temoin(ui: &mut egui::Ui, allume: bool) {
-    let (rect, _) = ui.allocate_exact_size(egui::vec2(7.0, 7.0), egui::Sense::hover());
-    let c = if allume {
-        palette_ui(ui).oxide
-    } else {
-        ui.visuals().weak_text_color()
-    };
-    ui.painter().circle_filled(rect.center(), 3.5, c);
-}
-
 fn bande_onglets(app: &mut App, ui: &mut egui::Ui) {
     let lang = app.interface.lang;
     let n = composer_lignes(
@@ -241,22 +226,15 @@ fn bande_onglets(app: &mut App, ui: &mut egui::Ui) {
     .len();
     bande(ui, |ui| {
         ui.horizontal(|ui| {
-            ui.label(
-                egui::RichText::new(tr(lang, TrKey::BtnHistorique))
-                    .size(FONT_BODY)
-                    .strong()
-                    .monospace(),
-            );
-            onglet(ui, app, FiltreEtendu::Tout, tr(lang, TrKey::FiltreTout));
-            onglet(
+            libelle_capitale(
                 ui,
-                app,
-                FiltreEtendu::Favoris,
-                tr(lang, TrKey::FiltreFavoris),
+                tr(lang, TrKey::BtnHistorique),
+                ui.visuals().weak_text_color(),
             );
-            onglet(ui, app, FiltreEtendu::Bannis, tr(lang, TrKey::FiltreBannis));
-            onglet(ui, app, FiltreEtendu::Vid, tr(lang, TrKey::LabelVid));
-            onglet(ui, app, FiltreEtendu::Img, tr(lang, TrKey::LabelImg));
+            // Maquette : les filtres vivent dans UNE piste segmentee, l'onglet
+            // actif etant un puits oxide_dim a encre saumon -- pas un
+            // soulignement oxide sous un bouton transparent.
+            piste_onglets(ui, app, lang);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.label(
                     egui::RichText::new(format!(
@@ -264,7 +242,7 @@ fn bande_onglets(app: &mut App, ui: &mut egui::Ui) {
                         tr(lang, TrKey::LabelEntrees),
                         tr(lang, TrKey::LabelSessionEnCours)
                     ))
-                    .size(FONT_BODY)
+                    .size(FONT_MONO_SMALL)
                     .color(ui.visuals().weak_text_color())
                     .monospace(),
                 );
@@ -273,32 +251,60 @@ fn bande_onglets(app: &mut App, ui: &mut egui::Ui) {
     });
 }
 
-fn onglet(ui: &mut egui::Ui, app: &mut App, valeur: FiltreEtendu, lib: &str) {
-    let actif = app.interface.filtre_etendu == valeur;
-    let mut txt = egui::RichText::new(lib).size(FONT_BODY).monospace();
-    if actif {
-        txt = txt.strong().color(PRIMARY);
+/// Piste segmentee des filtres d'historique (maquette : cadre au fond puits,
+/// marge interne 2 px, ecart 2 px entre options).
+fn piste_onglets(ui: &mut egui::Ui, app: &mut App, lang: crate::i18n::Lang) {
+    let filtres = [
+        (FiltreEtendu::Tout, tr(lang, TrKey::FiltreTout)),
+        (FiltreEtendu::Favoris, tr(lang, TrKey::FiltreFavoris)),
+        (FiltreEtendu::Bannis, tr(lang, TrKey::FiltreBannis)),
+        (FiltreEtendu::Vid, tr(lang, TrKey::LabelVid)),
+        (FiltreEtendu::Img, tr(lang, TrKey::LabelImg)),
+    ];
+    egui::Frame::none()
+        .fill(ui.visuals().extreme_bg_color)
+        .stroke(egui::Stroke::new(1.0, palette_ui(ui).hairline))
+        .rounding(egui::Rounding::same(RADIUS))
+        .inner_margin(egui::Margin::same(2.0))
+        .show(ui, |ui| {
+            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+            ui.spacing_mut().item_spacing.x = 2.0;
+            ui.horizontal(|ui| {
+                for (valeur, lib) in filtres {
+                    let actif = app.interface.filtre_etendu == valeur;
+                    if onglet(ui, actif, lib).clicked() {
+                        app.interface.filtre_etendu = valeur;
+                    }
+                }
+            });
+        });
+}
+
+/// Option de la piste : puits oxide_dim + encre saumon quand elle est active,
+/// transparente sinon (maquette). Jamais `.selected()` : le fill accent d'egui
+/// recouvre le libelle.
+fn onglet(ui: &mut egui::Ui, actif: bool, lib: &str) -> egui::Response {
+    let pal = palette_ui(ui);
+    let txt = egui::RichText::new(lib)
+        .size(FONT_MONO_SMALL)
+        .monospace()
+        .color(if actif {
+            pal.oxide_label()
+        } else {
+            ui.visuals().weak_text_color()
+        });
+    let (fill, stroke) = if actif {
+        (pal.oxide_dim, egui::Stroke::new(1.0, pal.oxide))
     } else {
-        txt = txt.color(ui.visuals().weak_text_color());
-    }
-    // Pas de `.selected()` : le fill accent recouvre le libelle (carre orange).
-    let resp = ui.add(
+        (egui::Color32::TRANSPARENT, egui::Stroke::NONE)
+    };
+    ui.add(
         egui::Button::new(txt)
-            .fill(egui::Color32::TRANSPARENT)
-            .stroke(egui::Stroke::NONE)
+            .fill(fill)
+            .stroke(stroke)
+            .min_size(egui::vec2(0.0, SEEK_H))
             .rounding(egui::Rounding::same(RADIUS)),
-    );
-    if actif {
-        let r = resp.rect;
-        ui.painter().hline(
-            r.x_range(),
-            r.bottom() - 1.0,
-            egui::Stroke::new(1.5, PRIMARY),
-        );
-    }
-    if resp.clicked() {
-        app.interface.filtre_etendu = valeur;
-    }
+    )
 }
 
 fn table_historique(app: &mut App, ui: &mut egui::Ui, ctx: &egui::Context) {
@@ -358,7 +364,7 @@ fn colonnes(ui: &egui::Ui, lang: crate::i18n::Lang) -> Cols {
         ui.fonts(|f| {
             f.layout_no_wrap(
                 t.to_owned(),
-                egui::FontId::monospace(FONT_BODY),
+                egui::FontId::monospace(FONT_MONO_SMALL),
                 egui::Color32::PLACEHOLDER,
             )
             .size()
@@ -385,6 +391,7 @@ fn en_tete(ui: &mut egui::Ui, lang: crate::i18n::Lang, cols: &Cols) {
     rangee_grille(
         ui,
         cols,
+        TABLE_ENTETE_H,
         false,
         |ui| table_en_tete_lib(ui, tr(lang, TrKey::ColHeure)),
         |ui| table_en_tete_lib(ui, tr(lang, TrKey::ColEcr)),
@@ -393,15 +400,25 @@ fn en_tete(ui: &mut egui::Ui, lang: crate::i18n::Lang, cols: &Cols) {
         |ui| table_en_tete_lib(ui, tr(lang, TrKey::ColVue)),
         |ui| table_en_tete_lib(ui, tr(lang, TrKey::ColActions)),
     );
-    ui.separator();
-    ui.add_space(BANDE_SECTION_GAP);
+    // Maquette : l'en-tete est separe du corps par un filet 1 px hairline,
+    // pas par le separateur d'egui (qui porte sa propre respiration).
+    let r = ui.max_rect();
+    let y = ui.cursor().top();
+    ui.painter().hline(
+        r.x_range(),
+        y,
+        egui::Stroke::new(1.0, palette_ui(ui).hairline),
+    );
+    ui.add_space(SPACING_XS);
 }
 
-/// Droite d'abord : ACTIONS au bord, FICHIER prend le reste.
+/// Droite d'abord : ACTIONS au bord, FICHIER prend le reste. `h` distingue
+/// l'en-tete (maquette : 22 px) des lignes du corps (36 px).
 #[allow(clippy::too_many_arguments)]
 fn rangee_grille(
     ui: &mut egui::Ui,
     cols: &Cols,
+    h: f32,
     selected: bool,
     heure: impl FnOnce(&mut egui::Ui),
     ecr: impl FnOnce(&mut egui::Ui),
@@ -410,12 +427,12 @@ fn rangee_grille(
     vue: impl FnOnce(&mut egui::Ui),
     actions: impl FnOnce(&mut egui::Ui),
 ) {
-    table_rangee(ui, TABLE_LIGNE_H, selected, |ui| {
+    table_rangee(ui, h, selected, |ui| {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             // Cluster calé à droite : le surplus éventuel va à gauche (FICHIER),
             // pas après Corbeille.
             ui.allocate_ui_with_layout(
-                egui::vec2(cols.actions, TABLE_LIGNE_H),
+                egui::vec2(cols.actions, h),
                 egui::Layout::right_to_left(egui::Align::Center),
                 |ui| {
                     ui.spacing_mut().item_spacing.x = 0.0;
@@ -425,15 +442,15 @@ fn rangee_grille(
                     });
                 },
             );
-            cellule(ui, cols.vue, vue);
-            cellule(ui, cols.typ, typ);
+            cellule(ui, cols.vue, h, vue);
+            cellule(ui, cols.typ, h, typ);
             let gauche = ui.available_width().max(48.0);
             ui.allocate_ui_with_layout(
-                egui::vec2(gauche, TABLE_LIGNE_H),
+                egui::vec2(gauche, h),
                 egui::Layout::left_to_right(egui::Align::Center),
                 |ui| {
-                    cellule(ui, cols.heure, heure);
-                    cellule(ui, cols.ecr, ecr);
+                    cellule(ui, cols.heure, h, heure);
+                    cellule(ui, cols.ecr, h, ecr);
                     ui.set_min_width(ui.available_width());
                     fichier(ui);
                 },
@@ -442,13 +459,13 @@ fn rangee_grille(
     });
 }
 
-fn cellule(ui: &mut egui::Ui, w: f32, add: impl FnOnce(&mut egui::Ui)) {
+fn cellule(ui: &mut egui::Ui, w: f32, h: f32, add: impl FnOnce(&mut egui::Ui)) {
     ui.allocate_ui_with_layout(
-        egui::vec2(w, TABLE_LIGNE_H),
+        egui::vec2(w, h),
         egui::Layout::left_to_right(egui::Align::Center),
         |ui| {
-            ui.set_min_size(egui::vec2(w, TABLE_LIGNE_H));
-            ui.set_max_size(egui::vec2(w, TABLE_LIGNE_H));
+            ui.set_min_size(egui::vec2(w, h));
+            ui.set_max_size(egui::vec2(w, h));
             add(ui);
         },
     );
@@ -457,28 +474,16 @@ fn cellule(ui: &mut egui::Ui, w: f32, add: impl FnOnce(&mut egui::Ui)) {
 /// Largeur du cluster ACTIONS : textes réels des boutons (icône comprise),
 /// même écartement que la ligne (4 px). Pas de plancher 204.
 fn largeur_actions(ui: &egui::Ui, lang: crate::i18n::Lang) -> f32 {
-    let mesure = |t: &str| {
-        ui.fonts(|f| {
-            f.layout_no_wrap(
-                t.to_owned(),
-                egui::TextStyle::Button.resolve(ui.style()),
-                egui::Color32::PLACEHOLDER,
-            )
-            .size()
-            .x
-        })
-    };
-    let bp = ui.spacing().button_padding.x * 2.0;
-    const GAP: f32 = 4.0;
-    let bouton = |t: &str| mesure(t) + bp;
-    let revue = 24.0
-        + GAP
+    let bouton = |t: &str| largeur_bouton_action(ui, t);
+    let g = ACTION_BTN_GAP;
+    let revue = CHIP_W
+        + g
         + bouton(tr(lang, TrKey::BtnOuvrir))
-        + GAP
-        + bouton(&icon_label(Icon::Ban, tr(lang, TrKey::BtnBannir)))
-        + GAP
-        + bouton(&icon_label(Icon::Trash2, tr(lang, TrKey::BtnCorbeille)));
-    let banni = bouton(tr(lang, TrKey::BtnDebannir)) + GAP + bouton(tr(lang, TrKey::BtnOuvrir));
+        + g
+        + bouton(tr(lang, TrKey::BtnBannir))
+        + g
+        + bouton(tr(lang, TrKey::BtnCorbeille));
+    let banni = bouton(tr(lang, TrKey::BtnDebannir)) + g + bouton(tr(lang, TrKey::BtnOuvrir));
     revue.max(banni)
 }
 
@@ -529,21 +534,16 @@ fn ligne_table(app: &mut App, ui: &mut egui::Ui, entree: &EntreeHistorique, cols
     } else {
         ui.visuals().text_color()
     };
-    let typ_col = if est_vid {
-        PRIMARY
-    } else {
-        ui.visuals().weak_text_color()
-    };
-
     rangee_grille(
         ui,
         cols,
+        TABLE_LIGNE_H,
         en_cours,
         |ui| {
             ui.add(
                 egui::Label::new(
                     egui::RichText::new(&heure)
-                        .size(FONT_BODY)
+                        .size(FONT_MONO_SMALL)
                         .monospace()
                         .color(ui.visuals().weak_text_color()),
                 )
@@ -554,15 +554,16 @@ fn ligne_table(app: &mut App, ui: &mut egui::Ui, entree: &EntreeHistorique, cols
             ui.add(
                 egui::Label::new(
                     egui::RichText::new(&ecr)
-                        .size(FONT_BODY)
+                        .size(FONT_MONO_MICRO)
+                        .strong()
                         .monospace()
-                        .color(encre),
+                        .color(ui.visuals().weak_text_color()),
                 )
                 .truncate(),
             );
         },
         |ui| {
-            let mut nom_rt = egui::RichText::new(&nom).size(FONT_BODY).color(encre);
+            let mut nom_rt = egui::RichText::new(&nom).size(FONT_UI_SMALL).color(encre);
             if banni {
                 nom_rt = nom_rt.strikethrough();
             }
@@ -573,22 +574,13 @@ fn ligne_table(app: &mut App, ui: &mut egui::Ui, entree: &EntreeHistorique, cols
             .on_hover_text(path.display().to_string());
         },
         |ui| {
-            ui.add(
-                egui::Label::new(
-                    egui::RichText::new(typ)
-                        .size(FONT_BODY)
-                        .strong()
-                        .monospace()
-                        .color(typ_col),
-                )
-                .truncate(),
-            );
+            badge_type(ui, typ, est_vid);
         },
         |ui| {
             ui.add(
                 egui::Label::new(
                     egui::RichText::new(vue)
-                        .size(FONT_BODY)
+                        .size(FONT_MONO_SMALL)
                         .monospace()
                         .color(ui.visuals().weak_text_color()),
                 )
@@ -596,12 +588,12 @@ fn ligne_table(app: &mut App, ui: &mut egui::Ui, entree: &EntreeHistorique, cols
             );
         },
         |ui| {
-            ui.spacing_mut().item_spacing.x = 4.0;
+            ui.spacing_mut().item_spacing.x = ACTION_BTN_GAP;
             if banni {
-                if ui.small_button(tr(lang, TrKey::BtnDebannir)).clicked() {
+                if bouton_action(ui, tr(lang, TrKey::BtnDebannir), false).clicked() {
                     app.debannir(&path);
                 }
-                if ui.small_button(tr(lang, TrKey::BtnOuvrir)).clicked() {
+                if bouton_action(ui, tr(lang, TrKey::BtnOuvrir), false).clicked() {
                     shellops::open_in_viewer(&path);
                 }
             } else {
@@ -616,12 +608,13 @@ fn ligne_table(app: &mut App, ui: &mut egui::Ui, entree: &EntreeHistorique, cols
                     crate::favoris::basculer(&mut app.state.favoris, &path);
                     app.persist_state();
                 }
-                if ui.small_button(tr(lang, TrKey::BtnOuvrir)).clicked() {
+                if bouton_action(ui, tr(lang, TrKey::BtnOuvrir), false).clicked() {
                     shellops::open_in_viewer(&path);
                 }
-                if small_button_danger(ui, &icon_label(Icon::Ban, tr(lang, TrKey::BtnBannir)))
-                    .clicked()
-                {
+                // Maquette : Bannir reste neutre, seule Corbeille porte
+                // l'encre saumon -- l'action destructrice se distingue par son
+                // encre, pas par un aplat rouge.
+                if bouton_action(ui, tr(lang, TrKey::BtnBannir), false).clicked() {
                     let sur_ecran = ecran
                         .and_then(|i| app.media.current_batch.get(i))
                         .is_some_and(|p| *p == path);
@@ -632,9 +625,7 @@ fn ligne_table(app: &mut App, ui: &mut egui::Ui, entree: &EntreeHistorique, cols
                     };
                     app.ban(path.clone(), ecran.unwrap_or(0), effet);
                 }
-                if small_button_danger(ui, &icon_label(Icon::Trash2, tr(lang, TrKey::BtnCorbeille)))
-                    .clicked()
-                {
+                if bouton_action(ui, tr(lang, TrKey::BtnCorbeille), true).clicked() {
                     let kind = if ecran
                         .and_then(|i| app.media.current_batch.get(i))
                         .is_some_and(|p| *p == path)

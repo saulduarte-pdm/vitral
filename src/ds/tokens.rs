@@ -158,6 +158,54 @@ pub const FONT_BODY: f32 = 14.0;
 pub const FONT_BUTTON: f32 = 14.0;
 pub const FONT_TITLE: f32 = 18.0;
 
+// --- Echelle de la maquette Claude Design (Vitral Console.dc.html) ---
+//
+// La maquette compose en 9 -> 15 px sur deux familles : JetBrains Mono pour
+// les libelles de regie et tous les chiffres, Public Sans pour le texte
+// courant. Segoe UI rendant plus petit a taille egale, chaque valeur est
+// remontee d'environ 1 px pour conserver la MESURE optique de la maquette
+// plutot que sa valeur nominale. Ces quatre jetons ne remplacent pas
+// l'echelle a trois valeurs ci-dessus (corps / boutons / titres) : ils
+// portent la densite de la console de regie, ou la maquette descend sous le
+// corps sur les libelles capitales et les chiffres.
+/// Libelles mono capitales (9 / 9.5 px maquette) : EN LECTURE, PROFIL,
+/// INTERVALLE, badges VID/IMG, en-tetes de la table session.
+pub const FONT_MONO_MICRO: f32 = 10.5;
+/// Chiffres et libelles mono secondaires (10.5 / 11 px maquette) : compteurs
+/// de la bande statut, heure et compte de vues de la table, pas de seek.
+pub const FONT_MONO_SMALL: f32 = 11.5;
+/// Chronometre des puits M1/M2 (15 px maquette), mono tabulaire.
+pub const FONT_CHRONO: f32 = 15.0;
+/// Texte courant dense (11.5 / 12 px maquette) : nom de fichier d'une ligne
+/// de table, libelle des boutons d'action, libelle de profil.
+pub const FONT_UI_SMALL: f32 = 12.5;
+
+// --- Geometrie de la maquette ---
+/// Hauteur de la bande transport : carres et CTA (maquette : 34 px).
+pub const TRANSPORT_H: f32 = 34.0;
+/// Largeur des carres de transport (maquette : 44 px).
+pub const TRANSPORT_CARRE_W: f32 = 44.0;
+/// Pastilles Favori / Bannir des puits d'ecran (maquette : 28 x 24).
+pub const CHIP_W: f32 = 28.0;
+/// Hauteur des pastilles Favori / Bannir (maquette : 24 px).
+pub const CHIP_H: f32 = 24.0;
+/// Cases de seek +-10 (maquette : 34 px, trois caracteres).
+pub const SEEK_W_LARGE: f32 = 34.0;
+/// Cases de seek +-1 (maquette : 30 px, deux caracteres).
+pub const SEEK_W_PETIT: f32 = 30.0;
+/// Hauteur des cases de seek (maquette : 20 px).
+pub const SEEK_H: f32 = 20.0;
+/// Hauteur des boutons d'action d'une ligne de table (maquette : 22 px).
+pub const ACTION_BTN_H: f32 = 22.0;
+/// Marge horizontale interne des boutons d'action (maquette : padding 0 8px).
+pub const ACTION_BTN_PAD_X: f32 = 8.0;
+/// Ecart entre deux boutons d'action d'une meme ligne (maquette : gap 4).
+pub const ACTION_BTN_GAP: f32 = 4.0;
+/// Hauteur de l'en-tete de la table session (maquette : 6px + 9px + 6px).
+pub const TABLE_ENTETE_H: f32 = 22.0;
+/// Tracking des libelles mono capitales (~0.12 em a FONT_MONO_MICRO).
+pub const MONO_TRACKING: f32 = 1.26;
+
 // Echelle typographique (maquette : gros titres, corps lisible). Le style
 // global n'utilise plus TEXT_HEADING (voir FONT_TITLE ci-dessus) ; reserve
 // pour les ecrans le temps de leur propre tranche de destylisation.
@@ -263,8 +311,10 @@ pub const SPACING_XS: f32 = 4.0;
 pub const BANDE_TITRE_GAP: f32 = 7.0;
 /// Ecart entre deux sections (maquette : gap 14 px). Table étendue : sous l'en-tête.
 pub const BANDE_SECTION_GAP: f32 = 14.0;
-/// Hauteur d'une ligne de la table session (vue étendue 760).
-pub const TABLE_LIGNE_H: f32 = 28.0;
+/// Hauteur d'une ligne de la table session (vue étendue 760). Maquette :
+/// padding vertical 7 px de part et d'autre d'un bouton d'action de 22 px,
+/// soit 36 px (corps de table 322 px pour 9 lignes).
+pub const TABLE_LIGNE_H: f32 = 36.0;
 /// Marge interne des colonnes de la table session (mesure galley + pad).
 pub const TABLE_COL_PAD: f32 = 10.0;
 /// Titres de bande (maquette 9.5 px JetBrains ; 12 px Segoe pour rester lisible).
@@ -429,7 +479,8 @@ mod tests {
         assert!(BANDE_TITRE_GAP < BANDE_SECTION_GAP);
         assert_eq!(BANDE_TITRE_SIZE, 12.0);
         assert!(BANDE_TITRE_SIZE < FONT_BODY);
-        assert_eq!(TABLE_LIGNE_H, 28.0);
+        assert_eq!(TABLE_LIGNE_H, 36.0);
+        assert_eq!(TABLE_LIGNE_H, 2.0 * 7.0 + ACTION_BTN_H);
         assert_eq!(TABLE_COL_PAD, 10.0);
         assert!(TABLE_LIGNE_H > FONT_BODY);
     }
@@ -535,5 +586,40 @@ mod tests {
         // forcent explicitement `TextStyle::Body` et n'utilisent donc pas
         // `TextStyle::Small`.
         assert_eq!(TEXT_SMALL, FONT_BODY);
+    }
+
+    #[test]
+    fn echelle_maquette_sous_le_corps_et_ordonnee() {
+        // La regie descend sous le corps : les libelles capitales mono sont
+        // les plus petits, puis les chiffres secondaires, puis le texte dense.
+        assert!(FONT_MONO_MICRO < FONT_MONO_SMALL);
+        assert!(FONT_MONO_SMALL < FONT_UI_SMALL);
+        assert!(FONT_UI_SMALL < FONT_BODY);
+        // Le chronometre domine le corps (15 px maquette).
+        assert!(FONT_CHRONO > FONT_BODY);
+        assert!(FONT_CHRONO < FONT_TITLE);
+    }
+
+    #[test]
+    fn geometrie_maquette_exacte() {
+        assert_eq!(TRANSPORT_H, 34.0);
+        assert_eq!(TRANSPORT_CARRE_W, 44.0);
+        assert_eq!(CHIP_W, 28.0);
+        assert_eq!(CHIP_H, 24.0);
+        assert_eq!(SEEK_W_LARGE, 34.0);
+        assert_eq!(SEEK_W_PETIT, 30.0);
+        assert_eq!(SEEK_H, 20.0);
+        assert_eq!(ACTION_BTN_H, 22.0);
+        assert_eq!(ACTION_BTN_PAD_X, 8.0);
+        assert_eq!(ACTION_BTN_GAP, 4.0);
+        assert_eq!(TABLE_ENTETE_H, 22.0);
+        // Les seeks larges portent trois caracteres, les petits deux.
+        assert!(SEEK_W_LARGE > SEEK_W_PETIT);
+        // Une pastille tient dans un carre de transport.
+        assert!(CHIP_H < TRANSPORT_H);
+        assert!(CHIP_W < TRANSPORT_CARRE_W);
+        // Un bouton d'action tient dans une ligne de table.
+        assert!(ACTION_BTN_H < TABLE_LIGNE_H);
+        assert!(TABLE_ENTETE_H < TABLE_LIGNE_H);
     }
 }

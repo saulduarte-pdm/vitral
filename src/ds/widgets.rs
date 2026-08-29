@@ -349,7 +349,6 @@ pub fn bande(ui: &mut egui::Ui, add_contents: impl FnOnce(&mut egui::Ui)) {
 }
 
 /// Titre de bande paramètres (mono, tracking, ink-muted), hors du cadre.
-#[allow(dead_code)]
 pub fn titre_bande(ui: &mut egui::Ui, texte: &str) {
     let pal = palette_ui(ui);
     ui.label(
@@ -363,7 +362,6 @@ pub fn titre_bande(ui: &mut egui::Ui, texte: &str) {
 }
 
 /// Section paramètres : titre au-dessus du filet, contenu dans le cadre.
-#[allow(dead_code)]
 pub fn bande_section(ui: &mut egui::Ui, titre: &str, add_contents: impl FnOnce(&mut egui::Ui)) {
     titre_bande(ui, titre);
     ui.add_space(BANDE_TITRE_GAP);

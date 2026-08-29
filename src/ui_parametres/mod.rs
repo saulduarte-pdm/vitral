@@ -85,31 +85,17 @@ impl App {
                         self.interface.show_settings = false;
                     }
 
-                    // Carte theme : "Theme :" + selecteur segmente Clair/Sombre/Auto,
+                    // Bande THÈME de la maquette : titre mono capitale au-dessus
+                    // du cadre, sélecteur segmenté Clair/Sombre/Auto à l'intérieur,
                     // au rayon unique RADIUS (docs/DESIGN.md, zone Ossature).
                     section_separator(ui);
-                    card(ui, |ui| {
+                    bande_section(ui, tr(self.interface.lang, TrKey::TitreBandeTheme), |ui| {
                         ui.horizontal(|ui| {
                             let mut changed = false;
                             let cur = self.config.theme;
-                            // Libelle dans la meme colonne fixe que les lignes "Ecran N"
-                            // (meme bord gauche, demande utilisateur), piste segmentee a droite.
-                            // Hauteur REELLE de la piste segmentee : option (texte Button +
-                            // padding) plus la marge interne de la piste (4 px x 2), pour
-                            // centrer le libelle sur les options.
-                            let row_h = ui.text_style_height(&egui::TextStyle::Button)
-                                + 2.0 * ui.spacing().button_padding.y
-                                + 8.0;
-                            // Indente le libelle pour l'aligner sur le bord gauche de la
-                            // case d'intervalle de la carte de statut (demande utilisateur).
-                            ui.add_space(18.0);
-                            label_slot(
-                                ui,
-                                tr(self.interface.lang, TrKey::LabelTheme),
-                                FONT_TITLE,
-                                row_h,
-                                0.55,
-                            );
+                            // Le libelle de la bande est desormais porte par le
+                            // titre mono capitale au-dessus du cadre (maquette) :
+                            // la ligne ne contient plus que la piste segmentee.
                             ui.with_layout(
                                 egui::Layout::right_to_left(egui::Align::Center),
                                 |ui| {
@@ -200,102 +186,100 @@ impl App {
                     section_separator(ui);
                     favoris::poser(self, ui);
 
-                    // Cinq cases a cocher, en carte pour delimiter la zone
-                    // (meme fond SURFACE que les cartes des deux autres vues).
+                    // Cases a cocher systeme, dans la bande titree SYSTÈME de
+                    // la maquette (titre mono capitale au-dessus du cadre).
                     section_separator(ui);
-                    card(ui, |ui| {
-                        {
-                            let mut recursive = self.config.recursive;
+                    bande_section(
+                        ui,
+                        tr(self.interface.lang, TrKey::TitreBandeSysteme),
+                        |ui| {
+                            {
+                                let mut recursive = self.config.recursive;
+                                if setting_checkbox(
+                                    ui,
+                                    &mut recursive,
+                                    tr(self.interface.lang, TrKey::ChkInclureSousDossiers),
+                                ) {
+                                    self.config.recursive = recursive;
+                                    self.persist();
+                                    self.refresh();
+                                }
+                            }
+                            {
+                                let mut multi_videos = self.config.multi_videos;
+                                if setting_checkbox(
+                                    ui,
+                                    &mut multi_videos,
+                                    tr(self.interface.lang, TrKey::ChkPlusieursVideos),
+                                ) {
+                                    // Pas de refresh : le quota s'applique au prochain apply_next ;
+                                    // les videos deja en cours finissent normalement.
+                                    self.config.multi_videos = multi_videos;
+                                    self.persist();
+                                }
+                            }
                             if setting_checkbox(
                                 ui,
-                                &mut recursive,
-                                tr(self.interface.lang, TrKey::ChkInclureSousDossiers),
+                                &mut self.interface.launch_at_startup,
+                                tr(self.interface.lang, TrKey::TooltipLancerDemarrage),
                             ) {
-                                self.config.recursive = recursive;
-                                self.persist();
-                                self.refresh();
+                                self.apply_startup_setting();
                             }
-                        }
-                        {
-                            let mut multi_videos = self.config.multi_videos;
-                            if setting_checkbox(
-                                ui,
-                                &mut multi_videos,
-                                tr(self.interface.lang, TrKey::ChkPlusieursVideos),
-                            ) {
-                                // Pas de refresh : le quota s'applique au prochain apply_next ;
-                                // les videos deja en cours finissent normalement.
-                                self.config.multi_videos = multi_videos;
-                                self.persist();
+                            {
+                                let mut autoplay = self.config.autoplay;
+                                if setting_checkbox(
+                                    ui,
+                                    &mut autoplay,
+                                    tr(self.interface.lang, TrKey::ChkLancerRotationDemarrage),
+                                ) {
+                                    self.config.autoplay = autoplay;
+                                    self.persist();
+                                }
                             }
-                        }
-                        if setting_checkbox(
-                            ui,
-                            &mut self.interface.launch_at_startup,
-                            tr(self.interface.lang, TrKey::TooltipLancerDemarrage),
-                        ) {
-                            self.apply_startup_setting();
-                        }
-                        {
-                            let mut autoplay = self.config.autoplay;
-                            if setting_checkbox(
-                                ui,
-                                &mut autoplay,
-                                tr(self.interface.lang, TrKey::ChkLancerRotationDemarrage),
-                            ) {
-                                self.config.autoplay = autoplay;
-                                self.persist();
+                            {
+                                // N'affecte que le prochain lancement (App::new) :
+                                // pas de bascule de vue en cours de session.
+                                let mut start_expanded = self.config.start_expanded;
+                                if setting_checkbox(
+                                    ui,
+                                    &mut start_expanded,
+                                    tr(self.interface.lang, TrKey::ChkDemarrerVueEtendue),
+                                ) {
+                                    self.config.start_expanded = start_expanded;
+                                    self.persist();
+                                }
                             }
-                        }
-                        {
-                            // N'affecte que le prochain lancement (App::new) :
-                            // pas de bascule de vue en cours de session.
-                            let mut start_expanded = self.config.start_expanded;
-                            if setting_checkbox(
-                                ui,
-                                &mut start_expanded,
-                                tr(self.interface.lang, TrKey::ChkDemarrerVueEtendue),
-                            ) {
-                                self.config.start_expanded = start_expanded;
-                                self.persist();
+                            {
+                                let mut pause_plein_ecran = self.config.pause_plein_ecran;
+                                if setting_checkbox(
+                                    ui,
+                                    &mut pause_plein_ecran,
+                                    tr(self.interface.lang, TrKey::LabelPausePleinEcran),
+                                ) {
+                                    self.config.pause_plein_ecran = pause_plein_ecran;
+                                    self.persist();
+                                }
                             }
-                        }
-                        {
-                            let mut pause_plein_ecran = self.config.pause_plein_ecran;
-                            if setting_checkbox(
-                                ui,
-                                &mut pause_plein_ecran,
-                                tr(self.interface.lang, TrKey::LabelPausePleinEcran),
-                            ) {
-                                self.config.pause_plein_ecran = pause_plein_ecran;
-                                self.persist();
+                            {
+                                let mut fermer_avec_windows = self.config.fermer_avec_windows;
+                                if setting_checkbox(
+                                    ui,
+                                    &mut fermer_avec_windows,
+                                    tr(self.interface.lang, TrKey::LabelFermerAvecWindows),
+                                ) {
+                                    self.config.fermer_avec_windows = fermer_avec_windows;
+                                    self.rotation.extinction.definir_option(fermer_avec_windows);
+                                    self.persist();
+                                }
                             }
-                        }
-                        {
-                            let mut fermer_avec_windows = self.config.fermer_avec_windows;
-                            if setting_checkbox(
-                                ui,
-                                &mut fermer_avec_windows,
-                                tr(self.interface.lang, TrKey::LabelFermerAvecWindows),
-                            ) {
-                                self.config.fermer_avec_windows = fermer_avec_windows;
-                                self.rotation.extinction.definir_option(fermer_avec_windows);
-                                self.persist();
-                            }
-                        }
-                    });
+                        },
+                    );
 
                     // Ecrans : une case a cocher par ecran compte par le shell,
                     // pour exclure manuellement un ecran allume mais eteint
                     // physiquement (non detectable par les API Windows).
                     section_separator(ui);
-                    card(ui, |ui| {
-                        ui.label(
-                            egui::RichText::new(tr(self.interface.lang, TrKey::TitreEcrans))
-                                .size(FONT_TITLE)
-                                .strong(),
-                        );
-                        ui.add_space(SPACING_XS);
+                    bande_section(ui, tr(self.interface.lang, TrKey::TitreEcrans), |ui| {
                         let n = self.media.monitor_count as usize;
                         let mut a_persister = false;
                         let mut ecran_desactive: Option<usize> = None;
@@ -356,9 +340,7 @@ impl App {
                     };
                     let mut to_unban: Option<usize> = None;
                     let mut to_recycle: Option<usize> = None;
-                    card(ui, |ui| {
-                        ui.label(egui::RichText::new(ban_header).size(FONT_TITLE).strong());
-                        ui.add_space(SPACING_XS);
+                    bande_section(ui, &ban_header, |ui| {
                         if self.config.banned.is_empty() {
                             ui.label(tr(self.interface.lang, TrKey::LabelAucuneImageBannie));
                         } else {
@@ -373,35 +355,34 @@ impl App {
                                         ui.with_layout(
                                             egui::Layout::right_to_left(egui::Align::Center),
                                             |ui| {
-                                                if small_button_danger(
+                                                // Maquette : seule l'action de
+                                                // suppression porte l'encre
+                                                // saumon ; Débannir et Ouvrir
+                                                // restent neutres.
+                                                if bouton_action(
                                                     ui,
-                                                    &icon_label(
-                                                        Icon::Trash2,
-                                                        tr(
-                                                            self.interface.lang,
-                                                            TrKey::BtnSupprimer,
-                                                        ),
-                                                    ),
+                                                    tr(self.interface.lang, TrKey::BtnSupprimer),
+                                                    true,
                                                 )
                                                 .clicked()
                                                 {
                                                     to_recycle = Some(idx_reel);
                                                 }
-                                                if ui
-                                                    .small_button(tr(
-                                                        self.interface.lang,
-                                                        TrKey::BtnDebannir,
-                                                    ))
-                                                    .clicked()
+                                                if bouton_action(
+                                                    ui,
+                                                    tr(self.interface.lang, TrKey::BtnDebannir),
+                                                    false,
+                                                )
+                                                .clicked()
                                                 {
                                                     to_unban = Some(idx_reel);
                                                 }
-                                                if ui
-                                                    .small_button(tr(
-                                                        self.interface.lang,
-                                                        TrKey::BtnOuvrir,
-                                                    ))
-                                                    .clicked()
+                                                if bouton_action(
+                                                    ui,
+                                                    tr(self.interface.lang, TrKey::BtnOuvrir),
+                                                    false,
+                                                )
+                                                .clicked()
                                                 {
                                                     shellops::open_in_viewer(path);
                                                 }
@@ -446,14 +427,10 @@ impl App {
                         .try_lock()
                         .ok()
                         .and_then(|guard| guard.clone());
-                    card(ui, |ui| {
-                        ui.label(
-                            egui::RichText::new(tr(self.interface.lang, TrKey::TitreIntegriteMpv))
-                                .size(FONT_TITLE)
-                                .strong(),
-                        );
-                        ui.add_space(SPACING_XS);
-                        match resultat {
+                    bande_section(
+                        ui,
+                        tr(self.interface.lang, TrKey::TitreIntegriteMpv),
+                        |ui| match resultat {
                             None => {
                                 ui.label(tr(
                                     self.interface.lang,
@@ -501,8 +478,8 @@ impl App {
                                     );
                                 }
                             }
-                        }
-                    });
+                        },
+                    );
                 });
         });
     }
