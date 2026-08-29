@@ -117,6 +117,7 @@ pub(in crate::app_update) fn fixture_test() -> App {
             filtre_etendu: crate::app_interface::FiltreEtendu::Tout,
             quitting: false,
             hidden: true,
+            mode_avant_masquage: None,
             wants_tray_anchor: false,
             tray_anchor_frames: 0,
             wants_clamp: false,

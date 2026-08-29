@@ -9,6 +9,18 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ### Ajouté
 
+- **Tray restaurateur (A1, lot P0-3)** : afficher la fenêtre depuis la zone de
+  notification — double-clic sur l'icône, en-tête « Vitral » du menu, raccourci
+  « Afficher / masquer », ou relance de l'exécutable — la remet dans la surface
+  quittée au dernier masquage : vue compacte, vue étendue, ou page Paramètres
+  **sur son onglet**. Auparavant ce geste forçait la vue compacte et fermait
+  Paramètres, détruisant le travail en cours à chaque aller-retour. La mémoire
+  vit le temps de la session : après une relance de l'exécutable, l'application
+  rouvre la vue compacte (ou la vue étendue si l'option correspondante est
+  cochée), comme avant. Le premier affichage d'une session lancée avec `--tray`
+  ouvre la vue compacte, comportement inchangé.
+- Le **panneau de revue est fermé au masquage** et n'est pas rouvert à
+  l'affichage suivant : il liste le lot en cours, qui a tourné entre-temps.
 - **Revue rebranchée (A1, lot P0-2)** : les raccourcis **Win+Maj+V** (Revoir en
   cours) et **Win+Maj+B** (Revoir précédentes) affichent enfin le panneau de
   revue. Le code du panneau existait mais n'était monté sur aucun chemin de
@@ -114,6 +126,11 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ### Corrigé
 
+- **Le menu tray documenté ne correspondait pas au menu réel** : le README
+  décrivait des items « Ouvrir la fenêtre principale », « Revoir en cours » et
+  « Écran N : +1 min / +10 min » qui n'existent pas dans le menu plat, et
+  omettait le sous-menu « Profils » qui, lui, existe. La liste est alignée sur
+  le code.
 - La fenêtre posée par l'utilisateur sur un écran secondaire ne saute plus sur
   l'écran primaire lors d'un auto-resize (dépli/repli d'une section, ouverture
   ou fermeture de la revue, bascule compact/étendu) : la zone de travail

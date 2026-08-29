@@ -10,7 +10,8 @@
 //! (`launch_at_startup`), filtre et confirmation de la liste des dossiers
 //! (`filter_input`, `confirm_remove_all`), visibilite des panneaux
 //! (`show_filter`, `show_settings`), fermeture (`quitting`), masquage
-//! (`hidden`), ancrage tray (`wants_tray_anchor`, `tray_anchor_frames`),
+//! (`hidden`) et surface a retrouver au reveil (`mode_avant_masquage`),
+//! ancrage tray (`wants_tray_anchor`, `tray_anchor_frames`),
 //! auto-resize (`wants_clamp`, `clamp_anchor_br`, `last_auto_size`,
 //! `bottom_used_h`, `central_used_h`), textures (`stitch_tex`) et handle
 //! Win32 de la fenetre principale (`hwnd`) ; la zone de notification
@@ -50,6 +51,14 @@ pub(crate) struct InterfaceState {
     /// donc la fenetre visible mais hors ecran pour que rotation et menu tray
     /// continuent de fonctionner en arriere-plan.
     pub(crate) hidden: bool,
+    /// Surface affichee au moment du dernier masquage, restituee telle quelle
+    /// par `show_from_tray` (double-clic tray, en-tete du menu, reveil d'une
+    /// seconde instance, raccourci Afficher/masquer). None tant que la fenetre
+    /// n'a jamais ete masquee dans cette session -- notamment au lancement
+    /// `--tray`, ou la fenetre nait masquee sans passer par `hide_to_tray` :
+    /// le premier reveil ouvre alors le compact, comme avant ce lot.
+    /// Non persiste : voir `ModeFenetre`.
+    pub(crate) mode_avant_masquage: Option<ModeFenetre>,
     pub(crate) wants_tray_anchor: bool,
     /// Frames passees a attendre que l'ancrage tray soit effectivement
     /// observe (voir `ancrage_atteint`). Garde-fou : au-dela de
@@ -204,6 +213,23 @@ impl Statut {
         }
         ttl.checked_sub(maintenant.duration_since(pose))
     }
+}
+
+/// Surface affichee par la fenetre : ce que le tray doit retrouver au reveil.
+///
+/// Session seule, jamais serialisee. `config.compact` est bien persiste, mais
+/// `show_settings` et `onglet_parametres` ne le sont pas (la page Parametres
+/// se rouvre toujours fermee au lancement suivant) : memoriser le mode sur
+/// disque melangerait deux durees de vie. Apres une relance de l'executable,
+/// on repart donc sur le defaut habituel (compact, ou etendu si l'option
+/// "Toujours demarrer en vue etendue" est cochee).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct ModeFenetre {
+    /// Valeur de `config.compact` : la surface qui vit SOUS la page
+    /// Parametres, et celle que l'on retrouve en la fermant.
+    pub(crate) compact: bool,
+    /// Onglet ouvert si la page Parametres etait affichee, None sinon.
+    pub(crate) parametres: Option<OngletParametres>,
 }
 
 /// Filtre de la table d'historique etendu : listes deja en memoire uniquement.

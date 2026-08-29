@@ -59,7 +59,7 @@ use std::time::Instant;
 use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
 
 use app_historique::HistoriqueState;
-use app_interface::{InterfaceState, NiveauStatut, Statut};
+use app_interface::{InterfaceState, ModeFenetre, NiveauStatut, Statut};
 use app_media_state::MediaState;
 use app_profils::ProfilsState;
 pub(crate) use app_review::ReviewKind;
@@ -255,6 +255,7 @@ impl App {
                 filtre_etendu: crate::app_interface::FiltreEtendu::Tout,
                 quitting: false,
                 hidden: start_hidden,
+                mode_avant_masquage: None,
                 // Lancement normal (fenetre visible) : ancrer en bas a droite,
                 // comme une ouverture depuis le tray (choix utilisateur 2026-07-10).
                 wants_tray_anchor: !start_hidden,
@@ -281,7 +282,39 @@ impl App {
 
     /// Masque la fenetre en la deplacant hors ecran (la boucle continue de tourner,
     /// contrairement a un vrai masquage qui figerait rotation et menu tray).
+    /// Surface actuellement affichee, pour la memoriser au masquage.
+    fn mode_fenetre_courant(&self) -> ModeFenetre {
+        ModeFenetre {
+            compact: self.config.compact,
+            parametres: self
+                .interface
+                .show_settings
+                .then_some(self.interface.onglet_parametres),
+        }
+    }
+
+    /// Repose la fenetre sur `mode`. Ne persiste rien : le masquage et le
+    /// reveil ne sont pas des actions de configuration (disque silencieux).
+    fn appliquer_mode_fenetre(&mut self, mode: ModeFenetre) {
+        self.config.compact = mode.compact;
+        match mode.parametres {
+            Some(onglet) => {
+                self.interface.show_settings = true;
+                self.interface.onglet_parametres = onglet;
+            }
+            None => self.interface.show_settings = false,
+        }
+    }
+
     pub(crate) fn hide_to_tray(&mut self, ctx: &egui::Context) {
+        // Memorise la surface avant de la quitter : c'est elle que le tray
+        // retrouvera. Capture AVANT la fermeture de la revue ci-dessous, qui
+        // ne fait pas partie du mode.
+        self.interface.mode_avant_masquage = Some(self.mode_fenetre_courant());
+        // La revue est fermee au masquage et n'est PAS restauree au reveil :
+        // elle liste le lot en cours, qui aura tourne entre-temps. La rouvrir
+        // sur un lot perime serait un mensonge, et elle elargit la fenetre.
+        self.fermer_revue();
         ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(OFFSCREEN_POS));
         self.interface.hidden = true;
         // Retire la fenetre d'Alt+Tab et de la barre des taches pendant qu'elle
@@ -301,8 +334,18 @@ impl App {
             window::appliquer_ex_style_masquage(hwnd, false);
         }
         ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
-        self.config.compact = true;
-        self.interface.show_settings = false;
+        // Restaure la surface quittee au dernier masquage : compact, etendu,
+        // ou Parametres SUR SON ONGLET. Sans memoire (fenetre jamais masquee
+        // dans cette session : lancement `--tray`, reveil d'une seconde
+        // instance au tout premier lancement), on ouvre le compact, comme
+        // avant ce lot.
+        let mode = self.interface.mode_avant_masquage.take().unwrap_or({
+            ModeFenetre {
+                compact: true,
+                parametres: None,
+            }
+        });
+        self.appliquer_mode_fenetre(mode);
         self.interface.hidden = false;
         self.interface.last_auto_size = None;
         // OuterPosition differe jusqu'a ce que l'auto-sizing ait stabilise la taille

@@ -289,17 +289,26 @@ lancement.
 - Fermer la fenêtre (bouton X) ou la réduire (minimize) ne quitte **pas**
   l'application : la fenêtre est simplement masquée et la rotation continue en
   arrière-plan.
-- Un **clic droit** sur l'icône ouvre le menu tray :
-  - **Vitral** (en-tête) : ramène la fenêtre principale au premier plan.
+- Un **double-clic** sur l'icône affiche la fenêtre.
+- Un **clic droit** sur l'icône ouvre le menu tray, volontairement **plat**
+  (aucun sous-menu par écran : un menu court est une contrainte de station de
+  MAO) :
+  - **Vitral** (en-tête) : affiche la fenêtre.
   - **Démarrer / Arrêter** : démarre ou arrête la rotation.
   - **Fond suivant** : change immédiatement les fonds (zappe aussi la vidéo en cours).
   - **Fond précédent** : réapplique le lot précédent.
   - **Pause / Reprise** : suspend ou reprend la rotation automatique.
-  - **Écran N : +1 min / +10 min** : avance la vidéo en cours sur l'écran N.
-  - **Ouvrir la fenêtre principale** : ramène la fenêtre principale au premier plan.
-  - **Revoir en cours** : ouvre le panneau de revue du lot actif.
+  - **Profils** (sous-menu) : bascule le profil actif, ou la lecture des favoris.
   - **Écran noir / Quitter** : met tous les écrans au noir puis quitte.
   - **Quitter** : termine l'application.
+- Afficher la fenêtre — par double-clic, par l'en-tête du menu, par le
+  raccourci « Afficher / masquer la fenêtre », ou en relançant l'exécutable —
+  la **remet dans la surface que vous aviez quittée** : vue compacte, vue
+  étendue, ou page Paramètres **sur son onglet**. Le panneau de revue, lui, est
+  fermé au masquage et n'est pas rouvert : il liste le lot en cours, qui a
+  tourné entre-temps. Cette mémoire vit le temps de la session : après une
+  relance de l'exécutable, l'application rouvre la vue compacte (ou la vue
+  étendue si « Toujours démarrer en vue étendue » est cochée).
 - Lancer l'exécutable avec l'argument `--tray` démarre l'application
   directement masquée (uniquement présente dans le tray, aucune fenêtre
   affichée).
@@ -434,9 +443,14 @@ Ces points ne sont pas couverts par les tests automatiques (COM / GUI / multi-
       fonds changent à l'heure prévue).
 - [ ] **Menu tray — Fond suivant** : vérifier le changement immédiat des fonds.
 - [ ] **Menu tray — Pause / Reprise** : vérifier la suspension et la reprise.
-- [ ] **Menu tray — Revoir en cours** : vérifier l'ouverture du panneau de revue.
-- [ ] **Menu tray — Ouvrir la fenêtre principale** : vérifier que la fenêtre
-      principale revient au premier plan.
+- [ ] **Menu tray — en-tête Vitral** : vérifier que la fenêtre revient au
+      premier plan.
+- [ ] **Restauration du dernier mode** : ouvrir Paramètres sur un onglet autre
+      que Général, masquer (X), double-cliquer sur l'icône tray ; vérifier que
+      Paramètres se rouvrent **sur le même onglet**. Répéter depuis la vue
+      étendue, puis depuis la vue compacte (aucune différence perçue).
+- [ ] **Revue non restaurée** : ouvrir le panneau de revue, masquer, réafficher ;
+      vérifier que la revue est fermée et que la fenêtre a la largeur de son mode.
 - [ ] **Menu tray — Quitter** : vérifier que l'application se termine
       complètement (icône disparaît, processus absent du Gestionnaire des tâches).
 - [ ] **Argument `--tray`** : lancer `vitral.exe --tray`, vérifier

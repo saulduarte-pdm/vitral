@@ -99,21 +99,131 @@ mod tests_ordre_cycle {
 mod tests_tray_afficher {
     use super::*;
 
+    use crate::app_interface::OngletParametres;
+
+    /// Contexte egui pret pour un aller-retour masquer / afficher.
+    fn contexte(app: &crate::App) -> egui::Context {
+        let ctx = egui::Context::default();
+        tests_support::preparer_contexte_egui(&ctx, app.interface.lang);
+        ctx
+    }
+
+    /// CONTRAT INVERSE PAR LE LOT P0-3. Ce test affirmait auparavant que
+    /// `show_from_tray` FORCAIT le compact et fermait Parametres (l'ancien
+    /// `show_from_tray_ouvre_le_mode_compact`). C'etait precisement le defaut
+    /// a corriger : le geste le plus frequent du produit detruisait la surface
+    /// de travail. Il affirme desormais la restauration.
     #[test]
-    fn show_from_tray_ouvre_le_mode_compact() {
+    fn show_from_tray_restaure_les_parametres_sur_leur_onglet() {
+        let mut app = tests_support::fixture_test();
+        app.config.compact = false;
+        app.interface.show_settings = true;
+        app.interface.onglet_parametres = OngletParametres::Bannis;
+        app.interface.hidden = false;
+
+        let ctx = contexte(&app);
+        app.hide_to_tray(&ctx);
+        assert!(app.interface.hidden);
+        app.show_from_tray(&ctx);
+
+        assert!(app.interface.show_settings);
+        assert_eq!(app.interface.onglet_parametres, OngletParametres::Bannis);
+        // La surface SOUS Parametres est restauree elle aussi : la fermer
+        // ramene a l'etendu, pas au compact.
+        assert!(!app.config.compact);
+        assert!(!app.interface.hidden);
+        assert!(app.interface.wants_tray_anchor);
+    }
+
+    #[test]
+    fn show_from_tray_restaure_la_vue_etendue() {
+        let mut app = tests_support::fixture_test();
+        app.config.compact = false;
+        app.interface.show_settings = false;
+        app.interface.hidden = false;
+
+        let ctx = contexte(&app);
+        app.hide_to_tray(&ctx);
+        app.show_from_tray(&ctx);
+
+        assert!(!app.config.compact);
+        assert!(!app.interface.show_settings);
+        assert!(!app.interface.hidden);
+    }
+
+    /// Le cas quotidien : rester en compact ne doit produire aucune
+    /// difference perceptible avec le comportement d'avant le lot.
+    #[test]
+    fn masquer_puis_afficher_en_compact_ne_change_rien() {
+        let mut app = tests_support::fixture_test();
+        app.config.compact = true;
+        app.interface.show_settings = false;
+        app.interface.hidden = false;
+
+        let ctx = contexte(&app);
+        app.hide_to_tray(&ctx);
+        app.show_from_tray(&ctx);
+
+        assert!(app.config.compact);
+        assert!(!app.interface.show_settings);
+        assert!(!app.interface.hidden);
+    }
+
+    /// Premier reveil de la session : la fenetre n'a jamais ete masquee par
+    /// `hide_to_tray` (lancement `--tray`, ou reveil d'une seconde instance
+    /// avant tout masquage). Sans memoire, on ouvre le compact -- comportement
+    /// conserve d'avant le lot.
+    #[test]
+    fn show_from_tray_sans_memoire_ouvre_le_compact() {
         let mut app = tests_support::fixture_test();
         app.config.compact = false;
         app.interface.show_settings = true;
         app.interface.hidden = true;
+        assert!(app.interface.mode_avant_masquage.is_none());
 
-        let ctx = egui::Context::default();
-        tests_support::preparer_contexte_egui(&ctx, app.interface.lang);
+        let ctx = contexte(&app);
         app.show_from_tray(&ctx);
 
         assert!(app.config.compact);
         assert!(!app.interface.show_settings);
         assert!(!app.interface.hidden);
         assert!(app.interface.wants_tray_anchor);
+    }
+
+    /// Decision figee du lot : la revue est FERMEE au masquage et n'est pas
+    /// restauree au reveil. Elle liste le lot en cours, qui aura tourne
+    /// pendant le masquage.
+    #[test]
+    fn masquer_ferme_la_revue_et_le_reveil_ne_la_rouvre_pas() {
+        let mut app = tests_support::fixture_test();
+        app.interface.hidden = false;
+        app.review_state.review = Some(crate::ReviewKind::Current);
+        app.review_state.review_dims = vec!["1920x1080".to_owned()];
+        app.review_state.review_needed_w = Some(700.0);
+
+        let ctx = contexte(&app);
+        app.hide_to_tray(&ctx);
+        assert!(app.review_state.review.is_none());
+        assert!(app.review_state.review_dims.is_empty());
+        assert!(app.review_state.review_needed_w.is_none());
+
+        app.show_from_tray(&ctx);
+        assert!(app.review_state.review.is_none());
+    }
+
+    /// La memoire est a usage unique : un second reveil sans masquage
+    /// intermediaire ne rejoue pas un mode perime.
+    #[test]
+    fn la_memoire_du_mode_est_consommee_par_le_reveil() {
+        let mut app = tests_support::fixture_test();
+        app.config.compact = false;
+        app.interface.hidden = false;
+
+        let ctx = contexte(&app);
+        app.hide_to_tray(&ctx);
+        assert!(app.interface.mode_avant_masquage.is_some());
+        app.show_from_tray(&ctx);
+        assert!(app.interface.mode_avant_masquage.is_none());
     }
 }
 

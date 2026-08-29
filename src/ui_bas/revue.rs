@@ -14,15 +14,6 @@ use crate::{shellops, App, ReviewKind};
 
 use super::prolonger::{etats_ligne_ecran, EtatsLigneEcran};
 
-/// Ferme la revue et libere ses caches (dimensions d'ecran, durees video) :
-/// ils sont recalcules a la prochaine ouverture, jamais persistes.
-fn fermer(app: &mut App) {
-    app.review_state.review = None;
-    app.review_state.review_dims.clear();
-    app.review_state.review_durations.clear();
-    app.review_state.review_needed_w = None;
-}
-
 /// Pose la section de revue dans `ui`, si une revue est ouverte.
 ///
 /// `ecrans_actifs` est calcule UNE FOIS par frame par le parent
@@ -38,7 +29,7 @@ pub(in crate::ui_bas) fn poser(app: &mut App, ui: &mut egui::Ui, ecrans_actifs: 
     // surfaces ne coexistent pas aujourd'hui (la page Parametres remplace le
     // panneau du bas), la garde protege ce lot d'une evolution future.
     if app.interface.capturing.is_none() && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-        fermer(app);
+        app.fermer_revue();
         return;
     }
     {
@@ -284,7 +275,7 @@ pub(in crate::ui_bas) fn poser(app: &mut App, ui: &mut egui::Ui, ecrans_actifs: 
             ))
             .clicked()
         {
-            fermer(app);
+            app.fermer_revue();
         }
     }
 }

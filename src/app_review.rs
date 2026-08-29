@@ -33,3 +33,19 @@ pub(crate) struct ReviewState {
     /// Chaine vide si la propriete est indisponible. Vide a la fermeture.
     pub(crate) review_durations: HashMap<PathBuf, String>,
 }
+
+impl crate::App {
+    /// Ferme la revue et libere ses caches (dimensions d'ecran, durees video,
+    /// largeur mesuree) : tous sont recalcules a la prochaine ouverture,
+    /// aucun n'est persiste.
+    ///
+    /// Appele par le bouton "Fermer la revue", par Echap (voir
+    /// `ui_bas::revue`), et par `hide_to_tray` -- la revue ne survit pas a un
+    /// masquage.
+    pub(crate) fn fermer_revue(&mut self) {
+        self.review_state.review = None;
+        self.review_state.review_dims.clear();
+        self.review_state.review_durations.clear();
+        self.review_state.review_needed_w = None;
+    }
+}
