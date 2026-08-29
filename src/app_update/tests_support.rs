@@ -106,7 +106,7 @@ pub(in crate::app_update) fn fixture_test() -> App {
         },
         interface: InterfaceState {
             lang: i18n::Lang::Fr,
-            status: String::new(),
+            status: crate::app_interface::Statut::default(),
             launch_at_startup: false,
             filter_input: String::new(),
             confirm_remove_all: false,

@@ -150,6 +150,7 @@ pub(in crate::ui_bas) fn poser_central(app: &mut App, ctx: &egui::Context) {
         .show(ctx, |ui| {
             ui.spacing_mut().button_padding = egui::vec2(4.0, 4.0);
             bande_statut(app, ui);
+            super::ligne_message(app, ui);
             ui.add_space(SPACING_XS);
             bande_onglets(app, ui);
             ui.add_space(BANDE_SECTION_GAP);

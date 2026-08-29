@@ -25,7 +25,7 @@ pub(crate) struct InterfaceState {
     /// sinon locale systeme detectee au demarrage. Source unique pour l'UI et
     /// le tray, mise a jour par le selecteur de langue.
     pub(crate) lang: crate::i18n::Lang,
-    pub(crate) status: String,
+    pub(crate) status: Statut,
     pub(crate) launch_at_startup: bool,
     /// Filtre textuel de la liste des dossiers (non persiste).
     pub(crate) filter_input: String,
@@ -106,6 +106,106 @@ pub(crate) struct InterfaceState {
     pub(crate) instance: crate::instance::Primary,
 }
 
+/// Severite d'un message de la ligne de statut (P0-1). Determine la couleur
+/// du temoin 7 px et la duree de vie du message.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub(crate) enum NiveauStatut {
+    /// Information courante (scan, lot applique, cycle reinitialise) : encre
+    /// attenuee, effacement automatique.
+    #[default]
+    Info,
+    /// Avertissement (stock epuise, aucun fond precedent, dernier profil) :
+    /// ambre, effacement automatique plus lent.
+    Avertissement,
+    /// Erreur (sauvegarde, corbeille, demarrage auto, lot en echec) :
+    /// oxide_label, PERSISTANTE tant qu'un autre message ne la remplace pas.
+    Erreur,
+}
+
+/// Duree de vie d'un message d'information.
+pub(crate) const STATUT_TTL_INFO: std::time::Duration = std::time::Duration::from_secs(6);
+/// Duree de vie d'un avertissement : plus long, l'utilisateur doit avoir le
+/// temps de lire une phrase qu'il n'attendait pas.
+pub(crate) const STATUT_TTL_AVERTISSEMENT: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// Message de la ligne de statut : texte, severite, instant de pose.
+///
+/// Contrat (P0-1) : le produit ecrit deja des messages un peu partout
+/// (`refresh`, lots, bans, corbeille, profils, demarrage auto) ; ce type leur
+/// ajoute le minimum pour etre AFFICHES sans encombrer l'ecran a vie. Une
+/// erreur reste visible jusqu'au message suivant ; le reste s'efface seul.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Statut {
+    texte: String,
+    niveau: NiveauStatut,
+    /// None quand aucun message n'a jamais ete pose.
+    pose: Option<std::time::Instant>,
+}
+
+impl Statut {
+    /// Message initial (construction de `App`).
+    pub(crate) fn nouveau(texte: impl Into<String>, niveau: NiveauStatut) -> Self {
+        let mut s = Self::default();
+        s.poser(texte, niveau);
+        s
+    }
+
+    /// Pose un message maintenant, remplacant le precedent quelle qu'ait ete
+    /// sa severite.
+    pub(crate) fn poser(&mut self, texte: impl Into<String>, niveau: NiveauStatut) {
+        self.poser_a(texte, niveau, std::time::Instant::now());
+    }
+
+    /// Variante horodatee : seule forme utilisee par les tests, `poser` la
+    /// delegue avec `Instant::now()`.
+    pub(crate) fn poser_a(
+        &mut self,
+        texte: impl Into<String>,
+        niveau: NiveauStatut,
+        maintenant: std::time::Instant,
+    ) {
+        self.texte = texte.into();
+        self.niveau = niveau;
+        self.pose = Some(maintenant);
+    }
+
+    /// Duree de vie du message courant ; None pour une erreur (persistante).
+    fn ttl(&self) -> Option<std::time::Duration> {
+        match self.niveau {
+            NiveauStatut::Info => Some(STATUT_TTL_INFO),
+            NiveauStatut::Avertissement => Some(STATUT_TTL_AVERTISSEMENT),
+            NiveauStatut::Erreur => None,
+        }
+    }
+
+    /// Message encore affichable a `maintenant`, ou None (ligne de hauteur 0).
+    pub(crate) fn visible_a(&self, maintenant: std::time::Instant) -> Option<(&str, NiveauStatut)> {
+        if self.texte.is_empty() {
+            return None;
+        }
+        let pose = self.pose?;
+        match self.ttl() {
+            None => Some((self.texte.as_str(), self.niveau)),
+            Some(ttl) if maintenant.duration_since(pose) < ttl => {
+                Some((self.texte.as_str(), self.niveau))
+            }
+            Some(_) => None,
+        }
+    }
+
+    /// Temps restant avant effacement automatique, pour reveiller la boucle
+    /// egui pile a l'expiration (elle dort sinon jusqu'au prochain tick de
+    /// rotation). None quand rien n'expire.
+    pub(crate) fn reste_a(&self, maintenant: std::time::Instant) -> Option<std::time::Duration> {
+        let pose = self.pose?;
+        let ttl = self.ttl()?;
+        if self.texte.is_empty() {
+            return None;
+        }
+        ttl.checked_sub(maintenant.duration_since(pose))
+    }
+}
+
 /// Filtre de la table d'historique etendu : listes deja en memoire uniquement.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub(crate) enum FiltreEtendu {
@@ -146,6 +246,75 @@ impl OngletParametres {
 #[cfg(test)]
 mod tests {
     use super::OngletParametres;
+
+    use super::{NiveauStatut, Statut, STATUT_TTL_AVERTISSEMENT, STATUT_TTL_INFO};
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn statut_vide_n_affiche_rien() {
+        let s = Statut::default();
+        assert!(s.visible_a(Instant::now()).is_none());
+        assert!(s.reste_a(Instant::now()).is_none());
+    }
+
+    #[test]
+    fn info_s_efface_apres_son_ttl() {
+        let t0 = Instant::now();
+        let mut s = Statut::default();
+        s.poser_a("Analyse des dossiers...", NiveauStatut::Info, t0);
+        assert_eq!(
+            s.visible_a(t0 + Duration::from_secs(1)).map(|(t, _)| t),
+            Some("Analyse des dossiers...")
+        );
+        assert!(s.visible_a(t0 + STATUT_TTL_INFO).is_none());
+    }
+
+    #[test]
+    fn avertissement_dure_plus_longtemps_qu_une_info() {
+        let t0 = Instant::now();
+        let mut s = Statut::default();
+        s.poser_a("Aucun fond precedent", NiveauStatut::Avertissement, t0);
+        assert!(STATUT_TTL_INFO < STATUT_TTL_AVERTISSEMENT);
+        assert!(s.visible_a(t0 + STATUT_TTL_INFO).is_some());
+        assert!(s.visible_a(t0 + STATUT_TTL_AVERTISSEMENT).is_none());
+    }
+
+    #[test]
+    fn erreur_reste_affichee_indefiniment() {
+        let t0 = Instant::now();
+        let mut s = Statut::default();
+        s.poser_a("mpv introuvable", NiveauStatut::Erreur, t0);
+        let tard = t0 + Duration::from_secs(3600);
+        assert_eq!(
+            s.visible_a(tard).map(|(_, n)| n),
+            Some(NiveauStatut::Erreur)
+        );
+        assert!(s.reste_a(tard).is_none());
+    }
+
+    #[test]
+    fn un_message_remplace_le_precedent_meme_une_erreur() {
+        let t0 = Instant::now();
+        let mut s = Statut::nouveau("echec", NiveauStatut::Erreur);
+        s.poser_a("Fonds appliques", NiveauStatut::Info, t0);
+        assert_eq!(
+            s.visible_a(t0),
+            Some(("Fonds appliques", NiveauStatut::Info))
+        );
+    }
+
+    #[test]
+    fn reste_a_decroit_et_permet_de_programmer_le_reveil() {
+        let t0 = Instant::now();
+        let mut s = Statut::default();
+        s.poser_a("Cycle reinitialise", NiveauStatut::Info, t0);
+        assert_eq!(s.reste_a(t0), Some(STATUT_TTL_INFO));
+        assert_eq!(
+            s.reste_a(t0 + Duration::from_secs(2)),
+            Some(STATUT_TTL_INFO - Duration::from_secs(2))
+        );
+        assert_eq!(s.reste_a(t0 + STATUT_TTL_INFO * 2), None);
+    }
 
     #[test]
     fn onglets_parametres_quatre_general_par_defaut() {

@@ -12,6 +12,9 @@ mod prolonger;
 #[allow(dead_code)]
 mod revue;
 
+use crate::app_interface::NiveauStatut;
+use crate::ds::{ligne_statut, palette_ui, AMBER, SPACING_XS};
+use crate::i18n::{tr, TrKey};
 use crate::rotation::indices_ecrans_actifs;
 use crate::App;
 
@@ -42,5 +45,41 @@ impl App {
     /// Table d'historique + statut de la vue étendue (panneau central).
     pub(crate) fn ui_panneau_etendu_central(&mut self, ctx: &egui::Context) {
         etendu::poser_central(self, ctx);
+    }
+}
+
+/// Ligne de message vivante, posee juste sous la bande statut (P0-1).
+///
+/// Lit `interface.status`, qui accumule depuis toujours des phrases que
+/// personne n'affichait (scan, cycle epuise, corbeille, erreurs de
+/// sauvegarde). Rien n'est dessine tant qu'aucun message n'est vivant : la
+/// console garde exactement sa hauteur d'avant.
+///
+/// Reveille la boucle egui a l'expiration : elle dort sinon jusqu'au prochain
+/// tick de rotation, et le message resterait affiche bien au-dela de son TTL.
+pub(in crate::ui_bas) fn ligne_message(app: &App, ui: &mut egui::Ui) {
+    let maintenant = std::time::Instant::now();
+    let Some((texte, niveau)) = app.interface.status.visible_a(maintenant) else {
+        return;
+    };
+    let pal = palette_ui(ui);
+    let (temoin_couleur_msg, encre) = match niveau {
+        NiveauStatut::Info => (
+            ui.visuals().weak_text_color(),
+            ui.visuals().weak_text_color(),
+        ),
+        NiveauStatut::Avertissement => (AMBER, ui.visuals().text_color()),
+        NiveauStatut::Erreur => (pal.oxide_label(), ui.visuals().text_color()),
+    };
+    ui.add_space(SPACING_XS);
+    ligne_statut(
+        ui,
+        texte,
+        temoin_couleur_msg,
+        encre,
+        tr(app.interface.lang, TrKey::StatusLigne),
+    );
+    if let Some(reste) = app.interface.status.reste_a(maintenant) {
+        ui.ctx().request_repaint_after(reste);
     }
 }

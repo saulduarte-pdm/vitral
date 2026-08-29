@@ -59,7 +59,7 @@ use std::time::Instant;
 use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
 
 use app_historique::HistoriqueState;
-use app_interface::InterfaceState;
+use app_interface::{InterfaceState, NiveauStatut, Statut};
 use app_media_state::MediaState;
 use app_profils::ProfilsState;
 pub(crate) use app_review::ReviewKind;
@@ -238,9 +238,12 @@ impl App {
             },
             interface: InterfaceState {
                 lang,
-                status: format!(
-                    "{monitor_count}{}",
-                    tr(lang, TrKey::StatutEcransDetectesSuffixe)
+                status: Statut::nouveau(
+                    format!(
+                        "{monitor_count}{}",
+                        tr(lang, TrKey::StatutEcransDetectesSuffixe)
+                    ),
+                    NiveauStatut::Info,
                 ),
                 launch_at_startup,
                 filter_input: String::new(),
@@ -437,9 +440,12 @@ impl App {
             a_ecrire.poses.clear();
         }
         if let Err(e) = a_ecrire.save(&self.state_path) {
-            self.interface.status = format!(
-                "{}{e}",
-                tr(self.interface.lang, TrKey::PrefixeErreurSauvegardeEtat)
+            self.interface.status.poser(
+                format!(
+                    "{}{e}",
+                    tr(self.interface.lang, TrKey::PrefixeErreurSauvegardeEtat)
+                ),
+                NiveauStatut::Erreur,
             );
         }
     }
@@ -450,9 +456,12 @@ impl App {
             crate::paths::appliquer_hors_cloud(&crate::paths::data_dir());
         }
         if let Err(e) = self.config.save(&self.config_path) {
-            self.interface.status = format!(
-                "{}{e}",
-                tr(self.interface.lang, TrKey::PrefixeErreurSauvegardeConfig)
+            self.interface.status.poser(
+                format!(
+                    "{}{e}",
+                    tr(self.interface.lang, TrKey::PrefixeErreurSauvegardeConfig)
+                ),
+                NiveauStatut::Erreur,
             );
         }
     }
@@ -504,7 +513,10 @@ impl App {
             favoris_actif: self.config.favoris_actif,
         };
         self.media.refresh_rx = Some(refresh::lancer(entrees, self.media.refresh_generation));
-        self.interface.status = tr(self.interface.lang, TrKey::StatutScanEnCours).to_owned();
+        self.interface.status.poser(
+            tr(self.interface.lang, TrKey::StatutScanEnCours),
+            NiveauStatut::Info,
+        );
     }
 
     /// Applique a `App` le resultat d'un calcul de refresh (voir `refresh::calculer`).
@@ -565,22 +577,28 @@ impl App {
         // folder_images et seen ont pu changer : invalider le cache.
         self.media.folder_infos_dirty = true;
 
-        self.interface.status = match rotation_status(total, remaining) {
+        let (texte, niveau) = match rotation_status(total, remaining) {
             RotationStatus::NoImages => {
                 // Mode favoris avec un total de 0 : "aucune image" parlerait
                 // a tort de dossiers scannes, alors que le probleme est
                 // qu'aucun favori n'est marque.
-                if self.config.favoris_actif {
+                let texte = if self.config.favoris_actif {
                     tr(lang, TrKey::StatutAucunFavori).to_owned()
                 } else {
                     tr(lang, TrKey::StatutAucuneImage).to_owned()
-                }
+                };
+                (texte, NiveauStatut::Avertissement)
             }
-            RotationStatus::AllSeen => tr(lang, TrKey::StatutToutesVues).to_owned(),
-            RotationStatus::Remaining(n) => {
-                format!("{n}{}", tr(lang, TrKey::StatutImagesAVoirSuffixe))
-            }
+            RotationStatus::AllSeen => (
+                tr(lang, TrKey::StatutToutesVues).to_owned(),
+                NiveauStatut::Avertissement,
+            ),
+            RotationStatus::Remaining(n) => (
+                format!("{n}{}", tr(lang, TrKey::StatutImagesAVoirSuffixe)),
+                NiveauStatut::Info,
+            ),
         };
+        self.interface.status.poser(texte, niveau);
     }
 
     /// Calcule les dimensions de chaque ecran (appel COM), retourne un Vec<String>

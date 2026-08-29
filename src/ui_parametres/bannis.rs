@@ -66,12 +66,13 @@ pub(in crate::ui_parametres) fn poser(app: &mut App, ui: &mut egui::Ui) {
                 app.persist();
                 app.refresh();
             }
-            Err(e) => {
-                app.interface.status = format!(
+            Err(e) => app.interface.status.poser(
+                format!(
                     "{}{e}",
                     tr(app.interface.lang, TrKey::PrefixeErreurCorbeille)
-                )
-            }
+                ),
+                crate::app_interface::NiveauStatut::Erreur,
+            ),
         }
     }
 }

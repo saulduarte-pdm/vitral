@@ -159,8 +159,10 @@ pub(in crate::ui_parametres) fn poser(app: &mut App, ui: &mut egui::Ui) {
             let actif = app.config.profil_actif.clone();
             match profil::supprimer(&mut app.config, &actif) {
                 Err(profil::ErreurProfil::DernierProfil) => {
-                    app.interface.status =
-                        tr(app.interface.lang, TrKey::StatutProfilDernier).to_string();
+                    app.interface.status.poser(
+                        tr(app.interface.lang, TrKey::StatutProfilDernier),
+                        crate::app_interface::NiveauStatut::Avertissement,
+                    );
                 }
                 Ok(()) => {
                     // `profil::supprimer` a deja bascule

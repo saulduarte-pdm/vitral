@@ -112,6 +112,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::StatutImagesAVoirSuffixe => " 张图片待查看",
         TrKey::StatutAucuneImage => "无图片。请点击刷新。",
         TrKey::StatutScanEnCours => "正在扫描文件夹……",
+        TrKey::StatusLigne => "消息",
         TrKey::PrefixeVideoIllisible => "视频无法读取，已排除：",
         TrKey::StatutStockEpuise => "素材已用尽：黑屏。请重新加载或重新开始。",
         TrKey::StatutPlusImagesStock => "素材库中没有更多图片：空闲屏幕将保持黑屏，直到视频播放结束。",

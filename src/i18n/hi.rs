@@ -112,6 +112,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::StatutImagesAVoirSuffixe => " छवि(याँ) देखनी बाकी",
         TrKey::StatutAucuneImage => "कोई छवि नहीं। ताज़ा करें पर क्लिक करें।",
         TrKey::StatutScanEnCours => "फ़ोल्डरों का विश्लेषण हो रहा है...",
+        TrKey::StatusLigne => "संदेश",
         TrKey::PrefixeVideoIllisible => "अपठनीय वीडियो, बाहर रखा गया: ",
         TrKey::StatutStockEpuise => "भंडार समाप्त: काली स्क्रीन। पुनः लोड करें या पुनः आरंभ करें।",
         TrKey::StatutPlusImagesStock => {

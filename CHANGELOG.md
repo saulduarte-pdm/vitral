@@ -9,6 +9,19 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ### Ajouté
 
+- **Statut vivant (A1, lot P0-1)** : la console affiche enfin les messages que
+  l'application écrivait déjà sans jamais les montrer (analyse des dossiers,
+  cycle épuisé, aucun fond précédent, image bannie ou envoyée à la corbeille,
+  erreurs de sauvegarde, démarrage automatique, dernier profil). Une ligne
+  apparaît sous la bande statut en vue compacte comme en vue étendue : témoin
+  7 px coloré par la sévérité (encre atténuée pour une information, ambre pour
+  un avertissement, oxyde pour une erreur), message élidé par la fin, texte
+  complet en infobulle. Les informations s'effacent seules après 6 secondes,
+  les avertissements après 10 ; **les erreurs restent affichées** jusqu'au
+  message suivant. Aucun message n'est ajouté, modifié ni supprimé : ils sont
+  seulement lus à l'écran. Quand aucun message n'est vivant, la ligne n'existe
+  pas et la console garde exactement sa hauteur d'avant.
+
 - **Vérification d'intégrité de `mpv.exe` au lancement vidéo** : l'empreinte
   SHA256 du `mpv.exe` trouvé à côté de l'exécutable est calculée en tâche de
   fond au premier lancement d'une vidéo, puis comparée à une empreinte de

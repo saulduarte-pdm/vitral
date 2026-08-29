@@ -70,6 +70,15 @@ pub fn temoin(ui: &mut Ui, etat: TemoinEtat) {
     }
 }
 
+/// Temoin 7 px d'une couleur libre : meme pastille que `temoin`, mais la
+/// couleur porte une severite (ligne de statut P0-1) et non un etat de
+/// rotation. Deux fonctions plutot qu'un parametre sur `temoin` : la bande
+/// statut historique garde son vocabulaire (Eteint / Lecture / Pause).
+pub fn temoin_couleur(ui: &mut Ui, couleur: Color32) {
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(7.0, 7.0), egui::Sense::hover());
+    ui.painter().circle_filled(rect.center(), 3.5, couleur);
+}
+
 /// Rôle d'un chip glyphe : or pour l'étoile, rouge pour le ban.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TeinteGlyphe {

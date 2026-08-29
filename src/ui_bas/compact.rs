@@ -41,6 +41,7 @@ pub(in crate::ui_bas) fn poser(
     ui.spacing_mut().button_padding = egui::vec2(4.0, 4.0);
     ui.spacing_mut().item_spacing.x = GUTTER;
     bande_statut(app, ui);
+    super::ligne_message(app, ui);
     ui.add_space(SPACING_XS);
     if app.config.folders.is_empty() {
         etat_vide(app, ui);

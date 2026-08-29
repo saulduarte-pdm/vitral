@@ -4,8 +4,8 @@ use crate::ds::icons::Icon;
 use crate::ds::palette::palette_ui;
 use crate::ds::tokens::{
     BANDE_TITRE_GAP, BANDE_TITRE_SIZE, BANDE_TITRE_TRACKING, BTN_H_LG, BTN_H_MD, COLOR_EMPTY,
-    COLOR_ERROR, COLOR_WARNING, FONT_BODY, FONT_BUTTON, LABEL_SLOT_W, PIED_BTN, PRIMARY,
-    PRIMARY_ACTIVE, PRIMARY_HOVER, PRIMARY_INERTE, RADIUS, TEXT_SUR_PRIMARY_INERTE,
+    COLOR_ERROR, COLOR_WARNING, FONT_BODY, FONT_BUTTON, FONT_UI_SMALL, LABEL_SLOT_W, PIED_BTN,
+    PRIMARY, PRIMARY_ACTIVE, PRIMARY_HOVER, PRIMARY_INERTE, RADIUS, TEXT_SUR_PRIMARY_INERTE,
 };
 
 /// Libelle fort dans un slot de largeur fixe `LABEL_SLOT_W`, aligne a gauche et
@@ -151,6 +151,91 @@ pub fn label_elide_px_weak(ui: &mut egui::Ui, full: &str, tooltip: &str) -> egui
     ui.label(egui::RichText::new(text).small().color(weak_color))
         .on_hover_text(tooltip)
 }
+
+/// Elide `s` par la DROITE en se basant sur un budget en pixels : le contraire
+/// de `elide_start_px`, qui garde la fin (chemins de fichier). Un message de
+/// statut se lit par le debut, c'est donc la queue qui saute.
+///
+/// Semantique :
+///   - si `measure(s) <= max_w`, retourne s inchange ;
+///   - sinon retourne le plus long PREFIXE de `s` suivi de "\u{2026}" tel que
+///     la chaine complete mesure <= max_w ;
+///   - si meme l'ellipsis seule depasse max_w, retourne l'ellipsis seule.
+///
+/// Recherche binaire sur les indices de char : jamais de coupe au milieu d'un
+/// codepoint UTF-8 (les messages sont traduits en 6 langues, dont HI et ZH).
+pub fn elide_fin_px(s: &str, max_w: f32, measure: &dyn Fn(&str) -> f32) -> String {
+    if measure(s) <= max_w {
+        return s.to_string();
+    }
+    let char_starts: Vec<usize> = s.char_indices().map(|(b, _)| b).collect();
+    let n = char_starts.len();
+    let ellipsis = "\u{2026}";
+    if measure(ellipsis) > max_w {
+        return ellipsis.to_string();
+    }
+    // `lo` = nb de chars gardes qui tient, `hi` = nb qui depasse.
+    let mut lo = 0usize;
+    let mut hi = n;
+    while lo + 1 < hi {
+        let mid = (lo + hi) / 2;
+        let byte_end = char_starts[mid];
+        let candidate = format!("{}{}", &s[..byte_end], ellipsis);
+        if measure(&candidate) <= max_w {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    if lo == 0 {
+        ellipsis.to_string()
+    } else {
+        format!("{}{}", &s[..char_starts[lo]], ellipsis)
+    }
+}
+
+/// Ligne de message de la console (P0-1, « statut vivant »).
+///
+/// Temoin 7 px colore par la severite, puis le message elide par la fin, le
+/// texte complet en infobulle. La ligne n'existe pas quand `texte` est vide :
+/// pas de bandeau fantome, la fenetre ne reserve aucune hauteur.
+///
+/// `nom_accessible` porte la cle i18n `StatusLigne` : le lecteur d'ecran
+/// annonce le role de la ligne, l'infobulle donne le message.
+pub fn ligne_statut(
+    ui: &mut Ui,
+    texte: &str,
+    couleur_temoin: Color32,
+    encre: Color32,
+    nom_accessible: &str,
+) {
+    if texte.is_empty() {
+        return;
+    }
+    let reponse = ui
+        .horizontal(|ui| {
+            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+            ui.spacing_mut().item_spacing.x = LIGNE_STATUT_GAP;
+            crate::ds::regie::temoin_couleur(ui, couleur_temoin);
+            let font_id = egui::FontId::proportional(FONT_UI_SMALL);
+            let dispo = (ui.available_width() - LIGNE_STATUT_GAP).max(0.0);
+            let affiche = elide_fin_px(texte, dispo, &|s: &str| {
+                ui.fonts(|f| {
+                    f.layout_no_wrap(s.to_owned(), font_id.clone(), Color32::PLACEHOLDER)
+                        .size()
+                        .x
+                })
+            });
+            ui.label(RichText::new(affiche).size(FONT_UI_SMALL).color(encre))
+                .on_hover_text(texte);
+        })
+        .response;
+    let nom = nom_accessible.to_owned();
+    reponse.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, true, nom.clone()));
+}
+
+/// Ecart entre le temoin de la ligne de statut et son message.
+const LIGNE_STATUT_GAP: f32 = 6.0;
 
 /// Semantic status kind for colored labels.
 pub enum StatusKind {
@@ -649,11 +734,37 @@ mod tests_couleur_bouton_primaire {
 
 #[cfg(test)]
 mod tests {
-    use super::elide_start_px;
+    use super::{elide_fin_px, elide_start_px};
 
     // Closure de mesure factice : largeur = nombre de chars * 10.0
     fn mesure(s: &str) -> f32 {
         s.chars().count() as f32 * 10.0
+    }
+
+    #[test]
+    fn elide_fin_inchange_si_assez_court() {
+        assert_eq!(elide_fin_px("abc", 30.0, &mesure), "abc");
+    }
+
+    #[test]
+    fn elide_fin_garde_le_debut() {
+        // mesure = 10 px par char, ellipsis comprise.
+        let r = elide_fin_px("abcdefgh", 40.0, &mesure);
+        assert_eq!(r, "abc\u{2026}");
+    }
+
+    #[test]
+    fn elide_fin_multibyte_sans_panic() {
+        let s = "फ़ोल्डरों का विश्लेषण हो रहा है";
+        let r = elide_fin_px(s, 50.0, &mesure);
+        assert!(r.ends_with('\u{2026}'));
+        assert!(s.starts_with(r.trim_end_matches('\u{2026}')));
+    }
+
+    #[test]
+    fn elide_fin_budget_minuscule_retourne_ellipsis_seule() {
+        assert_eq!(elide_fin_px("abcdef", 5.0, &mesure), "\u{2026}");
+        assert_eq!(elide_fin_px("abcdef", 10.0, &mesure), "\u{2026}");
     }
 
     #[test]

@@ -112,6 +112,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::StatutImagesAVoirSuffixe => " imagen(es) por ver",
         TrKey::StatutAucuneImage => "Ninguna imagen. Haz clic en Actualizar.",
         TrKey::StatutScanEnCours => "Analizando carpetas...",
+        TrKey::StatusLigne => "Mensaje",
         TrKey::PrefixeVideoIllisible => "Vídeo ilegible, excluido: ",
         TrKey::StatutStockEpuise => "Existencias agotadas: pantalla negra. Recarga o reinicia.",
         TrKey::StatutPlusImagesStock => {

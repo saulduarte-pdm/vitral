@@ -1,3 +1,4 @@
+use crate::app_interface::NiveauStatut;
 use crate::config::MIN_INTERVAL_SECS;
 use crate::ds::*;
 use crate::i18n::{tr, TrKey};
@@ -54,9 +55,12 @@ impl App {
         crate::profil::synchroniser_actif(&mut self.config);
         self.persist();
         self.refresh();
-        self.interface.status = format!(
-            "{n}{}",
-            tr(self.interface.lang, TrKey::StatutDossiersRetiresSuffixe)
+        self.interface.status.poser(
+            format!(
+                "{n}{}",
+                tr(self.interface.lang, TrKey::StatutDossiersRetiresSuffixe)
+            ),
+            NiveauStatut::Info,
         );
         self.interface.confirm_remove_all = false;
     }
@@ -73,7 +77,10 @@ impl App {
         self.media.unreadable.clear();
         self.persist_state();
         self.refresh();
-        self.interface.status = tr(self.interface.lang, TrKey::StatutCycleReinitialise).into();
+        self.interface.status.poser(
+            tr(self.interface.lang, TrKey::StatutCycleReinitialise),
+            NiveauStatut::Info,
+        );
     }
 
     /// Applique l'etat courant de `launch_at_startup` au registre Windows et met a
@@ -81,16 +88,22 @@ impl App {
     pub(crate) fn apply_startup_setting(&mut self) {
         match startup::set_enabled(self.interface.launch_at_startup) {
             Ok(()) => {
-                self.interface.status = if self.interface.launch_at_startup {
-                    tr(self.interface.lang, TrKey::StatutDemarrageActive).into()
-                } else {
-                    tr(self.interface.lang, TrKey::StatutDemarrageDesactive).into()
-                };
+                self.interface.status.poser(
+                    if self.interface.launch_at_startup {
+                        tr(self.interface.lang, TrKey::StatutDemarrageActive)
+                    } else {
+                        tr(self.interface.lang, TrKey::StatutDemarrageDesactive)
+                    },
+                    NiveauStatut::Info,
+                );
             }
             Err(e) => {
-                self.interface.status = format!(
-                    "{}{e}",
-                    tr(self.interface.lang, TrKey::PrefixeErreurDemarrageAuto)
+                self.interface.status.poser(
+                    format!(
+                        "{}{e}",
+                        tr(self.interface.lang, TrKey::PrefixeErreurDemarrageAuto)
+                    ),
+                    NiveauStatut::Erreur,
                 );
                 // Resynchronise sur l'etat reel du registre.
                 self.interface.launch_at_startup = startup::is_enabled();

@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 
+use crate::app_interface::NiveauStatut;
 use crate::diag;
 use crate::i18n::{tr, TrKey};
 use crate::scanner;
@@ -48,7 +49,10 @@ impl App {
         } else {
             self.persist_state();
         }
-        self.interface.status = tr(self.interface.lang, TrKey::StatutImageBannie).to_owned();
+        self.interface.status.poser(
+            tr(self.interface.lang, TrKey::StatutImageBannie),
+            NiveauStatut::Info,
+        );
     }
 
     /// Debannit `path` (le retire de la liste des bannissements) si elle y
@@ -62,7 +66,10 @@ impl App {
             self.persist();
             self.media.folder_infos_dirty = true;
             self.refresh();
-            self.interface.status = tr(self.interface.lang, TrKey::StatutImageDebannie).to_owned();
+            self.interface.status.poser(
+                tr(self.interface.lang, TrKey::StatutImageDebannie),
+                NiveauStatut::Info,
+            );
         }
     }
 
@@ -155,15 +162,18 @@ impl App {
                 } else {
                     self.persist_state();
                 }
-                self.interface.status =
-                    tr(self.interface.lang, TrKey::StatutImageEnvoyeeCorbeille).to_owned();
+                self.interface.status.poser(
+                    tr(self.interface.lang, TrKey::StatutImageEnvoyeeCorbeille),
+                    NiveauStatut::Info,
+                );
             }
-            Err(e) => {
-                self.interface.status = format!(
+            Err(e) => self.interface.status.poser(
+                format!(
                     "{}{e}",
                     tr(self.interface.lang, TrKey::PrefixeErreurCorbeille)
-                )
-            }
+                ),
+                NiveauStatut::Erreur,
+            ),
         }
     }
 }

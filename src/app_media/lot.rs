@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 
+use crate::app_interface::NiveauStatut;
 use crate::diag;
 use crate::favoris;
 use crate::i18n::{tr, TrKey};
@@ -313,11 +314,14 @@ impl App {
                 self.blacken_all_screens();
                 self.rotation.running = false;
                 diag::log("running=false cause=epuisement");
-                self.interface.status = if recharge_favoris_vide {
-                    tr(self.interface.lang, TrKey::StatutAucunFavori).to_owned()
-                } else {
-                    tr(self.interface.lang, TrKey::StatutStockEpuise).to_owned()
-                };
+                self.interface.status.poser(
+                    if recharge_favoris_vide {
+                        tr(self.interface.lang, TrKey::StatutAucunFavori)
+                    } else {
+                        tr(self.interface.lang, TrKey::StatutStockEpuise)
+                    },
+                    NiveauStatut::Avertissement,
+                );
             } else if !self.media.videos.is_empty() && !screens.is_empty() {
                 // Des ecrans attendaient un media mais aucun n'a pu etre tire.
                 // NB : si tous les ecrans portent deja une video, `screens` est
@@ -325,13 +329,23 @@ impl App {
                 // Recyclage d'abord (rejoue une image deja vue) : le noir n'est
                 // plus que le dernier recours, gere par servir_ecrans_affames.
                 let servis = self.servir_ecrans_affames(&screens);
-                self.interface.status = if servis > 0 {
-                    tr(self.interface.lang, TrKey::StatutImagesRecyclees).to_owned()
+                let (texte, niveau) = if servis > 0 {
+                    (
+                        tr(self.interface.lang, TrKey::StatutImagesRecyclees),
+                        NiveauStatut::Info,
+                    )
                 } else if epuisee {
-                    tr(self.interface.lang, TrKey::StatutPlusImagesStock).to_owned()
+                    (
+                        tr(self.interface.lang, TrKey::StatutPlusImagesStock),
+                        NiveauStatut::Avertissement,
+                    )
                 } else {
-                    tr(self.interface.lang, TrKey::StatutSeulesVideosRestent).to_owned()
+                    (
+                        tr(self.interface.lang, TrKey::StatutSeulesVideosRestent),
+                        NiveauStatut::Avertissement,
+                    )
                 };
+                self.interface.status.poser(texte, niveau);
             }
             diag::log_mesures("apply_batch", t_total.elapsed().as_micros());
             return;
@@ -409,12 +423,12 @@ impl App {
             restrict
         ));
 
-        self.interface.status = if let Some(dernier) = last_err {
+        let (texte, niveau) = if let Some(dernier) = last_err {
             let msg = format_erreurs_lot(nb_echecs, &dernier, self.interface.lang);
             diag::log(&msg);
-            msg
+            (msg, NiveauStatut::Erreur)
         } else if let Some(msg) = video_illisible {
-            msg
+            (msg, NiveauStatut::Avertissement)
         } else if self
             .media
             .playlist
@@ -423,10 +437,17 @@ impl App {
             .unwrap_or(true)
             && self.media.videos.is_empty()
         {
-            tr(self.interface.lang, TrKey::StatutDernieresImages).to_owned()
+            (
+                tr(self.interface.lang, TrKey::StatutDernieresImages).to_owned(),
+                NiveauStatut::Avertissement,
+            )
         } else {
-            tr(self.interface.lang, TrKey::StatutFondsAppliques).to_owned()
+            (
+                tr(self.interface.lang, TrKey::StatutFondsAppliques).to_owned(),
+                NiveauStatut::Info,
+            )
         };
+        self.interface.status.poser(texte, niveau);
 
         diag::log_mesures("apply_batch", t_total.elapsed().as_micros());
     }
@@ -442,8 +463,10 @@ impl App {
         // ecran exclu manuellement est saute sans message d'erreur.
         lot.retain(|(ecran, _)| self.ecran_utilisable(*ecran));
         if lot.is_empty() {
-            self.interface.status =
-                tr(self.interface.lang, TrKey::StatutAucunFondPrecedent).to_owned();
+            self.interface.status.poser(
+                tr(self.interface.lang, TrKey::StatutAucunFondPrecedent),
+                NiveauStatut::Avertissement,
+            );
             return;
         }
         self.kill_all_videos();
@@ -473,12 +496,16 @@ impl App {
         {
             self.persist_state();
         }
-        self.interface.status = if let Some(dernier) = last_err {
+        let (texte, niveau) = if let Some(dernier) = last_err {
             let msg = format_erreurs_lot(nb_echecs, &dernier, self.interface.lang);
             diag::log(&msg);
-            msg
+            (msg, NiveauStatut::Erreur)
         } else {
-            tr(self.interface.lang, TrKey::StatutFondsPrecedentsReappliques).to_owned()
+            (
+                tr(self.interface.lang, TrKey::StatutFondsPrecedentsReappliques).to_owned(),
+                NiveauStatut::Info,
+            )
         };
+        self.interface.status.poser(texte, niveau);
     }
 }
