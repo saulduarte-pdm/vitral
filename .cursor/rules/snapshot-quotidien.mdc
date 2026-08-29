@@ -1,0 +1,31 @@
+---
+description: Snapshot Git daté en fin de journée, sur une branche séparée des features
+alwaysApply: true
+---
+
+# Snapshot quotidien (pas un commit de feature)
+
+Dès qu’on travaille encore **après 22:00 heure locale** (ou que l’utilisateur s’arrête pour la nuit), **proposer** un snapshot daté. Ne pas attendre minuit pile. Si l’utilisateur accepte — ou s’il a déjà validé cette routine — le créer tout de suite.
+
+## Où
+
+- Branche **à part** : `snapshot/YYYY-MM-DD` (aujourd’hui = date locale).
+- Tag annoté : `snapshot-YYYY-MM-DD`.
+- Message : `snapshot(YYYY-MM-DD): <une phrase sur l’état sain>`.
+- **Interdit** : préfixe `feat/` / `fix/`, squash dans la PR du jour, commit sur `main`.
+
+## Comment
+
+1. Partir du HEAD **sain actuel** (celui qui tourne / que l’utilisateur valide), pas d’un worktree `vitral-ui-*`.
+2. `git branch snapshot/YYYY-MM-DD` si besoin, basculer, commit (souvent `--allow-empty` si l’arbre est déjà commité).
+3. Tag annoté. Revenir sur la branche de travail. Ne **pas** rester sur `snapshot/…`.
+4. Ne pas inclure : maquettes, zip, secrets, AppData de test, binaires `target/`.
+5. Ne pas pousser sauf demande explicite.
+
+## Revenir au jour J
+
+```
+git switch snapshot/YYYY-MM-DD
+```
+
+Puis compiler **ce** dépôt. Ne jamais relancer un `target\release\vitral.exe` d’un autre dossier `vitral-ui-*`.
