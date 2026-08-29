@@ -21,7 +21,8 @@ pub(in crate::ui_parametres) fn poser(app: &mut App, ui: &mut egui::Ui) {
             ui.label(tr(app.interface.lang, TrKey::LabelAucunFavori));
         } else {
             let chemins = app.state.favoris.clone();
-            bounded_scroll(ui, "favoris_scroll", SCROLL_BAN_H, |ui| {
+            let h = super::hauteur_liste_bannis(ui.available_height());
+            bounded_scroll(ui, "favoris_scroll", h, |ui| {
                 for path in &chemins {
                     let full = path.display().to_string();
                     ui.horizontal(|ui| {

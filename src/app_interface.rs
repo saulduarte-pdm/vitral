@@ -39,6 +39,8 @@ pub(crate) struct InterfaceState {
     /// Editeur de couleurs deplie sous la bande THEME (non persiste : la page
     /// Parametres se rouvre toujours repliee).
     pub(crate) jetons_ouverts: bool,
+    /// Onglet de la page Paramètres (non persiste, défaut Général).
+    pub(crate) onglet_parametres: OngletParametres,
     /// Onglet de la table d'historique (vue etendue). Non persiste.
     pub(crate) filtre_etendu: FiltreEtendu,
     /// Vrai quand l'utilisateur a demande a quitter (autorise la fermeture).
@@ -110,4 +112,48 @@ pub(crate) enum FiltreEtendu {
     Bannis,
     Vid,
     Img,
+}
+
+/// Onglets de la page Paramètres. Non persisté.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub(crate) enum OngletParametres {
+    #[default]
+    General,
+    Dossiers,
+    Favoris,
+    Bannis,
+    Raccourcis,
+}
+
+impl OngletParametres {
+    pub(crate) const TOUTES: [Self; 5] = [
+        Self::General,
+        Self::Dossiers,
+        Self::Favoris,
+        Self::Bannis,
+        Self::Raccourcis,
+    ];
+
+    pub(crate) fn cle(self) -> crate::i18n::TrKey {
+        use crate::i18n::TrKey;
+        match self {
+            Self::General => TrKey::OngletGeneral,
+            Self::Dossiers => TrKey::OngletDossiers,
+            Self::Favoris => TrKey::OngletFavoris,
+            Self::Bannis => TrKey::OngletBannis,
+            Self::Raccourcis => TrKey::OngletRaccourcis,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::OngletParametres;
+
+    #[test]
+    fn onglets_parametres_cinq_general_par_defaut() {
+        assert_eq!(OngletParametres::TOUTES.len(), 5);
+        assert_eq!(OngletParametres::default(), OngletParametres::General);
+        assert_eq!(OngletParametres::TOUTES[0], OngletParametres::General);
+    }
 }

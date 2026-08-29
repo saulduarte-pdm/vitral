@@ -17,6 +17,15 @@ impl App {
     /// déjà ouvert de la vue étendue (table Historique). Réemploie
     /// `pick_folders`, `refresh`, `persist` et `action_tout_retirer`.
     pub(crate) fn ui_gestion_dossiers(&mut self, ui: &mut egui::Ui) {
+        self.ui_gestion_dossiers_interne(ui, false);
+    }
+
+    /// Liste des dossiers en pleine hauteur (onglet Paramètres).
+    pub(crate) fn ui_gestion_dossiers_pleine_hauteur(&mut self, ui: &mut egui::Ui) {
+        self.ui_gestion_dossiers_interne(ui, true);
+    }
+
+    fn ui_gestion_dossiers_interne(&mut self, ui: &mut egui::Ui, pleine_hauteur: bool) {
         // Synthese et tri : utilise le cache folder_infos.
         let compteurs: Vec<(usize, usize)> = self
             .media
@@ -228,10 +237,13 @@ impl App {
             });
         }
 
-        // Liste des dossiers : hauteur bornee pour laisser la table Historique
-        // visible en dessous (l'ancien panneau central exclusif absorbait le
-        // reste de la zone de travail).
-        let list_max_h = 160.0;
+        // Vue étendue : 160 px pour laisser l'historique visible. Onglet
+        // Dossiers : le reste sous les chips et la toolbar, plancher SCROLL_BAN_H.
+        let list_max_h = if pleine_hauteur {
+            (ui.available_height() - 8.0).max(SCROLL_BAN_H)
+        } else {
+            160.0
+        };
         let mut to_remove = None;
         let mut reset_folder = None;
         egui::ScrollArea::vertical()
