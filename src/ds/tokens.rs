@@ -331,6 +331,14 @@ pub const TABLE_COL_PAD: f32 = 10.0;
 pub const BANDE_TITRE_SIZE: f32 = 12.0;
 /// Tracking des titres de bande (~0.12 em à 12 px).
 pub const BANDE_TITRE_TRACKING: f32 = 1.44;
+/// Hauteur de la piste d'un slider couleur (bandes Paramètres).
+pub const SLIDER_BANDE_H: f32 = 20.0;
+/// Diamètre du curseur slider bandes.
+pub const SLIDER_BANDE_THUMB: f32 = 14.0;
+/// Padding interne des cartes preset intervalles.
+pub const PRESET_CARTE_PAD: f32 = 10.0;
+/// Rayon des cartes preset intervalles (aligné RADIUS).
+pub const PRESET_CARTE_RADIUS: f32 = RADIUS;
 // Reserve pour les espacement intermediaires (non utilise dans le binaire pour l'instant).
 #[allow(dead_code)]
 pub const SPACING_SM: f32 = 6.0;
@@ -350,6 +358,15 @@ pub const BTN_H_LG: f32 = 38.0;
 
 // Hauteur minimale des boutons de navigation a demi-largeur (Fond suivant, etc.).
 pub const BTN_H_MD: f32 = 32.0;
+
+/// Hauteur du pied console (intervalle, bascule, engrenage).
+pub const PIED_H: f32 = 26.0;
+/// Boutons carres du pied (±, icones bascule / engrenage).
+pub const PIED_BTN: f32 = 26.0;
+/// Carres ± du pied (plus petits que PIED_BTN pour la mediane).
+pub const PIED_PLUSMOINS_S: f32 = 20.0;
+/// Ecart horizontal entre boutons du pied.
+pub const PIED_GAP: f32 = 4.0;
 
 // Scroll area heights
 pub const SCROLL_REVIEW_H: f32 = 112.0;

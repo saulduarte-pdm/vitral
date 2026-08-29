@@ -31,6 +31,7 @@ mod hotkeys;
 mod i18n;
 mod instance;
 mod mpv_integrite;
+mod params;
 mod paths;
 mod plein_ecran;
 mod profil;
@@ -250,6 +251,7 @@ impl App {
                 jetons_ouverts: false,
                 onglet_parametres: crate::app_interface::OngletParametres::General,
                 filtre_etendu: crate::app_interface::FiltreEtendu::Tout,
+                params_onglet: crate::params::OngletParams::General,
                 quitting: false,
                 hidden: start_hidden,
                 // Lancement normal (fenetre visible) : ancrer en bas a droite,
@@ -261,6 +263,7 @@ impl App {
                 last_auto_size: None,
                 bottom_used_h: 0.0,
                 central_used_h: 0.0,
+                cached_palette: None,
                 stitch_tex: None,
                 hwnd: None,
                 tray: tray::Tray::new(monitor_count as usize, lang),
@@ -308,6 +311,38 @@ impl App {
         self.interface.tray_anchor_frames = 0;
     }
 
+    /// Bascule entre vue compacte et vue etendue ; persiste le mode et
+    /// reinitialise le layout (auto-resize + ancrage tray).
+    pub(crate) fn action_basculer_vue(&mut self, compact: bool) {
+        if let Ok(n) = wallpaper::monitor_count(&self.media.dw) {
+            let n = n as usize;
+            if n != self.media.monitor_count as usize {
+                self.media.monitor_count = n as u32;
+                self.media
+                    .current_batch
+                    .resize(n, std::path::PathBuf::new());
+                self.media
+                    .previous_batch
+                    .resize(n, std::path::PathBuf::new());
+                self.historique_state.historique.resize(n, Vec::new());
+            }
+        }
+        self.config.compact = compact;
+        self.persist();
+        self.interface.last_auto_size = None;
+        self.interface.wants_tray_anchor = true;
+    }
+
+    /// Ouvre la page Parametres (remplace les panneaux habituels).
+    pub(crate) fn action_ouvrir_parametres(&mut self) {
+        self.interface.show_settings = true;
+    }
+
+    /// Ferme Parametres et retourne a la console.
+    pub(crate) fn action_fermer_parametres(&mut self) {
+        self.interface.show_settings = false;
+    }
+
     /// Logique commune de fermeture demandee par l'utilisateur (bouton Quitter
     /// dans la fenetre ou menu tray) : coupe la rotation avant tout tick
     /// supplementaire, passe tous les ecrans au noir, tue les videos, puis
@@ -329,27 +364,6 @@ impl App {
     /// Écran noir / quitter : même séquence que `TrayAction::Blackout`.
     pub(crate) fn action_blackout(&mut self, ctx: &egui::Context) {
         self.action_quitter(ctx, "blackout");
-    }
-
-    /// Compacte ↔ étendue : persiste, invalide l'auto-size et ré-ancre au tray.
-    pub(crate) fn action_basculer_vue(&mut self, compact: bool) {
-        if let Ok(n) = wallpaper::monitor_count(&self.media.dw) {
-            let n = n as usize;
-            if n != self.media.monitor_count as usize {
-                self.media.monitor_count = n as u32;
-                self.media
-                    .current_batch
-                    .resize(n, std::path::PathBuf::new());
-                self.media
-                    .previous_batch
-                    .resize(n, std::path::PathBuf::new());
-                self.historique_state.historique.resize(n, Vec::new());
-            }
-        }
-        self.config.compact = compact;
-        self.persist();
-        self.interface.last_auto_size = None;
-        self.interface.wants_tray_anchor = true;
     }
 
     /// Ouvre le dialogue natif de selection de dossiers (multi) et ajoute les resultats.

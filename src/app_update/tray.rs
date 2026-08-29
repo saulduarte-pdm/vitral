@@ -9,7 +9,6 @@ use crate::tray;
 use crate::App;
 
 pub(in crate::app_update) fn dispatcher_raccourcis(app: &mut App, ctx: &egui::Context) {
-    // Draine les raccourcis en attente et dispatch.
     let actions: Vec<hotkeys::HotkeyAction> = app
         .interface
         .hotkeys

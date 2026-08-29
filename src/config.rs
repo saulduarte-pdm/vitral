@@ -80,6 +80,93 @@ pub enum SombreVariante {
     Perso,
 }
 
+/// Couleurs des bandes de régie (progression, statut, alertes), hex `#RRGGBB`.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(default)]
+pub struct CouleursBandes {
+    pub progression: String,
+    pub statut: String,
+    pub alerte: String,
+}
+
+impl Default for CouleursBandes {
+    fn default() -> Self {
+        Self {
+            progression: "#4A9E6E".into(),
+            statut: "#7A8FA8".into(),
+            alerte: "#EAB308".into(),
+        }
+    }
+}
+
+impl CouleursBandes {
+    pub fn defaut() -> Self {
+        Self::default()
+    }
+
+    pub fn est_defaut(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+/// Preset d'intervalles de session (Paramètres → Intervalles).
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum PresetIntervalle {
+    #[default]
+    Libre,
+    Pomodoro,
+    CinquanteDix,
+    QuatreVingtVingt,
+    Personnalise,
+}
+
+/// Durée, pause et répétitions d'une session (persistées).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(default)]
+pub struct IntervallesSession {
+    pub preset: PresetIntervalle,
+    pub duree_secs: u64,
+    pub pause_secs: u64,
+    pub repetitions: u32,
+}
+
+pub const MIN_PAUSE_SECS: u64 = 0;
+pub const MAX_REPETITIONS: u32 = 99;
+pub const MIN_REPETITIONS: u32 = 1;
+
+impl Default for IntervallesSession {
+    fn default() -> Self {
+        Self {
+            preset: PresetIntervalle::Libre,
+            duree_secs: 300,
+            pause_secs: 60,
+            repetitions: 1,
+        }
+    }
+}
+
+impl IntervallesSession {
+    /// Valeurs associées à un preset (hors Libre / Personnalisé).
+    pub fn valeurs_preset(preset: PresetIntervalle) -> Option<(u64, u64, u32)> {
+        match preset {
+            PresetIntervalle::Pomodoro => Some((25 * 60, 5 * 60, 4)),
+            PresetIntervalle::CinquanteDix => Some((50 * 60, 10 * 60, 1)),
+            PresetIntervalle::QuatreVingtVingt => Some((90 * 60, 20 * 60, 1)),
+            PresetIntervalle::Libre | PresetIntervalle::Personnalise => None,
+        }
+    }
+
+    /// Ramène durée / pause / répétitions dans les bornes autorisées.
+    pub fn normaliser(&mut self) {
+        self.duree_secs = self.duree_secs.max(MIN_INTERVAL_SECS);
+        self.repetitions = self.repetitions.clamp(MIN_REPETITIONS, MAX_REPETITIONS);
+    }
+
+    pub fn est_defaut(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
 /// Sept jetons hex (`#RRGGBB`) d'un habillage manuel. Absent = jamais
 /// enregistré : la puce Perso n'a rien à rappeler.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -172,6 +259,12 @@ pub struct Config {
     /// Marquer `%APPDATA%\Vitral` hors indexation (réduit la synchro cloud).
     #[serde(default = "default_hors_cloud", skip_serializing_if = "skip_si_vrai")]
     pub hors_cloud: bool,
+    /// Couleurs des bandes de régie (progression, statut, alertes).
+    #[serde(default, skip_serializing_if = "CouleursBandes::est_defaut")]
+    pub couleurs_bandes: CouleursBandes,
+    /// Intervalles de session (durée, pause, répétitions, preset).
+    #[serde(default, skip_serializing_if = "IntervallesSession::est_defaut")]
+    pub intervalles_session: IntervallesSession,
 }
 
 /// Valeur par defaut du champ `recursive` (vrai) pour les configs anciennes
@@ -234,14 +327,18 @@ impl Default for Config {
             fermer_avec_windows: true,
             historique_memoire: false,
             hors_cloud: true,
+            couleurs_bandes: CouleursBandes::default(),
+            intervalles_session: IntervallesSession::default(),
         }
     }
 }
 
 impl Config {
     /// Mode d'affichage au lancement : compact sauf si l'utilisateur a coche
-    /// "Toujours demarrer en vue etendue". Le mode persiste (`compact`) ne
-    /// compte pas au demarrage, seulement pour les bascules en cours de session.
+    /// "Toujours demarrer en vue etendue".
+    ///
+    /// `compact` persiste l'etat de session ; au boot, seul `start_expanded`
+    /// decide via cette methode. Ne pas restaurer le compact post-crash.
     pub fn compact_au_demarrage(&self) -> bool {
         !self.start_expanded
     }
@@ -255,6 +352,7 @@ impl Config {
             .and_then(|s| serde_json::from_str(&s).ok())
             .unwrap_or_default();
         config.interval_secs = config.interval_secs.max(MIN_INTERVAL_SECS);
+        config.intervalles_session.normaliser();
         crate::profil::normaliser(&mut config);
         config
     }
@@ -369,6 +467,8 @@ mod tests_persistance_0_15_1 {
             fermer_avec_windows: true,
             historique_memoire: false,
             hors_cloud: true,
+            couleurs_bandes: CouleursBandes::default(),
+            intervalles_session: IntervallesSession::default(),
         }
     }
 
@@ -744,6 +844,8 @@ mod tests {
             fermer_avec_windows: false,
             historique_memoire: false,
             hors_cloud: true,
+            couleurs_bandes: CouleursBandes::default(),
+            intervalles_session: IntervallesSession::default(),
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -968,6 +1070,8 @@ mod tests {
             fermer_avec_windows: true,
             historique_memoire: false,
             hors_cloud: true,
+            couleurs_bandes: CouleursBandes::default(),
+            intervalles_session: IntervallesSession::default(),
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -1011,6 +1115,8 @@ mod tests {
             fermer_avec_windows: true,
             historique_memoire: false,
             hors_cloud: true,
+            couleurs_bandes: CouleursBandes::default(),
+            intervalles_session: IntervallesSession::default(),
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -1056,6 +1162,8 @@ mod tests {
             fermer_avec_windows: true,
             historique_memoire: false,
             hors_cloud: true,
+            couleurs_bandes: CouleursBandes::default(),
+            intervalles_session: IntervallesSession::default(),
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -1099,6 +1207,8 @@ mod tests {
             fermer_avec_windows: true,
             historique_memoire: false,
             hors_cloud: true,
+            couleurs_bandes: CouleursBandes::default(),
+            intervalles_session: IntervallesSession::default(),
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -1142,6 +1252,8 @@ mod tests {
             fermer_avec_windows: true,
             historique_memoire: false,
             hors_cloud: true,
+            couleurs_bandes: CouleursBandes::default(),
+            intervalles_session: IntervallesSession::default(),
         };
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
@@ -1397,5 +1509,53 @@ mod tests {
         );
         assert!(!defaut.contains("\"hors_cloud\""), "true = défaut, omis");
         assert!(!defaut.contains("\"palette_perso\""), "None = omis du JSON");
+    }
+
+    #[test]
+    fn config_sans_couleurs_bandes_migre_vers_defaut() {
+        let path = temp_path("couleurs_bandes_migr");
+        std::fs::write(&path, r#"{"folders":[],"interval_secs":300}"#).unwrap();
+        let loaded = Config::load(&path);
+        assert_eq!(loaded.couleurs_bandes, CouleursBandes::defaut());
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn round_trip_preserve_couleurs_bandes() {
+        let path = temp_path("couleurs_bandes_rt");
+        let couleurs = CouleursBandes {
+            progression: "#112233".into(),
+            statut: "#445566".into(),
+            alerte: "#778899".into(),
+        };
+        let config = Config {
+            couleurs_bandes: couleurs.clone(),
+            ..Config::default()
+        };
+        config.save(&path).unwrap();
+        let loaded = Config::load(&path);
+        assert_eq!(loaded.couleurs_bandes, couleurs);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn intervalles_session_normalise_bornes() {
+        let mut s = IntervallesSession {
+            duree_secs: 1,
+            pause_secs: 0,
+            repetitions: 200,
+            ..IntervallesSession::default()
+        };
+        s.normaliser();
+        assert_eq!(s.duree_secs, MIN_INTERVAL_SECS);
+        assert_eq!(s.repetitions, MAX_REPETITIONS);
+    }
+
+    #[test]
+    fn preset_pomodoro_valeurs() {
+        let (d, p, r) = IntervallesSession::valeurs_preset(PresetIntervalle::Pomodoro).unwrap();
+        assert_eq!(d, 25 * 60);
+        assert_eq!(p, 5 * 60);
+        assert_eq!(r, 4);
     }
 }

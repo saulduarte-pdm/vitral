@@ -33,7 +33,10 @@ fn executer_apres_hwnd(app: &mut App, ctx: &egui::Context) {
     // Apres set_theme, ctx.theme() reflete le clair/sombre resolu (Auto inclus).
     let sys_dark = ctx.theme() == egui::Theme::Dark;
     let pal = crate::ds::Palette::depuis_config(&app.config, sys_dark);
-    crate::ds::apply_style(ctx, pal);
+    if app.interface.cached_palette != Some(pal) {
+        app.interface.cached_palette = Some(pal);
+        crate::ds::apply_style(ctx, pal);
+    }
     fenetre::installer_handlers(app, ctx);
     tray::dispatcher_raccourcis(app, ctx);
     tray::dispatcher_tray(app, ctx);
@@ -111,5 +114,84 @@ mod tests_tray_afficher {
         assert!(!app.interface.show_settings);
         assert!(!app.interface.hidden);
         assert!(app.interface.wants_tray_anchor);
+    }
+}
+
+#[cfg(test)]
+mod tests_params {
+    use crate::app_update::tests_support;
+    use crate::config::{CouleursBandes, IntervallesSession, PresetIntervalle};
+
+    #[test]
+    fn fixture_params_onglet_general_par_defaut() {
+        let app = tests_support::fixture_test();
+        assert_eq!(
+            app.interface.params_onglet,
+            crate::params::OngletParams::General
+        );
+    }
+
+    #[test]
+    fn couleurs_bandes_reinitialisables() {
+        let mut app = tests_support::fixture_test();
+        app.config.couleurs_bandes.progression = "#010203".into();
+        app.config.couleurs_bandes = CouleursBandes::defaut();
+        assert_eq!(app.config.couleurs_bandes, CouleursBandes::defaut());
+    }
+
+    #[test]
+    fn preset_pomodoro_fixe_duree_et_pause() {
+        let (d, p, r) =
+            IntervallesSession::valeurs_preset(PresetIntervalle::Pomodoro).expect("preset");
+        let mut session = IntervallesSession {
+            duree_secs: d,
+            pause_secs: p,
+            repetitions: r,
+            ..IntervallesSession::default()
+        };
+        session.normaliser();
+        assert_eq!(session.duree_secs, 25 * 60);
+        assert_eq!(session.pause_secs, 5 * 60);
+        assert_eq!(session.repetitions, 4);
+    }
+}
+
+#[cfg(test)]
+mod tests_vue_parametres {
+    use crate::app_update::tests_support;
+
+    #[test]
+    fn bascule_vue_active_le_mode_compact() {
+        let mut app = tests_support::fixture_test();
+        app.config.compact = false;
+        app.action_basculer_vue(true);
+        assert!(app.config.compact);
+        assert!(app.interface.wants_tray_anchor);
+        assert!(app.interface.last_auto_size.is_none());
+    }
+
+    #[test]
+    fn bascule_vue_active_le_mode_etendu() {
+        let mut app = tests_support::fixture_test();
+        app.config.compact = true;
+        app.action_basculer_vue(false);
+        assert!(!app.config.compact);
+        assert!(app.interface.wants_tray_anchor);
+    }
+
+    #[test]
+    fn ouvrir_parametres_active_show_settings() {
+        let mut app = tests_support::fixture_test();
+        app.interface.show_settings = false;
+        app.action_ouvrir_parametres();
+        assert!(app.interface.show_settings);
+    }
+
+    #[test]
+    fn fermer_parametres_desactive_show_settings() {
+        let mut app = tests_support::fixture_test();
+        app.interface.show_settings = true;
+        app.action_fermer_parametres();
+        assert!(!app.interface.show_settings);
     }
 }
