@@ -69,8 +69,9 @@ pub enum ThemeMode {
     Auto,
 }
 
-/// Variante de coloris : Graphite / Ardoise (sombre usine), Perso (rappel
-/// des jetons enregistrés, prime sur Clair/Sombre/Auto).
+/// Variante de coloris sombre : Graphite / Ardoise (usine), Perso (jetons
+/// enregistrés). Ne s'applique que si le thème résolu est sombre ; Clair
+/// (et Auto clair) restent sur Papier.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum SombreVariante {
     #[default]

@@ -95,11 +95,6 @@ impl Palette {
         v: SombreVariante,
         perso: Option<&PalettePerso>,
     ) -> Self {
-        if v == SombreVariante::Perso {
-            if let Some(p) = perso.and_then(Self::from_perso) {
-                return p;
-            }
-        }
         let dark = match theme {
             ThemeMode::Light => false,
             ThemeMode::Dark => true,
@@ -107,6 +102,11 @@ impl Palette {
         };
         if !dark {
             return Self::papier();
+        }
+        if v == SombreVariante::Perso {
+            if let Some(p) = perso.and_then(Self::from_perso) {
+                return p;
+            }
         }
         match v {
             SombreVariante::Graphite | SombreVariante::Perso => Self::graphite(),
@@ -242,6 +242,24 @@ mod tests {
     }
 
     #[test]
+    fn active_clair_ignore_perso() {
+        let perso = Palette::graphite().vers_perso();
+        assert_eq!(
+            Palette::active(ThemeMode::Light, true, SombreVariante::Perso, Some(&perso)),
+            Palette::papier()
+        );
+    }
+
+    #[test]
+    fn active_auto_clair_ignore_perso() {
+        let perso = Palette::graphite().vers_perso();
+        assert_eq!(
+            Palette::active(ThemeMode::Auto, false, SombreVariante::Perso, Some(&perso)),
+            Palette::papier()
+        );
+    }
+
+    #[test]
     fn active_auto_clair_ignore_ardoise() {
         assert_eq!(
             Palette::active(ThemeMode::Auto, false, SombreVariante::Ardoise, None),
@@ -253,6 +271,15 @@ mod tests {
     fn active_sombre_ardoise() {
         assert_eq!(
             Palette::active(ThemeMode::Dark, false, SombreVariante::Ardoise, None),
+            Palette::ardoise()
+        );
+    }
+
+    #[test]
+    fn active_sombre_perso_conserve_les_jetons() {
+        let perso = Palette::ardoise().vers_perso();
+        assert_eq!(
+            Palette::active(ThemeMode::Dark, false, SombreVariante::Perso, Some(&perso)),
             Palette::ardoise()
         );
     }
