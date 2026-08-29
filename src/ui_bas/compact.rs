@@ -51,6 +51,9 @@ pub(in crate::ui_bas) fn poser(
     }
     bande_transport(app, ui, ctx);
     ui.add_space(SPACING_XS);
+    // Revue (Win+Maj+V / Win+Maj+B) : entre le transport et les puits, pour
+    // que la liste des fonds tombe juste au-dessus des ecrans qui les portent.
+    super::revue::poser(app, ui, ecrans_actifs);
     puits_ecrans(app, ui, ecrans_actifs, false);
     ui.add_space(SPACING_XS);
     bande_pied(app, ui);

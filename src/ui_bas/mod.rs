@@ -9,7 +9,6 @@ mod etendu;
 mod pied;
 #[allow(dead_code)]
 mod prolonger;
-#[allow(dead_code)]
 mod revue;
 
 use crate::app_interface::NiveauStatut;

@@ -9,6 +9,18 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ### Ajouté
 
+- **Revue rebranchée (A1, lot P0-2)** : les raccourcis **Win+Maj+V** (Revoir en
+  cours) et **Win+Maj+B** (Revoir précédentes) affichent enfin le panneau de
+  revue. Le code du panneau existait mais n'était monté sur aucun chemin de
+  rendu : les deux raccourcis posaient un état que personne ne dessinait, et la
+  fenêtre s'élargissait sur une console vide. Le panneau se pose désormais
+  au-dessus des puits d'écran, en vue compacte comme en vue étendue. **Échap**
+  le referme, comme le bouton « Fermer la revue ».
+- **Parité de saut entre la revue et les puits** : une ligne vidéo du panneau de
+  revue propose les quatre sauts **-10 / -1 / +1 / +10** minutes, dans le même
+  ordre et avec le même grisage que le groupe de saut d'un puits — la règle est
+  partagée (`etats_ligne_ecran`), pas recopiée. Le saut **-10** manquait.
+
 - **Statut vivant (A1, lot P0-1)** : la console affiche enfin les messages que
   l'application écrivait déjà sans jamais les montrer (analyse des dossiers,
   cycle épuisé, aucun fond précédent, image bannie ou envoyée à la corbeille,
@@ -110,6 +122,13 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 - L'ancrage depuis le tray vise désormais le coin bas-droit de l'écran qui
   porte la zone de notification (recherché via la fenêtre du tray), et non
   plus systématiquement celui de l'écran primaire.
+- **Élargissement fantôme de la fenêtre, revue ouverte** : une revue ouverte
+  suffisait à étirer la fenêtre jusqu'à 760 px même quand rien n'était dessiné
+  (page Paramètres, aucun dossier configuré, aucun écran actif). La largeur ne
+  suit désormais que la mesure réelle du panneau rendu dans la frame courante ;
+  sans mesure, la fenêtre garde la largeur de son mode (compact 480, étendu
+  760). Supprime aussi le bond à 760 px pendant la première frame suivant
+  l'ouverture de la revue.
 
 ## [0.16.0] — 2026-08-28
 

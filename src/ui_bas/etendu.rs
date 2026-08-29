@@ -111,6 +111,8 @@ pub(in crate::ui_bas) fn poser_pied(
     ui.spacing_mut().button_padding = egui::vec2(4.0, 4.0);
     bande_transport(app, ui, ctx);
     ui.add_space(SPACING_XS);
+    // Revue (Win+Maj+V / Win+Maj+B) : au-dessus des puits, comme en compact.
+    super::revue::poser(app, ui, ecrans_actifs);
     puits_ecrans(app, ui, ecrans_actifs, true);
     ui.add_space(SPACING_XS);
     let lang = app.interface.lang;

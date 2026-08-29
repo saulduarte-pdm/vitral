@@ -211,12 +211,16 @@ trouvé, régler l'intervalle, puis Démarrer.
 
 ### Revue et nettoyage des fonds par écran
 
-Deux boutons permettent d'accéder aux panneaux de revue :
+Deux raccourcis globaux ouvrent les panneaux de revue, dans la console
+compacte comme dans la vue étendue :
 
-- **Revoir en cours** : affiche le lot de fonds actuellement appliqués sur les
-  écrans.
-- **Revoir précédentes** : affiche le lot précédent (celui appliqué avant le
-  dernier changement).
+- **Revoir en cours** (Win+Maj+V) : affiche le lot de fonds actuellement
+  appliqués sur les écrans.
+- **Revoir précédentes** (Win+Maj+B) : affiche le lot précédent (celui appliqué
+  avant le dernier changement).
+
+Le panneau se pose au-dessus des puits d'écran. **Fermer la revue** ou la
+touche **Échap** le referme, et la fenêtre retrouve la largeur de son mode.
 
 Chaque panneau liste les fonds par écran, avec le numéro d'écran, sa résolution
 (par exemple 2560x1440) et le nom de fichier de l'image. Le chemin complet
@@ -235,6 +239,11 @@ Pour chaque image, trois actions sont disponibles :
 Après un **Bannir** ou une **Corbeille** appliqués à une image du lot **en
 cours**, l'écran concerné reçoit immédiatement une nouvelle image de
 remplacement (remplacement automatique par écran).
+
+Sur une ligne portant une **vidéo en cours de lecture** (lot en cours), quatre
+boutons de saut relatif s'ajoutent : **-10**, **-1**, **+1**, **+10** minutes,
+identiques à ceux du puits du même écran, y compris leur grisage en début et en
+fin de lecture.
 
 ### Raccourcis clavier globaux
 

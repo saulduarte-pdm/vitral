@@ -53,6 +53,16 @@ pub(in crate::app_update) fn executer(app: &mut App, ctx: &egui::Context) {
     });
     let work_area = zone_travail_pour_placement(app.config.ecran_fenetre, zone_pin, zone_courante);
 
+    // Largeur necessaire a la revue : remise a zero AVANT le rendu, puis
+    // max-accumulee ligne par ligne par `ui_bas::revue::poser` -- et par lui
+    // seul. Reinitialiser ici plutot que dans la revue est ce qui rend la
+    // mesure honnete : si la revue n'est pas dessinee cette frame (page
+    // Parametres, etat sans dossier, aucun ecran actif), la valeur reste None
+    // et la fenetre ne s'elargit pas. C'est la correction de l'elargissement
+    // fantome : `review.is_some()` suffisait a etirer une console qui ne
+    // montrait rien.
+    app.review_state.review_needed_w = None;
+
     if app.interface.show_settings {
         app.ui_page_parametres(ctx);
     } else if app.config.compact {
@@ -76,21 +86,11 @@ pub(in crate::app_update) fn executer(app: &mut App, ctx: &egui::Context) {
         // fenetre (inner + title_bar) tient dans la zone et que l'ancrage tray
         // ne produit pas de position negative.
         let max_h = (work_h - title_bar_h - TRAY_MARGIN * 2.0).max(WINDOW_MIN_H);
-        // Revue ouverte : la fenetre s'ajuste a la ligne la plus longue de
-        // la revue (review_needed_w, mesuree au rendu), entre la largeur du
-        // mode et REVIEW_W bornee a la zone de travail -- lisible sans
-        // redimensionnement manuel ni espace vide superflu.
+        // Revue dessinee : la fenetre s'ajuste a sa ligne la plus longue.
+        // Voir `largeur_avec_revue` pour la regle complete.
         let work_w = (work_right - work_left) as f32;
-        let largeur = |base: f32| {
-            if app.review_state.review.is_some() {
-                let cap = REVIEW_W.min(work_w - TRAY_MARGIN * 2.0).max(base);
-                app.review_state
-                    .review_needed_w
-                    .map_or(cap, |w| w.clamp(base, cap))
-            } else {
-                base
-            }
-        };
+        let largeur =
+            |base: f32| largeur_avec_revue(base, app.review_state.review_needed_w, work_w);
         // Largeur / hauteur Parametres : meme gabarit que l'etendu, y compris
         // ouverts depuis le compact (sinon mini-fenetre a la hauteur du pied).
         let base = largeur_fenetre_console(app.config.compact, app.interface.show_settings);
@@ -231,5 +231,67 @@ pub(in crate::app_update) fn executer(app: &mut App, ctx: &egui::Context) {
             }
             app.interface.clamp_anchor_br = None;
         }
+    }
+}
+
+/// Largeur interieure a demander pour la fenetre : `base` est la largeur du
+/// mode (compact 480, etendu / Parametres 760).
+///
+/// `revue_mesuree` est la largeur de la ligne la plus longue de la revue,
+/// mesuree PENDANT le rendu de la frame courante ; `None` signifie que la
+/// revue n'a rien dessine cette frame. Dans ce cas la fenetre garde la
+/// largeur de son mode : une revue ouverte mais non rendue (page Parametres,
+/// aucun dossier, aucun ecran actif) n'etire plus une console vide, et la
+/// premiere frame apres l'ouverture ne bondit plus a `REVIEW_W` en attendant
+/// la mesure.
+///
+/// Quand la mesure existe, elle est bornee entre `base` et `REVIEW_W`, cette
+/// derniere ramenee a la zone de travail : jamais plus etroit que le mode,
+/// jamais plus large que l'ecran.
+fn largeur_avec_revue(base: f32, revue_mesuree: Option<f32>, work_w: f32) -> f32 {
+    match revue_mesuree {
+        Some(w) => {
+            let cap = REVIEW_W.min(work_w - TRAY_MARGIN * 2.0).max(base);
+            w.clamp(base, cap)
+        }
+        None => base,
+    }
+}
+
+#[cfg(test)]
+mod tests_largeur_revue {
+    use super::largeur_avec_revue;
+    use crate::ds::REVIEW_W;
+
+    /// Zone de travail large : le plafond vaut REVIEW_W, pas l'ecran.
+    const WORK_W: f32 = 2560.0;
+
+    #[test]
+    fn revue_non_dessinee_ne_change_pas_la_largeur_du_mode() {
+        assert_eq!(largeur_avec_revue(480.0, None, WORK_W), 480.0);
+        assert_eq!(largeur_avec_revue(760.0, None, WORK_W), 760.0);
+    }
+
+    #[test]
+    fn mesure_plus_etroite_que_le_mode_ne_retrecit_pas_la_fenetre() {
+        assert_eq!(largeur_avec_revue(480.0, Some(300.0), WORK_W), 480.0);
+    }
+
+    #[test]
+    fn mesure_intermediaire_est_appliquee_telle_quelle() {
+        assert_eq!(largeur_avec_revue(480.0, Some(620.0), WORK_W), 620.0);
+    }
+
+    #[test]
+    fn mesure_geante_est_bornee_a_review_w() {
+        assert_eq!(largeur_avec_revue(480.0, Some(5000.0), WORK_W), REVIEW_W);
+    }
+
+    #[test]
+    fn ecran_etroit_borne_sous_review_w_sans_passer_sous_le_mode() {
+        // Zone de travail 600 : plafond 600 - 2*8 = 584.
+        assert_eq!(largeur_avec_revue(480.0, Some(5000.0), 600.0), 584.0);
+        // Meme ecran etroit, mode etendu 760 : on ne descend pas sous le mode.
+        assert_eq!(largeur_avec_revue(760.0, Some(5000.0), 600.0), 760.0);
     }
 }

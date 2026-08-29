@@ -12,43 +12,56 @@ use crate::i18n::{tr, TrKey};
 use crate::rotation::review_label;
 use crate::{shellops, App, ReviewKind};
 
+use super::prolonger::{etats_ligne_ecran, EtatsLigneEcran};
+
+/// Ferme la revue et libere ses caches (dimensions d'ecran, durees video) :
+/// ils sont recalcules a la prochaine ouverture, jamais persistes.
+fn fermer(app: &mut App) {
+    app.review_state.review = None;
+    app.review_state.review_dims.clear();
+    app.review_state.review_durations.clear();
+    app.review_state.review_needed_w = None;
+}
+
 /// Pose la section de revue dans `ui`, si une revue est ouverte.
 ///
 /// `ecrans_actifs` est calcule UNE FOIS par frame par le parent
 /// (`ui_panneau_bas`) et passe par reference : ne jamais le recalculer ici,
 /// chaque appel coute un aller-retour COM par ecran.
 pub(in crate::ui_bas) fn poser(app: &mut App, ui: &mut egui::Ui, ecrans_actifs: &[usize]) {
-    if let Some(kind) = app.review_state.review {
+    if app.review_state.review.is_none() {
+        return;
+    }
+    // Echap ferme la revue, comme le bouton du bas. Garde sur `capturing` :
+    // pendant une capture de raccourci, Echap ANNULE la capture (voir
+    // hotkeys::issue_frappe) et ne doit pas etre consomme ici. Les deux
+    // surfaces ne coexistent pas aujourd'hui (la page Parametres remplace le
+    // panneau du bas), la garde protege ce lot d'une evolution future.
+    if app.interface.capturing.is_none() && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+        fermer(app);
+        return;
+    }
+    {
+        let Some(kind) = app.review_state.review else {
+            return;
+        };
         let batch = match kind {
             ReviewKind::Current => app.media.current_batch.clone(),
             ReviewKind::Previous => app.media.previous_batch.clone(),
         };
-        // Largeur necessaire recalculee a chaque frame (le lot peut
-        // changer revue ouverte) : max-accumulee ligne par ligne
-        // ci-dessous, lue par le dimensionnement dans App::update.
-        app.review_state.review_needed_w = None;
-        // Chemins video en cours de lecture -> (recul -1 m permis,
-        // saut +1 min permis, saut +10 min permis), collecte avant la
-        // boucle pour eviter un conflit d'emprunt avec &mut self dans
-        // le closure egui. Le seek est applique apres la boucle. Un
-        // saut qui depasserait la borne de fin (seek_target) grise le
-        // bouton correspondant ; le recul se grise en debut de lecture
-        // (recul_possible).
-        let video_seek_ok: std::collections::HashMap<std::path::PathBuf, (bool, bool, bool)> = app
+        // Chemins video en cours de lecture -> etats des quatre boutons de
+        // seek, collecte avant la boucle pour eviter un conflit d'emprunt
+        // avec &mut self dans le closure egui. Le seek est applique apres la
+        // boucle. `etats_ligne_ecran` est la MEME fonction que celle des
+        // puits : le grisage de -10 / -1 / +1 / +10 est identique des deux
+        // cotes par construction, pas par recopie de la regle.
+        let video_seek_ok: std::collections::HashMap<std::path::PathBuf, EtatsLigneEcran> = app
             .media
             .videos
             .iter()
             .map(|v| {
-                let pos = v.position_secs();
-                let duree = v.duration_secs();
-                (
-                    v.path.clone(),
-                    (
-                        crate::video::recul_possible(pos),
-                        crate::video::seek_possible(pos, 60, duree),
-                        crate::video::seek_possible(pos, 600, duree),
-                    ),
-                )
+                let etats = etats_ligne_ecran(true, Some((v.position_secs(), v.duration_secs())));
+                (v.path.clone(), etats)
             })
             .collect();
         section_separator(ui);
@@ -155,10 +168,13 @@ pub(in crate::ui_bas) fn poser(app: &mut App, ui: &mut egui::Ui, ecrans_actifs: 
                             );
                             // Boutons de seek relatif : uniquement pour les
                             // videos du lot en cours effectivement en lecture.
-                            if let Some((okrecul, ok1, ok10)) = seek_ok {
+                            // Layout droite-a-gauche : emis dans l'ordre +10,
+                            // +1, -1, -10 pour s'AFFICHER -10, -1, +1, +10,
+                            // exactement comme le groupe de seek d'un puits.
+                            if let Some(etats) = seek_ok {
                                 if ui
                                     .add_enabled(
-                                        ok10,
+                                        etats.plus10,
                                         egui::Button::new(tr(
                                             app.interface.lang,
                                             TrKey::LabelPlus10m,
@@ -171,7 +187,7 @@ pub(in crate::ui_bas) fn poser(app: &mut App, ui: &mut egui::Ui, ecrans_actifs: 
                                 }
                                 if ui
                                     .add_enabled(
-                                        ok1,
+                                        etats.plus1,
                                         egui::Button::new(tr(
                                             app.interface.lang,
                                             TrKey::LabelPlus1m,
@@ -184,7 +200,7 @@ pub(in crate::ui_bas) fn poser(app: &mut App, ui: &mut egui::Ui, ecrans_actifs: 
                                 }
                                 if ui
                                     .add_enabled(
-                                        okrecul,
+                                        etats.moins1,
                                         egui::Button::new(tr(
                                             app.interface.lang,
                                             TrKey::LabelMoins1m,
@@ -194,6 +210,19 @@ pub(in crate::ui_bas) fn poser(app: &mut App, ui: &mut egui::Ui, ecrans_actifs: 
                                     .clicked()
                                 {
                                     seek_pending = Some((path.clone(), -60));
+                                }
+                                if ui
+                                    .add_enabled(
+                                        etats.moins10,
+                                        egui::Button::new(tr(
+                                            app.interface.lang,
+                                            TrKey::LabelMoins10m,
+                                        ))
+                                        .small(),
+                                    )
+                                    .clicked()
+                                {
+                                    seek_pending = Some((path.clone(), -600));
                                 }
                             }
                             // Duree du media (videos uniquement, chaine vide
@@ -255,9 +284,7 @@ pub(in crate::ui_bas) fn poser(app: &mut App, ui: &mut egui::Ui, ecrans_actifs: 
             ))
             .clicked()
         {
-            app.review_state.review = None;
-            app.review_state.review_dims.clear();
-            app.review_state.review_durations.clear();
+            fermer(app);
         }
     }
 }
