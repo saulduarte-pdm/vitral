@@ -105,13 +105,9 @@ pub const ACCENT: Color32 = Color32::from_rgb(174, 114, 248);
 /// avertissement / vide) : meme famille chaude, role different.
 pub const FAVORI: Color32 = Color32::from_rgb(253, 197, 0);
 
-/// Seeks arriere compact : cyan de console. Plus consomme : la maquette
-/// Claude Design peint les quatre cases en encre ink. Garde pour les tests
-/// d'invariants (distinct de PRIMARY).
-#[allow(dead_code)]
+/// Seeks arriere compact : cyan de console (−10 / −1 allumés).
 pub const SEEK_REWIND: Color32 = Color32::from_rgb(122, 168, 186);
-/// Seeks avant compact : sable chaud. Meme statut que `SEEK_REWIND`.
-#[allow(dead_code)]
+/// Seeks avant compact : sable chaud (+1 / +10 allumés).
 pub const SEEK_FORWARD: Color32 = Color32::from_rgb(214, 154, 122);
 
 // Fond des boutons neutres et des cartes (#2E2E2E, theme sombre).

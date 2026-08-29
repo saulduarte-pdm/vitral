@@ -277,6 +277,7 @@ pub(in crate::ui_bas) fn puits_ecrans(app: &mut App, ui: &mut egui::Ui, ecrans_a
         let e = etats_ligne_ecran(a_un_fond, video);
         let running = app.rotation.running;
         let chrono = chrono_puits(est_vid, running, video.map(|(pos, _)| pos));
+        let duree_totale = duree_totale_puits(est_vid, video.and_then(|(_, d)| d));
         let deja_favori = fond.is_some_and(|p| crate::favoris::est_favori(&app.state.favoris, p));
         let deja_banni = fond.is_some_and(|p| app.config.banned.contains(p));
         let tip_fav = if deja_favori {
@@ -326,6 +327,15 @@ pub(in crate::ui_bas) fn puits_ecrans(app: &mut App, ui: &mut egui::Ui, ecrans_a
                     );
                     if running {
                         badge_type(ui, badge, est_vid);
+                        ui.add_sized(
+                            [PUITS_CHRONO_W, TRANSPORT_H],
+                            egui::Label::new(
+                                egui::RichText::new(duree_totale)
+                                    .size(FONT_CHRONO)
+                                    .monospace()
+                                    .color(ui.visuals().weak_text_color()),
+                            ),
+                        );
                     } else {
                         ui.label(
                             egui::RichText::new(tr(lang, TrKey::LabelCycleArrete))
@@ -383,10 +393,50 @@ fn groupe_seek(ui: &mut egui::Ui, app: &mut App, ecran: usize, e: EtatsLigneEcra
                 |ui| {
                     let l = SEEK_W_LARGE;
                     let p = SEEK_W_PETIT;
-                    seek_txt(ui, app, ecran, e.moins10, "-10", -600, unite, l);
-                    seek_txt(ui, app, ecran, e.moins1, "-1", -60, unite, p);
-                    seek_txt(ui, app, ecran, e.plus1, "+1", 60, unite, p);
-                    seek_txt(ui, app, ecran, e.plus10, "+10", 600, unite, l);
+                    seek_txt(
+                        ui,
+                        app,
+                        ecran,
+                        e.moins10,
+                        "-10",
+                        -600,
+                        unite,
+                        encre_seek(false),
+                        l,
+                    );
+                    seek_txt(
+                        ui,
+                        app,
+                        ecran,
+                        e.moins1,
+                        "-1",
+                        -60,
+                        unite,
+                        encre_seek(false),
+                        p,
+                    );
+                    seek_txt(
+                        ui,
+                        app,
+                        ecran,
+                        e.plus1,
+                        "+1",
+                        60,
+                        unite,
+                        encre_seek(true),
+                        p,
+                    );
+                    seek_txt(
+                        ui,
+                        app,
+                        ecran,
+                        e.plus10,
+                        "+10",
+                        600,
+                        unite,
+                        encre_seek(true),
+                        l,
+                    );
                 },
             );
         });
@@ -398,6 +448,14 @@ fn largeur_groupe_seek() -> f32 {
     2.0 * SEEK_W_LARGE + 2.0 * SEEK_W_PETIT + 6.0
 }
 
+fn encre_seek(avant: bool) -> egui::Color32 {
+    if avant {
+        SEEK_FORWARD
+    } else {
+        SEEK_REWIND
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn seek_txt(
     ui: &mut egui::Ui,
@@ -407,10 +465,10 @@ fn seek_txt(
     label: &str,
     secs: i64,
     unite: &str,
+    encre: egui::Color32,
     w: f32,
 ) {
-    // Maquette : même encre ink pour les quatre cases, atténuée si éteintes.
-    let encre = ui.visuals().text_color();
+    // Actif : cyan (recul) / sable (avance). Éteint : encre faible.
     let resp = bouton_texte_centre(ui, label, w, SEEK_H, actif, encre)
         .on_hover_text(format!("{label} {unite}"));
     if actif && resp.clicked() {
@@ -679,6 +737,14 @@ fn chrono_puits(est_vid: bool, running: bool, pos: Option<u64>) -> String {
     }
 }
 
+fn duree_totale_puits(est_vid: bool, duree: Option<u64>) -> String {
+    if est_vid {
+        duree.map(format_mmss).unwrap_or_else(|| "—".into())
+    } else {
+        "—".into()
+    }
+}
+
 fn format_mmss(secs: u64) -> String {
     format!("{:02}:{:02}", secs / 60, secs % 60)
 }
@@ -686,10 +752,13 @@ fn format_mmss(secs: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::{
-        chrono_puits, cta_transport, format_mmss, largeur_groupe_seek, CARRE_W, GUTTER, NOIR_W,
-        PIED_H, PLUSMOINS_S,
+        chrono_puits, cta_transport, duree_totale_puits, encre_seek, format_mmss,
+        largeur_groupe_seek, CARRE_W, GUTTER, NOIR_W, PIED_H, PLUSMOINS_S,
     };
-    use crate::ds::{Palette, COMPACT_W, SEEK_H, SEEK_W_LARGE, SEEK_W_PETIT, TRANSPORT_CARRE_W};
+    use crate::ds::{
+        Palette, COMPACT_W, SEEK_FORWARD, SEEK_H, SEEK_REWIND, SEEK_W_LARGE, SEEK_W_PETIT,
+        TRANSPORT_CARRE_W,
+    };
 
     #[test]
     fn format_mmss_tabulaire() {
@@ -717,6 +786,22 @@ mod tests {
         assert_eq!(chrono_puits(false, true, Some(4)), "—:—");
         assert_eq!(chrono_puits(true, false, Some(72)), "—:—");
         assert_eq!(chrono_puits(false, false, None), "—:—");
+    }
+
+    #[test]
+    fn duree_totale_video_sinon_tiret() {
+        assert_eq!(duree_totale_puits(true, Some(274)), "04:34");
+        assert_eq!(duree_totale_puits(true, Some(0)), "00:00");
+        assert_eq!(duree_totale_puits(true, None), "—");
+        assert_eq!(duree_totale_puits(false, Some(274)), "—");
+        assert_eq!(duree_totale_puits(false, None), "—");
+    }
+
+    #[test]
+    fn seeks_allument_cyan_arriere_sable_avant() {
+        assert_eq!(encre_seek(false), SEEK_REWIND);
+        assert_eq!(encre_seek(true), SEEK_FORWARD);
+        assert_ne!(SEEK_REWIND, SEEK_FORWARD);
     }
 
     #[test]
