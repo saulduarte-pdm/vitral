@@ -115,6 +115,14 @@ pub(crate) struct InterfaceState {
     pub(crate) hotkey_handler_set: bool,
     /// Action en cours de capture (attend la prochaine touche pressée).
     pub(crate) capturing: Option<crate::hotkeys::HotkeyAction>,
+    /// Etat (pas un evenement) : vrai quand la rotation est arretee faute de
+    /// stock non vu (P0-5). Recalcule a chaque `appliquer_refresh` depuis
+    /// `rotation::cycle_epuise`, retombe a `false` immediatement dans
+    /// `action_reset_cycle` (avant meme la fin du `refresh` asynchrone).
+    /// Pilote la persistance de la ligne message : tant qu'il est vrai, le
+    /// message d'epuisement et son bouton de relance restent affiches sans
+    /// TTL, au lieu de s'effacer au bout de 10 s sans offrir d'action.
+    pub(crate) cycle_epuise: bool,
     // --- Garde mono-instance ---
     /// Garde mono-instance : conserve les handles vivants et reveille la fenetre
     /// quand une seconde instance est lancee.
@@ -361,5 +369,52 @@ mod tests {
             ]
         );
         assert_eq!(OngletParametres::default(), OngletParametres::General);
+    }
+
+    /// Construit un `InterfaceState` minimal pour tester `cycle_epuise` sans
+    /// dependre de `App` complet (memes valeurs neutres que
+    /// `app_update::tests_support::fixture_test`, hors de portee ici).
+    fn interface_minimal() -> super::InterfaceState {
+        super::InterfaceState {
+            lang: crate::i18n::Lang::Fr,
+            status: Statut::default(),
+            launch_at_startup: false,
+            filter_input: String::new(),
+            confirm_remove_all: false,
+            show_filter: false,
+            show_settings: false,
+            fontes_toutes_ecritures: false,
+            jetons_ouverts: false,
+            onglet_parametres: OngletParametres::default(),
+            filtre_etendu: super::FiltreEtendu::default(),
+            quitting: false,
+            hidden: true,
+            mode_avant_masquage: None,
+            wants_tray_anchor: false,
+            tray_anchor_frames: 0,
+            wants_clamp: false,
+            clamp_anchor_br: None,
+            last_auto_size: None,
+            bottom_used_h: 0.0,
+            central_used_h: 0.0,
+            cached_palette: None,
+            stitch_tex: None,
+            hwnd: None,
+            tray: None,
+            tray_state_envoye: None,
+            tray_lang_envoyee: None,
+            hotkeys: None,
+            hotkey_conflicts: Vec::new(),
+            hotkey_handler_set: false,
+            capturing: None,
+            cycle_epuise: false,
+            instance: crate::instance::Primary::dummy_pour_tests(),
+        }
+    }
+
+    #[test]
+    fn cycle_epuise_est_faux_par_defaut_a_la_construction() {
+        let interface = interface_minimal();
+        assert!(!interface.cycle_epuise);
     }
 }

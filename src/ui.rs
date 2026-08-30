@@ -76,6 +76,10 @@ impl App {
         self.media.folder_infos_dirty = true;
         self.media.unreadable.clear();
         self.persist_state();
+        // Retombe immediatement : `refresh()` est asynchrone, le bouton de
+        // relance (P0-5) doit disparaitre des la frame suivante, pas
+        // attendre le resultat du scan.
+        self.interface.cycle_epuise = false;
         self.refresh();
         self.interface.status.poser(
             tr(self.interface.lang, TrKey::StatutCycleReinitialise),

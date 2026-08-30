@@ -121,6 +121,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::StatutSeulesVideosRestent => {
             "Só restam vídeos: tela(s) livre(s) ficará(ão) preta(s) até o fim do vídeo atual."
         }
+        TrKey::BtnRecommencerCycleInline => "Recomeçar o ciclo",
         TrKey::ErreurEcranPrefixe => "tela ",
         TrKey::StatutDernieresImages => "Últimas imagens exibidas.",
         TrKey::StatutFondsAppliques => "Papel(is) de parede aplicado(s)",

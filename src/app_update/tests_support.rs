@@ -136,6 +136,7 @@ pub(in crate::app_update) fn fixture_test() -> App {
             hotkey_conflicts: Vec::new(),
             hotkey_handler_set: false,
             capturing: None,
+            cycle_epuise: false,
             instance: instance::Primary::dummy_pour_tests(),
         },
     }

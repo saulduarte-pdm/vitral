@@ -9,6 +9,17 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ### Ajouté
 
+- **Cycle épuisé visible et relançable en compact (A1, lot P0-5)** : quand
+  toutes les images ont été vues, le message « Toutes les images ont été
+  vues. Recommencer ? » reste affiché en ambre sans limite de durée (il
+  n'expirait auparavant qu'après 10 s, sans offrir d'action) et porte un
+  bouton inline « Recommencer le cycle » — même effet que le bouton
+  « Réinitialiser le cycle » du pied étendu : vider les images vues, relancer
+  la rotation. En vue compacte (fenêtre 480 px), l'utilisateur peut ainsi
+  relancer le cycle sans passer par la vue étendue. Le message et son bouton
+  disparaissent au reset du cycle ou dès que des images redeviennent
+  disponibles. En mode favoris, où `seen` est délibérément ignoré, cette
+  action ne s'affiche pas.
 - **Langue exposée (A1, lot P0-4)** : bande **LANGUE** dans Paramètres →
   Général, entre THÈME et PROFIL. Les six langues de l'interface (français,
   anglais, portugais, espagnol, hindi, chinois) se choisissent dans un

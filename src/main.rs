@@ -278,6 +278,7 @@ impl App {
                 hotkey_conflicts,
                 hotkey_handler_set: false,
                 capturing: None,
+                cycle_epuise: false,
                 instance,
             },
         }
@@ -623,7 +624,10 @@ impl App {
         // folder_images et seen ont pu changer : invalider le cache.
         self.media.folder_infos_dirty = true;
 
-        let (texte, niveau) = match rotation_status(total, remaining) {
+        let statut_rotation = rotation_status(total, remaining);
+        self.interface.cycle_epuise =
+            rotation::cycle_epuise(statut_rotation, self.config.favoris_actif);
+        let (texte, niveau) = match statut_rotation {
             RotationStatus::NoImages => {
                 // Mode favoris avec un total de 0 : "aucune image" parlerait
                 // a tort de dossiers scannes, alors que le probleme est

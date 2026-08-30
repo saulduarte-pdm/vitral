@@ -121,6 +121,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::StatutSeulesVideosRestent => {
             "केवल वीडियो शेष हैं: खाली स्क्रीन(एँ) वर्तमान वीडियो समाप्त होने तक काली रहेंगी।"
         }
+        TrKey::BtnRecommencerCycleInline => "चक्र फिर से शुरू करें",
         TrKey::ErreurEcranPrefixe => "स्क्रीन ",
         TrKey::StatutDernieresImages => "अंतिम छवियाँ दिखाई गईं।",
         TrKey::StatutFondsAppliques => "वॉलपेपर लागू किए गए",

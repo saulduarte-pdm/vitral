@@ -212,6 +212,8 @@ pub enum TrKey {
     StatutStockEpuise,
     StatutPlusImagesStock,
     StatutSeulesVideosRestent,
+    // --- P0-5 : reset du cycle inline en vue compacte ---
+    BtnRecommencerCycleInline,
     ErreurEcranPrefixe,
     StatutDernieresImages,
     StatutFondsAppliques,
@@ -492,6 +494,7 @@ impl TrKey {
         TrKey::StatutStockEpuise,
         TrKey::StatutPlusImagesStock,
         TrKey::StatutSeulesVideosRestent,
+        TrKey::BtnRecommencerCycleInline,
         TrKey::ErreurEcranPrefixe,
         TrKey::StatutDernieresImages,
         TrKey::StatutFondsAppliques,

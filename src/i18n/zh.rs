@@ -117,6 +117,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::StatutStockEpuise => "素材已用尽：黑屏。请重新加载或重新开始。",
         TrKey::StatutPlusImagesStock => "素材库中没有更多图片：空闲屏幕将保持黑屏，直到视频播放结束。",
         TrKey::StatutSeulesVideosRestent => "仅剩视频：空闲屏幕将保持黑屏，直到当前视频播放结束。",
+        TrKey::BtnRecommencerCycleInline => "重新开始循环",
         TrKey::ErreurEcranPrefixe => "屏幕 ",
         TrKey::StatutDernieresImages => "已显示最后的图片。",
         TrKey::StatutFondsAppliques => "壁纸已应用",

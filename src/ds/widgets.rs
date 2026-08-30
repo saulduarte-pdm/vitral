@@ -234,6 +234,67 @@ pub fn ligne_statut(
     reponse.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, true, nom.clone()));
 }
 
+/// Variante de `ligne_statut` avec une action inline (P0-5, « cycle epuise »).
+///
+/// Meme rendu que `ligne_statut` (temoin colore + libelle elide par la fin,
+/// meme `FONT_UI_SMALL`, meme `LIGNE_STATUT_GAP`, meme `widget_info`
+/// accessible), mais reserve d'abord la largeur du bouton a droite : le
+/// budget d'elision du texte tient compte de la place prise par le bouton,
+/// qui lui ne s'elide jamais et ne deborde jamais de la ligne. Le bouton
+/// reprend l'apparence des petits boutons de la console (voir le bouton
+/// « Reinitialiser le cycle » du pied etendu). Retourne `true` uniquement a
+/// la frame ou le bouton est clique.
+pub fn ligne_statut_action(
+    ui: &mut Ui,
+    texte: &str,
+    couleur_temoin: Color32,
+    encre: Color32,
+    nom_accessible: &str,
+    libelle_bouton: &str,
+) -> bool {
+    if texte.is_empty() {
+        return false;
+    }
+    let mut clique = false;
+    let reponse = ui
+        .horizontal(|ui| {
+            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+            ui.spacing_mut().item_spacing.x = LIGNE_STATUT_GAP;
+            crate::ds::regie::temoin_couleur(ui, couleur_temoin);
+            let font_id = egui::FontId::proportional(FONT_UI_SMALL);
+            let mesure = |s: &str| {
+                ui.fonts(|f| {
+                    f.layout_no_wrap(s.to_owned(), font_id.clone(), Color32::PLACEHOLDER)
+                        .size()
+                        .x
+                })
+            };
+            // Largeur du bouton reservee AVANT l'elision du texte : le
+            // bouton ne s'elide jamais, seul le message cede la place.
+            let btn_texte_w = mesure(libelle_bouton);
+            let btn_w = btn_texte_w + ui.spacing().button_padding.x * 2.0;
+            let dispo = (ui.available_width() - LIGNE_STATUT_GAP - btn_w).max(0.0);
+            let affiche = elide_fin_px(texte, dispo, &mesure);
+            ui.label(RichText::new(affiche).size(FONT_UI_SMALL).color(encre))
+                .on_hover_text(texte);
+            if ui
+                .add(
+                    egui::Button::new(RichText::new(libelle_bouton).size(FONT_UI_SMALL))
+                        .min_size(egui::vec2(btn_w, BTN_H_MD))
+                        .rounding(egui::Rounding::same(RADIUS)),
+                )
+                .on_hover_text(libelle_bouton)
+                .clicked()
+            {
+                clique = true;
+            }
+        })
+        .response;
+    let nom = nom_accessible.to_owned();
+    reponse.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, true, nom.clone()));
+    clique
+}
+
 /// Ecart entre le temoin de la ligne de statut et son message.
 const LIGNE_STATUT_GAP: f32 = 6.0;
 

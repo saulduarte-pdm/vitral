@@ -31,6 +31,15 @@ pub(crate) fn rotation_status(total: usize, unseen: usize) -> RotationStatus {
     }
 }
 
+/// Determine si le cycle est epuise (P0-5) : la rotation s'est arretee faute
+/// de stock non vu, et une action de relance ("Recommencer le cycle") a du
+/// sens. Vrai uniquement pour `AllSeen` hors mode favoris : le mode favoris
+/// ignore deliberement `seen` (voir `src/favoris.rs`), y proposer une relance
+/// offrirait une action sans effet. Fonction pure (testable).
+pub(crate) fn cycle_epuise(statut: RotationStatus, favoris_actif: bool) -> bool {
+    matches!(statut, RotationStatus::AllSeen) && !favoris_actif
+}
+
 /// Determine le nom de la collection (dossier configure) contenant `path`.
 ///
 /// Cherche le dossier de `folders` le plus specifique (le plus grand nombre
@@ -831,5 +840,32 @@ mod format_duration_tests {
     #[test]
     fn une_heure_vingt_trois_quarante_cinq() {
         assert_eq!(format_duration(5025), "1:23:45");
+    }
+}
+
+#[cfg(test)]
+mod cycle_epuise_tests {
+    use super::{cycle_epuise, RotationStatus};
+
+    #[test]
+    fn all_seen_hors_favoris_epuise_le_cycle() {
+        assert!(cycle_epuise(RotationStatus::AllSeen, false));
+    }
+
+    #[test]
+    fn all_seen_en_favoris_n_epuise_pas_le_cycle() {
+        assert!(!cycle_epuise(RotationStatus::AllSeen, true));
+    }
+
+    #[test]
+    fn no_images_n_epuise_pas_le_cycle() {
+        assert!(!cycle_epuise(RotationStatus::NoImages, false));
+        assert!(!cycle_epuise(RotationStatus::NoImages, true));
+    }
+
+    #[test]
+    fn remaining_n_epuise_pas_le_cycle() {
+        assert!(!cycle_epuise(RotationStatus::Remaining(3), false));
+        assert!(!cycle_epuise(RotationStatus::Remaining(3), true));
     }
 }

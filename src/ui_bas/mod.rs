@@ -12,7 +12,7 @@ mod prolonger;
 mod revue;
 
 use crate::app_interface::NiveauStatut;
-use crate::ds::{ligne_statut, palette_ui, AMBER, SPACING_XS};
+use crate::ds::{ligne_statut, ligne_statut_action, palette_ui, AMBER, SPACING_XS};
 use crate::i18n::{tr, TrKey};
 use crate::rotation::indices_ecrans_actifs;
 use crate::App;
@@ -56,7 +56,31 @@ impl App {
 ///
 /// Reveille la boucle egui a l'expiration : elle dort sinon jusqu'au prochain
 /// tick de rotation, et le message resterait affiche bien au-dela de son TTL.
-pub(in crate::ui_bas) fn ligne_message(app: &App, ui: &mut egui::Ui) {
+///
+/// Cas particulier P0-5 : quand `interface.cycle_epuise` est vrai, le TTL
+/// n'est pas consulte. Le message d'epuisement (ambre) et son bouton de
+/// relance restent affiches sans limite de duree -- ils ne disparaissent
+/// qu'au reset du cycle ou des que des images redeviennent disponibles.
+pub(in crate::ui_bas) fn ligne_message(app: &mut App, ui: &mut egui::Ui) {
+    if app.interface.cycle_epuise {
+        let texte = tr(app.interface.lang, TrKey::StatutToutesVues).to_owned();
+        let libelle_bouton = tr(app.interface.lang, TrKey::BtnRecommencerCycleInline).to_owned();
+        let nom_accessible = tr(app.interface.lang, TrKey::StatusLigne).to_owned();
+        ui.add_space(SPACING_XS);
+        let relance = ligne_statut_action(
+            ui,
+            &texte,
+            AMBER,
+            ui.visuals().text_color(),
+            &nom_accessible,
+            &libelle_bouton,
+        );
+        if relance {
+            app.action_reset_cycle();
+        }
+        return;
+    }
+
     let maintenant = std::time::Instant::now();
     let Some((texte, niveau)) = app.interface.status.visible_a(maintenant) else {
         return;

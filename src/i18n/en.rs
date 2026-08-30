@@ -121,6 +121,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::StatutSeulesVideosRestent => {
             "Only videos remain: free screen(s) black until the current video ends."
         }
+        TrKey::BtnRecommencerCycleInline => "Restart cycle",
         TrKey::ErreurEcranPrefixe => "screen ",
         TrKey::StatutDernieresImages => "Last images shown.",
         TrKey::StatutFondsAppliques => "Wallpaper(s) applied",
