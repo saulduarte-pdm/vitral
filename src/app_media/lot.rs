@@ -117,6 +117,7 @@ impl App {
     /// A la fin de la video (finished_success), l'ecran repasse a un media ;
     /// une sortie de mpv en erreur rapide marque la video unreadable.
     pub(crate) fn apply_batch_on(&mut self, restrict: Option<&[usize]>) {
+        self.historique_state.recul_index = 0;
         // Instrumentation de la phase 1 du chantier
         // docs/specs/2026-08-15-latence-demarrage-thread-ui.md : mesure la
         // repartition du cout du gel de l'interface au clic sur "Demarrer".
@@ -704,5 +705,15 @@ mod tests {
             .expect("statut pose");
         assert_eq!(texte, tr(app.interface.lang, TrKey::StatutAucunFondPrecedent));
         assert_eq!(niveau, NiveauStatut::Avertissement);
+    }
+
+    #[test]
+    fn apply_batch_on_remet_recul_index_a_zero() {
+        let mut app = fixture_test();
+        app.historique_state.recul_index = 3;
+
+        app.apply_batch_on(None);
+
+        assert_eq!(app.historique_state.recul_index, 0);
     }
 }
