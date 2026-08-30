@@ -96,10 +96,11 @@ impl App {
     }
 
     /// Enregistre `ancien` comme fond precedent de `ecran`, en tenant a jour
-    /// EN MEME TEMPS `previous_batch` (pour "Fond precedent") et `historique`
-    /// (pour le sous-menu tray etendu, lot 4). Point d'entree UNIQUE de ces
+    /// EN MEME TEMPS `previous_batch` (revue « precedentes ») et `historique`
+    /// (sous-menu tray etendu, lot 4). Point d'entree UNIQUE de ces
     /// deux ecritures : tout code qui vient d'evincer `current_batch[ecran]`
     /// doit passer par ici plutot que d'ecrire `previous_batch` directement.
+    /// Fond precedent ne passe plus par ici (`poser_media(..., false)`).
     ///
     /// Meme garde de borne qu'avant l'extraction pour `previous_batch`
     /// (comportement strictement inchange) : rien n'est ecrit si `ecran` est
@@ -256,6 +257,19 @@ impl App {
         ecran: usize,
         chemin: &std::path::Path,
     ) -> Option<String> {
+        self.poser_media(ecran, chemin, true)
+    }
+
+    /// Comme `apply_media_on`, avec choix d'appeler `enregistrer_precedent`.
+    ///
+    /// `enregistrer == false` : pose de recul (Fond precedent). La pile
+    /// `historique` et `previous_batch` ne bougent pas.
+    pub(crate) fn poser_media(
+        &mut self,
+        ecran: usize,
+        chemin: &std::path::Path,
+        enregistrer: bool,
+    ) -> Option<String> {
         if scanner::is_video(chemin) {
             // Calculer d'abord la presence de mpv.exe : sans lui, rien n'est
             // tentable, et poser le noir statique ou interroger le rectangle
@@ -357,7 +371,9 @@ impl App {
                                             &mut self.media.current_batch[ecran],
                                             chemin.to_path_buf(),
                                         );
-                                        self.enregistrer_precedent(ecran, old);
+                                        if enregistrer {
+                                            self.enregistrer_precedent(ecran, old);
+                                        }
                                         crate::historique::noter_pose(
                                             &mut self.state.poses,
                                             chemin,
@@ -407,7 +423,9 @@ impl App {
                             &mut self.media.current_batch[ecran],
                             chemin.to_path_buf(),
                         );
-                        self.enregistrer_precedent(ecran, old);
+                        if enregistrer {
+                            self.enregistrer_precedent(ecran, old);
+                        }
                         crate::historique::noter_pose(&mut self.state.poses, chemin);
                         self.noter_pose_session(ecran, chemin);
                     }
@@ -521,5 +539,32 @@ mod tests {
         let _ = app.apply_media_on(0, &chemin);
 
         assert!(app.media.mpv_absent);
+    }
+
+    #[test]
+    fn poser_media_sans_enregistrer_ne_pousse_pas_l_historique() {
+        let mut app = fixture_test();
+        let n = app.media.monitor_count as usize;
+        app.media.current_batch.resize(n, std::path::PathBuf::new());
+        app.media.previous_batch.resize(n, std::path::PathBuf::new());
+        app.historique_state.historique.resize(n, Vec::new());
+        if n > 0 {
+            app.media.current_batch[0] = std::path::PathBuf::from("deja_affiche.jpg");
+            app.historique_state.historique[0] =
+                vec![std::path::PathBuf::from("deja_dans_pile.jpg")];
+        }
+        let pile_avant = app.historique_state.historique.clone();
+        let previous_avant = app.media.previous_batch.clone();
+
+        let _ = app.poser_media(0, std::path::Path::new("inconnu_recul_test.jpg"), false);
+
+        assert_eq!(
+            app.historique_state.historique, pile_avant,
+            "recul: la pile RAM ne doit pas etre poussee"
+        );
+        assert_eq!(
+            app.media.previous_batch, previous_avant,
+            "recul: previous_batch reste le lot de la derniere rotation"
+        );
     }
 }
