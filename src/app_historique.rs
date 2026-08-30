@@ -29,6 +29,22 @@ pub(crate) struct HistoriqueState {
     /// `persist_state` elle-meme : pas de nouveau point d'ecriture disque,
     /// seulement un drapeau qui elargit une condition existante.
     pub(crate) historique_dirty: bool,
+    /// Curseur de recul de session pour Fond precedent.
+    ///
+    /// `0` = on affiche le lot courant ; le prochain Fond precedent lit
+    /// `historique[ecran][recul_index]`. Remis a 0 par `apply_batch_on`
+    /// (Fond suivant, tick, Demarrer). Jamais persiste.
+    pub(crate) recul_index: usize,
     /// Journal illimite de la session courante (vue etendue). Jamais persisté.
     pub(crate) session: HistoriqueSession,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::HistoriqueState;
+
+    #[test]
+    fn recul_index_vaut_zero_par_defaut() {
+        assert_eq!(HistoriqueState::default().recul_index, 0);
+    }
 }

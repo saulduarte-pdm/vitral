@@ -194,6 +194,7 @@ impl App {
             historique_state: HistoriqueState {
                 historique: historique_initial,
                 historique_dirty: false,
+                recul_index: 0,
                 session: Default::default(),
             },
             review_state: ReviewState::default(),
