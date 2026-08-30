@@ -1,7 +1,7 @@
 //! Vue compacte 480 : console de régie calquée sur les maquettes HTML
 //! (bande statut, transport Arrêter+◀◀+pause+▶▶+Écran noir, puits M1/M2, pied
-//! INTERVALLE ± / Vue étendue / engrenage). La bande transport est aussi
-//! posée au pied de l'étendu. Hors compact : historique, langue, dossiers.
+//! INTERVALLE ± / Vue étendue / engrenage / Quitter). La bande transport est
+//! aussi posée au pied de l'étendu. Hors compact : historique, langue, dossiers.
 
 use crate::config::MIN_INTERVAL_SECS;
 use crate::ds::*;
@@ -26,6 +26,8 @@ const GUTTER: f32 = 6.0;
 const PIED_H: f32 = 26.0;
 /// Cote des boutons ± de l'intervalle (maquette : 20 x 20).
 const PLUSMOINS_S: f32 = 20.0;
+/// Padding horizontal interne des boutons texte du pied (Vue étendue, Quitter).
+const PIED_BTN_PAD_X: f32 = 8.0;
 /// Largeur du slot « M1 / M2 » d'un puits d'ecran (maquette : 20 px).
 const PUITS_ECRAN_W: f32 = 22.0;
 /// Largeur du slot chronometre d'un puits d'ecran (maquette : 52 px).
@@ -670,93 +672,92 @@ fn bande_pied(app: &mut App, ui: &mut egui::Ui) {
                     plus_moins_median(ui, PIED_H, PLUSMOINS_S, true, || bump_interval(app, 1));
                 });
 
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if bouton_slot(
-                    ui,
-                    PIED_H,
-                    PIED_H,
-                    egui::Button::new(char::from(Icon::Settings).to_string()),
-                )
-                .on_hover_text(tr(lang, TrKey::BtnParametres))
-                .clicked()
-                {
-                    app.interface.ouvrir_parametres();
-                }
-                let w = ui.available_width().max(80.0);
-                let lib_vue = tr(lang, TrKey::BtnVueEtendue);
-                if bouton_texte_centre(ui, lib_vue, w, PIED_H, true, ui.visuals().text_color())
-                    .clicked()
-                {
-                    app.action_basculer_vue(false);
-                }
-            });
+            actions_pied_droite(app, ui);
         },
     );
 }
 
 fn bande_pied_vide(app: &mut App, ui: &mut egui::Ui) {
-    let lang = app.interface.lang;
-    let n = app.config.interval_secs;
-    let lbl_int = tr(lang, TrKey::TitreIntervalle);
-    let valeur = format!("{n} {}", tr(lang, TrKey::LabelSecondes));
-    ui.allocate_ui_with_layout(
-        egui::vec2(ui.available_width(), PIED_H + 8.0),
-        egui::Layout::left_to_right(egui::Align::Center),
-        |ui| {
-            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-            let pal = palette_ui(ui);
-            egui::Frame::none()
-                .fill(pal.surface)
-                .stroke(egui::Stroke::new(1.0, pal.hairline))
-                .rounding(egui::Rounding::same(RADIUS))
-                .inner_margin(egui::Margin {
-                    left: 8.0,
-                    right: 4.0,
-                    top: 3.0,
-                    bottom: 3.0,
-                })
-                .show(ui, |ui| {
-                    ui.spacing_mut().item_spacing.x = 6.0;
-                    texte_median(
-                        ui,
-                        lbl_int,
-                        FONT_MONO_MICRO,
-                        ui.visuals().weak_text_color(),
-                        PIED_H,
-                    );
-                    texte_median(
-                        ui,
-                        &valeur,
-                        FONT_MONO_SMALL,
-                        ui.visuals().text_color(),
-                        PIED_H,
-                    );
-                    plus_moins_median(ui, PIED_H, PLUSMOINS_S, false, || bump_interval(app, -1));
-                    plus_moins_median(ui, PIED_H, PLUSMOINS_S, true, || bump_interval(app, 1));
-                });
+    bande_pied(app, ui);
+}
 
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if bouton_slot(
-                    ui,
-                    PIED_H,
-                    PIED_H,
-                    egui::Button::new(char::from(Icon::Settings).to_string()),
-                )
-                .on_hover_text(tr(lang, TrKey::BtnParametres))
-                .clicked()
-                {
-                    app.interface.ouvrir_parametres();
-                }
-                let w = ui.available_width().max(80.0);
-                let lib_vue = tr(lang, TrKey::BtnVueEtendue);
-                if bouton_texte_centre(ui, lib_vue, w, PIED_H, true, ui.visuals().text_color())
-                    .clicked()
-                {
-                    app.action_basculer_vue(false);
-                }
-            });
-        },
+/// RTL : Quitter (extrême droite), engrenage, Vue étendue calée sur le galley.
+fn actions_pied_droite(app: &mut App, ui: &mut egui::Ui) {
+    let lang = app.interface.lang;
+    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        ui.spacing_mut().item_spacing.x = GUTTER;
+        let lib_quit = tr(lang, TrKey::BtnQuitter);
+        if bouton_quitter_pied(ui, lib_quit).clicked() {
+            let ctx = ui.ctx().clone();
+            app.action_quitter(&ctx, "quit-bouton");
+        }
+        if bouton_slot(
+            ui,
+            PIED_H,
+            PIED_H,
+            egui::Button::new(char::from(Icon::Settings).to_string()),
+        )
+        .on_hover_text(tr(lang, TrKey::BtnParametres))
+        .clicked()
+        {
+            app.interface.ouvrir_parametres();
+        }
+        let lib_vue = tr(lang, TrKey::BtnVueEtendue);
+        let w_vue = largeur_bouton_texte_pied(galley_largeur_mono(
+            ui,
+            lib_vue,
+            FONT_MONO_SMALL,
+            ui.visuals().text_color(),
+        ));
+        if bouton_texte_centre(ui, lib_vue, w_vue, PIED_H, true, ui.visuals().text_color())
+            .clicked()
+        {
+            app.action_basculer_vue(false);
+        }
+    });
+}
+
+fn largeur_bouton_texte_pied(largeur_galley: f32) -> f32 {
+    largeur_galley + 2.0 * PIED_BTN_PAD_X
+}
+
+#[cfg(test)]
+fn largeur_cluster_pied(w_vue: f32, w_quit: f32) -> f32 {
+    w_vue + GUTTER + PIED_H + GUTTER + w_quit
+}
+
+fn galley_largeur_mono(ui: &egui::Ui, texte: &str, size: f32, couleur: egui::Color32) -> f32 {
+    ui.fonts(|f| {
+        f.layout_no_wrap(texte.to_owned(), egui::FontId::monospace(size), couleur)
+            .size()
+            .x
+    })
+}
+
+fn bouton_quitter_pied(ui: &mut egui::Ui, lib: &str) -> egui::Response {
+    let pal = palette_ui(ui);
+    let encre = pal.oxide_label();
+    let w = largeur_bouton_texte_pied(galley_largeur_mono(ui, lib, FONT_MONO_SMALL, encre));
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(w, PIED_H), egui::Sense::click());
+    peindre_fond_bouton(ui, rect, &resp);
+    ui.painter().rect_stroke(
+        rect,
+        egui::Rounding::same(RADIUS),
+        egui::Stroke::new(1.0, pal.oxide.gamma_multiply(0.45)),
     );
+    let galley = ui.fonts(|f| {
+        f.layout_no_wrap(
+            lib.to_owned(),
+            egui::FontId::monospace(FONT_MONO_SMALL),
+            encre,
+        )
+    });
+    let pos = egui::pos2(
+        rect.center().x - galley.size().x / 2.0,
+        rect.center().y - FONT_MONO_SMALL * 0.5,
+    );
+    ui.painter().galley(pos, galley, encre);
+    resp
 }
 
 fn est_console_vide(folders_vides: bool) -> bool {
@@ -984,7 +985,8 @@ mod tests {
     use super::{
         chrono_puits, chrono_serre, cle_libelle_noir, cta_transport, duree_totale_puits,
         encre_seek, est_console_vide, format_min_dixieme, format_mmss, intervalle_apres_delta,
-        largeur_groupe_seek, puits_en_deux_colonnes, CARRE_W, GUTTER, NOIR_W, PIED_H, PLUSMOINS_S,
+        largeur_bouton_texte_pied, largeur_cluster_pied, largeur_groupe_seek,
+        puits_en_deux_colonnes, CARRE_W, GUTTER, NOIR_W, PIED_H, PLUSMOINS_S,
     };
     use crate::ds::{
         Palette, COMPACT_W, PRIMARY_ACTIVE, PRIMARY_HOVER, PRIMARY_INERTE, SEEK_FORWARD, SEEK_H,
@@ -1061,6 +1063,21 @@ mod tests {
             "fixes={fixes} + CTA min > interieur {interieur}"
         );
         assert_eq!(NOIR_W, 72.0);
+    }
+
+    #[test]
+    fn pied_cluster_quitter_tient_sans_etirer_vue() {
+        // Vue étendue et Quitter se calent sur le galley, pas sur l'espace restant.
+        let w_vue = largeur_bouton_texte_pied(90.0);
+        let w_quit = largeur_bouton_texte_pied(50.0);
+        assert_eq!(w_vue, 106.0);
+        assert_eq!(w_quit, 66.0);
+        let cluster = largeur_cluster_pied(w_vue, w_quit);
+        let interieur = COMPACT_W - 40.0;
+        assert!(
+            cluster + 200.0 <= interieur,
+            "cluster={cluster} + intervalle déborde {interieur}"
+        );
     }
 
     #[test]
