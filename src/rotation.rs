@@ -271,6 +271,22 @@ pub(crate) fn lot_precedent(previous: &[PathBuf]) -> Vec<(usize, PathBuf)> {
         .collect()
 }
 
+/// Paires (index_ecran, chemin) lues dans `historique` a `recul_index`.
+///
+/// `historique[ecran][0]` est le plus recent (convention `pousser_historique`).
+/// Un ecran sans entree a cet index, ou dont le chemin est vide (ecran noir),
+/// est omis. Si tous les ecrans sont omis, le vecteur est vide.
+pub(crate) fn lot_depuis_historique(
+    historique: &[Vec<PathBuf>],
+    recul_index: usize,
+) -> Vec<(usize, PathBuf)> {
+    let previous: Vec<PathBuf> = historique
+        .iter()
+        .map(|pile| pile.get(recul_index).cloned().unwrap_or_default())
+        .collect();
+    lot_precedent(&previous)
+}
+
 #[cfg(test)]
 mod ecrans_du_lot_tests {
     use super::ecrans_du_lot;
@@ -689,6 +705,80 @@ mod lot_precedent_tests {
     fn slice_vide_renvoie_vec_vide() {
         let lot = lot_precedent(&[]);
         assert!(lot.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod lot_depuis_historique_tests {
+    use super::lot_depuis_historique;
+    use std::path::PathBuf;
+
+    fn p(s: &str) -> PathBuf {
+        PathBuf::from(s)
+    }
+
+    #[test]
+    fn index_zero_lit_la_tete_plus_recent() {
+        let hist = vec![vec![p("a.jpg"), p("b.jpg"), p("c.jpg")]];
+        assert_eq!(lot_depuis_historique(&hist, 0), vec![(0, p("a.jpg"))]);
+    }
+
+    #[test]
+    fn cinq_index_donnent_cinq_chemins_du_plus_recent_au_plus_ancien() {
+        let hist = vec![vec![
+            p("m1.jpg"),
+            p("m2.jpg"),
+            p("m3.jpg"),
+            p("m4.jpg"),
+            p("m5.jpg"),
+        ]];
+        assert_eq!(lot_depuis_historique(&hist, 0), vec![(0, p("m1.jpg"))]);
+        assert_eq!(lot_depuis_historique(&hist, 1), vec![(0, p("m2.jpg"))]);
+        assert_eq!(lot_depuis_historique(&hist, 2), vec![(0, p("m3.jpg"))]);
+        assert_eq!(lot_depuis_historique(&hist, 3), vec![(0, p("m4.jpg"))]);
+        assert_eq!(lot_depuis_historique(&hist, 4), vec![(0, p("m5.jpg"))]);
+        assert!(lot_depuis_historique(&hist, 5).is_empty());
+    }
+
+    #[test]
+    fn pile_vide_ou_index_hors_portee_renvoie_vide() {
+        assert!(lot_depuis_historique(&[], 0).is_empty());
+        assert!(lot_depuis_historique(&[vec![]], 0).is_empty());
+        assert!(lot_depuis_historique(&[vec![p("a.jpg")]], 1).is_empty());
+    }
+
+    #[test]
+    fn chemin_vide_a_l_index_est_saute() {
+        let hist = vec![vec![PathBuf::new(), p("b.jpg")]];
+        assert!(lot_depuis_historique(&hist, 0).is_empty());
+        assert_eq!(lot_depuis_historique(&hist, 1), vec![(0, p("b.jpg"))]);
+    }
+
+    #[test]
+    fn deux_ecrans_un_index_recule_les_deux() {
+        let hist = vec![
+            vec![p("a1.jpg"), p("a2.jpg")],
+            vec![p("b1.jpg"), p("b2.jpg")],
+        ];
+        assert_eq!(
+            lot_depuis_historique(&hist, 0),
+            vec![(0, p("a1.jpg")), (1, p("b1.jpg"))]
+        );
+        assert_eq!(
+            lot_depuis_historique(&hist, 1),
+            vec![(0, p("a2.jpg")), (1, p("b2.jpg"))]
+        );
+    }
+
+    #[test]
+    fn ecran_sans_entree_a_cet_index_est_saute() {
+        let hist = vec![vec![p("a1.jpg"), p("a2.jpg")], vec![p("b1.jpg")]];
+        assert_eq!(
+            lot_depuis_historique(&hist, 0),
+            vec![(0, p("a1.jpg")), (1, p("b1.jpg"))]
+        );
+        assert_eq!(lot_depuis_historique(&hist, 1), vec![(0, p("a2.jpg"))]);
+        assert!(lot_depuis_historique(&hist, 2).is_empty());
     }
 }
 
