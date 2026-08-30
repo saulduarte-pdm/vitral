@@ -21,6 +21,15 @@ pub(crate) mod tests_support;
 
 use crate::App;
 
+/// Bascule NOIR : pause + LED. `running` reste vrai (la rotation est
+/// active, seulement suspendue). Sans effet si la rotation est déjà arrêtée.
+pub(crate) fn action_noir(app: &mut App) {
+    if !app.rotation.running {
+        return;
+    }
+    app.basculer_pause();
+}
+
 fn executer_debut_de_frame(app: &mut App, ctx: &egui::Context) {
     extinction::executer(app, ctx);
     rafraichissement::executer(app, ctx);
@@ -296,5 +305,35 @@ mod tests_vue_parametres {
         app.interface.show_settings = true;
         app.action_fermer_parametres();
         assert!(!app.interface.show_settings);
+    }
+}
+
+#[cfg(test)]
+mod tests_noir {
+    use super::action_noir;
+    use crate::app_update::tests_support;
+
+    #[test]
+    fn noir_bascule_pause_sans_couper_running() {
+        let mut app = tests_support::fixture_test();
+        app.rotation.running = true;
+        assert!(app.rotation.pause_reste.is_none());
+
+        action_noir(&mut app);
+        assert!(app.rotation.running, "NOIR ne doit pas arreter la rotation");
+        assert!(app.rotation.pause_reste.is_some());
+
+        action_noir(&mut app);
+        assert!(app.rotation.running);
+        assert!(app.rotation.pause_reste.is_none());
+    }
+
+    #[test]
+    fn noir_ignore_si_rotation_arretee() {
+        let mut app = tests_support::fixture_test();
+        assert!(!app.rotation.running);
+        action_noir(&mut app);
+        assert!(!app.rotation.running);
+        assert!(app.rotation.pause_reste.is_none());
     }
 }

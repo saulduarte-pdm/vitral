@@ -89,12 +89,14 @@ fn bande_statut(app: &mut App, ui: &mut egui::Ui) {
     let en_pause = app.rotation.pause_reste.is_some();
     let (cle_statut, led) = if vide {
         (TrKey::LabelAucuneSource, TemoinEtat::Eteint)
-    } else if !running {
-        (TrKey::LabelArrete, TemoinEtat::Eteint)
-    } else if en_pause {
-        (TrKey::LabelEnPause, TemoinEtat::Pause)
     } else {
-        (TrKey::LabelEnLecture, TemoinEtat::Lecture)
+        let led = TemoinEtat::statut(running, en_pause);
+        let cle = match led {
+            TemoinEtat::Eteint => TrKey::LabelArrete,
+            TemoinEtat::Pause => TrKey::LabelEnPause,
+            TemoinEtat::Lecture => TrKey::LabelEnLecture,
+        };
+        (cle, led)
     };
     let n_dossiers = app.media.folder_infos.len();
     let vues: usize = app.media.folder_infos.iter().map(|f| f.vues).sum();
@@ -209,9 +211,8 @@ pub(in crate::ui_bas) fn bande_transport(app: &mut App, ui: &mut egui::Ui, ctx: 
             // les 16 px de marge et coupait le libellé.
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.add_enabled_ui(running, |ui| {
-                    if bouton_noir(ui, lang).clicked() {
-                        app.rotation.running = false;
-                        app.blacken_all_screens();
+                    if bouton_noir(ui, lang, en_pause).clicked() {
+                        crate::app_update::action_noir(app);
                     }
                     if bouton_slot(
                         ui,
@@ -906,19 +907,31 @@ fn bouton_slot(ui: &mut egui::Ui, w: f32, h: f32, bouton: egui::Button<'_>) -> e
     .inner
 }
 
+fn cle_libelle_noir(en_pause: bool) -> TrKey {
+    if en_pause {
+        TrKey::LabelArrete
+    } else {
+        TrKey::LabelNoir
+    }
+}
+
 /// NOIR : LED 6 px + libellé capitale (maquette 60×34, élargi à 72 pour i18n).
-fn bouton_noir(ui: &mut egui::Ui, lang: crate::i18n::Lang) -> egui::Response {
+/// Bascule pause : LED allumée et libellé À L'ARRÊT, `running` inchangé.
+fn bouton_noir(ui: &mut egui::Ui, lang: crate::i18n::Lang, en_pause: bool) -> egui::Response {
     let (rect, resp) =
         ui.allocate_exact_size(egui::vec2(NOIR_W, TRANSPORT_H), egui::Sense::click());
     peindre_fond_bouton(ui, rect, &resp);
     let pal = palette_ui(ui);
     let led = egui::pos2(rect.left() + 10.0, rect.center().y);
-    ui.painter()
-        .circle_filled(led, NOIR_LED / 2.0, pal.ink_muted);
+    ui.painter().circle_filled(
+        led,
+        NOIR_LED / 2.0,
+        couleur_led_noir(temoin_noir(en_pause), &pal),
+    );
     let encre = ui.style().interact(&resp).text_color();
     let galley = ui.fonts(|f| {
         f.layout_no_wrap(
-            tr(lang, TrKey::LabelNoir).to_owned(),
+            tr(lang, cle_libelle_noir(en_pause)).to_owned(),
             egui::FontId::monospace(FONT_MONO_MICRO),
             encre,
         )
@@ -969,8 +982,8 @@ fn format_mmss(secs: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::{
-        chrono_puits, chrono_serre, cta_transport, duree_totale_puits, encre_seek,
-        est_console_vide, format_min_dixieme, format_mmss, intervalle_apres_delta,
+        chrono_puits, chrono_serre, cle_libelle_noir, cta_transport, duree_totale_puits,
+        encre_seek, est_console_vide, format_min_dixieme, format_mmss, intervalle_apres_delta,
         largeur_groupe_seek, puits_en_deux_colonnes, CARRE_W, GUTTER, NOIR_W, PIED_H, PLUSMOINS_S,
     };
     use crate::ds::{
@@ -1013,6 +1026,20 @@ mod tests {
         assert_ne!(
             crate::i18n::tr(crate::i18n::Lang::Fr, TrKey::TooltipEcranNoirSansQuitter),
             crate::i18n::tr(crate::i18n::Lang::Fr, TrKey::BtnEcranNoir)
+        );
+    }
+
+    #[test]
+    fn libelle_noir_bascule_entre_noir_et_a_l_arret() {
+        assert_eq!(cle_libelle_noir(false), TrKey::LabelNoir);
+        assert_eq!(cle_libelle_noir(true), TrKey::LabelArrete);
+        assert_eq!(
+            crate::i18n::tr(crate::i18n::Lang::Fr, TrKey::LabelNoir),
+            "NOIR"
+        );
+        assert_eq!(
+            crate::i18n::tr(crate::i18n::Lang::Fr, TrKey::LabelArrete),
+            "À L'ARRÊT"
         );
     }
 

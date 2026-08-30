@@ -9,9 +9,7 @@
 
 use egui::{Color32, Response, RichText, Ui};
 
-use crate::ds::palette::palette_ui;
-#[cfg(test)]
-use crate::ds::palette::Palette;
+use crate::ds::palette::{palette_ui, Palette};
 use crate::ds::tokens::{
     ACTION_BTN_H, CHIP_H, CHIP_W, COLOR_ERROR, FAVORI, FONT_MONO_MICRO, FONT_UI_SMALL,
     MONO_TRACKING, PILL_H, PISTE_H, PISTE_MARGE, RADIUS, SEEK_FORWARD, SEEK_REWIND,
@@ -49,6 +47,38 @@ pub enum TemoinEtat {
     Lecture,
     /// En pause : anneau oxyde, centre vide (maquette 1b).
     Pause,
+}
+
+impl TemoinEtat {
+    /// Bande statut : éteint si la rotation est arrêtée, anneau si pause,
+    /// oxyde plein sinon. Ne lit pas `running = false` pour une pause NOIR.
+    pub fn statut(running: bool, en_pause: bool) -> Self {
+        if !running {
+            Self::Eteint
+        } else if en_pause {
+            Self::Pause
+        } else {
+            Self::Lecture
+        }
+    }
+}
+
+/// LED du bouton NOIR : éteinte au repos, allumée en pause (bascule
+/// sans `running = false`).
+pub fn temoin_noir(en_pause: bool) -> TemoinEtat {
+    if en_pause {
+        TemoinEtat::Pause
+    } else {
+        TemoinEtat::Eteint
+    }
+}
+
+/// Diode 6 px : `ink_muted` au repos (DESIGN), oxyde allumée.
+pub fn couleur_led_noir(etat: TemoinEtat, pal: &Palette) -> Color32 {
+    match etat {
+        TemoinEtat::Eteint => pal.ink_muted,
+        TemoinEtat::Lecture | TemoinEtat::Pause => pal.oxide,
+    }
 }
 
 /// Témoin d'état : 7 px, oxyde plein / anneau / éteint.
@@ -404,6 +434,31 @@ mod tests {
     fn temoin_pause_n_est_pas_lecture() {
         assert_ne!(TemoinEtat::Pause, TemoinEtat::Lecture);
         assert_ne!(TemoinEtat::Pause, TemoinEtat::Eteint);
+    }
+
+    #[test]
+    fn temoin_noir_eteint_hors_pause() {
+        assert_eq!(temoin_noir(false), TemoinEtat::Eteint);
+    }
+
+    #[test]
+    fn temoin_noir_allume_en_pause() {
+        assert_eq!(temoin_noir(true), TemoinEtat::Pause);
+    }
+
+    #[test]
+    fn temoin_statut_pause_si_running_et_en_pause() {
+        assert_eq!(TemoinEtat::statut(true, true), TemoinEtat::Pause);
+        assert_eq!(TemoinEtat::statut(true, false), TemoinEtat::Lecture);
+        assert_eq!(TemoinEtat::statut(false, true), TemoinEtat::Eteint);
+        assert_eq!(TemoinEtat::statut(false, false), TemoinEtat::Eteint);
+    }
+
+    #[test]
+    fn couleur_led_noir_oxyde_en_pause_ink_muted_au_repos() {
+        let pal = Palette::graphite();
+        assert_eq!(couleur_led_noir(TemoinEtat::Pause, &pal), pal.oxide);
+        assert_eq!(couleur_led_noir(TemoinEtat::Eteint, &pal), pal.ink_muted);
     }
 
     #[test]

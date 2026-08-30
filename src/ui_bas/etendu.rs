@@ -220,12 +220,11 @@ pub(in crate::ui_bas) fn poser_central(app: &mut App, ctx: &egui::Context) {
 fn bande_statut(app: &mut App, ui: &mut egui::Ui) {
     let running = app.rotation.running;
     let en_pause = app.rotation.pause_reste.is_some();
-    let (cle_statut, led) = if !running {
-        (TrKey::LabelArrete, TemoinEtat::Eteint)
-    } else if en_pause {
-        (TrKey::LabelEnPause, TemoinEtat::Pause)
-    } else {
-        (TrKey::LabelEnLecture, TemoinEtat::Lecture)
+    let led = TemoinEtat::statut(running, en_pause);
+    let cle_statut = match led {
+        TemoinEtat::Eteint => TrKey::LabelArrete,
+        TemoinEtat::Pause => TrKey::LabelEnPause,
+        TemoinEtat::Lecture => TrKey::LabelEnLecture,
     };
     let n_dossiers = app.media.folder_infos.len();
     let vues: usize = app.media.folder_infos.iter().map(|f| f.vues).sum();
