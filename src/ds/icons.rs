@@ -31,6 +31,19 @@ pub fn chemins_fonte_non_latine(lang: crate::i18n::Lang) -> &'static [&'static s
 /// perturber le rendu texte.
 /// Si aucune fonte systeme n'est disponible, les polices egui par defaut restent.
 pub fn install_fonts(ctx: &egui::Context, lang: crate::i18n::Lang) {
+    install_fonts_pour(ctx, &[lang]);
+}
+
+/// Meme installation, mais en couvrant les ecritures de PLUSIEURS langues a la
+/// fois.
+///
+/// Sert au selecteur de langue de la page Parametres : il affiche les six
+/// endonymes cote a cote, donc les ecritures devanagari et chinoise doivent
+/// etre rendues alors meme que l'interface est en francais. Ces fontes sont
+/// lourdes (Nirmala 5 Mo, msyh 20 Mo) : l'appelant ne les charge que le temps
+/// ou elles sont visibles a l'ecran, et rappelle `install_fonts` ensuite pour
+/// les liberer.
+pub fn install_fonts_pour(ctx: &egui::Context, langs: &[crate::i18n::Lang]) {
     let mut fonts = egui::FontDefinitions::default();
 
     // Tentative de chargement de la police systeme Windows 11 : SegUIVar.ttf d'abord,
@@ -61,29 +74,35 @@ pub fn install_fonts(ctx: &egui::Context, lang: crate::i18n::Lang) {
     // egui par defaut et avant lucide (qui doit rester tout en fin). Premier
     // chemin lisible retenu, aucun panic si tous absents (machine sans la
     // fonte : repli silencieux sur le comportement actuel).
-    for chemin in chemins_fonte_non_latine(lang) {
-        if let Ok(bytes) = std::fs::read(chemin) {
-            let mut data = egui::FontData::from_owned(bytes);
-            data.index = 0; // necessaire pour une collection .ttc (ex. Nirmala.ttc).
-            fonts.font_data.insert("non_latine".to_owned(), data);
-            let pos_proportional = fonts
-                .families
-                .entry(egui::FontFamily::Proportional)
-                .or_default()
-                .iter()
-                .position(|nom| nom == "segoe")
-                .map_or(0, |i| i + 1);
-            fonts
-                .families
-                .entry(egui::FontFamily::Proportional)
-                .or_default()
-                .insert(pos_proportional, "non_latine".to_owned());
-            fonts
-                .families
-                .entry(egui::FontFamily::Monospace)
-                .or_default()
-                .push("non_latine".to_owned());
-            break;
+    for lang in langs {
+        let cle = format!("non_latine_{}", lang.code());
+        if fonts.font_data.contains_key(&cle) {
+            continue;
+        }
+        for chemin in chemins_fonte_non_latine(*lang) {
+            if let Ok(bytes) = std::fs::read(chemin) {
+                let mut data = egui::FontData::from_owned(bytes);
+                data.index = 0; // necessaire pour une collection .ttc (ex. Nirmala.ttc).
+                fonts.font_data.insert(cle.clone(), data);
+                let pos_proportional = fonts
+                    .families
+                    .entry(egui::FontFamily::Proportional)
+                    .or_default()
+                    .iter()
+                    .position(|nom| nom == "segoe")
+                    .map_or(0, |i| i + 1);
+                fonts
+                    .families
+                    .entry(egui::FontFamily::Proportional)
+                    .or_default()
+                    .insert(pos_proportional, cle.clone());
+                fonts
+                    .families
+                    .entry(egui::FontFamily::Monospace)
+                    .or_default()
+                    .push(cle.clone());
+                break;
+            }
         }
     }
 

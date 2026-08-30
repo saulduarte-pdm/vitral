@@ -100,6 +100,12 @@ pub(crate) struct InterfaceState {
     /// Derniere langue envoyee au tray (via `Tray::set_lang`). Evite de
     /// retexter le menu tray a chaque frame quand la langue n'a pas change.
     pub(crate) tray_lang_envoyee: Option<crate::i18n::Lang>,
+    // --- Fontes ---
+    /// Vrai quand les fontes des SIX ecritures sont chargees, au lieu de la
+    /// seule ecriture de `lang`. Elargissement temporaire, le temps que le
+    /// selecteur de langue de Parametres > General soit a l'ecran : ces
+    /// fontes pesent 25 Mo a elles deux (voir `app_update::fontes`).
+    pub(crate) fontes_toutes_ecritures: bool,
     // --- Raccourcis globaux ---
     /// Gestionnaire de raccourcis globaux (None si init échoue).
     pub(crate) hotkeys: Option<crate::hotkeys::HotkeyManager>,

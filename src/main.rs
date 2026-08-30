@@ -250,6 +250,9 @@ impl App {
                 confirm_remove_all: false,
                 show_filter: false,
                 show_settings: false,
+                // Demarrage : seule l'ecriture de `lang` est installee, ce
+                // que fait install_fonts juste avant la premiere frame.
+                fontes_toutes_ecritures: false,
                 jetons_ouverts: false,
                 onglet_parametres: crate::app_interface::OngletParametres::General,
                 filtre_etendu: crate::app_interface::FiltreEtendu::Tout,

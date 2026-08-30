@@ -9,6 +9,7 @@
 mod bascule;
 mod extinction;
 mod fenetre;
+mod fontes;
 mod minuterie;
 mod mise_en_page;
 mod rafraichissement;
@@ -47,6 +48,7 @@ fn executer_apres_hwnd(app: &mut App, ctx: &egui::Context) {
     minuterie::pause_video_sync(app);
     minuterie::executer_etape(app);
     tray::sync_langue(app);
+    fontes::sync(app, ctx);
     tray::sync_etat_icone(app);
     tray::sync_profils(app);
     minuterie::reveil_programme(app, ctx);

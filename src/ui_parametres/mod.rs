@@ -9,6 +9,7 @@ mod dossiers;
 mod ecrans;
 mod favoris;
 mod jetons;
+mod langue;
 mod profils;
 mod raccourcis;
 mod systeme;
@@ -139,6 +140,10 @@ fn poser_general(app: &mut App, ui: &mut egui::Ui, sys_dark: bool) {
         section_separator(ui);
         jetons::poser(app, ui);
     }
+
+    section_separator(ui);
+    let choix_langue = langue::poser(app, ui);
+    langue::appliquer(app, choix_langue);
 
     section_separator(ui);
     profils::poser(app, ui);

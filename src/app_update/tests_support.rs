@@ -112,6 +112,7 @@ pub(in crate::app_update) fn fixture_test() -> App {
             confirm_remove_all: false,
             show_filter: false,
             show_settings: false,
+            fontes_toutes_ecritures: false,
             jetons_ouverts: false,
             onglet_parametres: crate::app_interface::OngletParametres::General,
             filtre_etendu: crate::app_interface::FiltreEtendu::Tout,

@@ -9,6 +9,20 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ### Ajouté
 
+- **Langue exposée (A1, lot P0-4)** : bande **LANGUE** dans Paramètres →
+  Général, entre THÈME et PROFIL. Les six langues de l'interface (français,
+  anglais, portugais, espagnol, hindi, chinois) se choisissent dans un
+  sélecteur texte ; le libellé donne le code puis le nom dans la langue
+  elle-même (`PT · Português`, `ZH · 中文`). Les six écritures sont rendues
+  correctement quel que soit la langue en cours : les fontes devanagari et
+  chinoise (25 Mo à elles deux) sont chargées le temps que cet onglet est
+  affiché, puis libérées — auparavant seule l'écriture de la langue courante
+  était chargée, et les deux autres se seraient affichées en carrés. Le code
+  devant le nom reste le repli si la fonte manque sur la machine. Le
+  changement s'applique sans redémarrer :
+  l'interface est repeinte, le menu de la zone de notification est retexté, et
+  le choix est persisté dans `config.json` (champ `language`). Auparavant la
+  langue ne pouvait être changée qu'en éditant ce fichier à la main.
 - **Tray restaurateur (A1, lot P0-3)** : afficher la fenêtre depuis la zone de
   notification — double-clic sur l'icône, en-tête « Vitral » du menu, raccourci
   « Afficher / masquer », ou relance de l'exécutable — la remet dans la surface

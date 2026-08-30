@@ -119,6 +119,18 @@ Si le fichier est absent, l'application démarre avec des valeurs par défaut
 (aucun dossier, intervalle 300 s). Le fichier n'est écrit que lors d'une action
 utilisateur (ajout/suppression de dossier, modification d'intervalle, etc.).
 
+### Langue de l'interface
+
+Six langues sont disponibles : français, anglais, portugais, espagnol, hindi et
+chinois. Au premier lancement, la langue suit celle de Windows ; si celle-ci
+n'est pas couverte, l'anglais est utilisé.
+
+Elle se change dans **Paramètres → Général → bande LANGUE**, avec un sélecteur
+texte (code puis nom dans la langue elle-même, par exemple `PT · Português`).
+Le changement est immédiat : l'interface et le menu de la zone de notification
+sont retextés sans redémarrer, et le choix est enregistré dans `config.json`
+(champ `language`). Éditer ce champ à la main n'est plus nécessaire.
+
 Structure :
 
 | Champ           | Type              | Description                                                                                            |
