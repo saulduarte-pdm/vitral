@@ -52,6 +52,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::OngletDossiers => "文件夹",
         TrKey::OngletFavoris => "收藏夹",
         TrKey::OngletBannis => "封禁",
+        TrKey::OngletRaccourcis => "快捷键",
         TrKey::TitreRaccourcis => "全局快捷键",
         TrKey::LabelModificateurs => "修饰键：",
         TrKey::ModCtrl => "Ctrl",

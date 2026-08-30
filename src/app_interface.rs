@@ -258,7 +258,7 @@ pub(crate) enum FiltreEtendu {
 }
 
 /// Onglets de la page Paramètres. Non persisté.
-/// Raccourcis vit dans Général (assez de place sous Écrans).
+/// Raccourcis a son propre onglet, en dernière position de la piste.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub(crate) enum OngletParametres {
     #[default]
@@ -266,11 +266,17 @@ pub(crate) enum OngletParametres {
     Dossiers,
     Favoris,
     Bannis,
+    Raccourcis,
 }
 
 impl OngletParametres {
-    pub(crate) const TOUTES: [Self; 4] =
-        [Self::General, Self::Dossiers, Self::Favoris, Self::Bannis];
+    pub(crate) const TOUTES: [Self; 5] = [
+        Self::General,
+        Self::Dossiers,
+        Self::Favoris,
+        Self::Bannis,
+        Self::Raccourcis,
+    ];
 
     pub(crate) fn cle(self) -> crate::i18n::TrKey {
         use crate::i18n::TrKey;
@@ -279,6 +285,7 @@ impl OngletParametres {
             Self::Dossiers => TrKey::OngletDossiers,
             Self::Favoris => TrKey::OngletFavoris,
             Self::Bannis => TrKey::OngletBannis,
+            Self::Raccourcis => TrKey::OngletRaccourcis,
         }
     }
 }
@@ -357,8 +364,8 @@ mod tests {
     }
 
     #[test]
-    fn onglets_parametres_quatre_general_par_defaut() {
-        assert_eq!(OngletParametres::TOUTES.len(), 4);
+    fn onglets_parametres_cinq_general_par_defaut() {
+        assert_eq!(OngletParametres::TOUTES.len(), 5);
         assert_eq!(
             OngletParametres::TOUTES,
             [
@@ -366,6 +373,7 @@ mod tests {
                 OngletParametres::Dossiers,
                 OngletParametres::Favoris,
                 OngletParametres::Bannis,
+                OngletParametres::Raccourcis,
             ]
         );
         assert_eq!(OngletParametres::default(), OngletParametres::General);

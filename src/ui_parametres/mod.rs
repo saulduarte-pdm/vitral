@@ -1,8 +1,9 @@
 //! Page Parametres de l'interface (`App::ui_page_parametres`).
 //!
 //! Remplace les panneaux habituels quand `show_settings` est vrai : bouton
-//! Retour, barre d'onglets (Général · Dossiers · Favoris · Bannis),
-//! contenu de l'onglet courant. Chaque onglet vit dans son module.
+//! Retour, barre d'onglets (Général · Dossiers · Favoris · Bannis ·
+//! Raccourcis), contenu de l'onglet courant. Chaque onglet vit dans son
+//! module.
 
 mod bannis;
 mod dossiers;
@@ -49,6 +50,13 @@ impl App {
                 OngletParametres::Dossiers => dossiers::poser(self, ui),
                 OngletParametres::Favoris => favoris::poser(self, ui),
                 OngletParametres::Bannis => bannis::poser(self, ui),
+                OngletParametres::Raccourcis => {
+                    egui::ScrollArea::vertical()
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
+                            raccourcis::poser(self, ui);
+                        });
+                }
             }
         });
     }
@@ -153,9 +161,6 @@ fn poser_general(app: &mut App, ui: &mut egui::Ui, sys_dark: bool) {
 
     section_separator(ui);
     ecrans::poser(app, ui);
-
-    section_separator(ui);
-    raccourcis::poser(app, ui);
 }
 
 #[cfg(test)]
@@ -182,6 +187,16 @@ mod tests {
                 assert!(!a.trim().is_empty(), "{lang:?} onglet {i}");
                 assert_eq!(l.iter().filter(|b| *b == a).count(), 1, "{a} en double");
             }
+        }
+    }
+
+    #[test]
+    fn puce_raccourcis_distincte_du_titre_de_bande() {
+        for lang in Lang::TOUTES.iter().copied() {
+            let puce = tr(lang, OngletParametres::Raccourcis.cle());
+            let titre = tr(lang, TrKey::TitreRaccourcis);
+            assert!(!puce.trim().is_empty(), "{lang:?} puce Raccourcis vide");
+            assert_ne!(puce, titre, "{lang:?} puce == titre de bande");
         }
     }
 }

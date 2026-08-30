@@ -9,6 +9,16 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ### Ajouté
 
+- **Raccourcis dans son propre onglet (A1, lot P1-1)** : la page Paramètres
+  compte désormais cinq onglets — Général, Dossiers, Favoris, Bannis,
+  Raccourcis — au lieu de quatre. La bande RACCOURCIS GLOBAUX, auparavant
+  posée tout en bas de Général (après Thème, Jetons, Langue, Profils,
+  Système, Écrans), obligeait à scroller toute la page pour capturer une
+  combinaison ; elle vit maintenant dans son propre onglet, visible sans
+  scroller Général. Les six lignes de raccourcis sont déplacées telles
+  quelles : capture au clavier, détection de conflit, annulation par Échap,
+  les six actions et leur ordre sont inchangés. Aucun bouton de
+  réinitialisation n'est ajouté.
 - **Cycle épuisé visible et relançable en compact (A1, lot P0-5)** : quand
   toutes les images ont été vues, le message « Toutes les images ont été
   vues. Recommencer ? » reste affiché en ambre sans limite de durée (il
