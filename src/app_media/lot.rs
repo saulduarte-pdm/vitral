@@ -6,7 +6,8 @@ use crate::favoris;
 use crate::i18n::{tr, Lang, TrKey};
 use crate::plein_ecran;
 use crate::rotation::{
-    ecrans_du_lot, format_erreurs_lot, image_recyclable, lot_precedent, plan_batch, tirer_existant,
+    ecrans_du_lot, format_erreurs_lot, image_recyclable, lot_depuis_historique, plan_batch,
+    tirer_existant,
     MAX_TENTATIVES_TIRAGE,
 };
 use crate::scanner;
@@ -444,13 +445,17 @@ impl App {
         diag::log_mesures("apply_batch", t_total.elapsed().as_micros());
     }
 
-    /// Re-applique le lot precedent (images et videos) sur les ecrans.
+    /// Pose le fond suivant dans la pile RAM `historique`, sans bascule.
     ///
-    /// La tenue current/previous par ecran dans apply_media_on rend l'action
-    /// reversible : un second appui a "Fond precedent" re-applique ce qui etait
-    /// affiche avant le premier appui, revenant ainsi au lot d'origine.
+    /// `recul_index` avance d'un cran si au moins un ecran utilisable a une
+    /// entree a cet index. Un sixieme appui (pile epuisee) ne change rien et
+    /// reprend le message existant « Aucun fond precedent ». Reculer ne
+    /// pousse pas la pile (`poser_media(..., false)`).
     pub(super) fn apply_previous(&mut self) {
-        let mut lot = lot_precedent(&self.media.previous_batch);
+        let mut lot = lot_depuis_historique(
+            &self.historique_state.historique,
+            self.historique_state.recul_index,
+        );
         // Meme filtre que la rotation : un moniteur debranche/eteint ou un
         // ecran exclu manuellement est saute sans message d'erreur.
         lot.retain(|(ecran, _)| self.ecran_utilisable(*ecran));
@@ -467,7 +472,7 @@ impl App {
         let mut last_err: Option<String> = None;
         let mut nb_echecs = 0usize;
         for (ecran, chemin) in lot {
-            if let Some(err) = self.apply_media_on(ecran, &chemin) {
+            if let Some(err) = self.poser_media(ecran, &chemin, false) {
                 nb_echecs += 1;
                 let nom = chemin
                     .file_name()
@@ -480,6 +485,7 @@ impl App {
                 ));
             }
         }
+        self.historique_state.recul_index += 1;
         // Re-affirmer le z-order des fenetres video.
         for v in &self.media.videos {
             v.raise();
@@ -601,5 +607,102 @@ mod tests {
         let (texte, niveau) = statut_lot_applique(Lang::Fr, None, 0, None, 0, false, true);
         assert_eq!(texte, tr(Lang::Fr, TrKey::StatutFondsAppliques));
         assert_eq!(niveau, NiveauStatut::Info);
+    }
+
+    use crate::app_update::tests_support::fixture_test;
+    use std::time::Instant;
+
+    fn p(s: &str) -> PathBuf {
+        PathBuf::from(s)
+    }
+
+    fn preparer_piles(app: &mut App, piles: Vec<Vec<PathBuf>>) {
+        let n = app.media.monitor_count as usize;
+        app.media.current_batch.resize(n, PathBuf::new());
+        app.media.previous_batch.resize(n, PathBuf::new());
+        app.historique_state.historique.resize(n, Vec::new());
+        for (i, pile) in piles.into_iter().enumerate() {
+            if i < n {
+                app.historique_state.historique[i] = pile;
+            }
+        }
+        app.historique_state.recul_index = 0;
+    }
+
+    #[test]
+    fn apply_previous_pile_vide_avertit_sans_avancer_le_curseur() {
+        let mut app = fixture_test();
+        preparer_piles(&mut app, vec![vec![]]);
+        app.media.previous_batch.fill(p("ne_pas_lire.jpg"));
+
+        app.apply_previous();
+
+        assert_eq!(app.historique_state.recul_index, 0);
+        let (texte, niveau) = app
+            .interface
+            .status
+            .visible_a(Instant::now())
+            .expect("statut pose");
+        assert_eq!(texte, tr(app.interface.lang, TrKey::StatutAucunFondPrecedent));
+        assert_eq!(niveau, NiveauStatut::Avertissement);
+    }
+
+    #[test]
+    fn apply_previous_cinq_appuis_puis_stop() {
+        let mut app = fixture_test();
+        if app.media.monitor_count == 0 {
+            return;
+        }
+        preparer_piles(
+            &mut app,
+            vec![vec![p("m1"), p("m2"), p("m3"), p("m4"), p("m5")]],
+        );
+        let pile_avant = app.historique_state.historique.clone();
+
+        for attendu in 1..=5 {
+            app.apply_previous();
+            assert_eq!(app.historique_state.recul_index, attendu);
+            assert_eq!(
+                app.historique_state.historique, pile_avant,
+                "recul ne pousse pas la pile"
+            );
+        }
+
+        app.apply_previous();
+        assert_eq!(app.historique_state.recul_index, 5);
+        let (texte, niveau) = app
+            .interface
+            .status
+            .visible_a(Instant::now())
+            .expect("statut pose");
+        assert_eq!(texte, tr(app.interface.lang, TrKey::StatutAucunFondPrecedent));
+        assert_eq!(niveau, NiveauStatut::Avertissement);
+        assert_eq!(app.historique_state.historique, pile_avant);
+    }
+
+    #[test]
+    fn apply_previous_deux_ecrans_un_appui_recule_les_deux_piles() {
+        let mut app = fixture_test();
+        if (app.media.monitor_count as usize) < 2 {
+            return;
+        }
+        preparer_piles(
+            &mut app,
+            vec![vec![p("a1"), p("a2")], vec![p("b1"), p("b2")]],
+        );
+
+        app.apply_previous();
+        assert_eq!(app.historique_state.recul_index, 1);
+        app.apply_previous();
+        assert_eq!(app.historique_state.recul_index, 2);
+        app.apply_previous();
+        assert_eq!(app.historique_state.recul_index, 2);
+        let (texte, niveau) = app
+            .interface
+            .status
+            .visible_a(Instant::now())
+            .expect("statut pose");
+        assert_eq!(texte, tr(app.interface.lang, TrKey::StatutAucunFondPrecedent));
+        assert_eq!(niveau, NiveauStatut::Avertissement);
     }
 }
