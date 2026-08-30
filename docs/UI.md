@@ -1,0 +1,105 @@
+# Interface utilisateur
+
+Guide de la console Vitral après la refonte Claude Design (commit `f70f755`).
+
+---
+
+## Modes
+
+| Mode | Largeur | Contenu |
+|---|---|---|
+| **Compact** | 480 px | statut → transport → puits → pied |
+| **Étendu** | 760 px | statut → table session → puits (2 col.) → pied |
+| **Paramètres** | 760 px | Retour, onglets, contenu (sans transport) |
+
+La hauteur du mode compact s'ajuste au nombre d'écrans actifs. Les modes
+étendu et Paramètres occupent la hauteur de la zone de travail.
+
+---
+
+## Composants
+
+### Bande statut (surface)
+
+- Pastille 7 px : pleine oxide (lecture), anneau oxide (pause), atténuée (arrêt / aucune source)
+- Libellé capitale : EN LECTURE, EN PAUSE, À L'ARRÊT, AUCUNE SOURCE
+- Droite : profil (compact) ou synthèse dossiers/épuisés (étendu) ; engrenage + bascule de vue (étendu)
+
+### Transport
+
+- **Gauche** : Démarrer (chrome + filet) ou Arrêter (oxide_dim + LED)
+- **Droite** : ◀◀ pause ▶▶ NOIR (LED 6 px + libellé)
+- Désactivé si la rotation est arrêtée
+
+### Puits (bande surface)
+
+Un puits par écran actif (M1, M2, …) :
+
+- Chrono `mm:ss` et durée totale (vidéo) ou tirets (image)
+- Badge **VID** (sable) ou **IMG** (cyan)
+- Seeks −10 / −1 / +1 / +10 minutes (vidéo en cours)
+- Ban et favori (glyphes teintés)
+
+En vue étendue avec 2+ écrans : grille deux colonnes, chrono condensé.
+
+### Table session (étendu uniquement)
+
+Filtres en puces : **TOUT** · **FAVORIS** · **BANNIS** · **VID** · **IMG**
+
+Colonnes : HEURE, ÉCR, FICHIER, TYPE, VUE, ACTIONS (Ouvrir, Bannir, Corbeille, étoile).
+
+### Pied
+
+**Compact** : cadre INTERVALLE (± 20 px) · Vue étendue · engrenage
+
+**Étendu** : INTERVALLE · Réinitialiser le cycle · Quitter (encre saumon)
+
+**État vide** (aucun dossier) : INTERVALLE, Vue étendue et engrenage restent
+accessibles ; CTA Ajouter un dossier et Paramètres au centre.
+
+---
+
+## Navigation
+
+| Action | Où |
+|---|---|
+| Compact ↔ étendu | Pied : « Vue étendue » / bande statut : « Vue compacte » |
+| Paramètres | Engrenage (pied compact ou statut étendu) |
+| Retour | Haut de la page Paramètres |
+| Quitter | Pied étendu ou menu tray |
+| Masquer | Croix ou réduire (fenêtre hors écran, rotation continue) |
+
+Afficher depuis le tray restaure le dernier mode (compact, étendu ou Paramètres
+sur son onglet) pour la session en cours.
+
+---
+
+## Tray
+
+- **Double-clic gauche** → afficher la fenêtre
+- **Clic droit** → menu : Démarrer/Arrêter, suivant, précédent, pause, Profils,
+  Écran noir / Quitter, Quitter
+- **Argument `--tray`** → démarrage masqué
+
+---
+
+## Raccourcis globaux (défauts)
+
+| Action | Raccourci |
+|---|---|
+| Revoir en cours | Win+Maj+V |
+| Revoir précédentes | Win+Maj+B |
+| Fond suivant | Win+Maj+N |
+| Fond précédent | Win+Maj+P |
+| Pause / Reprise | Win+Maj+Espace |
+| Afficher / masquer | Win+Maj+W |
+
+Personnalisables dans Paramètres → Raccourcis.
+
+---
+
+## Voir aussi
+
+- `docs/DESIGN.md` — tokens, palette, géométrie
+- `claudedesign.md` — spec détaillée et écarts vs maquette
+- `README.md` — utilisation complète (rotation, vidéo, configuration JSON)

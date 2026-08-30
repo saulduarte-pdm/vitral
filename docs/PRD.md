@@ -145,6 +145,25 @@ que la taille reste un signal et pas une fatalité.
     de référence existante.
 14. L'interface s'affiche sans texte tronqué ni chevauchement dans les six langues.
 
+### Critères UI — refonte Claude Design (`f70f755`)
+
+Les critères 1–14 du chantier de remise en ordre restent la base. Les critères
+ci-dessous documentent l'état après implémentation de la spec Claude Design.
+
+| # | Critère | État |
+|---|---|---|
+| 15 | Bahnschrift pour le seul titre « Vitral » (chrome / accent) | OK |
+| 16 | Mode compact 480 px (`COMPACT_W`) | OK |
+| 17 | Mode étendu 760 px (`WINDOW_MIN_W`) | OK |
+| 18 | Bascule compact ↔ étendu depuis le pied ou la bande statut | OK |
+| 19 | Palette oxide (Graphite / Ardoise / Papier), rayon 2 | OK |
+| 20 | `TemoinEtat` : pause = anneau oxide, lecture = pastille pleine | OK |
+| 21 | Filtre IMG en 5e onglet HISTORIQUE (TOUT / FAVORIS / BANNIS / VID / IMG) | OK |
+| 22 | i18n six langues (FR, EN, ES, PT, HI, ZH) exposée dans Paramètres | OK |
+| 23 | Couleurs de bandes configurables (`couleurs_bandes` en config) | Config seule — onglet UI à venir |
+| 24 | Intervalles de session avec presets (`intervalles_session` en config) | Config seule — onglet UI à venir |
+| 25 | Suite de tests verte, 0 warning clippy, binaire release ~4,3 Mo | OK (réf. `f70f755`) |
+
 ## Hors périmètre
 
 - Toute réécriture, partielle ou totale.

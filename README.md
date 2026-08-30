@@ -9,32 +9,58 @@ silencieux entre deux changements, aucune image chargée en RAM.
 
 ![Aperçu de l'interface](assets/screenshot.png)
 
-## Fonctionnalités
+## Features
 
-- Une image différente par moniteur (1, 2 ou 3+ écrans).
-- Sélection de plusieurs dossiers sources (dialogue natif Windows).
-- Ordre aléatoire sans répétition ; la rotation s'arrête une fois toutes les images vues (historique des vues persistant).
-- Intervalle de rotation configurable (minimum 1 s).
-- Démarrage/arrêt et rafraîchissement manuel des dossiers.
-- Lancement optionnel au démarrage de Windows (activable/désactivable).
-- Image mise à l'échelle de l'écran en conservant le ratio (mode FIT, centré).
-- Configuration persistée en JSON, écrite uniquement sur action utilisateur.
-- Compteur « vues / total » par dossier, avec « Recommencer » par dossier et
-  « Tout réinitialiser le cycle » (réinitialisation manuelle des vues).
-- Scan des sous-dossiers optionnel (case « Inclure les sous-dossiers »).
-- Revue et nettoyage des fonds par écran : Ouvrir dans la visionneuse Windows,
-  Bannir durablement de la rotation (fichier intact) ou envoyer à la Corbeille
-  (opération réversible) ; remplacement automatique par écran après bannissement
-  ou suppression du lot en cours.
-- Raccourcis clavier globaux personnalisables (fonctionnent fenêtre active ou
-  masquée) avec détection de conflit.
-- Fonctionnement en arrière-plan via l'icône de zone de notification (tray) :
-  fermer ou réduire la fenêtre masque l'interface sans arrêter la rotation ; menu
-  tray pour les actions principales ; argument `--tray` pour démarrer masqué.
+### Console de contrôle
 
-### Console de régie
+- **Mode compact (480 px)** : statut surface, transport, puits, pied (intervalle)
+- **Mode étendu (760 px)** : statut, table session, bandes, jetons, pied
+- **Bascule compact ↔ étendu** : bouton pied (« Vue étendue » / « Vue compacte »)
+- **Tray icon** : double-clic gauche pour afficher, clic droit pour menu
 
-Vue compacte (mini-lecteur) et vue étendue (tableau complet). Bascule via bouton dédié, tray, ou raccourci. Onglet Paramètres : bandes, intervalles, i18n. Ancrage tray intelligent, persistance profils/favoris/historique. Sobriété MAO : zéro image en RAM, disque silencieux entre ticks.
+### Régie média
+
+- Rotation fond d'écran et vidéos (une image ou vidéo par moniteur, ordre aléatoire sans répétition)
+- Filtres : TOUT / FAVORIS / BANNIS / VID / IMG
+- États : lecture, pause, NOIR (LED 6 px)
+- Bandes : progression, statut, alertes
+- Puits par écran : chrono, badge VID/IMG, seek ±10/±1 min, favori, ban
+
+### Paramètres
+
+Six onglets : **Général** (thème, langue, profil, système, écrans), **Dossiers**,
+**Favoris**, **Bannis**, **Raccourcis**, **Avancé**.
+
+- Couleurs de bandes (`couleurs_bandes`) et intervalles de session
+  (`intervalles_session`, presets Pomodoro, 50/10, 90/20) : persistés en
+  `config.json`, onglets UI dédiés à venir
+- Gestion des dossiers, profils, favoris, bannis, raccourcis globaux, diagnostic
+
+### Internationalisation
+
+- 6 langues : FR, EN, ES, PT, HI, ZH
+- Clés i18n : régie, UI, paramètres
+- Sélecteur dans Paramètres → Général → bande LANGUE
+
+### Design system
+
+- Palette oxide (Graphite, Ardoise, Papier)
+- Tokens : 480/760, seeks, espacements, rayons 2
+- Typo : Segoe UI Variable + monospace système
+
+### Tray et raccourcis
+
+- Double-clic tray → afficher la fenêtre (restaure le dernier mode de session)
+- Six raccourcis globaux personnalisables (Win+Maj+… par défaut)
+- Capture directe de raccourci : WIP
+
+## Interface
+
+- **Compact (480 px)** : [screenshot]
+- **Étendu (760 px)** : [screenshot]
+- **Paramètres** : [screenshot]
+
+> L'aperçu général reste `assets/screenshot.png` en tête de ce README.
 
 ## Contraintes de conception (parti pris MAO)
 
@@ -82,19 +108,18 @@ Installation de la cible si nécessaire :
 rustup default stable-x86_64-pc-windows-msvc
 ```
 
-## Compilation
+## Build
 
-Depuis la racine du dépôt (PowerShell) :
+Depuis la racine du dépôt :
 
-```powershell
+```bash
+cargo fmt
+cargo clippy --all-targets -- -D warnings
+cargo test
 cargo build --release
 ```
 
-Le binaire est produit ici :
-
-```
-target\release\vitral.exe
-```
+Binaire : `target/release/vitral.exe` (~4,3 Mo)
 
 ## Configuration
 
@@ -150,10 +175,10 @@ accessibles seulement en éditant `config.json` à la main :
   résultat d'intégrité devenu obsolète.
 - **DIAGNOSTIC** : chemin du journal et bouton pour l'ouvrir.
 
-Restent volontairement **hors de cette page, configurables uniquement par le
-JSON** (décision C6) : les couleurs de bandes (champ `couleurs_bandes`) et les
-intervalles de session (champ `intervalles_session`). Aucun écran de
-consultation des logs in-app n'existe non plus : le fichier `diagnostic.log`
+Les couleurs de bandes (`couleurs_bandes`) et les intervalles de session
+(`intervalles_session`) restent configurables par le JSON en attendant leurs
+onglets UI dédiés. Aucun écran de consultation des logs in-app n'existe :
+le fichier `diagnostic.log`
 se lit avec un éditeur de texte ou la visionneuse associée, ouverte depuis le
 bouton de la bande DIAGNOSTIC. Ce journal est écrit **à côté de
 l'exécutable** (jamais dans `%APPDATA%\Vitral\`, à la différence de

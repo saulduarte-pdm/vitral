@@ -5,6 +5,31 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/),
 et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [2026-08-29] — `f70f755`
+
+### feat(ui): implémentation spec Claude Design
+
+- Structure compact 480 (statut, transport, puits, pied INTERVALLE)
+- Structure étendu 760 (statut pause anneau, pied reset+quitter)
+- Marges panneau 12×10 (maquette)
+- Hauteur compacte auto-size (pas de 322 px figés)
+- Bande surface vs puits
+- Quitter : chrome neutre, encre saumon
+- `TemoinEtat` (pause = anneau), glyphes oxide
+- Clés i18n 1c/1d, libellés NOIR / À L'ARRÊT
+- 590 tests, 0 warning, binaire ~4,3 Mo
+
+### Écarts documentés
+
+- Barre de titre native (HMENU)
+- NOIR 72 px (vs 60 maquette)
+- Transport conservé au pied étendu
+- Dossiers dans Paramètres (bande DOSSIERS dédiée à venir)
+- Filtre IMG (5e onglet)
+- Hauteur auto-size (vs 322 px fixes)
+- Typo Segoe UI (vs Public Sans / JetBrains Mono)
+- Seeks sable/cyan (directionnels, chrome unifié)
+
 ## [Non publié]
 
 ### Ajouté
