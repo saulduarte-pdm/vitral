@@ -238,7 +238,14 @@ impl App {
             .max_height(list_max_h)
             .show(ui, |ui| {
                 for &idx in &ordre {
-                    let f = &self.config.folders[idx];
+                    // `ordre` vient de folder_infos (le cache), la ligne lit
+                    // config.folders (la liste reelle) : un cache en retard
+                    // d'une frame porte un indice de trop. On saute la ligne
+                    // au lieu de paniquer -- la frame suivante, le cache
+                    // reconstruit, la liste est de nouveau complete.
+                    let Some(f) = self.config.folders.get(idx) else {
+                        continue;
+                    };
                     // Compteur vues/total : reutilise le cache (compteurs extrait
                     // en debut de frame, jamais de recompte par image ici).
                     // scanned : vrai si folder_images contient une entree pour
@@ -320,11 +327,15 @@ impl App {
                 }
             });
         if let Some(i) = to_remove {
-            self.config.folders.remove(i);
-            // Garder le cache aligne sur la liste des dossiers.
-            if i < self.media.folder_images.len() {
-                self.media.folder_images.remove(i);
-            }
+            // Retire le dossier ET invalide folder_infos : refresh() est
+            // asynchrone et ne leve ce drapeau que bien plus tard, le cache
+            // resterait plus long que la liste pendant plusieurs frames.
+            crate::folders::retirer_dossier(
+                &mut self.config.folders,
+                &mut self.media.folder_images,
+                &mut self.media.folder_infos_dirty,
+                i,
+            );
             crate::profil::synchroniser_actif(&mut self.config);
             self.persist();
             self.refresh();

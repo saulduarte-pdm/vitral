@@ -174,6 +174,34 @@ mod chemins_a_purger_tests {
     }
 }
 
+/// Retire le dossier d'indice `i` de la liste des dossiers et son entree du
+/// cache d'images, puis marque `folder_infos` a reconstruire.
+///
+/// Le drapeau n'est pas un detail : la liste des dossiers est parcourue par
+/// des indices issus de `folder_infos` (voir `ordre_dossiers`) mais lit
+/// `config.folders`. Tant que le cache n'est pas reconstruit, il porte une
+/// entree de plus que la liste reelle et le dernier indice sort des bornes.
+/// `refresh()` est asynchrone et leve ce drapeau bien trop tard.
+///
+/// Indice hors bornes : sans effet, y compris sur le drapeau. Cache d'images
+/// plus court que la liste (avant le premier scan) : tolere, seul ce qui
+/// existe est retire.
+pub(crate) fn retirer_dossier(
+    folders: &mut Vec<PathBuf>,
+    folder_images: &mut Vec<Vec<PathBuf>>,
+    folder_infos_dirty: &mut bool,
+    i: usize,
+) {
+    if i >= folders.len() {
+        return;
+    }
+    folders.remove(i);
+    if i < folder_images.len() {
+        folder_images.remove(i);
+    }
+    *folder_infos_dirty = true;
+}
+
 #[cfg(test)]
 mod tests {
     use super::{ordre_bans, ordre_dossiers, FolderInfo};
@@ -284,5 +312,69 @@ mod tests {
         let mut tri = ordre.clone();
         tri.sort();
         assert_eq!(tri, vec![0, 1, 2]);
+    }
+}
+
+#[cfg(test)]
+mod tests_retirer_dossier {
+    use super::retirer_dossier;
+    use std::path::PathBuf;
+
+    fn fixture() -> (Vec<PathBuf>, Vec<Vec<PathBuf>>) {
+        let folders = vec![
+            PathBuf::from("C:/a"),
+            PathBuf::from("C:/b"),
+            PathBuf::from("C:/c"),
+        ];
+        let folder_images = vec![
+            vec![PathBuf::from("C:/a/1.jpg")],
+            vec![PathBuf::from("C:/b/1.jpg")],
+            vec![PathBuf::from("C:/c/1.jpg")],
+        ];
+        (folders, folder_images)
+    }
+
+    #[test]
+    fn retirer_signale_le_cache_folder_infos_a_reconstruire() {
+        // Coeur de la regression : sans ce drapeau, folder_infos garde une
+        // entree de trop, `ordre_dossiers` rend un indice hors bornes et la
+        // liste des dossiers panique a la frame suivante.
+        let (mut folders, mut folder_images) = fixture();
+        let mut dirty = false;
+        retirer_dossier(&mut folders, &mut folder_images, &mut dirty, 1);
+        assert!(dirty);
+    }
+
+    #[test]
+    fn retirer_garde_le_cache_images_aligne_sur_les_dossiers() {
+        let (mut folders, mut folder_images) = fixture();
+        let mut dirty = false;
+        retirer_dossier(&mut folders, &mut folder_images, &mut dirty, 1);
+        assert_eq!(folders, vec![PathBuf::from("C:/a"), PathBuf::from("C:/c")]);
+        assert_eq!(folder_images.len(), folders.len());
+        assert_eq!(folder_images[1], vec![PathBuf::from("C:/c/1.jpg")]);
+    }
+
+    #[test]
+    fn retirer_un_indice_hors_bornes_ne_touche_a_rien() {
+        let (mut folders, mut folder_images) = fixture();
+        let mut dirty = false;
+        retirer_dossier(&mut folders, &mut folder_images, &mut dirty, 7);
+        assert_eq!(folders.len(), 3);
+        assert_eq!(folder_images.len(), 3);
+        assert!(!dirty);
+    }
+
+    #[test]
+    fn retirer_tolere_un_cache_images_plus_court_que_les_dossiers() {
+        // Avant le premier scan, folder_images est vide : retirer un dossier
+        // ne doit pas paniquer pour autant.
+        let (mut folders, _) = fixture();
+        let mut folder_images: Vec<Vec<PathBuf>> = Vec::new();
+        let mut dirty = false;
+        retirer_dossier(&mut folders, &mut folder_images, &mut dirty, 2);
+        assert_eq!(folders.len(), 2);
+        assert!(folder_images.is_empty());
+        assert!(dirty);
     }
 }

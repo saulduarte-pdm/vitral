@@ -151,6 +151,14 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ### Corrigé
 
+- **L'application se fermait brutalement après la suppression d'un dossier** :
+  dans Paramètres → Dossiers, le bouton « Supprimer » retirait le dossier de la
+  liste sans invalider le cache `folder_infos`, qui gardait alors une entrée de
+  plus. La liste étant parcourue par les indices de ce cache, l'indice de trop
+  sortait des bornes à la frame suivante et l'application paniquait
+  (`index out of bounds`). Le cache est désormais marqué à reconstruire dès le
+  retrait, et une ligne dont l'indice n'existe plus est ignorée au lieu de
+  faire tomber l'application.
 - **Le menu tray documenté ne correspondait pas au menu réel** : le README
   décrivait des items « Ouvrir la fenêtre principale », « Revoir en cours » et
   « Écran N : +1 min / +10 min » qui n'existent pas dans le menu plat, et
