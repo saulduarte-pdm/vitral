@@ -144,7 +144,10 @@ accessibles seulement en éditant `config.json` à la main :
   car cela vide l'historique déjà persisté.
 - **VIDÉO** : état de la dernière vérification d'intégrité de `mpv.exe`
   (lecture seule, jamais bloquant : la vidéo se lance normalement quel que
-  soit l'état affiché).
+  soit l'état affiché). Si `mpv.exe` est introuvable à côté de l'exécutable,
+  cet état prime sur tout résultat de vérification calculé plus tôt dans la
+  session : la bande affiche « mpv.exe est introuvable... » plutôt qu'un
+  résultat d'intégrité devenu obsolète.
 - **DIAGNOSTIC** : chemin du journal et bouton pour l'ouvrir.
 
 Restent volontairement **hors de cette page, configurables uniquement par le
@@ -389,8 +392,13 @@ Aucun telechargement supplementaire n'est necessaire.
 
 En cas de compilation depuis les sources, placer un `mpv.exe` (build portable,
 par exemple depuis les releases officielles mpv) dans le meme dossier que
-`vitral.exe`. Sans lui, les videos sont ignorees et un message
-"mpv.exe introuvable" s'affiche ; les images continuent de tourner normalement.
+`vitral.exe`. Sans lui, les videos sont simplement ignorees pour ce tour de
+rotation (elles ne sont PAS marquees illisibles : des que `mpv.exe` est remis
+en place, elles repartent au lot suivant sans avoir besoin de redemarrer
+l'application) et un message "mpv.exe introuvable" reste affiche tant que la
+condition tient (repose a chaque tentative). L'ecran qui aurait du recevoir
+la video n'est pas noirci pour autant : il garde le fond qu'il affichait deja.
+Les images continuent de tourner normalement.
 
 Note de confiance : au premier lancement d'une video, l'application verifie
 l'empreinte SHA256 du `mpv.exe` trouve a cote d'elle et la compare a une

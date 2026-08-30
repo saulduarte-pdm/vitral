@@ -61,4 +61,13 @@ pub(crate) struct MediaState {
     /// lance : garde-fou pour n'en lancer qu'un seul par execution, meme si
     /// plusieurs videos demarrent successivement (un ecran, puis un autre).
     pub(crate) integrite_mpv_lancee: bool,
+    /// Vrai quand `mpv.exe` est introuvable a cote de l'executable, constate
+    /// a la derniere tentative de lancement video. Etat de SESSION, jamais
+    /// persiste (`state.json` n'en garde pas trace) : ecrit dans les deux
+    /// sens a chaque appel de `apply_media_on` sur la branche video, pour
+    /// que le fichier remis en place soit reconnu des le lot suivant sans
+    /// redemarrer l'application. Lu par l'onglet Parametres -> Avance (bande
+    /// VIDEO) pour ne pas afficher un etat d'integrite perime alors qu'aucune
+    /// video n'a pu etre lancee.
+    pub(crate) mpv_absent: bool,
 }

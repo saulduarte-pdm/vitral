@@ -159,6 +159,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::StatutIntegriteInconnu => "Desconhecido: esta versão do Vitral foi compilada a partir do código-fonte, nenhuma referência está disponível.",
         TrKey::StatutIntegriteIndisponible => "Indisponível: a verificação não conseguiu ler ou analisar o arquivo mpv.exe.",
         TrKey::StatutIntegritePasEncoreVerifiee => "Verificação ainda não realizada (nenhum vídeo reproduzido desde a inicialização).",
+        TrKey::StatutIntegriteMpvAbsent => "mpv.exe não foi encontrado junto ao executável: nenhum vídeo pode ser reproduzido.",
         TrKey::LabelEmpreinteCalculee => "Hash calculado: ",
         TrKey::LabelEmpreinteAttendue => "Hash esperado: ",
         TrKey::AlerteIntegriteNonConforme => "Atenção: o mpv.exe não corresponde à versão oficial. O vídeo continua tocando normalmente, mas verifique a origem deste arquivo se você não fez essa alteração.",

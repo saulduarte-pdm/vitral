@@ -153,6 +153,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::StatutIntegriteInconnu => "未知：此 Vitral 版本由源码编译，无可用参照。",
         TrKey::StatutIntegriteIndisponible => "不可用：校验无法读取或分析 mpv.exe 文件。",
         TrKey::StatutIntegritePasEncoreVerifiee => "尚未校验（自启动以来未播放过视频）。",
+        TrKey::StatutIntegriteMpvAbsent => "在可执行文件旁未找到 mpv.exe：无法播放任何视频。",
         TrKey::LabelEmpreinteCalculee => "已计算指纹：",
         TrKey::LabelEmpreinteAttendue => "预期指纹：",
         TrKey::AlerteIntegriteNonConforme => "警告：mpv.exe 与官方版本不一致。视频仍会正常播放，但如果您本人未做过此更改，请核实该文件的来源。",

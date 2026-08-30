@@ -235,6 +235,7 @@ impl App {
                 videos: Vec::new(),
                 integrite_mpv: mpv_integrite::nouveau_resultat_partage(),
                 integrite_mpv_lancee: false,
+                mpv_absent: false,
             },
             interface: InterfaceState {
                 lang,

@@ -158,6 +158,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::StatutIntegriteInconnu => "अज्ञात: Vitral का यह संस्करण स्रोत से संकलित किया गया था, कोई संदर्भ उपलब्ध नहीं है।",
         TrKey::StatutIntegriteIndisponible => "अनुपलब्ध: सत्यापन mpv.exe फ़ाइल को पढ़ या विश्लेषण नहीं कर सका।",
         TrKey::StatutIntegritePasEncoreVerifiee => "अभी तक सत्यापित नहीं (स्टार्टअप के बाद से कोई वीडियो नहीं चलाया गया)।",
+        TrKey::StatutIntegriteMpvAbsent => "mpv.exe एक्ज़ीक्यूटेबल के पास नहीं मिला: कोई भी वीडियो नहीं चलाया जा सकता।",
         TrKey::LabelEmpreinteCalculee => "परिकलित फ़िंगरप्रिंट: ",
         TrKey::LabelEmpreinteAttendue => "अपेक्षित फ़िंगरप्रिंट: ",
         TrKey::AlerteIntegriteNonConforme => "चेतावनी: mpv.exe आधिकारिक संस्करण से मेल नहीं खाता। वीडियो सामान्य रूप से चलता रहता है, लेकिन यदि आपने यह परिवर्तन स्वयं नहीं किया है तो इस फ़ाइल का स्रोत जाँचें।",

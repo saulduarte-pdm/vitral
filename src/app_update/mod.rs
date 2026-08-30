@@ -17,7 +17,7 @@ mod tray;
 mod videos;
 
 #[cfg(test)]
-mod tests_support;
+pub(crate) mod tests_support;
 
 use crate::App;
 

@@ -215,6 +215,25 @@ impl App {
         chemin: &std::path::Path,
     ) -> Option<String> {
         if scanner::is_video(chemin) {
+            // Calculer d'abord la presence de mpv.exe : sans lui, rien n'est
+            // tentable, et poser le noir statique ou interroger le rectangle
+            // du moniteur serait un travail (et un ecran noirci) pour rien.
+            let Some(mpv) = video::mpv_path() else {
+                // mpv.exe absent : le fichier n'a rien d'illisible, c'est le
+                // lecteur qui manque. Ne PAS l'inserer dans `unreadable`
+                // (persiste dans state.json) sous peine d'exclure la video
+                // DEFINITIVEMENT de la rotation, meme apres avoir remis
+                // mpv.exe. La video reste donc tirable : chaque rotation la
+                // retente, ce qui repose le statut Erreur a chaque lot tant
+                // que mpv manque, et la fait repartir des le lot suivant des
+                // que mpv.exe est remis, sans redemarrer l'application.
+                self.media.mpv_absent = true;
+                let msg = tr(self.interface.lang, TrKey::ErreurMpvIntrouvable);
+                diag::log(&format!("video echec ecran {ecran}: {msg}"));
+                return Some(msg.into());
+            };
+            self.media.mpv_absent = false;
+
             // Poser le noir comme fond STATIQUE de l'ecran avant de creer
             // l'hote : explorer recree le WorkerW du fond de facon
             // asynchrone (chaque set_wallpaper, creation d'hote) et le
@@ -225,51 +244,47 @@ impl App {
             if let Some(noir) = black_image_path() {
                 let _ = self.poser_fond(ecran as u32, &noir);
             }
-            // Lancer la video via mpv + WorkerW.
-            let mpv = video::mpv_path();
             // Verification d'integrite de mpv.exe (P4) : declenchee une seule
             // fois par execution, au premier lancement video, dans un thread
             // de fond. Ne bloque jamais le lancement de la video : le thread
             // est lance puis on continue immediatement sans attendre son
             // resultat.
-            if let Some(mpv_exe) = &mpv {
-                if !self.media.integrite_mpv_lancee {
-                    self.media.integrite_mpv_lancee = true;
-                    let partage = self.media.integrite_mpv.clone();
-                    let chemin_mpv = mpv_exe.clone();
-                    std::thread::spawn(move || {
-                        let calcule = mpv_integrite::calculer_sha256(&chemin_mpv);
-                        let etat = mpv_integrite::evaluer(
-                            mpv_integrite::empreinte_attendue(),
-                            calcule.as_deref(),
-                        );
-                        match etat {
-                            mpv_integrite::EtatIntegriteMpv::Conforme => {
-                                diag::log("integrite mpv.exe: conforme a l'empreinte de reference");
-                            }
-                            mpv_integrite::EtatIntegriteMpv::NonConforme => {
-                                diag::log(
-                                    "ALERTE integrite mpv.exe: empreinte differente de la reference (fichier remplace) ; video lancee quand meme",
-                                );
-                            }
-                            mpv_integrite::EtatIntegriteMpv::Inconnu => {
-                                diag::log("integrite mpv.exe: aucune empreinte de reference (build depuis les sources)");
-                            }
-                            mpv_integrite::EtatIntegriteMpv::Indisponible => {
-                                diag::log("integrite mpv.exe: verification indisponible (echec de lecture/hachage)");
-                            }
+            if !self.media.integrite_mpv_lancee {
+                self.media.integrite_mpv_lancee = true;
+                let partage = self.media.integrite_mpv.clone();
+                let chemin_mpv = mpv.clone();
+                std::thread::spawn(move || {
+                    let calcule = mpv_integrite::calculer_sha256(&chemin_mpv);
+                    let etat = mpv_integrite::evaluer(
+                        mpv_integrite::empreinte_attendue(),
+                        calcule.as_deref(),
+                    );
+                    match etat {
+                        mpv_integrite::EtatIntegriteMpv::Conforme => {
+                            diag::log("integrite mpv.exe: conforme a l'empreinte de reference");
                         }
-                        if let Ok(mut guard) = partage.lock() {
-                            *guard = Some((etat, calcule));
+                        mpv_integrite::EtatIntegriteMpv::NonConforme => {
+                            diag::log(
+                                "ALERTE integrite mpv.exe: empreinte differente de la reference (fichier remplace) ; video lancee quand meme",
+                            );
                         }
-                    });
-                }
+                        mpv_integrite::EtatIntegriteMpv::Inconnu => {
+                            diag::log("integrite mpv.exe: aucune empreinte de reference (build depuis les sources)");
+                        }
+                        mpv_integrite::EtatIntegriteMpv::Indisponible => {
+                            diag::log("integrite mpv.exe: verification indisponible (echec de lecture/hachage)");
+                        }
+                    }
+                    if let Ok(mut guard) = partage.lock() {
+                        *guard = Some((etat, calcule));
+                    }
+                });
             }
             let t = std::time::Instant::now();
             let rect = wallpaper::monitor_rect(&self.media.dw, ecran as u32);
             diag::compter("monitor_rect", t);
-            match (mpv, rect) {
-                (Some(mpv_exe), Ok(rect)) => {
+            match rect {
+                Ok(rect) => {
                     let t = std::time::Instant::now();
                     let host_res = workerw::create_host(rect);
                     diag::compter("create_host", t);
@@ -281,7 +296,7 @@ impl App {
                             diag::compter("duree_shell", t);
                             let t = std::time::Instant::now();
                             let spawn_res =
-                                video::VideoSession::spawn(&mpv_exe, chemin, host, ecran, duree);
+                                video::VideoSession::spawn(&mpv, chemin, host, ecran, duree);
                             diag::compter("spawn_mpv", t);
                             match spawn_res {
                                 Ok(session) => {
@@ -330,13 +345,7 @@ impl App {
                         }
                     }
                 }
-                (None, _) => {
-                    self.media.unreadable.insert(chemin.to_path_buf());
-                    let msg = tr(self.interface.lang, TrKey::ErreurMpvIntrouvable);
-                    diag::log(&format!("video echec ecran {ecran}: {msg}"));
-                    Some(msg.into())
-                }
-                (_, Err(e)) => {
+                Err(e) => {
                     let msg = format!(
                         "{}{e}",
                         tr(self.interface.lang, TrKey::PrefixeMonitorRectEchoue)
@@ -424,5 +433,51 @@ impl App {
             }
         }
         self.persist_state();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::app_update::tests_support::fixture_test;
+
+    #[test]
+    fn apply_media_on_video_sans_mpv_ne_marque_pas_illisible() {
+        // Point 1 (lot P1-5) : avant ce correctif, une video tentee sans
+        // mpv.exe etait inseree dans `unreadable` -- persiste dans
+        // state.json, donc exclue DEFINITIVEMENT de la rotation meme apres
+        // avoir remis mpv.exe. Le fichier n'a rien d'illisible, c'est le
+        // lecteur qui manque : ce test echouait avant le correctif.
+        let mut app = fixture_test();
+        let chemin = std::path::PathBuf::from("une_video_test_p1_5_point1.mp4");
+
+        let resultat = app.apply_media_on(0, &chemin);
+
+        assert!(
+            resultat.is_some(),
+            "mpv.exe absent doit renvoyer un message d'erreur"
+        );
+        assert!(
+            !app.media.unreadable.contains(&chemin),
+            "une video sans mpv ne doit pas etre marquee illisible"
+        );
+    }
+
+    #[test]
+    fn apply_media_on_video_sans_mpv_leve_le_drapeau_mpv_absent() {
+        // Point 3 (lot P1-5) : le drapeau de session `mpv_absent` (nouveau
+        // champ, absent avant ce lot) doit passer a vrai des qu'une
+        // tentative de lancement video echoue faute de mpv.exe, pour que
+        // l'onglet Parametres -> Avance affiche un etat coherent au lieu de
+        // "verification pas encore effectuee".
+        let mut app = fixture_test();
+        assert!(
+            !app.media.mpv_absent,
+            "faux par defaut avant tout lancement video"
+        );
+        let chemin = std::path::PathBuf::from("une_video_test_p1_5_point3.mkv");
+
+        let _ = app.apply_media_on(0, &chemin);
+
+        assert!(app.media.mpv_absent);
     }
 }

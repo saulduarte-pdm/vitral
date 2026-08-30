@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use crate::app_interface::NiveauStatut;
 use crate::diag;
 use crate::favoris;
-use crate::i18n::{tr, TrKey};
+use crate::i18n::{tr, Lang, TrKey};
 use crate::plein_ecran;
 use crate::rotation::{
     ecrans_du_lot, format_erreurs_lot, image_recyclable, lot_precedent, plan_batch, tirer_existant,
@@ -381,7 +381,7 @@ impl App {
             .filter(|e| !lot.iter().any(|(ecran, _)| ecran == e))
             .collect();
         let t = std::time::Instant::now();
-        self.servir_ecrans_affames(&sans_media);
+        let recycles = self.servir_ecrans_affames(&sans_media);
         diag::compter("recyclage", t);
 
         // Ceinture de securite APRES avoir pose le lot : si le bureau a ete
@@ -423,30 +423,22 @@ impl App {
             restrict
         ));
 
-        let (texte, niveau) = if let Some(dernier) = last_err {
-            let msg = format_erreurs_lot(nb_echecs, &dernier, self.interface.lang);
-            diag::log(&msg);
-            (msg, NiveauStatut::Erreur)
-        } else if let Some(msg) = video_illisible {
-            (msg, NiveauStatut::Avertissement)
-        } else if self
+        let playlist_epuisee = self
             .media
             .playlist
             .as_ref()
             .map(|p| p.is_exhausted())
-            .unwrap_or(true)
-            && self.media.videos.is_empty()
-        {
-            (
-                tr(self.interface.lang, TrKey::StatutDernieresImages).to_owned(),
-                NiveauStatut::Avertissement,
-            )
-        } else {
-            (
-                tr(self.interface.lang, TrKey::StatutFondsAppliques).to_owned(),
-                NiveauStatut::Info,
-            )
-        };
+            .unwrap_or(true);
+        let videos_vides = self.media.videos.is_empty();
+        let (texte, niveau) = statut_lot_applique(
+            self.interface.lang,
+            last_err,
+            nb_echecs,
+            video_illisible,
+            recycles,
+            playlist_epuisee,
+            videos_vides,
+        );
         self.interface.status.poser(texte, niveau);
 
         diag::log_mesures("apply_batch", t_total.elapsed().as_micros());
@@ -507,5 +499,107 @@ impl App {
             )
         };
         self.interface.status.poser(texte, niveau);
+    }
+}
+
+/// Calcule le statut final a poser apres `apply_batch_on`, dans l'ordre de
+/// priorite existant : une erreur de pose prime sur tout, puis une video
+/// illisible, puis un recyclage d'images deja vues (lot P1-5 : une
+/// information, jamais une alerte), puis l'avertissement de dernieres
+/// images, et enfin le statut nominal "fonds appliques".
+///
+/// Fonction pure (aucun acces disque ni COM), extraite de `apply_batch_on`
+/// pour rester testable sans environnement Windows : seule la composition
+/// des quatre issues est couverte ici, pas leur calcul (qui reste dans
+/// `apply_batch_on`, lequel a besoin de l'etat reel de l'App et du shell).
+fn statut_lot_applique(
+    lang: Lang,
+    last_err: Option<String>,
+    nb_echecs: usize,
+    video_illisible: Option<String>,
+    recycles: usize,
+    playlist_epuisee: bool,
+    videos_vides: bool,
+) -> (String, NiveauStatut) {
+    if let Some(dernier) = last_err {
+        let msg = format_erreurs_lot(nb_echecs, &dernier, lang);
+        diag::log(&msg);
+        (msg, NiveauStatut::Erreur)
+    } else if let Some(msg) = video_illisible {
+        (msg, NiveauStatut::Avertissement)
+    } else if recycles > 0 {
+        (
+            tr(lang, TrKey::StatutImagesRecyclees).to_owned(),
+            NiveauStatut::Info,
+        )
+    } else if playlist_epuisee && videos_vides {
+        (
+            tr(lang, TrKey::StatutDernieresImages).to_owned(),
+            NiveauStatut::Avertissement,
+        )
+    } else {
+        (
+            tr(lang, TrKey::StatutFondsAppliques).to_owned(),
+            NiveauStatut::Info,
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn statut_lot_applique_recycles_donne_info() {
+        // Coeur du point 5 (lot P1-5) : un recyclage sans erreur ni video
+        // illisible doit rendre StatutImagesRecyclees en niveau Info, jamais
+        // Avertissement ni Erreur.
+        let (texte, niveau) = statut_lot_applique(Lang::Fr, None, 0, None, 3, false, false);
+        assert_eq!(texte, tr(Lang::Fr, TrKey::StatutImagesRecyclees));
+        assert_eq!(niveau, NiveauStatut::Info);
+    }
+
+    #[test]
+    fn statut_lot_applique_erreur_prime_sur_recyclage() {
+        let (texte, niveau) = statut_lot_applique(
+            Lang::Fr,
+            Some("ecran 1: boum".to_string()),
+            1,
+            None,
+            2,
+            false,
+            false,
+        );
+        assert_eq!(niveau, NiveauStatut::Erreur);
+        assert!(texte.contains("boum"));
+    }
+
+    #[test]
+    fn statut_lot_applique_video_illisible_prime_sur_recyclage() {
+        let (texte, niveau) = statut_lot_applique(
+            Lang::Fr,
+            None,
+            0,
+            Some("video.mp4 illisible".to_string()),
+            5,
+            false,
+            false,
+        );
+        assert_eq!(texte, "video.mp4 illisible");
+        assert_eq!(niveau, NiveauStatut::Avertissement);
+    }
+
+    #[test]
+    fn statut_lot_applique_sans_recyclage_playlist_epuisee_donne_dernieres_images() {
+        let (texte, niveau) = statut_lot_applique(Lang::Fr, None, 0, None, 0, true, true);
+        assert_eq!(texte, tr(Lang::Fr, TrKey::StatutDernieresImages));
+        assert_eq!(niveau, NiveauStatut::Avertissement);
+    }
+
+    #[test]
+    fn statut_lot_applique_nominal_donne_fonds_appliques() {
+        let (texte, niveau) = statut_lot_applique(Lang::Fr, None, 0, None, 0, false, true);
+        assert_eq!(texte, tr(Lang::Fr, TrKey::StatutFondsAppliques));
+        assert_eq!(niveau, NiveauStatut::Info);
     }
 }

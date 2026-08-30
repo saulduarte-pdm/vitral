@@ -158,6 +158,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::StatutIntegriteInconnu => "Unknown: this Vitral build was compiled from source, no reference is available.",
         TrKey::StatutIntegriteIndisponible => "Unavailable: the check could not read or analyze the mpv.exe file.",
         TrKey::StatutIntegritePasEncoreVerifiee => "Not checked yet (no video played since startup).",
+        TrKey::StatutIntegriteMpvAbsent => "mpv.exe cannot be found next to the executable: no video can be played.",
         TrKey::LabelEmpreinteCalculee => "Computed fingerprint: ",
         TrKey::LabelEmpreinteAttendue => "Expected fingerprint: ",
         TrKey::AlerteIntegriteNonConforme => "Warning: mpv.exe does not match the official version. The video still plays normally, but check where this file came from if you did not make this change yourself.",

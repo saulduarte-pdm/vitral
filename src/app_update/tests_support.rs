@@ -45,7 +45,13 @@ pub(in crate::app_update) fn lire_trace() -> Vec<&'static str> {
 /// App minimal pour les tests d'ordre du cycle : pas de fenetre, pas de
 /// tray, pas de raccourcis, pas de video, chemins temporaires uniques par
 /// test (jamais config.json/state.json de l'utilisateur).
-pub(in crate::app_update) fn fixture_test() -> App {
+///
+/// Visibilite `pub(crate)` (et non plus limitee a `app_update`) : reutilisee
+/// telle quelle par les tests de `app_media` (lot P1-5) qui exercent
+/// `apply_media_on`/`apply_batch_on` sur une vraie instance COM
+/// `IDesktopWallpaper`, exactement comme le fait deja le test d'ordre du
+/// cycle ici.
+pub(crate) fn fixture_test() -> App {
     static COMPTEUR_FIXTURE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     let n = COMPTEUR_FIXTURE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let suffixe = format!("{}_{}", std::process::id(), n);
@@ -103,6 +109,7 @@ pub(in crate::app_update) fn fixture_test() -> App {
             videos: Vec::new(),
             integrite_mpv: mpv_integrite::nouveau_resultat_partage(),
             integrite_mpv_lancee: false,
+            mpv_absent: false,
         },
         interface: InterfaceState {
             lang: i18n::Lang::Fr,

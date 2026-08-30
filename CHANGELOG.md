@@ -177,6 +177,30 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ### Corrigé
 
+- **mpv.exe absent rendait les vidéos illisibles pour toujours, et noircissait
+  l'écran pour rien (A1, lot P1-5)** : une vidéo tentée sans `mpv.exe` à côté
+  de l'exécutable était insérée dans l'ensemble `unreadable`, persisté dans
+  `state.json` — la vidéo restait donc exclue de la rotation même après avoir
+  remis `mpv.exe` en place, sans redémarrage possible sans réinitialiser le
+  cycle. Le fichier n'a rien d'illisible, c'est le lecteur qui manque : cette
+  insertion est retirée pour ce cas précis, la vidéo reste tirable et repart
+  au lot suivant dès que `mpv.exe` est remis. Le fond noir statique posé
+  avant de lancer mpv est désormais posé APRÈS avoir vérifié que `mpv.exe`
+  existe, et non plus avant : sans lecteur, l'écran concerné garde son fond
+  courant au lieu d'être noirci pour rien. Un nouveau drapeau de session
+  `mpv_absent` (jamais persisté) est mis à jour à chaque tentative de
+  lancement vidéo et lu par l'onglet Paramètres → Avancé (bande VIDÉO), qui
+  affichait à tort « Vérification pas encore effectuée » alors qu'une vidéo
+  avait bel et bien été tentée ; la nouvelle clé `StatutIntegriteMpvAbsent`
+  prime désormais sur tout résultat d'intégrité déjà calculé dans la session.
+- **Le recyclage d'images déjà vues restait invisible sur l'un des deux
+  points d'appel (A1, lot P1-5)** : quand un lot partiel laissait des écrans
+  sans média (playlist épuisée en cours de lot, pendant qu'une vidéo tourne
+  encore sur un autre écran), `servir_ecrans_affames` rejouait bien une image
+  déjà vue, mais sa valeur de retour était ignorée et le statut final
+  affichait toujours « Fonds appliqués » — sans jamais informer l'utilisateur
+  qu'un recyclage avait eu lieu. La branche « recyclées » (déjà posée en
+  `Info` sur le premier point d'appel) couvre désormais aussi ce second cas.
 - **L'application se fermait brutalement après la suppression d'un dossier** :
   dans Paramètres → Dossiers, le bouton « Supprimer » retirait le dossier de la
   liste sans invalider le cache `folder_infos`, qui gardait alors une entrée de

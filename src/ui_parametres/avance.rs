@@ -122,9 +122,12 @@ fn poser_video(app: &App, ui: &mut egui::Ui) {
     let resultat = resultat_courant(app);
     bande_section(ui, tr(lang, TrKey::BandeVideoAvance), |ui| {
         ui.label(egui::RichText::new(tr(lang, TrKey::TitreIntegriteMpv)).strong());
-        let cle = cle_etat_integrite(resultat.as_ref());
+        let cle = cle_etat_integrite(resultat.as_ref(), app.media.mpv_absent);
         ui.label(tr(lang, cle));
-        if let Some((_, Some(empreinte))) = &resultat {
+        // Meme regle que cle_etat_integrite : mpv.exe absent MAINTENANT prime
+        // sur un resultat calcule plus tot dans la session. Afficher son
+        // empreinte sous un message d'introuvable serait contradictoire.
+        if let (false, Some((_, Some(empreinte)))) = (app.media.mpv_absent, &resultat) {
             ui.label(format!(
                 "{}{}",
                 tr(lang, TrKey::LabelEmpreinteCalculee),
@@ -147,8 +150,17 @@ fn resultat_courant(app: &App) -> Option<mpv_integrite::Resultat> {
 
 /// Correspondance etat d'integrite -> cle de traduction. Fonction pure,
 /// seul endroit du depot ou cette correspondance existe (testee sur les
-/// cinq cas : les quatre etats plus `None`).
-fn cle_etat_integrite(r: Option<&mpv_integrite::Resultat>) -> TrKey {
+/// cinq cas : les quatre etats plus `None`, plus les deux cas ou mpv.exe est
+/// absent).
+///
+/// `mpv_absent` prime sur `r` : quand mpv.exe manque a l'instant present,
+/// c'est la verite du moment, meme si un resultat partage plus ancien
+/// (calcule lors d'un lancement video anterieur, dans une session ou mpv
+/// etait encore present) dit le contraire.
+fn cle_etat_integrite(r: Option<&mpv_integrite::Resultat>, mpv_absent: bool) -> TrKey {
+    if mpv_absent {
+        return TrKey::StatutIntegriteMpvAbsent;
+    }
     match r {
         None => TrKey::StatutIntegritePasEncoreVerifiee,
         Some((etat, _)) => match etat {
@@ -220,7 +232,7 @@ mod tests {
     #[test]
     fn cle_etat_integrite_none_pas_encore_verifiee() {
         assert_eq!(
-            cle_etat_integrite(None),
+            cle_etat_integrite(None, false),
             TrKey::StatutIntegritePasEncoreVerifiee
         );
     }
@@ -228,14 +240,17 @@ mod tests {
     #[test]
     fn cle_etat_integrite_conforme() {
         let r = (EtatIntegriteMpv::Conforme, Some("abcd".to_string()));
-        assert_eq!(cle_etat_integrite(Some(&r)), TrKey::StatutIntegriteConforme);
+        assert_eq!(
+            cle_etat_integrite(Some(&r), false),
+            TrKey::StatutIntegriteConforme
+        );
     }
 
     #[test]
     fn cle_etat_integrite_non_conforme() {
         let r = (EtatIntegriteMpv::NonConforme, Some("abcd".to_string()));
         assert_eq!(
-            cle_etat_integrite(Some(&r)),
+            cle_etat_integrite(Some(&r), false),
             TrKey::StatutIntegriteNonConforme
         );
     }
@@ -243,15 +258,38 @@ mod tests {
     #[test]
     fn cle_etat_integrite_inconnu() {
         let r = (EtatIntegriteMpv::Inconnu, Some("abcd".to_string()));
-        assert_eq!(cle_etat_integrite(Some(&r)), TrKey::StatutIntegriteInconnu);
+        assert_eq!(
+            cle_etat_integrite(Some(&r), false),
+            TrKey::StatutIntegriteInconnu
+        );
     }
 
     #[test]
     fn cle_etat_integrite_indisponible() {
         let r = (EtatIntegriteMpv::Indisponible, None);
         assert_eq!(
-            cle_etat_integrite(Some(&r)),
+            cle_etat_integrite(Some(&r), false),
             TrKey::StatutIntegriteIndisponible
+        );
+    }
+
+    #[test]
+    fn cle_etat_integrite_mpv_absent_sans_resultat() {
+        assert_eq!(
+            cle_etat_integrite(None, true),
+            TrKey::StatutIntegriteMpvAbsent
+        );
+    }
+
+    #[test]
+    fn cle_etat_integrite_mpv_absent_prime_sur_resultat_conforme() {
+        // Un resultat partage Conforme peut dater d'un lancement anterieur
+        // dans la meme session, alors que mpv.exe est absent MAINTENANT :
+        // l'absence prime, le message ne doit pas mentir sur l'etat present.
+        let r = (EtatIntegriteMpv::Conforme, Some("abcd".to_string()));
+        assert_eq!(
+            cle_etat_integrite(Some(&r), true),
+            TrKey::StatutIntegriteMpvAbsent
         );
     }
 }
