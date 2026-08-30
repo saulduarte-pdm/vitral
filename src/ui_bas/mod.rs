@@ -1,6 +1,6 @@
 //! Panneau du bas de l'interface (`App::ui_panneau_bas`).
 //!
-//! Compact : console de régie. Étendu : pied (transport + puits + reset + quitter) ;
+//! Compact : console de régie. Étendu : pied (transport + puits + intervalle + reset + quitter) ;
 //! la table d'historique vit dans le panneau central.
 
 mod compact;

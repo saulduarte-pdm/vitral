@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 /// Intervalle minimal autorisé (secondes), pour éviter un spam involontaire.
-pub const MIN_INTERVAL_SECS: u64 = 5;
+pub const MIN_INTERVAL_SECS: u64 = 1;
 
 /// Combinaisons de raccourcis clavier globaux.
 ///
@@ -946,7 +946,7 @@ mod tests {
     #[test]
     fn intervalle_clampe_au_minimum() {
         let path = temp_path("clamp");
-        std::fs::write(&path, r#"{"folders":[],"interval_secs":1}"#).unwrap();
+        std::fs::write(&path, r#"{"folders":[],"interval_secs":0}"#).unwrap();
         let loaded = Config::load(&path);
         assert_eq!(loaded.interval_secs, MIN_INTERVAL_SECS);
         let _ = std::fs::remove_file(&path);
@@ -1539,7 +1539,7 @@ mod tests {
     #[test]
     fn intervalles_session_normalise_bornes() {
         let mut s = IntervallesSession {
-            duree_secs: 1,
+            duree_secs: 0,
             pause_secs: 0,
             repetitions: 200,
             ..IntervallesSession::default()

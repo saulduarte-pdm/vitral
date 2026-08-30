@@ -14,7 +14,7 @@ silencieux entre deux changements, aucune image chargée en RAM.
 - Une image différente par moniteur (1, 2 ou 3+ écrans).
 - Sélection de plusieurs dossiers sources (dialogue natif Windows).
 - Ordre aléatoire sans répétition ; la rotation s'arrête une fois toutes les images vues (historique des vues persistant).
-- Intervalle de rotation configurable (minimum 5 s).
+- Intervalle de rotation configurable (minimum 1 s).
 - Démarrage/arrêt et rafraîchissement manuel des dossiers.
 - Lancement optionnel au démarrage de Windows (activable/désactivable).
 - Image mise à l'échelle de l'écran en conservant le ratio (mode FIT, centré).
@@ -164,7 +164,7 @@ Structure :
 | Champ           | Type              | Description                                                                                            |
 | --------------- | ----------------- | ------------------------------------------------------------------------------------------------------ |
 | `folders`       | liste de chemins  | Dossiers sources scannés (sous-dossiers inclus si `recursive` est vrai).                                |
-| `interval_secs` | entier (secondes) | Intervalle de rotation. Minimum 5 s (clampé).                                                         |
+| `interval_secs` | entier (secondes) | Intervalle de rotation. Minimum 1 s (clampé).                                                         |
 | `banned`        | liste de chemins  | Images exclues durablement de la rotation (fichiers non supprimés). Absent => liste vide.             |
 | `hotkeys`       | objet (6 champs)  | Combinaisons de touches des six actions (`review_current`, `review_previous`, `next`, `previous`, `pause`, `window`). Absent => valeurs par défaut. |
 | `recursive`     | booléen           | Inclure les sous-dossiers lors du scan. Absent => vrai (récursif).                                      |
@@ -232,7 +232,7 @@ Lancer `vitral.exe`. La fenêtre expose :
 - **Liste des dossiers** : chaque entrée a un bouton de suppression. La
   suppression sauvegarde `config.json`.
 - **Intervalle (s)** : champ texte ; la valeur est appliquée à la perte de
-  focus, ramenée au minimum (5 s) si besoin, puis sauvegardée.
+  focus, ramenée au minimum (1 s) si besoin, puis sauvegardée.
 - **Démarrer / Arrêter** : démarre la rotation (applique immédiatement un
   premier lot, puis change à chaque intervalle) ou l'arrête. Au premier
   démarrage, un scan est lancé si aucune liste n'existe encore.
@@ -445,7 +445,7 @@ Ces points ne sont pas couverts par les tests automatiques (COM / GUI / multi-
       conséquence.
 - [ ] **Recommencer grisé** : un dossier à 0 vue affiche le bouton
       « Recommencer » inactif (grisé) ; un dossier avec des vues l'affiche actif.
-- [ ] Changement d'intervalle (y compris valeur < 5 s, qui doit être clampée).
+- [ ] Changement d'intervalle (y compris valeur < 1 s, qui doit être clampée).
 - [ ] Comportement réel sur 1, 2 et 3 écrans (une image distincte par écran).
 - [ ] Affichage FIT : image entière visible, centrée, mise à l'échelle.
 - [ ] Lancement au démarrage : cocher la case, redémarrer la session Windows,

@@ -9,6 +9,13 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ### Ajouté
 
+- **Intervalle aussi en vue étendue (A1, lot P1-3)** : le pied de la vue
+  étendue (760) compte trois zones — cadre **INTERVALLE** ± (mêmes boutons
+  20 px et même minimum 1 s qu'en compact), **Réinitialiser le cycle**,
+  **Quitter**. La cadence des lots images se règle donc sans basculer en
+  vue compacte. Une seule donnée (`interval_secs`) : les deux vues
+  affichent et persistent la même valeur, immédiatement. Les vidéos
+  restent cadencées par la durée du fichier, pas par cet intervalle.
 - **Onglet Avancé (A1, lot P1-2)** : la page Paramètres compte désormais six
   onglets — le nouveau, Avancé, vient en dernière position après Raccourcis.
   Quatre bandes y exposent des réglages jusqu'ici invisibles (éditables
@@ -113,6 +120,9 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ### Modifié
 
+- **Intervalle minimum 1 s** (recette P1-3) : le plancher n'est plus 5 s.
+  Le bouton − s'arrête à 1 s ; une valeur plus basse dans `config.json` est
+  ramenée à 1 s.
 - **Durcissement de la chaîne CI/CD** :
   - La version de Rust est désormais épinglée précisément via un fichier
     `rust-toolchain.toml` à la racine (`1.96.0`, avec les composants
@@ -177,6 +187,13 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ### Corrigé
 
+- **Bannir un fond image depuis un puits ne le remplaçait plus** : le clic ⊘
+  sur une image laissait le fichier affiché (seul un ban vidéo posait un
+  autre média), pour permettre un débannir sans zap. En régie Daily, bannir
+  doit zapper tout de suite et exclure le fichier du cycle. Les puits
+  (compact et étendu) et la ligne d'historique du fond *courant* remplacent
+  désormais l'image comme une vidéo ; une ligne d'historique hors écran
+  reste sans remplacement.
 - **mpv.exe absent rendait les vidéos illisibles pour toujours, et noircissait
   l'écran pour rien (A1, lot P1-5)** : une vidéo tentée sans `mpv.exe` à côté
   de l'exécutable était insérée dans l'ensemble `unreadable`, persisté dans

@@ -1,5 +1,5 @@
 //! Vue étendue 760 : revue + historique (maquette HTML).
-//! Statut, onglets, table ; pied : transport compact, puits, reset cycle, quitter.
+//! Statut, onglets, table ; pied : transport, puits, INTERVALLE ±, reset cycle, quitter.
 
 use std::path::{Path, PathBuf};
 
@@ -18,7 +18,21 @@ use crate::window::{
 };
 use crate::{App, ReviewKind};
 
-use super::compact::{bande_transport, puits_ecrans};
+use super::compact::{
+    bande_transport, bump_interval, plus_moins_median, puits_ecrans, texte_median,
+};
+
+/// Meme cote ± que le pied compact (maquette 20 px).
+const PLUSMOINS_PIED: f32 = 20.0;
+/// Meme hauteur de rangee que le pied compact.
+const PIED_ETENDU_H: f32 = 26.0;
+const GAP_PIED: f32 = 6.0;
+
+#[cfg(test)]
+fn largeur_action_pied_trois_zones(interieur: f32, largeur_intervalle: f32, gap: f32) -> f32 {
+    let restant = (interieur - largeur_intervalle - gap).max(0.0);
+    ((restant - gap) / 2.0).max(80.0)
+}
 
 const COL_HEURE_MIN: f32 = 48.0;
 const COL_ECR_MIN: f32 = 32.0;
@@ -117,10 +131,11 @@ pub(in crate::ui_bas) fn poser_pied(
     ui.add_space(SPACING_XS);
     let lang = app.interface.lang;
     bande(ui, |ui| {
-        let gap = 6.0;
-        let w = ((ui.available_width() - gap) / 2.0).max(80.0);
         ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = gap;
+            ui.spacing_mut().item_spacing.x = GAP_PIED;
+            cadre_intervalle(app, ui);
+            let w = (ui.available_width() - GAP_PIED).max(160.0) / 2.0;
+            let w = w.max(80.0);
             let lib = tr(lang, TrKey::BtnReinitialiserCycle);
             if ui
                 .add(
@@ -139,6 +154,47 @@ pub(in crate::ui_bas) fn poser_pied(
             app.ui_actions_destructives_compact(ui, w);
         });
     });
+}
+
+fn cadre_intervalle(app: &mut App, ui: &mut egui::Ui) {
+    let lang = app.interface.lang;
+    let n = app.config.interval_secs;
+    let lbl_int = tr(lang, TrKey::TitreIntervalle);
+    let valeur = format!("{n} {}", tr(lang, TrKey::LabelSecondes));
+    let pal = palette_ui(ui);
+    egui::Frame::none()
+        .fill(pal.surface)
+        .stroke(egui::Stroke::new(1.0, pal.hairline))
+        .rounding(egui::Rounding::same(RADIUS))
+        .inner_margin(egui::Margin {
+            left: 8.0,
+            right: 4.0,
+            top: 3.0,
+            bottom: 3.0,
+        })
+        .show(ui, |ui| {
+            ui.spacing_mut().item_spacing.x = 6.0;
+            texte_median(
+                ui,
+                lbl_int,
+                FONT_MONO_MICRO,
+                ui.visuals().weak_text_color(),
+                PIED_ETENDU_H,
+            );
+            texte_median(
+                ui,
+                &valeur,
+                FONT_MONO_SMALL,
+                ui.visuals().text_color(),
+                PIED_ETENDU_H,
+            );
+            plus_moins_median(ui, PIED_ETENDU_H, PLUSMOINS_PIED, false, || {
+                bump_interval(app, -1)
+            });
+            plus_moins_median(ui, PIED_ETENDU_H, PLUSMOINS_PIED, true, || {
+                bump_interval(app, 1)
+            });
+        });
 }
 
 pub(in crate::ui_bas) fn poser_central(app: &mut App, ctx: &egui::Context) {
@@ -665,7 +721,7 @@ fn ligne_table(app: &mut App, ui: &mut egui::Ui, entree: &EntreeHistorique, cols
                     let sur_ecran = ecran
                         .and_then(|i| app.media.current_batch.get(i))
                         .is_some_and(|p| *p == path);
-                    let effet = if sur_ecran && est_vid {
+                    let effet = if sur_ecran {
                         EffetBan::Remplacer
                     } else {
                         EffetBan::Laisser
@@ -795,5 +851,16 @@ mod tests {
         assert_eq!(encre_filtre(FiltreEtendu::Tout, false, s, g), g);
         assert_eq!(encre_filtre(FiltreEtendu::Favoris, true, s, g), s);
         assert_eq!(encre_filtre(FiltreEtendu::Bannis, false, s, g), g);
+    }
+
+    #[test]
+    fn pied_etendu_trois_zones_reset_et_quitter_au_moins_80px() {
+        // 760 − 2×12 (panneau) − 2×8 (bande) = 720 de contenu.
+        let interieur = WINDOW_MIN_W - 40.0;
+        // Cadre INTERVALLE compact : titre + valeur + 2×20 px, pire cas ~240.
+        let w = largeur_action_pied_trois_zones(interieur, 240.0, 6.0);
+        assert!(w >= 80.0, "actions trop etroites : {w}");
+        assert_eq!(PLUSMOINS_PIED, 20.0);
+        assert_eq!(PIED_ETENDU_H, 26.0);
     }
 }

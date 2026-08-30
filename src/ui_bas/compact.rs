@@ -671,8 +671,12 @@ fn bande_pied_vide(app: &mut App, ui: &mut egui::Ui) {
     );
 }
 
-fn bump_interval(app: &mut App, delta: i64) {
-    let v = (app.config.interval_secs as i64 + delta).max(MIN_INTERVAL_SECS as i64) as u64;
+pub(in crate::ui_bas) fn intervalle_apres_delta(actuel: u64, delta: i64) -> u64 {
+    (actuel as i64 + delta).max(MIN_INTERVAL_SECS as i64) as u64
+}
+
+pub(in crate::ui_bas) fn bump_interval(app: &mut App, delta: i64) {
+    let v = intervalle_apres_delta(app.config.interval_secs, delta);
     app.config.interval_secs = v;
     app.rotation.interval_input = v.to_string();
     app.persist();
@@ -722,7 +726,13 @@ fn bouton_texte_centre(
 }
 
 /// Libelle du pied, hauteur `h` : meme mediane que Vue etendue.
-fn texte_median(ui: &mut egui::Ui, texte: &str, size: f32, couleur: egui::Color32, h: f32) {
+pub(in crate::ui_bas) fn texte_median(
+    ui: &mut egui::Ui,
+    texte: &str,
+    size: f32,
+    couleur: egui::Color32,
+    h: f32,
+) {
     let font = egui::FontId::monospace(size);
     let galley = ui.fonts(|f| f.layout_no_wrap(texte.to_owned(), font, couleur));
     let (rect, _) =
@@ -731,7 +741,7 @@ fn texte_median(ui: &mut egui::Ui, texte: &str, size: f32, couleur: egui::Color3
     ui.painter().galley(pos, galley, couleur);
 }
 
-fn plus_moins_median(
+pub(in crate::ui_bas) fn plus_moins_median(
     ui: &mut egui::Ui,
     rangee_h: f32,
     bouton_s: f32,
@@ -869,8 +879,8 @@ fn format_mmss(secs: u64) -> String {
 mod tests {
     use super::{
         chrono_puits, chrono_serre, cta_transport, duree_totale_puits, encre_seek,
-        format_min_dixieme, format_mmss, largeur_groupe_seek, puits_en_deux_colonnes, CARRE_W,
-        GUTTER, NOIR_W, PIED_H, PLUSMOINS_S,
+        format_min_dixieme, format_mmss, intervalle_apres_delta, largeur_groupe_seek,
+        puits_en_deux_colonnes, CARRE_W, GUTTER, NOIR_W, PIED_H, PLUSMOINS_S,
     };
     use crate::ds::{
         Palette, COMPACT_W, SEEK_FORWARD, SEEK_H, SEEK_REWIND, SEEK_W_LARGE, SEEK_W_PETIT,
@@ -898,6 +908,14 @@ mod tests {
         assert_eq!(format_mmss(0), "00:00");
         assert_eq!(format_mmss(72), "01:12");
         assert_eq!(format_mmss(4), "00:04");
+    }
+
+    #[test]
+    fn intervalle_ne_descend_pas_sous_une_seconde() {
+        assert_eq!(intervalle_apres_delta(1, -1), 1);
+        assert_eq!(intervalle_apres_delta(2, -1), 1);
+        assert_eq!(intervalle_apres_delta(1, 1), 2);
+        assert_eq!(intervalle_apres_delta(300, 1), 301);
     }
 
     #[test]

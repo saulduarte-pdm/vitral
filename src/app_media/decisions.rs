@@ -2,11 +2,9 @@ use std::path::{Path, PathBuf};
 
 /// Effet du bannissement sur l'ecran concerne.
 ///
-/// `Remplacer` : pose aussitot un autre media sur l'ecran (necessaire pour
-/// une video, puisque `App::ban` tue la session mpv en cours : sans
-/// remplacement l'ecran resterait noir). `Laisser` : laisse le fond banni
-/// affiche jusqu'a la prochaine rotation, ce qui rend le clic annulable
-/// (bannir puis debannir sans perturber l'affichage).
+/// `Remplacer` : pose aussitot un autre media sur l'ecran. `Laisser` : laisse
+/// le fond banni affiche jusqu'a la prochaine rotation (utile hors puits :
+/// bannir une ligne d'historique qui n'est plus a l'ecran).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum EffetBan {
     Remplacer,
@@ -14,18 +12,13 @@ pub(crate) enum EffetBan {
 }
 
 /// Effet a appliquer quand le bannissement est declenche depuis le bouton
-/// fenetre ⊘, selon la nature du fond courant de l'ecran.
+/// fenetre ⊘ (puits compact / etendu).
 ///
-/// `App::ban` tue toujours la session mpv du fichier banni : pour une video,
-/// ne pas remplacer laisserait l'ecran noir jusqu'a la prochaine rotation.
-/// Pour une image, rien ne force un remplacement : `Laisser` rend le
-/// bannissement annulable d'un second clic ("Debannir").
-fn effet_ban_tray(est_video: bool) -> EffetBan {
-    if est_video {
-        EffetBan::Remplacer
-    } else {
-        EffetBan::Laisser
-    }
+/// Toujours `Remplacer` : le Daily zappe le fond banni tout de suite, et le
+/// fichier n'est plus tirable (exclu de `banned` + retire de la playlist).
+/// Une video sans remplacement laisserait l'ecran noir (mpv tue dans `App::ban`).
+fn effet_ban_tray(_est_video: bool) -> EffetBan {
+    EffetBan::Remplacer
 }
 
 /// Profondeur maximale de l'historique par ecran. Persiste par source active
@@ -96,8 +89,8 @@ mod effet_ban_tray_tests {
     }
 
     #[test]
-    fn image_laisse() {
-        assert_eq!(effet_ban_tray(false), EffetBan::Laisser);
+    fn image_remplace() {
+        assert_eq!(effet_ban_tray(false), EffetBan::Remplacer);
     }
 }
 
@@ -211,11 +204,11 @@ mod decider_action_ban_tests {
     }
 
     #[test]
-    fn image_non_bannie_bannir_laisser() {
+    fn image_non_bannie_bannir_remplacer() {
         let path = PathBuf::from("C:/images/photo.jpg");
         assert_eq!(
             decider_action_ban(Some(&path), false, false),
-            ActionBan::Bannir(EffetBan::Laisser)
+            ActionBan::Bannir(EffetBan::Remplacer)
         );
     }
 }
