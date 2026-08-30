@@ -361,7 +361,11 @@ lancement.
   - **Vitral** (en-tête) : affiche la fenêtre.
   - **Démarrer / Arrêter** : démarre ou arrête la rotation.
   - **Fond suivant** : change immédiatement les fonds (zappe aussi la vidéo en cours).
-  - **Fond précédent** : réapplique le lot précédent.
+  - **Fond précédent** : remonte la pile de la session (jusqu'à **5** fonds,
+    du plus récent au plus ancien). Un sixième appui ne change rien et
+    affiche « Aucun fond précédent ». **Fond suivant** pose un lot neuf ;
+    le recul suivant ramène le fond qu'on vient de quitter. La pile n'est
+    pas conservée après Quitter.
   - **Pause / Reprise** : suspend ou reprend la rotation automatique.
   - **Profils** (sous-menu) : bascule le profil actif, ou **Jouer les favoris**.
   - **Écran noir / Quitter** : met tous les écrans au noir puis quitte.
@@ -496,7 +500,11 @@ Ces points ne sont pas couverts par les tests automatiques (COM / GUI / multi-
       masquée, le panneau de revue s'ouvre dans les deux cas.
 - [ ] **Raccourci Win+Maj+B (Revoir précédentes)** : même test.
 - [ ] **Raccourci Win+Maj+N (Fond suivant)** : les fonds changent immédiatement.
-- [ ] **Raccourci Win+Maj+P (Fond précédent)** : le lot précédent est réappliqué.
+- [ ] **Raccourci Win+Maj+P (Fond précédent)** : après plusieurs rotations,
+      cinq appuis montrent cinq fonds distincts (du plus récent au plus
+      ancien) ; le sixième affiche « Aucun fond précédent » sans changer
+      l'affichage. Fond suivant, puis un recul, ramène le fond qu'on vient
+      de quitter.
 - [ ] **Raccourci Win+Maj+Espace (Pause / Reprise)** : la rotation se suspend
       puis reprend.
 - [ ] **Raccourci Win+Maj+W (Afficher / masquer la fenêtre)** : la fenêtre
@@ -512,6 +520,8 @@ Ces points ne sont pas couverts par les tests automatiques (COM / GUI / multi-
       vérifier que l'icône tray est présente et que la rotation continue (les
       fonds changent à l'heure prévue).
 - [ ] **Menu tray — Fond suivant** : vérifier le changement immédiat des fonds.
+- [ ] **Menu tray — Fond précédent** : même comportement que Win+Maj+P
+      (remontée de pile, pas un toggle −1).
 - [ ] **Menu tray — Pause / Reprise** : vérifier la suspension et la reprise.
 - [ ] **Menu tray — en-tête Vitral** : vérifier que la fenêtre revient au
       premier plan.

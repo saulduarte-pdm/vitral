@@ -154,6 +154,14 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ### Modifié
 
+- **Fond précédent remonte la pile (5 fonds)** : `◀◀`, l'item tray et
+  Win+Maj+P ne basculent plus vers un seul lot (−1 / +1). Chaque appui
+  pose le fond suivant dans la pile RAM de la session (`historique`,
+  profondeur 5, plus récent en tête), sans ré-enregistrer le précédent.
+  Un sixième appui ne change rien et reprend « Aucun fond précédent ».
+  Fond suivant, le tick d'intervalle et Démarrer posent un lot neuf et
+  remettent le curseur de recul à zéro. La revue « précédentes » et le
+  fichier `state.json` restent inchangés ; Quitter peut oublier la pile.
 - **Confirmation Tout supprimer (A1, lot P1-8)** : Filtrer et Tout
   supprimer restent sur la toolbar Dossiers ; Confirmer / Annuler
   s'affichent **dessous**, in-place. Liste vide : pas de rangée fantôme.

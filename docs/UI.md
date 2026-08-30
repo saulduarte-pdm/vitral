@@ -29,7 +29,10 @@ La hauteur du mode compact s'ajuste au nombre d'écrans actifs. Les modes
 
 - **Gauche** : Démarrer (chrome + filet) ou Arrêter (oxide_dim + LED)
 - **Droite** : ◀◀ pause ▶▶ NOIR (LED 6 px + libellé)
-- Désactivé si la rotation est arrêtée
+- **◀◀ Fond précédent** : remonte jusqu'à 5 fonds de la session en cours
+  (pas un toggle −1). Même geste au tray et via Win+Maj+P. Fond suivant
+  pose un lot neuf et remet le curseur à zéro. Désactivé si la rotation
+  est arrêtée.
 
 ### Puits (bande surface)
 

@@ -1,7 +1,8 @@
 # Spec — Fond précédent : remonter la pile (5 fonds), pas un toggle −1
 
 Date : 2026-08-30  
-Statut : **à implémenter** — comportement de session uniquement  
+Statut : **implémenté** — comportement de session uniquement  
+Branche : `feat/fond-precedent-pile-historique`  
 Contrôle visé : **Fond précédent** uniquement (`◀◀` compact, item tray, `Win+Maj+P`)
 
 ## Constat
