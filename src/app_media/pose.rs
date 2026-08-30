@@ -546,7 +546,9 @@ mod tests {
         let mut app = fixture_test();
         let n = app.media.monitor_count as usize;
         app.media.current_batch.resize(n, std::path::PathBuf::new());
-        app.media.previous_batch.resize(n, std::path::PathBuf::new());
+        app.media
+            .previous_batch
+            .resize(n, std::path::PathBuf::new());
         app.historique_state.historique.resize(n, Vec::new());
         if n > 0 {
             app.media.current_batch[0] = std::path::PathBuf::from("deja_affiche.jpg");

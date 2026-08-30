@@ -7,8 +7,7 @@ use crate::i18n::{tr, Lang, TrKey};
 use crate::plein_ecran;
 use crate::rotation::{
     ecrans_du_lot, format_erreurs_lot, image_recyclable, lot_depuis_historique, plan_batch,
-    tirer_existant,
-    MAX_TENTATIVES_TIRAGE,
+    tirer_existant, MAX_TENTATIVES_TIRAGE,
 };
 use crate::scanner;
 use crate::scanner::Playlist;
@@ -644,7 +643,10 @@ mod tests {
             .status
             .visible_a(Instant::now())
             .expect("statut pose");
-        assert_eq!(texte, tr(app.interface.lang, TrKey::StatutAucunFondPrecedent));
+        assert_eq!(
+            texte,
+            tr(app.interface.lang, TrKey::StatutAucunFondPrecedent)
+        );
         assert_eq!(niveau, NiveauStatut::Avertissement);
     }
 
@@ -676,7 +678,10 @@ mod tests {
             .status
             .visible_a(Instant::now())
             .expect("statut pose");
-        assert_eq!(texte, tr(app.interface.lang, TrKey::StatutAucunFondPrecedent));
+        assert_eq!(
+            texte,
+            tr(app.interface.lang, TrKey::StatutAucunFondPrecedent)
+        );
         assert_eq!(niveau, NiveauStatut::Avertissement);
         assert_eq!(app.historique_state.historique, pile_avant);
     }
@@ -703,7 +708,10 @@ mod tests {
             .status
             .visible_a(Instant::now())
             .expect("statut pose");
-        assert_eq!(texte, tr(app.interface.lang, TrKey::StatutAucunFondPrecedent));
+        assert_eq!(
+            texte,
+            tr(app.interface.lang, TrKey::StatutAucunFondPrecedent)
+        );
         assert_eq!(niveau, NiveauStatut::Avertissement);
     }
 
