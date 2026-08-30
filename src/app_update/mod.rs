@@ -21,13 +21,29 @@ pub(crate) mod tests_support;
 
 use crate::App;
 
-/// Bascule NOIR : pause + LED. `running` reste vrai (la rotation est
-/// active, seulement suspendue). Sans effet si la rotation est déjà arrêtée.
+/// Bascule NOIR : écran noir sans quitter. `running` reste vrai.
+/// Premier clic : fond noir + videos coupees, lot courant conserve pour
+/// la reprise. Second clic : repose le lot et relance le minuteur.
+/// Sans effet si la rotation est déjà arrêtée.
 pub(crate) fn action_noir(app: &mut App) {
     if !app.rotation.running {
         return;
     }
-    app.basculer_pause();
+    if app.rotation.ecran_noir {
+        app.rotation.ecran_noir = false;
+        app.restaurer_apres_noir();
+        if app.rotation.pause_reste.is_some() {
+            app.basculer_pause();
+        }
+        crate::diag::log("noir=false");
+    } else {
+        app.rotation.ecran_noir = true;
+        if app.rotation.pause_reste.is_none() {
+            app.basculer_pause();
+        }
+        app.couvrir_ecrans_noir_reversible();
+        crate::diag::log("noir=true");
+    }
 }
 
 fn executer_debut_de_frame(app: &mut App, ctx: &egui::Context) {
@@ -312,6 +328,64 @@ mod tests_vue_parametres {
 mod tests_noir {
     use super::action_noir;
     use crate::app_update::tests_support;
+
+    #[test]
+    fn noir_conserve_le_lot_courant_pour_reprendre() {
+        let mut app = tests_support::fixture_test();
+        app.rotation.running = true;
+        let lot = vec![
+            std::path::PathBuf::from("C:/vitral_test_noir_a.jpg"),
+            std::path::PathBuf::from("C:/vitral_test_noir_b.jpg"),
+        ];
+        app.media.current_batch = lot.clone();
+
+        let dw = app.media.dw.clone();
+        let fonds_avant: Vec<(u32, String)> = (0..app.media.monitor_count)
+            .filter_map(|i| {
+                crate::wallpaper::get_wallpaper(&app.media.dw, i)
+                    .ok()
+                    .map(|p| (i, p))
+            })
+            .collect();
+        struct RestaureFonds {
+            dw: windows::Win32::UI::Shell::IDesktopWallpaper,
+            fonds: Vec<(u32, String)>,
+        }
+        impl Drop for RestaureFonds {
+            fn drop(&mut self) {
+                for (i, chemin) in &self.fonds {
+                    let _ = crate::wallpaper::set_wallpaper(
+                        &self.dw,
+                        *i,
+                        std::path::Path::new(chemin),
+                    );
+                }
+            }
+        }
+        let _restaure = RestaureFonds {
+            dw,
+            fonds: fonds_avant,
+        };
+
+        action_noir(&mut app);
+
+        assert!(app.rotation.running, "NOIR ne doit pas arreter la rotation");
+        assert!(
+            app.rotation.ecran_noir,
+            "NOIR doit activer l'ecran noir, pas seulement la pause"
+        );
+        assert_eq!(
+            app.media.current_batch, lot,
+            "le lot courant doit rester pour pouvoir reprendre"
+        );
+
+        action_noir(&mut app);
+        assert!(app.rotation.running);
+        assert!(
+            !app.rotation.ecran_noir,
+            "le second clic NOIR doit quitter l'ecran noir"
+        );
+    }
 
     #[test]
     fn noir_bascule_pause_sans_couper_running() {

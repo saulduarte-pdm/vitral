@@ -43,6 +43,10 @@ pub(crate) struct RotationState {
     /// pause (ce n'est pas un arret) : c'est ce champ, pas `running`, qui
     /// suspend le minuteur.
     pub(crate) pause_reste: Option<Duration>,
+    /// Bascule NOIR (écran noir sans quitter). Distinct de `pause_reste` :
+    /// la pause fige le média à l'écran, NOIR pose le fond noir et permet
+    /// de reprendre le même lot.
+    pub(crate) ecran_noir: bool,
     /// Bascule demandee par le bouton Demarrer/Arreter et pas encore
     /// executee.
     ///

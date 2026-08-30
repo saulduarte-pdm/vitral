@@ -202,6 +202,7 @@ fn etat_vide(app: &mut App, ui: &mut egui::Ui) {
 pub(in crate::ui_bas) fn bande_transport(app: &mut App, ui: &mut egui::Ui, ctx: &egui::Context) {
     let running = app.rotation.running;
     let en_pause = app.rotation.pause_reste.is_some();
+    let en_noir = app.rotation.ecran_noir;
     let lang = app.interface.lang;
     let bascule_active = app.bascule_disponible();
 
@@ -213,7 +214,7 @@ pub(in crate::ui_bas) fn bande_transport(app: &mut App, ui: &mut egui::Ui, ctx: 
             // les 16 px de marge et coupait le libellé.
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.add_enabled_ui(running, |ui| {
-                    if bouton_noir(ui, lang, en_pause).clicked() {
+                    if bouton_noir(ui, lang, en_noir).clicked() {
                         crate::app_update::action_noir(app);
                     }
                     if bouton_slot(

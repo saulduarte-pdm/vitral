@@ -204,6 +204,48 @@ impl App {
         }
     }
 
+    /// Pose le noir sur tous les ecrans SANS oublier `current_batch`, puis
+    /// tue les sessions video (les hotes mpv recouvriraient le fond noir).
+    /// Utilise par le bouton NOIR : le lot reste en memoire pour la reprise.
+    pub(crate) fn couvrir_ecrans_noir_reversible(&mut self) {
+        if let Some(noir) = black_image_path() {
+            if wallpaper::set_wallpaper_all(&self.media.dw, &noir).is_ok() {
+                let noir_str = noir.to_string_lossy().into_owned();
+                let verifie = match wallpaper::get_wallpaper_all(&self.media.dw) {
+                    Ok(relu) => wallpaper::meme_chemin(&relu, &noir_str),
+                    Err(_) => false,
+                };
+                if !verifie {
+                    diag::log(
+                        "set_wallpaper_all sans effet (NOIR): recreation de l'instance IDesktopWallpaper",
+                    );
+                    match wallpaper::create_desktop_wallpaper() {
+                        Ok((dw, monitor_count)) => {
+                            self.media.dw = dw;
+                            self.media.monitor_count = monitor_count;
+                            let _ = wallpaper::set_wallpaper_all(&self.media.dw, &noir);
+                        }
+                        Err(e) => {
+                            diag::log(&format!("recreation IDesktopWallpaper echouee (NOIR): {e}"));
+                        }
+                    }
+                }
+            }
+        }
+        self.kill_all_videos();
+    }
+
+    /// Repose le lot conserve dans `current_batch` apres un ecran noir.
+    pub(crate) fn restaurer_apres_noir(&mut self) {
+        let lot = self.media.current_batch.clone();
+        for (ecran, chemin) in lot.iter().enumerate() {
+            if chemin.as_os_str().is_empty() {
+                continue;
+            }
+            let _ = self.apply_media_on(ecran, chemin);
+        }
+    }
+
     /// Applique un media (image ou video) sur l'ecran `ecran`.
     ///
     /// Gere les deux branches (video via mpv+WorkerW, image via IDesktopWallpaper)

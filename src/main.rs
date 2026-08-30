@@ -206,6 +206,7 @@ impl App {
                 next_tick: Instant::now(),
                 interval_input,
                 pause_reste: None,
+                ecran_noir: false,
                 pending_bascule: None,
                 pending_frames: 0,
                 bascule_inerte_jusqu_a: None,

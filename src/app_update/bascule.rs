@@ -51,6 +51,7 @@ pub(in crate::app_update) fn executer_bascule(app: &mut App, demarrer: bool) {
     // pause en cours doit ceder la place, sinon le minuteur resterait
     // gele derriere le nouvel etat.
     app.sortir_de_pause();
+    app.rotation.ecran_noir = false;
     if demarrer {
         let t_bascule = Instant::now();
         let decision = crate::refresh::decider_demarrage(
