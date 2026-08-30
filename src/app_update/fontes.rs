@@ -23,10 +23,8 @@ pub(in crate::app_update) fn besoin_toutes_ecritures(
 }
 
 pub(in crate::app_update) fn sync(app: &mut App, ctx: &egui::Context) {
-    let besoin = besoin_toutes_ecritures(
-        app.interface.show_settings,
-        app.interface.onglet_parametres,
-    );
+    let besoin =
+        besoin_toutes_ecritures(app.interface.show_settings, app.interface.onglet_parametres);
     if besoin == app.interface.fontes_toutes_ecritures {
         return;
     }

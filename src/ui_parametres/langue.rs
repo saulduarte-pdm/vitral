@@ -85,7 +85,11 @@ mod tests {
         let libelles: Vec<String> = Lang::TOUTES.iter().copied().map(libelle).collect();
         for (i, a) in libelles.iter().enumerate() {
             assert!(!a.trim().is_empty(), "langue {i}");
-            assert_eq!(libelles.iter().filter(|b| *b == a).count(), 1, "{a} en double");
+            assert_eq!(
+                libelles.iter().filter(|b| *b == a).count(),
+                1,
+                "{a} en double"
+            );
         }
     }
 
