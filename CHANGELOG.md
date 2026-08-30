@@ -9,6 +9,22 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ### Ajouté
 
+- **Onglet Avancé (A1, lot P1-2)** : la page Paramètres compte désormais six
+  onglets — le nouveau, Avancé, vient en dernière position après Raccourcis.
+  Quatre bandes y exposent des réglages jusqu'ici invisibles (éditables
+  seulement en modifiant `config.json` à la main) et deux informations de
+  diagnostic, sans ajouter de logique métier nouvelle : SYNCHRONISATION
+  (case à cocher pour `config.hors_cloud`, hors indexation Windows Search),
+  HISTORIQUE (case à cocher pour `config.historique_memoire`, avec
+  confirmation in-place à l'activation puisque cela vide l'historique
+  persisté), VIDÉO (état de la dernière vérification d'intégrité de
+  mpv.exe, lecture seule, jamais bloquant) et DIAGNOSTIC (chemin du journal
+  `diagnostic.log`, posé à côté de l'exécutable, avec un bouton pour
+  l'ouvrir dans la visionneuse par défaut). Fonctions couvertes : 71 (hors
+  cloud), 72 (historique mémoire seule), 81 (journal de diagnostic), 82
+  (intégrité mpv, lecture seule). Décoché, `hors_cloud` retire maintenant
+  vraiment l'exclusion d'indexation posée par le JSON (auparavant, seule la
+  pose existait).
 - **Raccourcis dans son propre onglet (A1, lot P1-1)** : la page Paramètres
   compte désormais cinq onglets — Général, Dossiers, Favoris, Bannis,
   Raccourcis — au lieu de quatre. La bande RACCOURCIS GLOBAUX, auparavant

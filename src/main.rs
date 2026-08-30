@@ -248,6 +248,7 @@ impl App {
                 launch_at_startup,
                 filter_input: String::new(),
                 confirm_remove_all: false,
+                confirm_historique_memoire: false,
                 show_filter: false,
                 show_settings: false,
                 // Demarrage : seule l'ecriture de `lang` est installee, ce

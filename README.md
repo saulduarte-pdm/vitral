@@ -131,6 +131,31 @@ Le changement est immédiat : l'interface et le menu de la zone de notification
 sont retextés sans redémarrer, et le choix est enregistré dans `config.json`
 (champ `language`). Éditer ce champ à la main n'est plus nécessaire.
 
+### Onglet Avancé
+
+**Paramètres → Avancé** expose quatre réglages/diagnostics auparavant
+accessibles seulement en éditant `config.json` à la main :
+
+- **SYNCHRONISATION** : case à cocher pour `hors_cloud` (hors indexation
+  Windows Search, aide à rester hors synchro cloud du dossier de données).
+  Décochée, l'exclusion d'indexation posée par le JSON est retirée.
+- **HISTORIQUE** : case à cocher pour `historique_memoire` (aucune écriture
+  disque de l'historique de rotation), avec confirmation avant activation
+  car cela vide l'historique déjà persisté.
+- **VIDÉO** : état de la dernière vérification d'intégrité de `mpv.exe`
+  (lecture seule, jamais bloquant : la vidéo se lance normalement quel que
+  soit l'état affiché).
+- **DIAGNOSTIC** : chemin du journal et bouton pour l'ouvrir.
+
+Restent volontairement **hors de cette page, configurables uniquement par le
+JSON** (décision C6) : les couleurs de bandes (champ `couleurs_bandes`) et les
+intervalles de session (champ `intervalles_session`). Aucun écran de
+consultation des logs in-app n'existe non plus : le fichier `diagnostic.log`
+se lit avec un éditeur de texte ou la visionneuse associée, ouverte depuis le
+bouton de la bande DIAGNOSTIC. Ce journal est écrit **à côté de
+l'exécutable** (jamais dans `%APPDATA%\Vitral\`, à la différence de
+`config.json` et `state.json`).
+
 Structure :
 
 | Champ           | Type              | Description                                                                                            |

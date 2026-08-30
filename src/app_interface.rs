@@ -32,6 +32,12 @@ pub(crate) struct InterfaceState {
     pub(crate) filter_input: String,
     /// Confirmation en attente pour "Tout retirer" (les dossiers).
     pub(crate) confirm_remove_all: bool,
+    /// Confirmation en attente pour l'activation de "historique memoire
+    /// seule" (bande HISTORIQUE de l'onglet Avance) : passer la case a vrai
+    /// vide l'historique persiste, donc la confirmation se pose avant
+    /// d'ecrire la config, in-place dans la bande, sans fenetre modale (meme
+    /// motif que `confirm_remove_all`).
+    pub(crate) confirm_historique_memoire: bool,
     /// Panneau tri+filtre visible (bascule par le bouton Filtrer, non persiste).
     pub(crate) show_filter: bool,
     /// Page Parametres affichee a la place des panneaux habituels (non persiste,
@@ -258,7 +264,8 @@ pub(crate) enum FiltreEtendu {
 }
 
 /// Onglets de la page Paramètres. Non persisté.
-/// Raccourcis a son propre onglet, en dernière position de la piste.
+/// Raccourcis a son propre onglet, Avance vient en toute derniere position
+/// de la piste.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub(crate) enum OngletParametres {
     #[default]
@@ -267,15 +274,17 @@ pub(crate) enum OngletParametres {
     Favoris,
     Bannis,
     Raccourcis,
+    Avance,
 }
 
 impl OngletParametres {
-    pub(crate) const TOUTES: [Self; 5] = [
+    pub(crate) const TOUTES: [Self; 6] = [
         Self::General,
         Self::Dossiers,
         Self::Favoris,
         Self::Bannis,
         Self::Raccourcis,
+        Self::Avance,
     ];
 
     pub(crate) fn cle(self) -> crate::i18n::TrKey {
@@ -286,6 +295,7 @@ impl OngletParametres {
             Self::Favoris => TrKey::OngletFavoris,
             Self::Bannis => TrKey::OngletBannis,
             Self::Raccourcis => TrKey::OngletRaccourcis,
+            Self::Avance => TrKey::OngletAvance,
         }
     }
 }
@@ -364,8 +374,8 @@ mod tests {
     }
 
     #[test]
-    fn onglets_parametres_cinq_general_par_defaut() {
-        assert_eq!(OngletParametres::TOUTES.len(), 5);
+    fn onglets_parametres_six_general_par_defaut() {
+        assert_eq!(OngletParametres::TOUTES.len(), 6);
         assert_eq!(
             OngletParametres::TOUTES,
             [
@@ -374,9 +384,22 @@ mod tests {
                 OngletParametres::Favoris,
                 OngletParametres::Bannis,
                 OngletParametres::Raccourcis,
+                OngletParametres::Avance,
             ]
         );
         assert_eq!(OngletParametres::default(), OngletParametres::General);
+    }
+
+    #[test]
+    fn onglet_avance_en_derniere_position_avec_sa_cle() {
+        assert_eq!(
+            OngletParametres::TOUTES[OngletParametres::TOUTES.len() - 1],
+            OngletParametres::Avance
+        );
+        assert_eq!(
+            OngletParametres::Avance.cle(),
+            crate::i18n::TrKey::OngletAvance
+        );
     }
 
     /// Construit un `InterfaceState` minimal pour tester `cycle_epuise` sans
@@ -389,6 +412,7 @@ mod tests {
             launch_at_startup: false,
             filter_input: String::new(),
             confirm_remove_all: false,
+            confirm_historique_memoire: false,
             show_filter: false,
             show_settings: false,
             fontes_toutes_ecritures: false,

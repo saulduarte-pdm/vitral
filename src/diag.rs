@@ -9,7 +9,11 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 /// Chemin du fichier journal, a cote de l'executable.
 /// Renvoie None si current_exe() echoue.
-fn log_path() -> Option<PathBuf> {
+///
+/// Visible dans le crate (P1-2, bande DIAGNOSTIC de l'onglet Avance) : l'UI
+/// affiche ce chemin et propose de l'ouvrir, sans jamais le recalculer
+/// autrement qu'en appelant cette meme fonction.
+pub(crate) fn log_path() -> Option<PathBuf> {
     let dir = std::env::current_exe().ok()?.parent()?.to_path_buf();
     Some(dir.join("diagnostic.log"))
 }

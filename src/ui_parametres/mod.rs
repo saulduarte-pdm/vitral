@@ -2,9 +2,10 @@
 //!
 //! Remplace les panneaux habituels quand `show_settings` est vrai : bouton
 //! Retour, barre d'onglets (Général · Dossiers · Favoris · Bannis ·
-//! Raccourcis), contenu de l'onglet courant. Chaque onglet vit dans son
-//! module.
+//! Raccourcis · Avancé), contenu de l'onglet courant. Chaque onglet vit dans
+//! son module.
 
+mod avance;
 mod bannis;
 mod dossiers;
 mod ecrans;
@@ -55,6 +56,13 @@ impl App {
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
                             raccourcis::poser(self, ui);
+                        });
+                }
+                OngletParametres::Avance => {
+                    egui::ScrollArea::vertical()
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
+                            avance::poser(self, ui);
                         });
                 }
             }
@@ -197,6 +205,24 @@ mod tests {
             let titre = tr(lang, TrKey::TitreRaccourcis);
             assert!(!puce.trim().is_empty(), "{lang:?} puce Raccourcis vide");
             assert_ne!(puce, titre, "{lang:?} puce == titre de bande");
+        }
+    }
+
+    #[test]
+    fn puce_avance_distincte_des_quatre_titres_de_bande() {
+        let titres_bandes = [
+            TrKey::BandeSynchronisation,
+            TrKey::BandeHistoriqueAvance,
+            TrKey::BandeVideoAvance,
+            TrKey::BandeDiagnostic,
+        ];
+        for lang in Lang::TOUTES.iter().copied() {
+            let puce = tr(lang, OngletParametres::Avance.cle());
+            assert!(!puce.trim().is_empty(), "{lang:?} puce Avance vide");
+            for cle in titres_bandes {
+                let titre = tr(lang, cle);
+                assert_ne!(puce, titre, "{lang:?} puce == titre de bande {cle:?}");
+            }
         }
     }
 }

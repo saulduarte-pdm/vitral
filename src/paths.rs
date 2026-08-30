@@ -73,9 +73,11 @@ pub(crate) fn data_dir() -> PathBuf {
         .unwrap_or_else(appdata_base)
 }
 
-/// Pose `FILE_ATTRIBUTE_NOT_CONTENT_INDEXED` sur le dossier de données
-/// (hors indexation Windows Search ; aide à rester hors synchro OneDrive).
-pub(crate) fn appliquer_hors_cloud(dir: &Path) {
+/// Pose ou retire `FILE_ATTRIBUTE_NOT_CONTENT_INDEXED` sur `dir`, selon
+/// `exclu` (hors indexation Windows Search ; aide à rester hors synchro
+/// OneDrive). Coeur commun de `appliquer_hors_cloud` et `retirer_hors_cloud` :
+/// meme lecture `GetFileAttributesW`, seul le sens du bit change.
+fn regler_indexation(dir: &Path, exclu: bool) {
     use windows::core::PCWSTR;
     use windows::Win32::Storage::FileSystem::{
         GetFileAttributesW, SetFileAttributesW, FILE_ATTRIBUTE_NOT_CONTENT_INDEXED,
@@ -88,11 +90,28 @@ pub(crate) fn appliquer_hors_cloud(dir: &Path) {
         if attrs == INVALID_FILE_ATTRIBUTES {
             return;
         }
-        let _ = SetFileAttributesW(
-            PCWSTR(wide.as_ptr()),
-            FILE_FLAGS_AND_ATTRIBUTES(attrs) | FILE_ATTRIBUTE_NOT_CONTENT_INDEXED,
-        );
+        let nouveaux = if exclu {
+            FILE_FLAGS_AND_ATTRIBUTES(attrs) | FILE_ATTRIBUTE_NOT_CONTENT_INDEXED
+        } else {
+            FILE_FLAGS_AND_ATTRIBUTES(attrs) & !FILE_ATTRIBUTE_NOT_CONTENT_INDEXED
+        };
+        let _ = SetFileAttributesW(PCWSTR(wide.as_ptr()), nouveaux);
     }
+}
+
+/// Pose `FILE_ATTRIBUTE_NOT_CONTENT_INDEXED` sur le dossier de données
+/// (hors indexation Windows Search ; aide à rester hors synchro OneDrive).
+pub(crate) fn appliquer_hors_cloud(dir: &Path) {
+    regler_indexation(dir, true);
+}
+
+/// Retire `FILE_ATTRIBUTE_NOT_CONTENT_INDEXED` du dossier de données :
+/// symetrique de `appliquer_hors_cloud`, pour que decocher la case
+/// correspondante (bande SYNCHRONISATION de l'onglet Avance) remette
+/// vraiment le dossier dans l'indexation, au lieu de se contenter d'arreter
+/// de le repousser.
+pub(crate) fn retirer_hors_cloud(dir: &Path) {
+    regler_indexation(dir, false);
 }
 
 /// Construit une cle de comparaison de chemin, insensible a la casse et

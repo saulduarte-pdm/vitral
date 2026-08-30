@@ -110,6 +110,7 @@ pub(in crate::app_update) fn fixture_test() -> App {
             launch_at_startup: false,
             filter_input: String::new(),
             confirm_remove_all: false,
+            confirm_historique_memoire: false,
             show_filter: false,
             show_settings: false,
             fontes_toutes_ecritures: false,
