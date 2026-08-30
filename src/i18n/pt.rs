@@ -264,6 +264,10 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::LabelAucuneSource => "SEM FONTE",
         TrKey::TexteAucuneSource =>
             "Nenhuma pasta foi declarada. O Vitral não pode exibir nada até que uma fonte seja adicionada.",
+        TrKey::AideEtatVideMasquer =>
+            "O X oculta a janela; a rotação continua. Para sair, use o menu da área de notificação.",
+        TrKey::EtatVideIntervalleHint =>
+            "O intervalo entre fundos é definido no rodapé, mesmo sem pasta.",
         TrKey::LabelCycleArrete => "ciclo parado",
         TrKey::LabelTransportIndisponible => "transporte indisponível",
     }

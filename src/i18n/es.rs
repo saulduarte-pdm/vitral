@@ -264,6 +264,10 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::LabelAucuneSource => "SIN FUENTE",
         TrKey::TexteAucuneSource =>
             "No hay ninguna carpeta. Vitral no puede mostrar nada hasta que se añada una fuente.",
+        TrKey::AideEtatVideMasquer =>
+            "La cruz oculta la ventana; la rotación sigue. Para salir, use el menú del área de notificación.",
+        TrKey::EtatVideIntervalleHint =>
+            "El intervalo entre fondos se ajusta en el pie, incluso sin carpeta.",
         TrKey::LabelCycleArrete => "ciclo detenido",
         TrKey::LabelTransportIndisponible => "transporte no disponible",
     }

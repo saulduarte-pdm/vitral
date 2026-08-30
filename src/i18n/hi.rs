@@ -263,6 +263,10 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::LabelAucuneSource => "कोई स्रोत नहीं",
         TrKey::TexteAucuneSource =>
             "कोई फ़ोल्डर घोषित नहीं है। स्रोत जोड़ने तक विट्रल कुछ नहीं दिखा सकता।",
+        TrKey::AideEtatVideMasquer =>
+            "क्रॉस विंडो छिपाती है; घूर्णन चलता रहता है। बाहर निकलने के लिए अधिसूचना क्षेत्र मेनू खोलें।",
+        TrKey::EtatVideIntervalleHint =>
+            "फ़ोल्डर के बिना भी फ़ुटर में अंतराल सेट होता है।",
         TrKey::LabelCycleArrete => "चक्र रुका",
         TrKey::LabelTransportIndisponible => "नियंत्रण अनुपलब्ध",
     }

@@ -264,6 +264,10 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::LabelAucuneSource => "AUCUNE SOURCE",
         TrKey::TexteAucuneSource =>
             "Aucun dossier n'est déclaré. Vitral ne peut rien afficher tant qu'une source n'est pas ajoutée.",
+        TrKey::AideEtatVideMasquer =>
+            "La croix masque la fenêtre ; la rotation continue. Pour quitter, ouvrez le menu de la zone de notification.",
+        TrKey::EtatVideIntervalleHint =>
+            "L'intervalle entre les fonds se règle dans le pied, même sans dossier.",
         TrKey::LabelCycleArrete => "cycle arrêté",
         TrKey::LabelTransportIndisponible => "transport indisponible",
     }

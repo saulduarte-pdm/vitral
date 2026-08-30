@@ -258,6 +258,10 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::LabelAucuneSource => "没有来源",
         TrKey::TexteAucuneSource =>
             "尚未添加文件夹。添加来源之前，本程序无法显示任何内容。",
+        TrKey::AideEtatVideMasquer =>
+            "关闭按钮会隐藏窗口，轮换继续。要退出，请使用通知区域菜单。",
+        TrKey::EtatVideIntervalleHint =>
+            "即使没有文件夹，也可在页脚设置间隔。",
         TrKey::LabelCycleArrete => "循环已停止",
         TrKey::LabelTransportIndisponible => "播放控制不可用",
     }

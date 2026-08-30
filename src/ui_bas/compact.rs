@@ -43,7 +43,7 @@ pub(in crate::ui_bas) fn poser(
     bande_statut(app, ui);
     super::ligne_message(app, ui);
     ui.add_space(SPACING_XS);
-    if app.config.folders.is_empty() {
+    if est_console_vide(app.config.folders.is_empty()) {
         etat_vide(app, ui);
         ui.add_space(SPACING_XS);
         bande_pied_vide(app, ui);
@@ -141,6 +141,18 @@ fn etat_vide(app: &mut App, ui: &mut egui::Ui) {
             .size(FONT_UI_SMALL)
             .color(ui.visuals().weak_text_color()),
     );
+    ui.add_space(8.0);
+    ui.label(
+        egui::RichText::new(tr(lang, TrKey::AideEtatVideMasquer))
+            .size(FONT_UI_SMALL)
+            .color(ui.visuals().weak_text_color()),
+    );
+    ui.add_space(8.0);
+    ui.label(
+        egui::RichText::new(tr(lang, TrKey::EtatVideIntervalleHint))
+            .size(FONT_UI_SMALL)
+            .color(ui.visuals().weak_text_color()),
+    );
     ui.add_space(12.0);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = GUTTER;
@@ -166,7 +178,7 @@ fn etat_vide(app: &mut App, ui: &mut egui::Ui) {
             )
             .clicked()
         {
-            app.interface.show_settings = true;
+            app.interface.ouvrir_parametres_onglet_dossiers();
         }
     });
     ui.add_space(8.0);
@@ -628,7 +640,7 @@ fn bande_pied(app: &mut App, ui: &mut egui::Ui) {
                 .on_hover_text(tr(lang, TrKey::BtnParametres))
                 .clicked()
                 {
-                    app.interface.show_settings = true;
+                    app.interface.ouvrir_parametres();
                 }
                 let w = ui.available_width().max(80.0);
                 let lib_vue = tr(lang, TrKey::BtnVueEtendue);
@@ -644,16 +656,45 @@ fn bande_pied(app: &mut App, ui: &mut egui::Ui) {
 
 fn bande_pied_vide(app: &mut App, ui: &mut egui::Ui) {
     let lang = app.interface.lang;
+    let n = app.config.interval_secs;
+    let lbl_int = tr(lang, TrKey::TitreIntervalle);
+    let valeur = format!("{n} {}", tr(lang, TrKey::LabelSecondes));
     ui.allocate_ui_with_layout(
-        egui::vec2(ui.available_width(), PIED_H),
+        egui::vec2(ui.available_width(), PIED_H + 8.0),
         egui::Layout::left_to_right(egui::Align::Center),
         |ui| {
-            ui.label(
-                egui::RichText::new(tr(lang, TrKey::LabelTransportIndisponible))
-                    .size(FONT_MONO_SMALL)
-                    .color(ui.visuals().weak_text_color())
-                    .monospace(),
-            );
+            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+            let pal = palette_ui(ui);
+            egui::Frame::none()
+                .fill(pal.surface)
+                .stroke(egui::Stroke::new(1.0, pal.hairline))
+                .rounding(egui::Rounding::same(RADIUS))
+                .inner_margin(egui::Margin {
+                    left: 8.0,
+                    right: 4.0,
+                    top: 3.0,
+                    bottom: 3.0,
+                })
+                .show(ui, |ui| {
+                    ui.spacing_mut().item_spacing.x = 6.0;
+                    texte_median(
+                        ui,
+                        lbl_int,
+                        FONT_MONO_MICRO,
+                        ui.visuals().weak_text_color(),
+                        PIED_H,
+                    );
+                    texte_median(
+                        ui,
+                        &valeur,
+                        FONT_MONO_SMALL,
+                        ui.visuals().text_color(),
+                        PIED_H,
+                    );
+                    plus_moins_median(ui, PIED_H, PLUSMOINS_S, false, || bump_interval(app, -1));
+                    plus_moins_median(ui, PIED_H, PLUSMOINS_S, true, || bump_interval(app, 1));
+                });
+
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if bouton_slot(
                     ui,
@@ -664,11 +705,22 @@ fn bande_pied_vide(app: &mut App, ui: &mut egui::Ui) {
                 .on_hover_text(tr(lang, TrKey::BtnParametres))
                 .clicked()
                 {
-                    app.interface.show_settings = true;
+                    app.interface.ouvrir_parametres();
+                }
+                let w = ui.available_width().max(80.0);
+                let lib_vue = tr(lang, TrKey::BtnVueEtendue);
+                if bouton_texte_centre(ui, lib_vue, w, PIED_H, true, ui.visuals().text_color())
+                    .clicked()
+                {
+                    app.action_basculer_vue(false);
                 }
             });
         },
     );
+}
+
+fn est_console_vide(folders_vides: bool) -> bool {
+    folders_vides
 }
 
 pub(in crate::ui_bas) fn intervalle_apres_delta(actuel: u64, delta: i64) -> u64 {
@@ -879,8 +931,8 @@ fn format_mmss(secs: u64) -> String {
 mod tests {
     use super::{
         chrono_puits, chrono_serre, cta_transport, duree_totale_puits, encre_seek,
-        format_min_dixieme, format_mmss, intervalle_apres_delta, largeur_groupe_seek,
-        puits_en_deux_colonnes, CARRE_W, GUTTER, NOIR_W, PIED_H, PLUSMOINS_S,
+        est_console_vide, format_min_dixieme, format_mmss, intervalle_apres_delta,
+        largeur_groupe_seek, puits_en_deux_colonnes, CARRE_W, GUTTER, NOIR_W, PIED_H, PLUSMOINS_S,
     };
     use crate::ds::{
         Palette, COMPACT_W, SEEK_FORWARD, SEEK_H, SEEK_REWIND, SEEK_W_LARGE, SEEK_W_PETIT,
@@ -908,6 +960,12 @@ mod tests {
         assert_eq!(format_mmss(0), "00:00");
         assert_eq!(format_mmss(72), "01:12");
         assert_eq!(format_mmss(4), "00:04");
+    }
+
+    #[test]
+    fn sans_dossier_la_console_compacte_est_un_etat_vide_sans_transport() {
+        assert!(est_console_vide(true));
+        assert!(!est_console_vide(false));
     }
 
     #[test]

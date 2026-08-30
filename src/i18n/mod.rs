@@ -380,6 +380,8 @@ pub enum TrKey {
     // États compact maquette 1c / 1d
     LabelAucuneSource,
     TexteAucuneSource,
+    AideEtatVideMasquer,
+    EtatVideIntervalleHint,
     LabelCycleArrete,
     LabelTransportIndisponible,
 }
@@ -640,6 +642,8 @@ impl TrKey {
         TrKey::DoubleClicTray,
         TrKey::LabelAucuneSource,
         TrKey::TexteAucuneSource,
+        TrKey::AideEtatVideMasquer,
+        TrKey::EtatVideIntervalleHint,
         TrKey::LabelCycleArrete,
         TrKey::LabelTransportIndisponible,
     ];
@@ -699,6 +703,20 @@ mod tests {
         for lang in Lang::TOUTES {
             assert_eq!(lang_from_langid(lang.langid_primaire()), *lang);
         }
+    }
+
+    #[test]
+    fn aide_etat_vide_fr_explique_masquer_et_quitter_dans_le_tray() {
+        let t = tr(Lang::Fr, TrKey::AideEtatVideMasquer).to_lowercase();
+        assert!(t.contains("masque"), "{t}");
+        assert!(t.contains("quitter"), "{t}");
+        assert!(t.contains("notification") || t.contains("tray"), "{t}");
+    }
+
+    #[test]
+    fn hint_intervalle_etat_vide_fr_mentionne_l_intervalle() {
+        let t = tr(Lang::Fr, TrKey::EtatVideIntervalleHint).to_lowercase();
+        assert!(t.contains("intervalle"), "{t}");
     }
 
     #[test]

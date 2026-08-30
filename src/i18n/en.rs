@@ -263,6 +263,10 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::LabelAucuneSource => "NO SOURCE",
         TrKey::TexteAucuneSource =>
             "No folder is declared. Vitral cannot display anything until a source is added.",
+        TrKey::AideEtatVideMasquer =>
+            "The close button hides the window; rotation keeps running. To quit, use the notification area menu.",
+        TrKey::EtatVideIntervalleHint =>
+            "The interval between wallpapers is set in the footer, even with no folder.",
         TrKey::LabelCycleArrete => "cycle stopped",
         TrKey::LabelTransportIndisponible => "transport unavailable",
     }

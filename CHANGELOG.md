@@ -9,6 +9,15 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ### Ajouté
 
+- **État vide complété (A1, lot P1-4)** : au premier lancement (aucun
+  dossier), le pied compact n'est plus réduit à « transport indisponible »
+  plus l'engrenage. Il reprend le trio **INTERVALLE** ±, **Vue étendue** et
+  engrenage, sans afficher le transport (pas de Démarrer fantôme). Un
+  paragraphe explique que la croix masque la fenêtre et que Quitter vit
+  dans le menu de la zone de notification ; un second rappelle que
+  l'intervalle se règle déjà dans le pied. Le bouton **Paramètres** de cet
+  écran ouvre directement l'onglet Dossiers ; l'engrenage, lui, n'écrase
+  jamais l'onglet courant (non-régression une fois des dossiers ajoutés).
 - **Intervalle aussi en vue étendue (A1, lot P1-3)** : le pied de la vue
   étendue (760) compte trois zones — cadre **INTERVALLE** ± (mêmes boutons
   20 px et même minimum 1 s qu'en compact), **Réinitialiser le cycle**,

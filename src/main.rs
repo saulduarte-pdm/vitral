@@ -385,7 +385,7 @@ impl App {
 
     /// Ouvre la page Parametres (remplace les panneaux habituels).
     pub(crate) fn action_ouvrir_parametres(&mut self) {
-        self.interface.show_settings = true;
+        self.interface.ouvrir_parametres();
     }
 
     /// Ferme Parametres et retourne a la console.

@@ -135,6 +135,19 @@ pub(crate) struct InterfaceState {
     pub(crate) instance: crate::instance::Primary,
 }
 
+impl InterfaceState {
+    /// Ouvre Paramètres sans changer l'onglet (engrenage, tray, hotkey).
+    pub(crate) fn ouvrir_parametres(&mut self) {
+        self.show_settings = true;
+    }
+
+    /// CTA Paramètres de l'état vide (0 dossier) : atterrit sur Dossiers.
+    pub(crate) fn ouvrir_parametres_onglet_dossiers(&mut self) {
+        self.show_settings = true;
+        self.onglet_parametres = OngletParametres::Dossiers;
+    }
+}
+
 /// Severite d'un message de la ligne de statut (P0-1). Determine la couleur
 /// du temoin 7 px et la duree de vie du message.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -442,6 +455,24 @@ mod tests {
             cycle_epuise: false,
             instance: crate::instance::Primary::dummy_pour_tests(),
         }
+    }
+
+    #[test]
+    fn parametres_depuis_etat_vide_ouvre_l_onglet_dossiers() {
+        let mut interface = interface_minimal();
+        interface.onglet_parametres = OngletParametres::General;
+        interface.ouvrir_parametres_onglet_dossiers();
+        assert!(interface.show_settings);
+        assert_eq!(interface.onglet_parametres, OngletParametres::Dossiers);
+    }
+
+    #[test]
+    fn engrenage_ouvre_parametres_sans_forcer_dossiers() {
+        let mut interface = interface_minimal();
+        interface.onglet_parametres = OngletParametres::Avance;
+        interface.ouvrir_parametres();
+        assert!(interface.show_settings);
+        assert_eq!(interface.onglet_parametres, OngletParametres::Avance);
     }
 
     #[test]
