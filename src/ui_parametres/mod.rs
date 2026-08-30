@@ -17,6 +17,8 @@ mod raccourcis;
 mod systeme;
 mod theme;
 
+pub(crate) use dossiers::confirmation_retrait_visible;
+
 use crate::app_interface::OngletParametres;
 use crate::ds::*;
 use crate::i18n::{tr, TrKey};

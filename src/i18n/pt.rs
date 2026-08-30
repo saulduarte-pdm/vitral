@@ -177,6 +177,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::ProfilNouveauNomParDefaut => "Novo perfil",
         TrKey::StatutProfilDernier => "Não é possível excluir o último perfil",
         TrKey::ProfilFavoris => "Favoritos",
+        TrKey::LibJouerFavoris => "Reproduzir favoritos",
         TrKey::StatutAucunFavori => "Nenhum favorito",
         TrKey::TrayActionAfficher => "Exibir",
         TrKey::TrayActionFavoriAjouter => "Adicionar aos favoritos",
@@ -193,6 +194,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::TitreFavorisListe => "FAVORITOS",
         TrKey::LabelAucunFavori => "Nenhum favorito",
         TrKey::BtnEcranNoir => "Tela preta",
+        TrKey::TooltipEcranNoirSansQuitter => "Tela preta sem sair",
         TrKey::LabelEnLecture => "A REPRODUZIR",
         TrKey::LabelEnPause => "PAUSA",
         TrKey::LabelArrete => "PARADO",
@@ -268,7 +270,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
             "O X oculta a janela; a rotação continua. Para sair, use o menu da área de notificação.",
         TrKey::EtatVideIntervalleHint =>
             "O intervalo entre fundos é definido no rodapé, mesmo sem pasta.",
-        TrKey::LabelCycleArrete => "ciclo parado",
+        TrKey::LabelCycleArrete => "PARADO",
         TrKey::LabelTransportIndisponible => "transporte indisponível",
     }
 }

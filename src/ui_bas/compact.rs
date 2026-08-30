@@ -59,17 +59,28 @@ pub(in crate::ui_bas) fn poser(
     bande_pied(app, ui);
 }
 
-/// Maquette : Démarrer = surface + filet ; Arrêter = oxide_dim + LED (oxide).
+/// Maquette : Démarrer = surface + filet ; survol/appui = PRIMARY_HOVER /
+/// PRIMARY_ACTIVE. Arrêter = oxide_dim + LED (oxide), sans hover primaire.
 fn cta_transport(
     running: bool,
     pal: Palette,
     fill_repos: egui::Color32,
+    actif: bool,
+    survole: bool,
+    enfonce: bool,
 ) -> (egui::Color32, egui::Color32, egui::Color32) {
     if running {
-        (pal.oxide_dim, pal.oxide, pal.oxide_label())
-    } else {
-        (fill_repos, pal.hairline, pal.ink)
+        return (pal.oxide_dim, pal.oxide, pal.oxide_label());
     }
+    if !actif {
+        let fill = couleur_bouton_primaire(false, survole, enfonce);
+        return (fill, fill, TEXT_SUR_PRIMARY_INERTE);
+    }
+    if survole || enfonce {
+        let fill = couleur_bouton_primaire(true, survole, enfonce);
+        return (fill, fill, egui::Color32::WHITE);
+    }
+    (fill_repos, pal.hairline, pal.ink)
 }
 
 fn bande_statut(app: &mut App, ui: &mut egui::Ui) {
@@ -238,7 +249,6 @@ pub(in crate::ui_bas) fn bande_transport(app: &mut App, ui: &mut egui::Ui, ctx: 
                 let w_cta = ui.available_width().max(72.0);
                 let pal = palette_ui(ui);
                 let fill_repos = ui.visuals().widgets.inactive.bg_fill;
-                let (fill, stroke, fg) = cta_transport(running, pal, fill_repos);
                 let glyphe = if running {
                     "●".to_owned()
                 } else {
@@ -249,15 +259,44 @@ pub(in crate::ui_bas) fn bande_transport(app: &mut App, ui: &mut egui::Ui, ctx: 
                 } else {
                     tr(lang, TrKey::BtnDemarrer)
                 };
-                let cta = egui::RichText::new(format!("{glyphe}  {texte}"))
-                    .color(fg)
-                    .size(FONT_BUTTON);
-                let bouton_cta = egui::Button::new(cta)
-                    .fill(fill)
-                    .stroke(egui::Stroke::new(1.0, stroke))
-                    .min_size(egui::vec2(w_cta, TRANSPORT_H))
-                    .rounding(egui::Rounding::same(RADIUS));
-                if bouton_slot(ui, w_cta, TRANSPORT_H, bouton_cta).clicked() && bascule_active {
+                let libelle = format!("{glyphe}  {texte}");
+                let sense = if bascule_active {
+                    egui::Sense::click()
+                } else {
+                    egui::Sense::hover()
+                };
+                let (rect, resp) = ui.allocate_exact_size(egui::vec2(w_cta, TRANSPORT_H), sense);
+                let (fill, stroke, fg) = cta_transport(
+                    running,
+                    pal,
+                    fill_repos,
+                    bascule_active,
+                    resp.hovered(),
+                    resp.is_pointer_button_down_on(),
+                );
+                if ui.is_rect_visible(rect) {
+                    ui.painter()
+                        .rect_filled(rect, egui::Rounding::same(RADIUS), fill);
+                    ui.painter().rect_stroke(
+                        rect,
+                        egui::Rounding::same(RADIUS),
+                        egui::Stroke::new(1.0, stroke),
+                    );
+                    let galley = ui.fonts(|f| {
+                        f.layout_no_wrap(libelle, egui::FontId::proportional(FONT_BUTTON), fg)
+                    });
+                    let pos = egui::pos2(
+                        rect.center().x - galley.size().x / 2.0,
+                        rect.center().y - galley.size().y / 2.0,
+                    );
+                    ui.painter().galley(pos, galley, fg);
+                }
+                let resp = if bascule_active {
+                    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+                } else {
+                    resp
+                };
+                if resp.clicked() && bascule_active {
                     app.rotation.running = !app.rotation.running;
                     crate::diag::log(&format!(
                         "running={} cause=bouton demarrer/arreter",
@@ -369,7 +408,7 @@ fn puits_un_ecran(
                 );
                 if !running {
                     ui.label(
-                        egui::RichText::new(tr(lang, TrKey::LabelCycleArrete))
+                        egui::RichText::new(tr(lang, TrKey::LabelArrete))
                             .size(FONT_UI_SMALL)
                             .color(ui.visuals().weak_text_color()),
                     );
@@ -889,7 +928,7 @@ fn bouton_noir(ui: &mut egui::Ui, lang: crate::i18n::Lang) -> egui::Response {
         rect.center().y - galley.size().y / 2.0,
     );
     ui.painter().galley(pos, galley, encre);
-    resp.on_hover_text(tr(lang, TrKey::BtnEcranNoir))
+    resp.on_hover_text(tr(lang, TrKey::TooltipEcranNoirSansQuitter))
 }
 
 fn chrono_puits(est_vid: bool, running: bool, pos: Option<u64>) -> String {
@@ -935,9 +974,10 @@ mod tests {
         largeur_groupe_seek, puits_en_deux_colonnes, CARRE_W, GUTTER, NOIR_W, PIED_H, PLUSMOINS_S,
     };
     use crate::ds::{
-        Palette, COMPACT_W, SEEK_FORWARD, SEEK_H, SEEK_REWIND, SEEK_W_LARGE, SEEK_W_PETIT,
-        TRANSPORT_CARRE_W,
+        Palette, COMPACT_W, PRIMARY_ACTIVE, PRIMARY_HOVER, PRIMARY_INERTE, SEEK_FORWARD, SEEK_H,
+        SEEK_REWIND, SEEK_W_LARGE, SEEK_W_PETIT, TRANSPORT_CARRE_W,
     };
+    use crate::i18n::TrKey;
 
     #[test]
     fn format_min_dixieme_virgule_fr() {
@@ -966,6 +1006,14 @@ mod tests {
     fn sans_dossier_la_console_compacte_est_un_etat_vide_sans_transport() {
         assert!(est_console_vide(true));
         assert!(!est_console_vide(false));
+    }
+
+    #[test]
+    fn tooltip_noir_utilise_la_cle_sans_quitter() {
+        assert_ne!(
+            crate::i18n::tr(crate::i18n::Lang::Fr, TrKey::TooltipEcranNoirSansQuitter),
+            crate::i18n::tr(crate::i18n::Lang::Fr, TrKey::BtnEcranNoir)
+        );
     }
 
     #[test]
@@ -1035,14 +1083,47 @@ mod tests {
     fn cta_repos_pas_oxide_cta_lecture_oxide() {
         let pal = Palette::graphite();
         let repos = pal.surface;
-        let (fill, stroke, fg) = cta_transport(false, pal, repos);
+        let (fill, stroke, fg) = cta_transport(false, pal, repos, true, false, false);
         assert_eq!(fill, repos);
         assert_eq!(stroke, pal.hairline);
         assert_eq!(fg, pal.ink);
-        let (fill, stroke, fg) = cta_transport(true, pal, repos);
+        let (fill, stroke, fg) = cta_transport(true, pal, repos, true, false, false);
         assert_eq!(fill, pal.oxide_dim);
         assert_eq!(stroke, pal.oxide);
         assert_eq!(fg, pal.oxide_label());
+    }
+
+    #[test]
+    fn cta_demarrer_survol_et_appui_utilisent_primary() {
+        let pal = Palette::graphite();
+        let repos = pal.surface;
+        let (fill, stroke, fg) = cta_transport(false, pal, repos, true, true, false);
+        assert_eq!(fill, PRIMARY_HOVER);
+        assert_eq!(stroke, PRIMARY_HOVER);
+        assert_eq!(fg, egui::Color32::WHITE);
+        let (fill, _, _) = cta_transport(false, pal, repos, true, true, true);
+        assert_eq!(fill, PRIMARY_ACTIVE);
+    }
+
+    #[test]
+    fn cta_demarrer_inerte_ignore_survol() {
+        let pal = Palette::graphite();
+        let repos = pal.surface;
+        let (fill, _, _) = cta_transport(false, pal, repos, false, true, true);
+        assert_eq!(fill, PRIMARY_INERTE);
+        assert_ne!(fill, PRIMARY_HOVER);
+    }
+
+    #[test]
+    fn cta_arreter_reste_oxide_meme_survole() {
+        let pal = Palette::graphite();
+        let repos = pal.surface;
+        let (fill, stroke, fg) = cta_transport(true, pal, repos, true, true, true);
+        assert_eq!(fill, pal.oxide_dim);
+        assert_eq!(stroke, pal.oxide);
+        assert_eq!(fg, pal.oxide_label());
+        assert_ne!(fill, PRIMARY_HOVER);
+        assert_ne!(fill, PRIMARY_ACTIVE);
     }
 
     #[test]

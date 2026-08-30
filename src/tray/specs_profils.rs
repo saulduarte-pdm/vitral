@@ -38,7 +38,7 @@ pub(crate) struct SpecProfil {
 /// Fonction pure (testable) : le libelle d'un profil reel vient de
 /// `crate::profil::libelle` (le profil de nom vide, profil par defaut
 /// implicite, s'affiche traduit via `TrKey::ProfilDefaut`) ; le libelle de
-/// l'entree Favoris est `tr(lang, TrKey::ProfilFavoris)`.
+/// l'entree Favoris est `tr(lang, TrKey::LibJouerFavoris)`.
 ///
 /// Cochage EXCLUSIF entre les deux categories : l'entree Favoris est cochee
 /// si et seulement si `favoris_actif` ; un profil reel est coche si et
@@ -65,7 +65,7 @@ pub(crate) fn profil_specs(
         })
         .collect();
     specs.push(SpecProfil {
-        libelle: tr(lang, TrKey::ProfilFavoris).to_string(),
+        libelle: tr(lang, TrKey::LibJouerFavoris).to_string(),
         coche: favoris_actif,
         cible: CibleProfil::Favoris,
     });
@@ -90,7 +90,7 @@ mod profil_specs_tests {
         let specs = profil_specs(Lang::Fr, &[], "", false);
         assert_eq!(specs.len(), 1);
         assert_eq!(specs[0].cible, CibleProfil::Favoris);
-        assert_eq!(specs[0].libelle, tr(Lang::Fr, TrKey::ProfilFavoris));
+        assert_eq!(specs[0].libelle, tr(Lang::Fr, TrKey::LibJouerFavoris));
         assert!(!specs[0].coche);
     }
 

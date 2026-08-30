@@ -116,58 +116,60 @@ impl App {
 
         ui.add_space(SPACING_XS);
 
-        // Toolbar 2x2 : Ligne 2 (Filtrer / Tout supprimer ou confirmation).
+        // Toolbar 2x2 : Ligne 2 (Filtrer / Tout supprimer) — reste en place
+        // pendant la confirmation (P1-8).
         {
             let w = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
             ui.horizontal(|ui| {
-                if self.interface.confirm_remove_all {
-                    // Mode confirmation : deux boutons (Confirmer / Annuler).
+                let label_filtrer = egui::RichText::new(tr(self.interface.lang, TrKey::BtnFiltrer))
+                    .color(egui::Color32::WHITE);
+                if button_utility_sized(ui, label_filtrer, w).clicked() {
+                    self.interface.show_filter = !self.interface.show_filter;
+                }
+                ui.add_enabled_ui(!self.config.folders.is_empty(), |ui| {
                     if button_neutral_sized(
                         ui,
-                        egui::RichText::new(tr(
-                            self.interface.lang,
-                            TrKey::BtnConfirmerRetraitTout,
-                        ))
-                        .color(egui::Color32::LIGHT_RED),
-                        w,
-                        BTN_H_MD,
-                    )
-                    .clicked()
-                    {
-                        self.action_tout_retirer();
-                    }
-                    if button_neutral_sized(
-                        ui,
-                        egui::RichText::new(tr(self.interface.lang, TrKey::BtnAnnuler))
+                        egui::RichText::new(tr(self.interface.lang, TrKey::BtnToutSupprimer))
                             .color(COLOR_ERROR),
                         w,
                         BTN_H_MD,
                     )
                     .clicked()
                     {
-                        self.interface.confirm_remove_all = false;
+                        self.interface.confirm_remove_all = true;
                     }
-                } else {
-                    // Mode normal : Filtrer + Tout supprimer.
-                    let label_filtrer =
-                        egui::RichText::new(tr(self.interface.lang, TrKey::BtnFiltrer))
-                            .color(egui::Color32::WHITE);
-                    if button_utility_sized(ui, label_filtrer, w).clicked() {
-                        self.interface.show_filter = !self.interface.show_filter;
-                    }
-                    ui.add_enabled_ui(!self.config.folders.is_empty(), |ui| {
-                        if button_neutral_sized(
-                            ui,
-                            egui::RichText::new(tr(self.interface.lang, TrKey::BtnToutSupprimer))
-                                .color(COLOR_ERROR),
-                            w,
-                            BTN_H_MD,
-                        )
-                        .clicked()
-                        {
-                            self.interface.confirm_remove_all = true;
-                        }
-                    });
+                });
+            });
+        }
+
+        if crate::ui_parametres::confirmation_retrait_visible(
+            self.interface.confirm_remove_all,
+            self.config.folders.len(),
+        ) {
+            ui.add_space(SPACING_XS);
+            let w = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
+            ui.horizontal(|ui| {
+                if button_neutral_sized(
+                    ui,
+                    egui::RichText::new(tr(self.interface.lang, TrKey::BtnConfirmerRetraitTout))
+                        .color(egui::Color32::LIGHT_RED),
+                    w,
+                    BTN_H_MD,
+                )
+                .clicked()
+                {
+                    self.action_tout_retirer();
+                }
+                if button_neutral_sized(
+                    ui,
+                    egui::RichText::new(tr(self.interface.lang, TrKey::BtnAnnuler))
+                        .color(COLOR_ERROR),
+                    w,
+                    BTN_H_MD,
+                )
+                .clicked()
+                {
+                    self.interface.confirm_remove_all = false;
                 }
             });
         }

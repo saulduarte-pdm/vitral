@@ -81,7 +81,7 @@ pub(in crate::ui_parametres) fn poser(app: &mut App, ui: &mut egui::Ui) {
                 if setting_checkbox(
                     ui,
                     &mut favoris_actif,
-                    tr(app.interface.lang, TrKey::ProfilFavoris),
+                    tr(app.interface.lang, TrKey::LibJouerFavoris),
                 ) {
                     action_favoris = Some(favoris_actif);
                 }

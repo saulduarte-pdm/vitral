@@ -171,6 +171,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::ProfilNouveauNomParDefaut => "新配置",
         TrKey::StatutProfilDernier => "无法删除最后一个配置",
         TrKey::ProfilFavoris => "收藏夹",
+        TrKey::LibJouerFavoris => "播放收藏",
         TrKey::StatutAucunFavori => "没有收藏",
         TrKey::TrayActionAfficher => "显示",
         TrKey::TrayActionFavoriAjouter => "加入收藏",
@@ -187,6 +188,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::TitreFavorisListe => "收藏",
         TrKey::LabelAucunFavori => "暂无收藏",
         TrKey::BtnEcranNoir => "黑屏",
+        TrKey::TooltipEcranNoirSansQuitter => "黑屏但不退出",
         TrKey::LabelEnLecture => "播放中",
         TrKey::LabelEnPause => "暂停",
         TrKey::LabelArrete => "已停止",
@@ -262,7 +264,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
             "关闭按钮会隐藏窗口，轮换继续。要退出，请使用通知区域菜单。",
         TrKey::EtatVideIntervalleHint =>
             "即使没有文件夹，也可在页脚设置间隔。",
-        TrKey::LabelCycleArrete => "循环已停止",
+        TrKey::LabelCycleArrete => "已停止",
         TrKey::LabelTransportIndisponible => "播放控制不可用",
     }
 }

@@ -42,7 +42,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::PilleSombre => "Sombre",
         TrKey::PilleAuto => "Auto",
         TrKey::ChkInclureSousDossiers => "Inclure les sous-dossiers",
-        TrKey::ChkPlusieursVideos => "Plusieurs videos simultanees (au plus une par ecran)",
+        TrKey::ChkPlusieursVideos => "Plusieurs vidéos simultanées (au plus une par écran)",
         TrKey::ChkLancerRotationDemarrage => "Lancer la rotation au démarrage",
         TrKey::ChkDemarrerVueEtendue => "Toujours démarrer en vue étendue",
         TrKey::TitreEcrans => "ÉCRANS",
@@ -104,7 +104,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::TraySeekPlus1Suffixe => " : +1 min",
         TrKey::TraySeekPlus10Suffixe => " : +10 min",
         TrKey::TrayBanSuffixe => " : bannir ",
-        TrKey::TrayDebanSuffixe => " : debannir ",
+        TrKey::TrayDebanSuffixe => " : débannir ",
         TrKey::TrayFavoriSuffixe => " : ajouter aux favoris ",
         TrKey::TrayRetirerFavoriSuffixe => " : retirer des favoris ",
         TrKey::TrayHistoriqueSuffixe => " : précédents",
@@ -133,22 +133,22 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::StatutDernieresImages => "Dernières images affichées.",
         TrKey::StatutFondsAppliques => "Fond appliqué",
         TrKey::StatutImageBannie => "Image bannie",
-        TrKey::StatutImageDebannie => "Image debannie",
+        TrKey::StatutImageDebannie => "Image débannie",
         TrKey::StatutAucunFondPrecedent => "Aucun fond précédent.",
         TrKey::StatutFondsPrecedentsReappliques => "Fond(s) précédent(s) réappliqué(s)",
         TrKey::StatutImageEnvoyeeCorbeille => "Image envoyée à la Corbeille",
         TrKey::ErreurFataleTitreSuffixe => "erreur fatale",
         TrKey::ErreurFataleDescriptionPrefixe => {
-            "Impossible d'initialiser le gestionnaire de fonds d'ecran \
-             Windows (IDesktopWallpaper). Verifiez que la session est \
+            "Impossible d'initialiser le gestionnaire de fonds d'écran \
+             Windows (IDesktopWallpaper). Vérifiez que la session est \
              interactive et que les pilotes graphiques fonctionnent \
-             correctement.\n\nDetail : "
+             correctement.\n\nDétail : "
         }
-        TrKey::PrefixeLancementMpvEchoue => "Lancement mpv echoue : ",
-        TrKey::PrefixeWorkerWEchoue => "WorkerW create_host echoue : ",
-        TrKey::ErreurMpvIntrouvable => "mpv.exe introuvable a cote de l'executable",
-        TrKey::PrefixeMonitorRectEchoue => "monitor_rect echoue : ",
-        TrKey::RotationEcranPrefixe => "Ecran",
+        TrKey::PrefixeLancementMpvEchoue => "Lancement mpv échoué : ",
+        TrKey::PrefixeWorkerWEchoue => "WorkerW create_host échoué : ",
+        TrKey::ErreurMpvIntrouvable => "mpv.exe introuvable à côté de l'exécutable",
+        TrKey::PrefixeMonitorRectEchoue => "monitor_rect échoué : ",
+        TrKey::RotationEcranPrefixe => "Écran",
         TrKey::RotationEcranNoir => "(écran noir)",
         TrKey::RotationVideoPrefixe => "[video] ",
         TrKey::RotationErreurPrefixe => "Erreur : ",
@@ -177,6 +177,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::ProfilNouveauNomParDefaut => "Nouveau profil",
         TrKey::StatutProfilDernier => "Impossible de supprimer le dernier profil",
         TrKey::ProfilFavoris => "Favoris",
+        TrKey::LibJouerFavoris => "Jouer les favoris",
         TrKey::StatutAucunFavori => "Aucun favori",
         TrKey::TrayActionAfficher => "Afficher",
         TrKey::TrayActionFavoriAjouter => "Ajouter aux favoris",
@@ -193,6 +194,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::TitreFavorisListe => "FAVORIS",
         TrKey::LabelAucunFavori => "Aucun favori",
         TrKey::BtnEcranNoir => "Écran noir",
+        TrKey::TooltipEcranNoirSansQuitter => "Écran noir sans quitter",
         TrKey::LabelEnLecture => "EN LECTURE",
         TrKey::LabelEnPause => "EN PAUSE",
         TrKey::LabelArrete => "À L'ARRÊT",
@@ -268,7 +270,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
             "La croix masque la fenêtre ; la rotation continue. Pour quitter, ouvrez le menu de la zone de notification.",
         TrKey::EtatVideIntervalleHint =>
             "L'intervalle entre les fonds se règle dans le pied, même sans dossier.",
-        TrKey::LabelCycleArrete => "cycle arrêté",
+        TrKey::LabelCycleArrete => "À L'ARRÊT",
         TrKey::LabelTransportIndisponible => "transport indisponible",
     }
 }

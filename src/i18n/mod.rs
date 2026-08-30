@@ -274,6 +274,7 @@ pub enum TrKey {
     StatutProfilDernier,
     // --- Chantier profils (lot 4c-a) : profil virtuel "Favoris" ---
     ProfilFavoris,
+    LibJouerFavoris,
     StatutAucunFavori,
     // --- Chantier actions rapides historique (lot 6a) : libelles courts
     // d'actions d'une entree d'historique (cles encore dans ALL ; le
@@ -300,6 +301,7 @@ pub enum TrKey {
     TitreFavorisListe,
     LabelAucunFavori,
     BtnEcranNoir,
+    TooltipEcranNoirSansQuitter,
     LabelEnLecture,
     LabelEnPause,
     LabelArrete,
@@ -557,6 +559,7 @@ impl TrKey {
         TrKey::StatutProfilDernier,
         TrKey::TrayProfilsSousMenu,
         TrKey::ProfilFavoris,
+        TrKey::LibJouerFavoris,
         TrKey::StatutAucunFavori,
         TrKey::TrayActionAfficher,
         TrKey::TrayActionFavoriAjouter,
@@ -573,6 +576,7 @@ impl TrKey {
         TrKey::TitreFavorisListe,
         TrKey::LabelAucunFavori,
         TrKey::BtnEcranNoir,
+        TrKey::TooltipEcranNoirSansQuitter,
         TrKey::LabelEnLecture,
         TrKey::LabelEnPause,
         TrKey::LabelArrete,
@@ -717,6 +721,43 @@ mod tests {
     fn hint_intervalle_etat_vide_fr_mentionne_l_intervalle() {
         let t = tr(Lang::Fr, TrKey::EtatVideIntervalleHint).to_lowercase();
         assert!(t.contains("intervalle"), "{t}");
+    }
+
+    #[test]
+    fn puits_arretes_affichent_a_l_arret_pas_cycle_arrete() {
+        let t = tr(Lang::Fr, TrKey::LabelCycleArrete);
+        assert_eq!(t, tr(Lang::Fr, TrKey::LabelArrete));
+        assert!(!t.to_lowercase().contains("cycle arrêté"), "{t}");
+        assert!(t.contains("ARRÊT"), "{t}");
+    }
+
+    #[test]
+    fn plusieurs_videos_et_debannie_ont_les_accents_fr() {
+        let videos = tr(Lang::Fr, TrKey::ChkPlusieursVideos);
+        assert!(videos.contains("vidéos"), "{videos}");
+        assert!(videos.contains("simultanées"), "{videos}");
+        assert!(videos.contains("écran"), "{videos}");
+        assert_eq!(tr(Lang::Fr, TrKey::StatutImageDebannie), "Image débannie");
+        assert!(tr(Lang::Fr, TrKey::TrayDebanSuffixe).contains("débannir"));
+    }
+
+    #[test]
+    fn tooltip_noir_precise_sans_quitter_tray_quitte_toujours() {
+        let tip = tr(Lang::Fr, TrKey::TooltipEcranNoirSansQuitter).to_lowercase();
+        assert!(tip.contains("sans quitter"), "{tip}");
+        let tray = tr(Lang::Fr, TrKey::TrayEcranNoirQuitter);
+        assert!(tray.contains("Quitter"), "{tray}");
+        assert!(!tray.to_lowercase().contains("sans quitter"), "{tray}");
+    }
+
+    #[test]
+    fn jouer_les_favoris_distinct_du_filtre_et_de_l_onglet() {
+        let jouer = tr(Lang::Fr, TrKey::LibJouerFavoris);
+        assert_eq!(jouer, "Jouer les favoris");
+        assert_eq!(tr(Lang::Fr, TrKey::FiltreFavoris), "FAVORIS");
+        assert_eq!(tr(Lang::Fr, TrKey::OngletFavoris), "Favoris");
+        assert_ne!(jouer, tr(Lang::Fr, TrKey::FiltreFavoris));
+        assert_ne!(jouer, tr(Lang::Fr, TrKey::OngletFavoris));
     }
 
     #[test]

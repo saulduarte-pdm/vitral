@@ -129,6 +129,20 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ### Modifié
 
+- **Confirmation Tout supprimer (A1, lot P1-8)** : Filtrer et Tout
+  supprimer restent sur la toolbar Dossiers ; Confirmer / Annuler
+  s'affichent **dessous**, in-place. Liste vide : pas de rangée fantôme.
+- **Hover Démarrer (A1, lot P1-7)** : le CTA compact/étendu s'éclaircit au
+  survol (`PRIMARY_HOVER`) et s'assombrit à l'appui (`PRIMARY_ACTIVE`). Au
+  repos le chrome surface + filet est inchangé. **Arrêter** reste oxide ;
+  un CTA inerte (`bascule_disponible` faux) n'affiche pas de hover
+  cliquable. Un simple clic démarre toujours (`pending_bascule`).
+- **Dictionnaire wording (A1, lot P1-6)** : un mot par état (capitales) et
+  par action (minuscules). Les puits arrêtés affichent **À L'ARRÊT** (plus
+  « cycle arrêté »). Le survol de NOIR précise **sans quitter** ; le tray
+  **Écran noir / Quitter** quitte toujours. FR : « Plusieurs vidéos
+  simultanées », « débannie ». Case profil et entrée tray : **Jouer les
+  favoris** ; filtre table et onglet restent **FAVORIS** / Favoris.
 - **Intervalle minimum 1 s** (recette P1-3) : le plancher n'est plus 5 s.
   Le bouton − s'arrête à 1 s ; une valeur plus basse dans `config.json` est
   ramenée à 1 s.

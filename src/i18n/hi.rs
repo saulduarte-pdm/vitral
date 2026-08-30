@@ -176,6 +176,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::ProfilNouveauNomParDefaut => "नई प्रोफ़ाइल",
         TrKey::StatutProfilDernier => "अंतिम प्रोफ़ाइल हटाई नहीं जा सकती",
         TrKey::ProfilFavoris => "पसंदीदा",
+        TrKey::LibJouerFavoris => "पसंदीदा चलाएँ",
         TrKey::StatutAucunFavori => "कोई पसंदीदा नहीं",
         TrKey::TrayActionAfficher => "दिखाएँ",
         TrKey::TrayActionFavoriAjouter => "पसंदीदा में जोड़ें",
@@ -192,6 +193,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::TitreFavorisListe => "पसंदीदा",
         TrKey::LabelAucunFavori => "कोई पसंदीदा नहीं",
         TrKey::BtnEcranNoir => "काली स्क्रीन",
+        TrKey::TooltipEcranNoirSansQuitter => "काली स्क्रीन, बंद किए बिना",
         TrKey::LabelEnLecture => "चल रहा",
         TrKey::LabelEnPause => "रुका",
         TrKey::LabelArrete => "रुका हुआ",
@@ -267,7 +269,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
             "क्रॉस विंडो छिपाती है; घूर्णन चलता रहता है। बाहर निकलने के लिए अधिसूचना क्षेत्र मेनू खोलें।",
         TrKey::EtatVideIntervalleHint =>
             "फ़ोल्डर के बिना भी फ़ुटर में अंतराल सेट होता है।",
-        TrKey::LabelCycleArrete => "चक्र रुका",
+        TrKey::LabelCycleArrete => "रुका हुआ",
         TrKey::LabelTransportIndisponible => "नियंत्रण अनुपलब्ध",
     }
 }

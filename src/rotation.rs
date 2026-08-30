@@ -70,10 +70,10 @@ pub(crate) fn collection_name(path: &Path, folders: &[PathBuf]) -> String {
 
 /// Construit le libelle d'affichage pour une entree du panneau de revue.
 ///
-/// Format : "Ecran N -- [video] <collection>" si c'est une video,
-///          "Ecran N -- <collection>" sinon. La collection est resolue via
+/// Format : "Écran N -- [video] <collection>" si c'est une video,
+///          "Écran N -- <collection>" sinon. La collection est resolue via
 /// `collection_name` a partir des dossiers configures. Libelle compose par
-/// segments traduits (prefixe "Ecran"/"Screen", suffixe "(écran noir)"/
+/// segments traduits (prefixe "Écran"/"Screen", suffixe "(écran noir)"/
 /// "(black screen)") : jamais de template.
 pub(crate) fn review_label(screen: usize, path: &Path, folders: &[PathBuf], lang: Lang) -> String {
     let prefixe = tr(lang, TrKey::RotationEcranPrefixe);
@@ -593,7 +593,7 @@ mod review_label_tests {
         let folders = vec![PathBuf::from("C:/wallpapers/nature")];
         let path = Path::new("C:/wallpapers/nature/fond.jpg");
         let label = review_label(0, path, &folders, Lang::Fr);
-        assert_eq!(label, "Ecran 1 -- nature");
+        assert_eq!(label, "Écran 1 -- nature");
     }
 
     #[test]
@@ -601,7 +601,7 @@ mod review_label_tests {
         let folders = vec![PathBuf::from("C:/wallpapers/nature")];
         let path = Path::new("C:/wallpapers/nature/clip.mp4");
         let label = review_label(1, path, &folders, Lang::Fr);
-        assert_eq!(label, "Ecran 2 -- [video] nature");
+        assert_eq!(label, "Écran 2 -- [video] nature");
     }
 
     #[test]
@@ -609,7 +609,7 @@ mod review_label_tests {
         let folders: Vec<PathBuf> = Vec::new();
         let path = Path::new("C:/other/archive/fond.png");
         let label = review_label(0, path, &folders, Lang::Fr);
-        assert_eq!(label, "Ecran 1 -- archive");
+        assert_eq!(label, "Écran 1 -- archive");
     }
 
     #[test]
@@ -617,7 +617,7 @@ mod review_label_tests {
         let folders: Vec<PathBuf> = Vec::new();
         let path = Path::new("");
         let label = review_label(2, path, &folders, Lang::Fr);
-        assert_eq!(label, "Ecran 3 -- (écran noir)");
+        assert_eq!(label, "Écran 3 -- (écran noir)");
     }
 
     #[test]

@@ -177,6 +177,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::ProfilNouveauNomParDefaut => "Nuevo perfil",
         TrKey::StatutProfilDernier => "No se puede eliminar el último perfil",
         TrKey::ProfilFavoris => "Favoritos",
+        TrKey::LibJouerFavoris => "Reproducir favoritos",
         TrKey::StatutAucunFavori => "Sin favoritos",
         TrKey::TrayActionAfficher => "Mostrar",
         TrKey::TrayActionFavoriAjouter => "Añadir a favoritos",
@@ -193,6 +194,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::TitreFavorisListe => "FAVORITOS",
         TrKey::LabelAucunFavori => "Sin favoritos",
         TrKey::BtnEcranNoir => "Pantalla negra",
+        TrKey::TooltipEcranNoirSansQuitter => "Pantalla negra sin salir",
         TrKey::LabelEnLecture => "EN REPROD.",
         TrKey::LabelEnPause => "PAUSA",
         TrKey::LabelArrete => "DETENIDO",
@@ -268,7 +270,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
             "La cruz oculta la ventana; la rotación sigue. Para salir, use el menú del área de notificación.",
         TrKey::EtatVideIntervalleHint =>
             "El intervalo entre fondos se ajusta en el pie, incluso sin carpeta.",
-        TrKey::LabelCycleArrete => "ciclo detenido",
+        TrKey::LabelCycleArrete => "DETENIDO",
         TrKey::LabelTransportIndisponible => "transporte no disponible",
     }
 }

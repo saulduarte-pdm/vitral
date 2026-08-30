@@ -176,6 +176,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::ProfilNouveauNomParDefaut => "New profile",
         TrKey::StatutProfilDernier => "Cannot delete the last profile",
         TrKey::ProfilFavoris => "Favorites",
+        TrKey::LibJouerFavoris => "Play favorites",
         TrKey::StatutAucunFavori => "No favorites",
         TrKey::TrayActionAfficher => "Show",
         TrKey::TrayActionFavoriAjouter => "Add to favorites",
@@ -192,6 +193,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::TitreFavorisListe => "FAVORITES",
         TrKey::LabelAucunFavori => "No favorites",
         TrKey::BtnEcranNoir => "Black screen",
+        TrKey::TooltipEcranNoirSansQuitter => "Black screen without quitting",
         TrKey::LabelEnLecture => "PLAYING",
         TrKey::LabelEnPause => "PAUSED",
         TrKey::LabelArrete => "STOPPED",
@@ -267,7 +269,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
             "The close button hides the window; rotation keeps running. To quit, use the notification area menu.",
         TrKey::EtatVideIntervalleHint =>
             "The interval between wallpapers is set in the footer, even with no folder.",
-        TrKey::LabelCycleArrete => "cycle stopped",
+        TrKey::LabelCycleArrete => "STOPPED",
         TrKey::LabelTransportIndisponible => "transport unavailable",
     }
 }

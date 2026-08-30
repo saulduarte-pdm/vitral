@@ -338,7 +338,7 @@ lancement.
   - **Fond suivant** : change immédiatement les fonds (zappe aussi la vidéo en cours).
   - **Fond précédent** : réapplique le lot précédent.
   - **Pause / Reprise** : suspend ou reprend la rotation automatique.
-  - **Profils** (sous-menu) : bascule le profil actif, ou la lecture des favoris.
+  - **Profils** (sous-menu) : bascule le profil actif, ou **Jouer les favoris**.
   - **Écran noir / Quitter** : met tous les écrans au noir puis quitte.
   - **Quitter** : termine l'application.
 - Afficher la fenêtre — par double-clic, par l'en-tête du menu, par le
