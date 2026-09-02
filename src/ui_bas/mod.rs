@@ -58,25 +58,38 @@ impl App {
 /// tick de rotation, et le message resterait affiche bien au-dela de son TTL.
 ///
 /// Cas particulier P0-5 : quand `interface.cycle_epuise` est vrai, le TTL
-/// n'est pas consulte. Le message d'epuisement (ambre) et son bouton de
-/// relance restent affiches sans limite de duree -- ils ne disparaissent
-/// qu'au reset du cycle ou des que des images redeviennent disponibles.
+/// n'est pas consulte. Le message d'epuisement (ambre) reste affiche sans
+/// limite de duree -- il ne disparait qu'au reset du cycle ou des que des
+/// images redeviennent disponibles. Le bouton de relance n'accompagne le
+/// message qu'en vue etendue (decision D5 : pas de CTA en compact).
 pub(in crate::ui_bas) fn ligne_message(app: &mut App, ui: &mut egui::Ui) {
     if app.interface.cycle_epuise {
         let texte = tr(app.interface.lang, TrKey::StatutToutesVues).to_owned();
-        let libelle_bouton = tr(app.interface.lang, TrKey::BtnRecommencerCycleInline).to_owned();
         let nom_accessible = tr(app.interface.lang, TrKey::StatusLigne).to_owned();
         ui.add_space(SPACING_XS);
-        let relance = ligne_statut_action(
-            ui,
-            &texte,
-            AMBER,
-            ui.visuals().text_color(),
-            &nom_accessible,
-            &libelle_bouton,
-        );
-        if relance {
-            app.action_reset_cycle();
+        if app.config.compact {
+            // Decision D5 : pas de CTA en compact, le texte seul.
+            ligne_statut(
+                ui,
+                &texte,
+                AMBER,
+                ui.visuals().text_color(),
+                &nom_accessible,
+            );
+        } else {
+            let libelle_bouton =
+                tr(app.interface.lang, TrKey::BtnRecommencerCycleInline).to_owned();
+            let relance = ligne_statut_action(
+                ui,
+                &texte,
+                AMBER,
+                ui.visuals().text_color(),
+                &nom_accessible,
+                &libelle_bouton,
+            );
+            if relance {
+                app.action_reset_cycle();
+            }
         }
         return;
     }
