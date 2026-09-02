@@ -711,6 +711,7 @@ impl App {
                 self.review_state.review_dims =
                     self.compute_review_dims(self.media.previous_batch.len());
                 self.review_state.review = Some(ReviewKind::Previous);
+                ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
             }
             Next => {
                 self.action_next();
