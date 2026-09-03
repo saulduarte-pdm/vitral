@@ -5,6 +5,15 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/),
 et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+### Ajouté
+
+- **Corbeille dans les puits** (compact et étendu) : glyphe Trash2 (28×24)
+  après l'étoile, encre saumon, désactivé sans fond courant. Envoie le fichier
+  à la Corbeille Windows (réversible OS) ; remplacement automatique si un lot
+  est en cours (`ReviewKind::Current`).
+
 ## [2026-09-03] — 0.19.0-alpha1 (P2-3 : seeks neutres)
 
 ### Modifié

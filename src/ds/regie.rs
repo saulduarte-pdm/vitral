@@ -146,6 +146,31 @@ pub fn couleurs_glyphe(
     }
 }
 
+/// Corbeille d'un puits : chip 28x24, encre saumon (action destructive
+/// fichier). Chrome neutre au repos, comme ban/etoile ; pas d'etat enclenche.
+pub fn glyphe_corbeille(ui: &mut Ui, glyphe: String) -> Response {
+    let pal = palette_ui(ui);
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(CHIP_W, CHIP_H), egui::Sense::click());
+    let vis = ui.style().interact(&resp);
+    let fond = vis.bg_fill;
+    let filet = vis.bg_stroke;
+    let encre = pal.oxide_label();
+    ui.painter()
+        .rect_filled(rect, egui::Rounding::same(RADIUS), fond);
+    if filet.width > 0.0 {
+        ui.painter()
+            .rect_stroke(rect, egui::Rounding::same(RADIUS), filet);
+    }
+    let galley =
+        ui.fonts(|f| f.layout_no_wrap(glyphe, egui::FontId::proportional(FONT_UI_SMALL), encre));
+    let pos = egui::pos2(
+        rect.center().x - galley.size().x / 2.0,
+        rect.center().y - galley.size().y / 2.0,
+    );
+    ui.painter().galley(pos, galley, encre);
+    resp
+}
+
 /// Étoile / ban d'un puits : glyphe or ou rouge au repos ; case teintée
 /// et glyphe blanc une fois enclenché.
 pub fn glyphe_teinte(ui: &mut Ui, glyphe: String, allume: bool, teinte: TeinteGlyphe) -> Response {

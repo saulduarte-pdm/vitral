@@ -8,7 +8,7 @@ use crate::ds::*;
 use crate::i18n::{tr, TrKey};
 use crate::profil;
 use crate::scanner;
-use crate::App;
+use crate::{App, ReviewKind};
 
 use super::prolonger::{etats_ligne_ecran, EtatsLigneEcran};
 
@@ -388,6 +388,7 @@ fn puits_un_ecran(
     } else {
         tr(lang, TrKey::BtnBannir)
     };
+    let tip_corbeille = tr(lang, TrKey::BtnCorbeille);
     let badge = if est_vid {
         tr(lang, TrKey::LabelVid)
     } else {
@@ -429,6 +430,7 @@ fn puits_un_ecran(
                             deja_banni,
                             tip_fav,
                             tip_ban,
+                            tip_corbeille,
                         );
                         badge_type(ui, badge, est_vid);
                         let rest = ui.available_width();
@@ -483,6 +485,7 @@ fn puits_un_ecran(
                             deja_banni,
                             tip_fav,
                             tip_ban,
+                            tip_corbeille,
                         );
                     });
                 }
@@ -503,6 +506,7 @@ fn actions_fav_ban_seek(
     deja_banni: bool,
     tip_fav: &str,
     tip_ban: &str,
+    tip_corbeille: &str,
 ) {
     groupe_seek(ui, app, i, e, unite);
     ui.add_enabled_ui(e.ban, |ui| {
@@ -516,6 +520,19 @@ fn actions_fav_ban_seek(
         .clicked()
         {
             app.basculer_ban_ecran(i);
+        }
+    });
+    // Layout RTL : pose avant l'etoile pour afficher la corbeille a sa droite.
+    ui.add_enabled_ui(e.favori, |ui| {
+        if glyphe_corbeille(ui, char::from(Icon::Trash2).to_string())
+            .on_hover_text(tip_corbeille)
+            .clicked()
+        {
+            if let Some(path) = app.media.current_batch.get(i).cloned() {
+                if !path.as_os_str().is_empty() {
+                    app.recycle(path, i, ReviewKind::Current);
+                }
+            }
         }
     });
     ui.add_enabled_ui(e.favori, |ui| {
