@@ -9,6 +9,7 @@
 mod bascule;
 mod extinction;
 mod fenetre;
+mod flyout;
 mod fontes;
 mod minuterie;
 mod mise_en_page;
@@ -77,6 +78,7 @@ fn executer_apres_hwnd(app: &mut App, ctx: &egui::Context) {
     tray::sync_etat_icone(app);
     tray::sync_profils(app);
     tray::sync_ecrans(app);
+    flyout::executer(app, ctx);
     minuterie::reveil_programme(app, ctx);
     videos::executer(app, ctx);
     mise_en_page::executer(app, ctx);

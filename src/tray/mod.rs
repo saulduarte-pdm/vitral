@@ -21,6 +21,7 @@ use tray_icon::TrayIcon;
 mod construction;
 mod etat;
 mod evenements;
+pub(crate) mod flyout;
 mod icones;
 mod menus;
 mod specs_ecrans;
@@ -45,6 +46,12 @@ pub enum TrayAction {
     /// Ouvre la fenetre en mode compact : en-tete "Vitral" du menu, ou
     /// double-clic gauche sur l'icone (le clic droit reste le menu).
     Show,
+    /// Bascule le flyout egui au clic gauche sur l'icone (P2-5). Le clic
+    /// droit conserve le menu natif.
+    ToggleFlyout {
+        x_physique: i32,
+        y_physique: i32,
+    },
     Blackout,
     Quit,
     /// Bascule vers la cible de profil donnee (sous-lot 3b, puis profil

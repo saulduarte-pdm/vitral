@@ -7,7 +7,7 @@
 use std::sync::Arc;
 
 use tray_icon::menu::MenuEvent;
-use tray_icon::{MouseButton, TrayIconEvent};
+use tray_icon::{MouseButton, MouseButtonState, TrayIconEvent};
 
 use super::{SharedState, Tray, TrayAction};
 
@@ -92,14 +92,28 @@ impl Tray {
 
         let shared_icone = Arc::clone(&self.shared);
         TrayIconEvent::set_event_handler(Some(move |event| {
-            if matches!(
-                event,
+            match event {
+                TrayIconEvent::Click {
+                    button: MouseButton::Left,
+                    button_state: MouseButtonState::Up,
+                    position,
+                    ..
+                } => {
+                    enfiler(
+                        &shared_icone,
+                        TrayAction::ToggleFlyout {
+                            x_physique: position.x.round() as i32,
+                            y_physique: position.y.round() as i32,
+                        },
+                    );
+                }
                 TrayIconEvent::DoubleClick {
                     button: MouseButton::Left,
                     ..
+                } => {
+                    enfiler(&shared_icone, TrayAction::Show);
                 }
-            ) {
-                enfiler(&shared_icone, TrayAction::Show);
+                _ => {}
             }
         }));
     }

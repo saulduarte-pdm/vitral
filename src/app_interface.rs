@@ -111,6 +111,12 @@ pub(crate) struct InterfaceState {
     /// reconstruire ces sous-menus natifs a chaque frame quand rien n'a
     /// change. Invalide au changement de langue (voir `sync_langue`).
     pub(crate) tray_ecrans_envoye: Option<Vec<crate::tray::EtatEcran>>,
+    /// Flyout egui au clic gauche tray (P2-5).
+    pub(crate) flyout_tray_ouvert: bool,
+    /// Ancrage physique (pixels ecran) du dernier clic gauche sur l'icone tray.
+    pub(crate) flyout_tray_ancre: (i32, i32),
+    /// Frames depuis l'ouverture du flyout (perte de focus ignoree frame 1).
+    pub(crate) flyout_tray_frames: u8,
     // --- Fontes ---
     /// Vrai quand les fontes des SIX ecritures sont chargees, au lieu de la
     /// seule ecriture de `lang`. Elargissement temporaire, le temps que le
@@ -141,6 +147,23 @@ pub(crate) struct InterfaceState {
 }
 
 impl InterfaceState {
+    /// Ferme le flyout tray s'il est ouvert.
+    pub(crate) fn fermer_flyout_tray(&mut self) {
+        self.flyout_tray_ouvert = false;
+        self.flyout_tray_frames = 0;
+    }
+
+    /// Bascule le flyout tray a l'ancrage physique donne.
+    pub(crate) fn basculer_flyout_tray(&mut self, x_physique: i32, y_physique: i32) {
+        if self.flyout_tray_ouvert {
+            self.fermer_flyout_tray();
+        } else {
+            self.flyout_tray_ouvert = true;
+            self.flyout_tray_ancre = (x_physique, y_physique);
+            self.flyout_tray_frames = 0;
+        }
+    }
+
     /// Ouvre Paramètres sans changer l'onglet (engrenage, tray, hotkey).
     pub(crate) fn ouvrir_parametres(&mut self) {
         self.show_settings = true;
@@ -549,6 +572,9 @@ mod tests {
             tray_state_envoye: None,
             tray_lang_envoyee: None,
             tray_ecrans_envoye: None,
+            flyout_tray_ouvert: false,
+            flyout_tray_ancre: (0, 0),
+            flyout_tray_frames: 0,
             hotkeys: None,
             hotkey_conflicts: Vec::new(),
             hotkey_handler_set: false,

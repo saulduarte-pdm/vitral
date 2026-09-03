@@ -9,6 +9,12 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ### Ajouté
 
+- **Flyout au clic gauche tray** (P2-5) : panneau egui borderless (~300 px de
+  large), ancre sous l'icone de la zone de notification. Affiche les ecrans
+  actifs avec le fond courant et les memes actions que les sous-menus tray
+  (ban, favori, seeks video, ouvrir). Fermeture au clic exterieur ou Echap ;
+  double-clic gauche ouvre toujours la fenetre principale.
+
 - **Corbeille dans les puits** (compact et étendu) : glyphe Trash2 (28×24)
   après l'étoile, encre saumon, désactivé sans fond courant. Envoie le fichier
   à la Corbeille Windows (réversible OS) ; remplacement automatique si un lot

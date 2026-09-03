@@ -55,7 +55,15 @@ pub(in crate::app_update) fn dispatcher_tray(app: &mut App, ctx: &egui::Context)
                 app.basculer_pause();
             }
             tray::TrayAction::Show => {
+                app.interface.fermer_flyout_tray();
                 app.show_from_tray(ctx);
+            }
+            tray::TrayAction::ToggleFlyout {
+                x_physique,
+                y_physique,
+            } => {
+                app.interface.basculer_flyout_tray(x_physique, y_physique);
+                ctx.request_repaint();
             }
             tray::TrayAction::Blackout => {
                 app.action_blackout(ctx);
@@ -82,34 +90,47 @@ pub(in crate::app_update) fn dispatcher_tray(app: &mut App, ctx: &egui::Context)
                 // recocher l'etat correct.
                 app.profils_state.tray_profils_envoye = None;
             }
-            tray::TrayAction::Ecran { ecran, action } => match action {
-                tray::ActionEcran::Bannir => {
-                    diag::log(&format!("tray ecran {ecran}: bannir/debannir"));
-                    app.basculer_ban_ecran(ecran);
-                }
-                tray::ActionEcran::Favori => {
-                    diag::log(&format!("tray ecran {ecran}: favori/retirer favori"));
-                    app.basculer_favori_ecran(ecran);
-                }
-                tray::ActionEcran::Seek(secs) => {
-                    diag::log(&format!("tray ecran {ecran}: seek {secs}s"));
-                    app.seek_video_on(ecran, secs);
-                }
-                tray::ActionEcran::Ouvrir => {
-                    let chemin = app.media.current_batch.get(ecran).cloned();
-                    match chemin {
-                        Some(chemin) if !chemin.as_os_str().is_empty() => {
-                            diag::log(&format!("tray ecran {ecran}: ouvrir"));
-                            crate::shellops::open_in_viewer(&chemin);
-                        }
-                        _ => {
-                            diag::log(&format!("tray ecran {ecran}: ouvrir ignore, sans fond"));
-                        }
-                    }
-                }
-            },
+            tray::TrayAction::Ecran { ecran, action } => {
+                executer_action_ecran(app, ecran, action, ctx);
+            }
         }
     }
+}
+
+/// Execute une action tray sur le fond courant d'un ecran (menu natif ou flyout).
+pub(in crate::app_update) fn executer_action_ecran(
+    app: &mut App,
+    ecran: usize,
+    action: tray::ActionEcran,
+    ctx: &egui::Context,
+) {
+    match action {
+        tray::ActionEcran::Bannir => {
+            diag::log(&format!("tray ecran {ecran}: bannir/debannir"));
+            app.basculer_ban_ecran(ecran);
+        }
+        tray::ActionEcran::Favori => {
+            diag::log(&format!("tray ecran {ecran}: favori/retirer favori"));
+            app.basculer_favori_ecran(ecran);
+        }
+        tray::ActionEcran::Seek(secs) => {
+            diag::log(&format!("tray ecran {ecran}: seek {secs}s"));
+            app.seek_video_on(ecran, secs);
+        }
+        tray::ActionEcran::Ouvrir => {
+            let chemin = app.media.current_batch.get(ecran).cloned();
+            match chemin {
+                Some(chemin) if !chemin.as_os_str().is_empty() => {
+                    diag::log(&format!("tray ecran {ecran}: ouvrir"));
+                    crate::shellops::open_in_viewer(&chemin);
+                }
+                _ => {
+                    diag::log(&format!("tray ecran {ecran}: ouvrir ignore, sans fond"));
+                }
+            }
+        }
+    }
+    ctx.request_repaint();
 }
 
 pub(in crate::app_update) fn sync_langue(app: &mut App) {
