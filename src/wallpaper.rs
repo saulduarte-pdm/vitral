@@ -4,9 +4,9 @@
 //! l'application ne charge jamais d'image en RAM.
 
 use std::path::Path;
-use windows::core::{HSTRING, PCWSTR};
+use windows::core::{HSTRING, PCWSTR, PWSTR};
 use windows::Win32::Foundation::{BOOL, RECT};
-use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_ALL};
+use windows::Win32::System::Com::{CoCreateInstance, CoTaskMemFree, CLSCTX_ALL};
 use windows::Win32::UI::Shell::{
     DesktopWallpaper, IDesktopWallpaper, DESKTOP_WALLPAPER_POSITION, DWPOS_FIT,
 };
@@ -25,6 +25,25 @@ pub fn create_desktop_wallpaper() -> windows::core::Result<(IDesktopWallpaper, u
         let _ = dw.SetPosition(DESKTOP_WALLPAPER_POSITION(DWPOS_FIT.0));
         let count = dw.GetMonitorDevicePathCount()?;
         Ok((dw, count))
+    }
+}
+
+/// Libere une chaine allouee par le shell et renvoyee par COM.
+///
+/// `IDesktopWallpaper::GetMonitorDevicePathAt` et `GetWallpaper` renvoient des
+/// `PWSTR` alloues par le shell avec `CoTaskMemAlloc` : windows-rs ne les
+/// enveloppe dans aucun type RAII, c'est a l'appelant de les rendre. Sans cet
+/// appel, chaque interrogation du shell fuit quelques dizaines d'octets --
+/// invisible a l'unite, mais ces appels ont lieu a chaque frame (topologie des
+/// ecrans) et a chaque rotation : la memoire du processus grimpait sans fin
+/// pendant les longues sessions.
+///
+/// # Securite
+/// `p` doit provenir d'un appel COM qui transfere la propriete de la memoire a
+/// l'appelant, et ne doit plus etre utilise apres cet appel.
+unsafe fn liberer_chaine_com(p: PWSTR) {
+    if !p.is_null() {
+        CoTaskMemFree(Some(p.as_ptr() as *const core::ffi::c_void));
     }
 }
 
@@ -66,8 +85,11 @@ pub fn set_wallpaper(
             .GetMonitorDevicePathAt(monitor_index)
             .map_err(SetError::Monitor)?;
         let wide = HSTRING::from(path.as_os_str());
-        dw.SetWallpaper(PCWSTR(monitor_id.as_ptr()), &wide)
-            .map_err(SetError::Image)?;
+        let pose = dw
+            .SetWallpaper(PCWSTR(monitor_id.as_ptr()), &wide)
+            .map_err(SetError::Image);
+        liberer_chaine_com(monitor_id);
+        pose?;
     }
     Ok(())
 }
@@ -99,8 +121,9 @@ pub fn set_wallpaper_all(dw: &IDesktopWallpaper, path: &Path) -> Result<(), SetE
 pub fn get_wallpaper_all(dw: &IDesktopWallpaper) -> windows::core::Result<String> {
     unsafe {
         let wallpaper = dw.GetWallpaper(PCWSTR::null())?;
-        let chemin = wallpaper.to_hstring()?.to_string_lossy();
-        Ok(chemin)
+        let chemin = wallpaper.to_hstring().map(|h| h.to_string_lossy());
+        liberer_chaine_com(wallpaper);
+        chemin
     }
 }
 
@@ -126,7 +149,9 @@ pub fn restore_wallpaper(dw: &IDesktopWallpaper) -> windows::core::Result<()> {
 pub fn monitor_rect(dw: &IDesktopWallpaper, index: u32) -> windows::core::Result<RECT> {
     unsafe {
         let id = dw.GetMonitorDevicePathAt(index)?;
-        dw.GetMonitorRECT(PCWSTR(id.as_ptr()))
+        let rect = dw.GetMonitorRECT(PCWSTR(id.as_ptr()));
+        liberer_chaine_com(id);
+        rect
     }
 }
 
@@ -149,9 +174,12 @@ pub fn monitor_connected(dw: &IDesktopWallpaper, index: u32) -> bool {
 pub fn get_wallpaper(dw: &IDesktopWallpaper, monitor_index: u32) -> windows::core::Result<String> {
     unsafe {
         let monitor_id = dw.GetMonitorDevicePathAt(monitor_index)?;
-        let wallpaper = dw.GetWallpaper(PCWSTR(monitor_id.as_ptr()))?;
-        let chemin = wallpaper.to_hstring()?.to_string_lossy();
-        Ok(chemin)
+        let wallpaper = dw.GetWallpaper(PCWSTR(monitor_id.as_ptr()));
+        liberer_chaine_com(monitor_id);
+        let wallpaper = wallpaper?;
+        let chemin = wallpaper.to_hstring().map(|h| h.to_string_lossy());
+        liberer_chaine_com(wallpaper);
+        chemin
     }
 }
 

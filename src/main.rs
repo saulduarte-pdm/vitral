@@ -224,6 +224,9 @@ impl App {
             media: MediaState {
                 dw,
                 monitor_count,
+                ecrans_actifs: Vec::new(),
+                ecrans_actifs_maj: None,
+                ecrans_actifs_cle: None,
                 playlist: None,
                 seen,
                 unreadable,

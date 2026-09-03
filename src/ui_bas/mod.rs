@@ -14,17 +14,21 @@ mod revue;
 use crate::app_interface::NiveauStatut;
 use crate::ds::{ligne_statut, ligne_statut_action, palette_ui, AMBER, SPACING_XS};
 use crate::i18n::{tr, TrKey};
-use crate::rotation::indices_ecrans_actifs;
 use crate::App;
 
 impl App {
     /// Affiche le panneau du bas. Capture la hauteur dans `self.interface.bottom_used_h`.
     pub(crate) fn ui_panneau_bas(&mut self, ctx: &egui::Context) {
         self.ensure_stitch_textures(ctx);
-        let ecrans_actifs: Vec<usize> =
-            indices_ecrans_actifs(self.media.monitor_count as usize, |i| {
-                self.ecran_utilisable(i)
-            });
+        // Ecrans reellement actifs (connectes ET non exclus) parmi les
+        // monitor_count comptes par le shell : lu UNE FOIS ici, avant les
+        // sections qui en dependent (revue, carte Prolonger, puits d'ecrans),
+        // pour eviter un appel COM par ligne. Le calcul lui-meme est mis en
+        // cache et rafraichi au plus une fois par demi-seconde (voir
+        // App::rafraichir_ecrans_actifs) : la topologie d'affichage ne bouge
+        // qu'au branchement d'un ecran.
+        self.rafraichir_ecrans_actifs();
+        let ecrans_actifs: Vec<usize> = self.media.ecrans_actifs.clone();
         let mut panneau = egui::TopBottomPanel::bottom("panneau_bas");
         panneau = panneau.frame(
             egui::Frame::none()

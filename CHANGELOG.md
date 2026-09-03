@@ -5,6 +5,32 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/),
 et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [2026-09-03] — 0.17.1 (hotfix GDI)
+
+### Corrigé
+
+- **Fuite mémoire continue** (« l'application devient de plus en plus
+  lourde ») : `IDesktopWallpaper::GetMonitorDevicePathAt` et `GetWallpaper`
+  renvoient des chaînes allouées par le shell (`CoTaskMemAlloc`) dont
+  windows-rs ne prend pas la propriété ; elles n'étaient jamais rendues. Ces
+  appels ayant lieu à chaque frame (topologie des écrans) et à chaque pose de
+  fond, la mémoire du processus grimpait sans fin. Toutes les chaînes COM sont
+  désormais libérées avec `wallpaper::liberer_chaine_com` (`CoTaskMemFree`).
+- **Menu du tray affiché tout noir** (entrées visibles seulement au survol) :
+  le mode sombre des menus contextuels appelle désormais `FlushMenuThemes`
+  (uxtheme, ordinal 136) juste après `SetPreferredAppMode`, comme le font winit
+  et tauri. Sans cet appel, uxtheme conservait les données de thème des menus
+  telles qu'elles étaient au chargement du processus, ce qui pouvait produire
+  un menu au fond sombre avec le texte de l'ancien thème (donc illisible).
+- **Saccades et « pertes de tour » de l'affichage quand la machine est
+  chargée** : la liste des écrans actifs était recalculée à chaque frame par le
+  panneau du bas, chaque calcul déclenchant deux appels COM au shell par écran
+  — soit plusieurs centaines d'appels bloquants par seconde sur le fil de rendu
+  dès que la souris survolait la fenêtre ou qu'une vidéo tournait. Cette liste
+  est désormais mise en cache (`App::rafraichir_ecrans_actifs`) et rafraîchie
+  au plus une fois par demi-seconde, avec recalcul immédiat si le nombre de
+  moniteurs ou la liste d'écrans exclus change.
+
 ## [2026-08-29] — `f70f755`
 
 ### feat(ui): implémentation spec Claude Design

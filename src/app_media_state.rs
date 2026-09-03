@@ -4,6 +4,7 @@
 
 use std::collections::HashSet;
 use std::path::PathBuf;
+use std::time::Instant;
 use windows::Win32::UI::Shell::IDesktopWallpaper;
 
 use crate::folders::FolderInfo;
@@ -19,6 +20,17 @@ use crate::{mpv_integrite, refresh, video};
 pub(crate) struct MediaState {
     pub(crate) dw: IDesktopWallpaper,
     pub(crate) monitor_count: u32,
+    /// Derniere liste d'ecrans actifs (connectes ET non exclus) calculee par
+    /// `App::rafraichir_ecrans_actifs`. Le panneau du bas la consulte a chaque
+    /// frame : sans ce cache, chaque frame declenchait un balayage COM complet
+    /// du shell (deux appels par ecran) sur le fil de rendu.
+    pub(crate) ecrans_actifs: Vec<usize>,
+    /// Instant du dernier calcul de `ecrans_actifs` (None = jamais calcule).
+    pub(crate) ecrans_actifs_maj: Option<Instant>,
+    /// Cle du dernier calcul : (nombre de moniteurs connus du shell, ecrans
+    /// exclus par l'utilisateur). Tout changement force un recalcul immediat
+    /// sans attendre l'expiration du cache.
+    pub(crate) ecrans_actifs_cle: Option<(u32, Vec<usize>)>,
     pub(crate) playlist: Option<Playlist>,
     /// Ensemble en memoire des images vues, pour des tests d'appartenance O(1).
     pub(crate) seen: HashSet<PathBuf>,

@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use crate::diag;
 use crate::favoris;
@@ -22,6 +23,40 @@ impl App {
     pub(crate) fn ecran_utilisable(&self, i: usize) -> bool {
         wallpaper::monitor_connected(&self.media.dw, i as u32)
             && !self.config.disabled_screens.contains(&i)
+    }
+
+    /// Recalcule si necessaire la liste des ecrans actifs
+    /// (`self.media.ecrans_actifs`).
+    ///
+    /// `ecran_utilisable` interroge le shell par COM (deux appels par ecran) :
+    /// l'appeler pour chaque ecran a chaque frame, depuis le panneau du bas,
+    /// coutait un balayage COM complet par frame -- jusqu'a plusieurs
+    /// centaines d'appels bloquants par seconde sur le fil de rendu quand la
+    /// souris survole la fenetre ou qu'une video tourne. La topologie
+    /// d'affichage, elle, ne bouge qu'au branchement d'un ecran : un cache
+    /// rafraichi au plus une fois par `TOPOLOGIE_TTL` suffit, et tout
+    /// changement du nombre de moniteurs ou de la liste d'exclusion force un
+    /// recalcul immediat.
+    pub(crate) fn rafraichir_ecrans_actifs(&mut self) {
+        const TOPOLOGIE_TTL: Duration = Duration::from_millis(500);
+        let cle = (
+            self.media.monitor_count,
+            self.config.disabled_screens.clone(),
+        );
+        let perime = self.media.ecrans_actifs_cle.as_ref() != Some(&cle)
+            || self
+                .media
+                .ecrans_actifs_maj
+                .is_none_or(|t| t.elapsed() >= TOPOLOGIE_TTL);
+        if !perime {
+            return;
+        }
+        self.media.ecrans_actifs =
+            crate::rotation::indices_ecrans_actifs(self.media.monitor_count as usize, |i| {
+                self.ecran_utilisable(i)
+            });
+        self.media.ecrans_actifs_maj = Some(Instant::now());
+        self.media.ecrans_actifs_cle = Some(cle);
     }
 
     /// Point d'entree UNIQUE pour marquer un media comme vu : centralise la

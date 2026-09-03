@@ -88,6 +88,18 @@ pub(super) fn activer_menus_sombres() {
         // Transmute vers la signature attendue et appel avec mode=1 (AllowDark).
         let set_mode: unsafe extern "system" fn(i32) -> i32 = std::mem::transmute(proc);
         set_mode(1);
+
+        // `SetPreferredAppMode` ne fait que declarer la preference : sans
+        // `FlushMenuThemes` (ordinal 136), uxtheme garde les donnees de theme
+        // des menus telles qu'elles etaient au chargement du processus. Les
+        // menus popup peuvent alors etre dessines avec un fond sombre et des
+        // couleurs de texte du theme precedent -- d'ou un menu qui parait
+        // noir, ses entrees n'apparaissant qu'au survol. Les deux appels vont
+        // toujours par paire (meme sequence que winit et tauri).
+        if let Some(flush) = GetProcAddress(hmod, PCSTR(136usize as *const u8)) {
+            let flush_menu_themes: unsafe extern "system" fn() = std::mem::transmute(flush);
+            flush_menu_themes();
+        }
     }
 }
 
