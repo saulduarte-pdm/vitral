@@ -32,6 +32,59 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [0.17.0] — 2026-09-03 — Redesign A1
+
+Clôture officielle du chantier de redesign A1 (P0 + P1). Le détail de chaque
+lot est déroulé dans les rubriques Ajouté / Modifié / Corrigé ci-dessous.
+
+### Synthèse A1
+
+**P0 — les cinq blocages de la console**
+
+- P0-1 statut vivant : les messages écrits par l'application sont enfin
+  affichés, avec témoin de sévérité et effacement automatique (6 / 10 / 15 s).
+- P0-2 revue rebranchée : Win+Maj+V et Win+Maj+B affichent enfin le panneau de
+  revue, en vue compacte comme en vue étendue.
+- P0-3 tray restaurateur : l'affichage depuis la zone de notification rend la
+  surface quittée (compacte, étendue, ou Paramètres sur son onglet).
+- P0-4 langue accessible : bande LANGUE dans Paramètres > Général, six langues
+  changeables sans redémarrer ni éditer `config.json`.
+- P0-5 cycle épuisé : le message reste affiché sans limite de durée et porte
+  une action inline de relance du cycle ; le CTA ambre est retiré de la vue
+  compacte.
+
+**P1 — les huit finitions**
+
+- P1-1 Raccourcis dans son propre onglet (cinq onglets).
+- P1-2 onglet Avancé, sixième onglet : fonctions 71 (hors cloud), 72
+  (historique en mémoire seule), 81 (journal de diagnostic), 82 (intégrité
+  mpv, lecture seule).
+- P1-3 intervalle étendu au pied de la vue 760, plancher abaissé à 1 s.
+- P1-4 état vide complété : trio INTERVALLE / Vue étendue / engrenage, sans
+  Démarrer fantôme.
+- P1-5 mpv absent : la vidéo n'est plus marquée illisible, l'écran n'est plus
+  noirci pour rien, et le recyclage est signalé sur les deux points d'appel.
+- P1-6 dictionnaire de wording : un mot par état (capitales), un par action
+  (minuscules).
+- P1-7 hover Démarrer (`PRIMARY_HOVER` / `PRIMARY_ACTIVE`).
+- P1-8 confirmation Tout supprimer posée sous la toolbar Dossiers, in-place.
+
+**Patches de clôture (session 1)**
+
+- Focus rendu à ReviewPrevious.
+- Retrait du CTA ambre en vue compacte.
+- La ligne de statut efface aussi les erreurs (plus de figement de session).
+
+**Documentation (session 2)**
+
+- `DOC-RECETTE-A1.md` : recette alignée sur les hotkeys réelles de la machine.
+- `MEMO-DECISIONS-A1.md` : décisions tranchées du chantier.
+
+**Re-recette**
+
+Quatre items hotkeys repassés OK : `shift+control+KeyR`, `shift+control+KeyZ`,
+`shift+control+KeyS`, `shift+control+KeyJ`.
+
 ### Ajouté
 
 - **État vide complété (A1, lot P1-4)** : au premier lancement (aucun

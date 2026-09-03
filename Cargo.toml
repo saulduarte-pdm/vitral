@@ -1,6 +1,6 @@
 [package]
 name = "vitral"
-version = "0.16.0"
+version = "0.17.0"
 edition = "2021"
 description = "Rotation discrète de fonds d'écran multiécran pour Windows 11 (contexte MAO)"
 license = "MIT"
