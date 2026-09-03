@@ -390,8 +390,8 @@ fn encre_filtre(
     weak: egui::Color32,
 ) -> egui::Color32 {
     match filtre {
-        FiltreEtendu::Vid => SEEK_FORWARD,
-        FiltreEtendu::Img => SEEK_REWIND,
+        FiltreEtendu::Vid => MEDIA_VID,
+        FiltreEtendu::Img => MEDIA_IMG,
         _ if actif => oxide_label,
         _ => weak,
     }
@@ -944,9 +944,9 @@ mod tests {
     fn encre_filtre_vid_img_toujours_teintes_autres_suivent_actif() {
         let s = egui::Color32::from_rgb(1, 2, 3);
         let g = egui::Color32::from_rgb(4, 5, 6);
-        assert_eq!(encre_filtre(FiltreEtendu::Vid, false, s, g), SEEK_FORWARD);
-        assert_eq!(encre_filtre(FiltreEtendu::Vid, true, s, g), SEEK_FORWARD);
-        assert_eq!(encre_filtre(FiltreEtendu::Img, true, s, g), SEEK_REWIND);
+        assert_eq!(encre_filtre(FiltreEtendu::Vid, false, s, g), MEDIA_VID);
+        assert_eq!(encre_filtre(FiltreEtendu::Vid, true, s, g), MEDIA_VID);
+        assert_eq!(encre_filtre(FiltreEtendu::Img, true, s, g), MEDIA_IMG);
         assert_eq!(encre_filtre(FiltreEtendu::Tout, true, s, g), s);
         assert_eq!(encre_filtre(FiltreEtendu::Tout, false, s, g), g);
         assert_eq!(encre_filtre(FiltreEtendu::Favoris, true, s, g), s);

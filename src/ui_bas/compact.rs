@@ -604,12 +604,8 @@ fn largeur_groupe_seek() -> f32 {
     2.0 * SEEK_W_LARGE + 2.0 * SEEK_W_PETIT + 6.0
 }
 
-fn encre_seek(avant: bool) -> egui::Color32 {
-    if avant {
-        SEEK_FORWARD
-    } else {
-        SEEK_REWIND
-    }
+fn encre_seek(_avant: bool) -> egui::Color32 {
+    SEEK_INK
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -624,7 +620,7 @@ fn seek_txt(
     encre: egui::Color32,
     w: f32,
 ) {
-    // Actif : cyan (recul) / sable (avance). Éteint : encre faible.
+    // Actif : chrome neutre. Éteint : encre faible.
     let resp = bouton_texte_centre(ui, label, w, SEEK_H, actif, encre)
         .on_hover_text(format!("{label} {unite}"));
     if actif && resp.clicked() {
@@ -990,8 +986,8 @@ mod tests {
         puits_en_deux_colonnes, CARRE_W, GUTTER, NOIR_W, PIED_H, PLUSMOINS_S,
     };
     use crate::ds::{
-        Palette, COMPACT_W, PRIMARY_ACTIVE, PRIMARY_HOVER, PRIMARY_INERTE, SEEK_FORWARD, SEEK_H,
-        SEEK_REWIND, SEEK_W_LARGE, SEEK_W_PETIT, TRANSPORT_CARRE_W,
+        Palette, COMPACT_W, PRIMARY_ACTIVE, PRIMARY_HOVER, PRIMARY_INERTE, SEEK_H, SEEK_INK,
+        SEEK_W_LARGE, SEEK_W_PETIT, TRANSPORT_CARRE_W,
     };
     use crate::i18n::TrKey;
 
@@ -1100,10 +1096,9 @@ mod tests {
     }
 
     #[test]
-    fn seeks_allument_cyan_arriere_sable_avant() {
-        assert_eq!(encre_seek(false), SEEK_REWIND);
-        assert_eq!(encre_seek(true), SEEK_FORWARD);
-        assert_ne!(SEEK_REWIND, SEEK_FORWARD);
+    fn seeks_neutres_meme_encre_quelque_soit_la_direction() {
+        assert_eq!(encre_seek(false), SEEK_INK);
+        assert_eq!(encre_seek(true), SEEK_INK);
     }
 
     #[test]

@@ -105,10 +105,18 @@ pub const ACCENT: Color32 = Color32::from_rgb(174, 114, 248);
 /// avertissement / vide) : meme famille chaude, role different.
 pub const FAVORI: Color32 = Color32::from_rgb(253, 197, 0);
 
-/// Seeks arriere compact : cyan de console (−10 / −1 allumés).
-pub const SEEK_REWIND: Color32 = Color32::from_rgb(122, 168, 186);
-/// Seeks avant compact : sable chaud (+1 / +10 allumés).
-pub const SEEK_FORWARD: Color32 = Color32::from_rgb(214, 154, 122);
+/// Badge VID et filtre VIDÉOS : sable chaud.
+pub const MEDIA_VID: Color32 = Color32::from_rgb(214, 154, 122);
+/// Badge IMG et filtre IMAGES : cyan de console.
+pub const MEDIA_IMG: Color32 = Color32::from_rgb(122, 168, 186);
+/// Seeks ±10/±1 allumés : chrome neutre (distinct du transport oxyde).
+pub const SEEK_INK: Color32 = Color32::from_rgb(196, 200, 206);
+/// Alias historique de `MEDIA_IMG` (badges / filtres IMG).
+#[allow(dead_code)]
+pub const SEEK_REWIND: Color32 = MEDIA_IMG;
+/// Alias historique de `MEDIA_VID` (badges / filtres VID).
+#[allow(dead_code)]
+pub const SEEK_FORWARD: Color32 = MEDIA_VID;
 
 // Fond des boutons neutres et des cartes (#2E2E2E, theme sombre).
 // Plus consomme par l'UI : `apply_style` lit `Palette.surface`. Garde pour
@@ -425,9 +433,19 @@ mod tests {
         assert_eq!(FAVORI.b(), 0);
         assert_ne!(FAVORI, AMBER);
         assert_ne!(FAVORI, PRIMARY);
-        assert_ne!(SEEK_REWIND, PRIMARY);
-        assert_ne!(SEEK_FORWARD, PRIMARY);
-        assert_ne!(SEEK_REWIND, SEEK_FORWARD);
+        assert_ne!(MEDIA_IMG, PRIMARY);
+        assert_ne!(MEDIA_VID, PRIMARY);
+        assert_ne!(MEDIA_IMG, MEDIA_VID);
+        assert_ne!(SEEK_INK, PRIMARY);
+        assert_ne!(SEEK_INK, MEDIA_VID);
+        assert_ne!(SEEK_INK, MEDIA_IMG);
+    }
+
+    #[test]
+    fn seek_ink_est_chrome_neutre() {
+        assert_eq!(SEEK_INK, Color32::from_rgb(196, 200, 206));
+        assert_eq!(SEEK_REWIND, MEDIA_IMG);
+        assert_eq!(SEEK_FORWARD, MEDIA_VID);
     }
 
     #[test]

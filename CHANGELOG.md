@@ -5,6 +5,15 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/),
 et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [2026-09-03] — 0.19.0-alpha1 (P2-3 : seeks neutres)
+
+### Modifié
+
+- **Seeks ±10/±1** (puits compact, prolongé, revue) : encre chrome neutre
+  (`SEEK_INK`), distincte du transport oxyde. Le sable et le cyan restent
+  réservés aux badges VID/IMG et aux filtres VIDÉOS/IMAGES (`MEDIA_VID` /
+  `MEDIA_IMG`).
+
 ## [2026-09-03] — 0.18.0 (P2-1 : tray riche, P2-2 : journal de session)
 
 ### Ajouté

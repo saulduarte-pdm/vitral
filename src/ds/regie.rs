@@ -12,7 +12,7 @@ use egui::{Color32, Response, RichText, Ui};
 use crate::ds::palette::{palette_ui, Palette};
 use crate::ds::tokens::{
     ACTION_BTN_H, CHIP_H, CHIP_W, COLOR_ERROR, FAVORI, FONT_MONO_MICRO, FONT_UI_SMALL,
-    MONO_TRACKING, PILL_H, PISTE_H, PISTE_MARGE, RADIUS, SEEK_FORWARD, SEEK_REWIND,
+    MEDIA_IMG, MEDIA_VID, MONO_TRACKING, PILL_H, PISTE_H, PISTE_MARGE, RADIUS,
 };
 
 /// Interpole `a` vers `b` par `t` (0 = `a`, 1 = `b`), canal par canal.
@@ -29,12 +29,12 @@ pub fn filet_badge_type(bg: Color32, accent: Color32) -> Color32 {
     melange(accent, bg, 0.55)
 }
 
-/// Encre VID (sable +10) / IMG (cyan −10). L'oxyde reste au transport.
+/// Encre VID (sable) / IMG (cyan). L'oxyde reste au transport, le chrome au seek.
 pub fn encre_type_media(est_video: bool) -> Color32 {
     if est_video {
-        SEEK_FORWARD
+        MEDIA_VID
     } else {
-        SEEK_REWIND
+        MEDIA_IMG
     }
 }
 
@@ -399,9 +399,10 @@ mod tests {
     }
 
     #[test]
-    fn encre_type_media_suit_les_seeks() {
-        assert_eq!(encre_type_media(true), SEEK_FORWARD);
-        assert_eq!(encre_type_media(false), SEEK_REWIND);
+    fn encre_type_media_sable_vid_cyan_img() {
+        assert_eq!(encre_type_media(true), MEDIA_VID);
+        assert_eq!(encre_type_media(false), MEDIA_IMG);
+        assert_ne!(MEDIA_VID, MEDIA_IMG);
     }
 
     #[test]
@@ -409,7 +410,7 @@ mod tests {
         // Nuit : le filet est plus sombre que l'accent (sable / cyan) et plus
         // clair que le fond — jamais un aplat.
         for pal in [Palette::graphite(), Palette::ardoise()] {
-            for accent in [SEEK_FORWARD, SEEK_REWIND] {
+            for accent in [MEDIA_VID, MEDIA_IMG] {
                 let filet = filet_badge_type(pal.bg, accent);
                 assert!(filet.r() < accent.r());
                 assert!(filet.r() > pal.bg.r());
@@ -423,7 +424,7 @@ mod tests {
         // Jour : le fond est plus clair que les accents ; le filet remonte
         // vers le papier au lieu de descendre.
         let pal = Palette::papier();
-        for accent in [SEEK_FORWARD, SEEK_REWIND] {
+        for accent in [MEDIA_VID, MEDIA_IMG] {
             let filet = filet_badge_type(pal.bg, accent);
             assert!(filet.r() > accent.r());
             assert!(filet.r() < pal.bg.r());
