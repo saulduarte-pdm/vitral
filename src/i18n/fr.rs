@@ -100,6 +100,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::TrayEcranNoirQuitter => "Écran noir / Quitter",
         TrKey::TrayOuvrirFenetre => "Ouvrir la fenêtre principale",
         TrKey::TraySeekEcranPrefixe => "Écran",
+        TrKey::TraySeekMoins10Suffixe => " : -10 min",
         TrKey::TraySeekMoins1Suffixe => " : -1 min",
         TrKey::TraySeekPlus1Suffixe => " : +1 min",
         TrKey::TraySeekPlus10Suffixe => " : +10 min",

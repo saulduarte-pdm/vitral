@@ -15,7 +15,8 @@
 //! auto-resize (`wants_clamp`, `clamp_anchor_br`, `last_auto_size`,
 //! `bottom_used_h`, `central_used_h`), textures (`stitch_tex`) et handle
 //! Win32 de la fenetre principale (`hwnd`) ; la zone de notification
-//! (`tray`, `tray_state_envoye`, `tray_lang_envoyee`) ; les raccourcis globaux (`hotkeys`,
+//! (`tray`, `tray_state_envoye`, `tray_lang_envoyee`, `tray_ecrans_envoye`) ;
+//! les raccourcis globaux (`hotkeys`,
 //! `hotkey_conflicts`, `hotkey_handler_set`, `capturing`) ; et la garde
 //! mono-instance (`instance`).
 
@@ -106,6 +107,10 @@ pub(crate) struct InterfaceState {
     /// Derniere langue envoyee au tray (via `Tray::set_lang`). Evite de
     /// retexter le menu tray a chaque frame quand la langue n'a pas change.
     pub(crate) tray_lang_envoyee: Option<crate::i18n::Lang>,
+    /// Dernier etat des sous-menus tray par ecran envoye (lot 2). Evite de
+    /// reconstruire ces sous-menus natifs a chaque frame quand rien n'a
+    /// change. Invalide au changement de langue (voir `sync_langue`).
+    pub(crate) tray_ecrans_envoye: Option<Vec<crate::tray::EtatEcran>>,
     // --- Fontes ---
     /// Vrai quand les fontes des SIX ecritures sont chargees, au lieu de la
     /// seule ecriture de `lang`. Elargissement temporaire, le temps que le
@@ -486,6 +491,7 @@ mod tests {
             tray: None,
             tray_state_envoye: None,
             tray_lang_envoyee: None,
+            tray_ecrans_envoye: None,
             hotkeys: None,
             hotkey_conflicts: Vec::new(),
             hotkey_handler_set: false,

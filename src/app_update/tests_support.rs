@@ -144,6 +144,7 @@ pub(crate) fn fixture_test() -> App {
             tray: None,
             tray_state_envoye: None,
             tray_lang_envoyee: None,
+            tray_ecrans_envoye: None,
             hotkeys: None,
             hotkey_conflicts: Vec::new(),
             hotkey_handler_set: false,

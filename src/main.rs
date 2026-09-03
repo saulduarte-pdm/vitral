@@ -281,6 +281,7 @@ impl App {
                 tray: tray::Tray::new(monitor_count as usize, lang),
                 tray_state_envoye: None,
                 tray_lang_envoyee: None,
+                tray_ecrans_envoye: None,
                 hotkeys: hk,
                 hotkey_conflicts,
                 hotkey_handler_set: false,

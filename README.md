@@ -358,9 +358,7 @@ lancement.
   l'application : la fenêtre est simplement masquée et la rotation continue en
   arrière-plan.
 - Un **double-clic** sur l'icône affiche la fenêtre.
-- Un **clic droit** sur l'icône ouvre le menu tray, volontairement **plat**
-  (aucun sous-menu par écran : un menu court est une contrainte de station de
-  MAO) :
+- Un **clic droit** sur l'icône ouvre le menu tray :
   - **Vitral** (en-tête) : affiche la fenêtre.
   - **Démarrer / Arrêter** : démarre ou arrête la rotation.
   - **Fond suivant** : change immédiatement les fonds (zappe aussi la vidéo en cours).
@@ -370,6 +368,16 @@ lancement.
     le recul suivant ramène le fond qu'on vient de quitter. La pile n'est
     pas conservée après Quitter.
   - **Pause / Reprise** : suspend ou reprend la rotation automatique.
+  - **Écran 1**, **Écran 2**, ... (un sous-menu par écran actif) : agit
+    uniquement sur le fond actuellement affiché sur cet écran.
+    - **Bannir / Débannir** : exclut ou réintègre ce fond de la rotation.
+    - **Ajouter aux favoris / Retirer des favoris** : bascule ce fond dans le
+      profil virtuel Favoris.
+    - Les quatre sauts vidéo (**-10 min**, **-1 min**, **+1 min**, **+10 min**)
+      n'apparaissent que si le fond courant de cet écran est une vidéo.
+    - **Ouvrir** : ouvre le fichier dans la visionneuse par défaut de Windows.
+    - Le sous-menu d'un écran qui n'affiche encore rien (démarrage, écran
+      noir) est grisé.
   - **Profils** (sous-menu) : bascule le profil actif, ou **Jouer les favoris**.
   - **Écran noir / Quitter** : met tous les écrans au noir puis quitte.
   - **Quitter** : termine l'application.

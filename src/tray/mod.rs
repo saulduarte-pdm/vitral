@@ -15,7 +15,7 @@
 //! Aucun reveil au repos (pas de polling).
 
 use std::sync::{Arc, Condvar, Mutex};
-use tray_icon::menu::{CheckMenuItem, IconMenuItem, MenuId, Submenu};
+use tray_icon::menu::{CheckMenuItem, IconMenuItem, Menu, MenuId, Submenu};
 use tray_icon::TrayIcon;
 
 mod construction;
@@ -23,8 +23,12 @@ mod etat;
 mod evenements;
 mod icones;
 mod menus;
+mod specs_ecrans;
 mod specs_profils;
 
+// Sous-menus tray par ecran (lot 2) : cables dans menus.rs (Tray::set_ecrans),
+// evenements.rs (routage du clic) et src/app_update/tray.rs (execution).
+pub(crate) use specs_ecrans::{specs_sous_menus_ecrans, ActionEcran, EtatEcran};
 pub(crate) use specs_profils::{profil_specs, CibleProfil, SpecProfil};
 
 /// Action issue du menu tray.
@@ -54,6 +58,18 @@ pub enum TrayAction {
     Profil {
         cible: CibleProfil,
     },
+    /// Clic sur un item d'un sous-menu tray par ecran (lot 2).
+    ///
+    /// L'ECRAN et l'ACTION sont tous deux portes par la variante (pas un
+    /// indice dans une liste qui pourrait avoir change entre l'ouverture du
+    /// menu et le clic) : meme motif que `Profil` ci-dessus, pour la meme
+    /// raison -- un rafraichissement du sous-menu (rotation, changement de
+    /// langue) entre l'ouverture et le clic ne doit jamais faire agir sur le
+    /// mauvais ecran ou avec la mauvaise action.
+    Ecran {
+        ecran: usize,
+        action: ActionEcran,
+    },
 }
 
 /// Donnees protegees partagees entre le handler tray, le thread waker et `poll()`.
@@ -73,6 +89,12 @@ struct SharedState {
 /// Icone tray et son menu.
 pub struct Tray {
     icon: TrayIcon,
+    /// Poignee clonee du menu principal (Menu derive Clone, poignee Rc bon
+    /// marche), conservee pour pouvoir inserer/retirer les sous-menus par
+    /// ecran APRES la construction initiale -- `Tray::new` transfere le
+    /// `Menu` d'origine a `TrayIconBuilder::with_menu` et en perd la trace,
+    /// d'ou ce clone pris avant le transfert.
+    menu: Menu,
     /// Item Demarrer/Arreter conserve pour mettre a jour son libelle selon l'etat.
     startstop_item: IconMenuItem,
     /// Items retextables au changement de langue (voir `set_lang`). L'entete
@@ -103,6 +125,15 @@ pub struct Tray {
     /// pour que le clic reste coherent meme si les profils ou le mode
     /// favoris ont change entre l'ouverture du menu et le clic.
     profil_ids: Arc<Mutex<Vec<(MenuId, CibleProfil)>>>,
+    /// Sous-menus tray par ecran actuellement installes dans le menu
+    /// principal, dans leur ordre d'insertion (lot 2). Conserves pour
+    /// pouvoir les retirer du menu avant d'installer les nouveaux (voir
+    /// `set_ecrans`).
+    ecrans_submenus: Vec<Submenu>,
+    /// Identifiants des items enfants de TOUS les sous-menus par ecran, avec
+    /// l'ecran et l'action qu'ils declenchent. Partage avec le handler de
+    /// `install_handler`, meme motif que `profil_ids`.
+    ecran_ids: Arc<Mutex<Vec<(MenuId, usize, ActionEcran)>>>,
     pause_id: MenuId,
     blackout_id: MenuId,
     quit_id: MenuId,

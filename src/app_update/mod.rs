@@ -76,6 +76,7 @@ fn executer_apres_hwnd(app: &mut App, ctx: &egui::Context) {
     fontes::sync(app, ctx);
     tray::sync_etat_icone(app);
     tray::sync_profils(app);
+    tray::sync_ecrans(app);
     minuterie::reveil_programme(app, ctx);
     videos::executer(app, ctx);
     mise_en_page::executer(app, ctx);

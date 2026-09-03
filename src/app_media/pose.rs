@@ -59,6 +59,24 @@ impl App {
         self.media.ecrans_actifs_cle = Some(cle);
     }
 
+    /// Calcule l'etat courant de chaque ecran actif, pour les sous-menus tray
+    /// par ecran (lot 2). Un ecran a `chemin` absent ou vide (convention
+    /// d'ecran noir) donne `deja_banni=false, deja_favori=false,
+    /// est_video=false` -- voir `etat_ecran_pour`.
+    pub(crate) fn etats_ecrans(&self) -> Vec<crate::tray::EtatEcran> {
+        self.media
+            .ecrans_actifs
+            .iter()
+            .map(|&ecran| {
+                let courant = self.media.current_batch.get(ecran).map(PathBuf::as_path);
+                let banni =
+                    courant.is_some_and(|p| self.config.banned.iter().any(|b| b.as_path() == p));
+                let favori = courant.is_some_and(|p| favoris::est_favori(&self.state.favoris, p));
+                etat_ecran_pour(ecran, courant, banni, favori)
+            })
+            .collect()
+    }
+
     /// Point d'entree UNIQUE pour marquer un media comme vu : centralise la
     /// garde du mode favoris (`favoris::doit_marquer_vu`). En mode favoris,
     /// n'inscrit rien -- jouer les favoris ne doit pas consommer la
@@ -528,6 +546,84 @@ impl App {
             }
         }
         self.persist_state();
+    }
+}
+
+/// Partie pure du calcul d'`EtatEcran` (extraite d'`App::etats_ecrans` pour
+/// rester testable sans instancier `App`, qui porte un handle COM).
+///
+/// `nom` est le nom de FICHIER SEUL (`file_name`), chaine vide si `courant`
+/// est `None`, si le chemin est vide (convention d'ecran noir du projet) ou
+/// si `file_name` rend `None`. Ne tronque pas : `specs_sous_menus_ecrans`
+/// s'en charge deja.
+pub(crate) fn etat_ecran_pour(
+    ecran: usize,
+    courant: Option<&Path>,
+    banni: bool,
+    favori: bool,
+) -> crate::tray::EtatEcran {
+    let nom = courant
+        .filter(|p| !p.as_os_str().is_empty())
+        .and_then(Path::file_name)
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let est_video = courant.is_some_and(scanner::is_video);
+    crate::tray::EtatEcran {
+        ecran,
+        nom,
+        deja_banni: banni,
+        deja_favori: favori,
+        est_video,
+    }
+}
+
+#[cfg(test)]
+mod etat_ecran_pour_tests {
+    use super::etat_ecran_pour;
+    use std::path::Path;
+
+    #[test]
+    fn chemin_normal_donne_le_nom_de_fichier_seul() {
+        let etat = etat_ecran_pour(0, Some(Path::new("C:/photos/photo.jpg")), false, false);
+        assert_eq!(etat.nom, "photo.jpg");
+        assert!(!etat.est_video);
+        assert!(!etat.deja_banni);
+        assert!(!etat.deja_favori);
+    }
+
+    #[test]
+    fn chemin_vide_convention_ecran_noir_donne_nom_vide() {
+        let etat = etat_ecran_pour(1, Some(Path::new("")), false, false);
+        assert_eq!(etat.nom, "");
+        assert!(!etat.est_video);
+    }
+
+    #[test]
+    fn aucun_chemin_donne_nom_vide() {
+        let etat = etat_ecran_pour(2, None, false, false);
+        assert_eq!(etat.nom, "");
+        assert!(!etat.est_video);
+    }
+
+    #[test]
+    fn chemin_video_leve_est_video() {
+        let etat = etat_ecran_pour(0, Some(Path::new("C:/vids/clip.mp4")), false, false);
+        assert_eq!(etat.nom, "clip.mp4");
+        assert!(etat.est_video);
+    }
+
+    #[test]
+    fn chemin_image_ne_leve_pas_est_video() {
+        let etat = etat_ecran_pour(0, Some(Path::new("C:/photos/photo.jpg")), false, false);
+        assert!(!etat.est_video);
+    }
+
+    #[test]
+    fn nom_de_fichier_non_ascii_preserve() {
+        let etat = etat_ecran_pour(0, Some(Path::new("C:/photos/été_ça.jpg")), true, true);
+        assert_eq!(etat.nom, "été_ça.jpg");
+        assert!(etat.deja_banni);
+        assert!(etat.deja_favori);
     }
 }
 

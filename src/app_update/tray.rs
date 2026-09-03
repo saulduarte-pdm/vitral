@@ -82,6 +82,32 @@ pub(in crate::app_update) fn dispatcher_tray(app: &mut App, ctx: &egui::Context)
                 // recocher l'etat correct.
                 app.profils_state.tray_profils_envoye = None;
             }
+            tray::TrayAction::Ecran { ecran, action } => match action {
+                tray::ActionEcran::Bannir => {
+                    diag::log(&format!("tray ecran {ecran}: bannir/debannir"));
+                    app.basculer_ban_ecran(ecran);
+                }
+                tray::ActionEcran::Favori => {
+                    diag::log(&format!("tray ecran {ecran}: favori/retirer favori"));
+                    app.basculer_favori_ecran(ecran);
+                }
+                tray::ActionEcran::Seek(secs) => {
+                    diag::log(&format!("tray ecran {ecran}: seek {secs}s"));
+                    app.seek_video_on(ecran, secs);
+                }
+                tray::ActionEcran::Ouvrir => {
+                    let chemin = app.media.current_batch.get(ecran).cloned();
+                    match chemin {
+                        Some(chemin) if !chemin.as_os_str().is_empty() => {
+                            diag::log(&format!("tray ecran {ecran}: ouvrir"));
+                            crate::shellops::open_in_viewer(&chemin);
+                        }
+                        _ => {
+                            diag::log(&format!("tray ecran {ecran}: ouvrir ignore, sans fond"));
+                        }
+                    }
+                }
+            },
         }
     }
 }
@@ -102,6 +128,10 @@ pub(in crate::app_update) fn sync_langue(app: &mut App) {
         // defaut est traduit (TrKey::ProfilDefaut), il resterait sinon
         // dans l'ancienne langue.
         app.profils_state.tray_profils_envoye = None;
+        // Idem pour les sous-menus par ecran : leurs titres et libelles sont
+        // traduits, ils resteraient sinon dans l'ancienne langue tant que le
+        // contenu (nom de fichier, ban, favori, video) ne change pas.
+        app.interface.tray_ecrans_envoye = None;
     }
 }
 
@@ -151,6 +181,20 @@ pub(in crate::app_update) fn sync_profils(app: &mut App) {
             );
         }
         app.profils_state.tray_profils_envoye = Some(profils_specs);
+    }
+}
+
+pub(in crate::app_update) fn sync_ecrans(app: &mut App) {
+    // Mise a jour des sous-menus tray par ecran (lot 2). Cache TTL 500 ms
+    // interne (bon marche a appeler chaque frame), comparaison au cache
+    // envoye avant tout appel au menu natif.
+    app.rafraichir_ecrans_actifs();
+    let etats = app.etats_ecrans();
+    if app.interface.tray_ecrans_envoye.as_ref() != Some(&etats) {
+        if let Some(t) = app.interface.tray.as_mut() {
+            t.set_ecrans(app.interface.lang, &etats);
+        }
+        app.interface.tray_ecrans_envoye = Some(etats);
     }
 }
 

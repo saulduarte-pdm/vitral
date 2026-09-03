@@ -42,6 +42,7 @@ impl Tray {
         let next_id = self.next_id.clone();
         let previous_id = self.previous_id.clone();
         let profil_ids = self.profil_ids.clone();
+        let ecran_ids = self.ecran_ids.clone();
         let pause_id = self.pause_id.clone();
         let blackout_id = self.blackout_id.clone();
         let quit_id = self.quit_id.clone();
@@ -63,6 +64,16 @@ impl Tray {
                     .map(|(_, cible)| cible.clone())
             } {
                 Some(TrayAction::Profil { cible })
+            } else if let Some((ecran, action)) = {
+                // Verrou tres court : recherche lineaire, relachee avant tout
+                // traitement, meme motif que profil_ids ci-dessus.
+                let guard = ecran_ids.lock().unwrap();
+                guard
+                    .iter()
+                    .find(|(id, _, _)| *id == ev.id)
+                    .map(|(_, ecran, action)| (*ecran, action.clone()))
+            } {
+                Some(TrayAction::Ecran { ecran, action })
             } else if ev.id == pause_id {
                 Some(TrayAction::Pause)
             } else if ev.id == blackout_id {

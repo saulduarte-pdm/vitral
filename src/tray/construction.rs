@@ -111,6 +111,12 @@ impl Tray {
         ])
         .ok()?;
 
+        // Clone AVANT le transfert a with_menu ci-dessous : sinon la
+        // poignee du menu principal serait perdue et le lot 2 (sous-menus
+        // par ecran) ne pourrait plus y inserer/retirer quoi que ce soit
+        // apres la construction (Menu derive Clone, poignee Rc bon marche).
+        let menu_clone = menu.clone();
+
         let tooltip_initial = format!(
             "{} - {}",
             crate::APP_NAME,
@@ -129,6 +135,7 @@ impl Tray {
 
         Some(Self {
             icon: tray,
+            menu: menu_clone,
             startstop_item: startstop,
             next_item: next,
             previous_item: previous,
@@ -142,6 +149,8 @@ impl Tray {
             profils_submenu,
             profil_children,
             profil_ids: Arc::new(Mutex::new(profil_ids)),
+            ecrans_submenus: Vec::new(),
+            ecran_ids: Arc::new(Mutex::new(Vec::new())),
             pause_id,
             blackout_id,
             quit_id,

@@ -5,6 +5,19 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/),
 et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [2026-09-03] — 0.18.0 (P2-1 : tray riche)
+
+### Ajouté
+
+- **Sous-menus tray par écran** : le clic droit sur l'icône de la zone de
+  notification affiche désormais, après « Pause », un sous-menu par écran
+  actif (« Écran 1 », « Écran 2 », ...) portant sur le fond **actuellement
+  affiché sur cet écran** : Bannir/Débannir, Ajouter aux favoris/Retirer des
+  favoris, quatre sauts vidéo (-10 min, -1 min, +1 min, +10 min, uniquement
+  si le fond courant est une vidéo), puis Ouvrir (visionneuse par défaut de
+  Windows). Le sous-menu d'un écran qui n'affiche encore rien (démarrage,
+  écran noir) est grisé.
+
 ## [2026-09-03] — 0.17.1 (hotfix GDI)
 
 ### Corrigé
