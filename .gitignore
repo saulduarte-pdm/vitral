@@ -59,3 +59,33 @@ graft/
 .mcp.json
 skills-lock.json
 .ignore
+
+# Prompts de session adresses a un agent executant : jetables des le lot livre,
+# jamais une source de verite. Le contenu durable d'un lot vit dans le
+# CHANGELOG, la spec et le memo de decisions, pas ici.
+PROMPT-*.md
+
+# Audits de redesign produits par des modeles tiers (Fabl, Grok, Kimi) :
+# matiere brute d'arbitrage. La synthese fermee est SYNTHESE-DESIGN.md, elle,
+# versionnee.
+*-AUDIT-REDESIGN.md
+
+# Note de travail sur l'encodage des docs : constat ponctuel, pas une spec.
+NOTE-ENCODAGE-DOC.md
+
+# Sortie de CI rapatriee en local pour lecture (89 Ko). Regenerable depuis
+# GitHub Actions.
+ci.log
+
+# Maquettes du redesign A1 exportees (3 Mo de PNG + l'archive). Brouillons
+# visuels ; les arbitrages qu'elles ont produits sont dans SYNTHESE-DESIGN.md.
+Vitral UI redesign mockups/
+Vitral UI redesign mockups.zip
+
+# Outillage local des agents IA (voir aussi .agents/ et .claude/ plus haut).
+.superpowers/
+
+# Fichiers de travail temporaires.
+*.bak
+*.tmp
+*.old
