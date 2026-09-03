@@ -173,7 +173,10 @@ accessibles seulement en éditant `config.json` à la main :
   cet état prime sur tout résultat de vérification calculé plus tôt dans la
   session : la bande affiche « mpv.exe est introuvable... » plutôt qu'un
   résultat d'intégrité devenu obsolète.
-- **DIAGNOSTIC** : chemin du journal et bouton pour l'ouvrir.
+- **DIAGNOSTIC** : chemin du journal et bouton pour l'ouvrir. C'est là que
+  se retrouvent les erreurs passées : la ligne de statut de la console les
+  affiche 15 secondes puis les efface (elle ne garde aucun historique), mais
+  chaque erreur y est écrite au moment où elle est posée.
 
 Les couleurs de bandes (`couleurs_bandes`) et les intervalles de session
 (`intervalles_session`) restent configurables par le JSON en attendant leurs

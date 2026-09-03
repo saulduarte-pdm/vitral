@@ -160,7 +160,9 @@ pub(crate) enum NiveauStatut {
     /// ambre, effacement automatique plus lent.
     Avertissement,
     /// Erreur (sauvegarde, corbeille, demarrage auto, lot en echec) :
-    /// oxide_label, PERSISTANTE tant qu'un autre message ne la remplace pas.
+    /// oxide_label, effacement automatique le plus lent. Elle disparait donc
+    /// seule ; la trace durable est le journal de diagnostic, ou `poser_a`
+    /// ecrit toute erreur.
     Erreur,
 }
 
@@ -169,13 +171,19 @@ pub(crate) const STATUT_TTL_INFO: std::time::Duration = std::time::Duration::fro
 /// Duree de vie d'un avertissement : plus long, l'utilisateur doit avoir le
 /// temps de lire une phrase qu'il n'attendait pas.
 pub(crate) const STATUT_TTL_AVERTISSEMENT: std::time::Duration = std::time::Duration::from_secs(10);
+/// Duree de vie d'une erreur : la plus longue des trois, mais FINIE. Une
+/// erreur qui restait affichee jusqu'au message suivant figeait la ligne de
+/// statut de la vue compacte pour toute la session (un seul fichier illisible
+/// suffisait). Le journal de diagnostic en garde la trace.
+pub(crate) const STATUT_TTL_ERREUR: std::time::Duration = std::time::Duration::from_secs(15);
 
 /// Message de la ligne de statut : texte, severite, instant de pose.
 ///
 /// Contrat (P0-1) : le produit ecrit deja des messages un peu partout
 /// (`refresh`, lots, bans, corbeille, profils, demarrage auto) ; ce type leur
-/// ajoute le minimum pour etre AFFICHES sans encombrer l'ecran a vie. Une
-/// erreur reste visible jusqu'au message suivant ; le reste s'efface seul.
+/// ajoute le minimum pour etre AFFICHES sans encombrer l'ecran a vie. Les
+/// trois severites s'effacent seules, l'erreur simplement plus tard ; toute
+/// erreur est en outre journalisee par `poser_a`.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Statut {
     texte: String,
@@ -209,14 +217,22 @@ impl Statut {
         self.texte = texte.into();
         self.niveau = niveau;
         self.pose = Some(maintenant);
+        // Une erreur ne reste plus a l'ecran jusqu'au message suivant : sans
+        // cette trace, les echecs de sauvegarde, de corbeille ou de demarrage
+        // auto s'effaceraient sans rien laisser. Point unique de
+        // journalisation, pour que tous les appelants en beneficient.
+        if niveau == NiveauStatut::Erreur {
+            crate::diag::log(&self.texte);
+        }
     }
 
-    /// Duree de vie du message courant ; None pour une erreur (persistante).
+    /// Duree de vie du message courant : toujours finie, les trois severites
+    /// s'effacent seules.
     fn ttl(&self) -> Option<std::time::Duration> {
         match self.niveau {
             NiveauStatut::Info => Some(STATUT_TTL_INFO),
             NiveauStatut::Avertissement => Some(STATUT_TTL_AVERTISSEMENT),
-            NiveauStatut::Erreur => None,
+            NiveauStatut::Erreur => Some(STATUT_TTL_ERREUR),
         }
     }
 
@@ -317,7 +333,9 @@ impl OngletParametres {
 mod tests {
     use super::OngletParametres;
 
-    use super::{NiveauStatut, Statut, STATUT_TTL_AVERTISSEMENT, STATUT_TTL_INFO};
+    use super::{
+        NiveauStatut, Statut, STATUT_TTL_AVERTISSEMENT, STATUT_TTL_ERREUR, STATUT_TTL_INFO,
+    };
     use std::time::{Duration, Instant};
 
     #[test]
@@ -350,16 +368,36 @@ mod tests {
     }
 
     #[test]
-    fn erreur_reste_affichee_indefiniment() {
+    fn erreur_s_efface_seule_apres_son_ttl() {
+        // Regression : l'erreur restait affichee jusqu'au message suivant et
+        // figeait la ligne de statut de la vue compacte pour la session
+        // entiere -- un seul fichier illisible suffisait.
         let t0 = Instant::now();
         let mut s = Statut::default();
         s.poser_a("mpv introuvable", NiveauStatut::Erreur, t0);
-        let tard = t0 + Duration::from_secs(3600);
         assert_eq!(
-            s.visible_a(tard).map(|(_, n)| n),
+            s.visible_a(t0 + Duration::from_secs(1)).map(|(_, n)| n),
             Some(NiveauStatut::Erreur)
         );
-        assert!(s.reste_a(tard).is_none());
+        assert!(s.visible_a(t0 + STATUT_TTL_ERREUR).is_none());
+        assert!(s.visible_a(t0 + Duration::from_secs(3600)).is_none());
+    }
+
+    #[test]
+    fn erreur_dure_plus_longtemps_qu_un_avertissement() {
+        assert!(STATUT_TTL_AVERTISSEMENT < STATUT_TTL_ERREUR);
+    }
+
+    #[test]
+    fn erreur_programme_son_propre_reveil() {
+        // La boucle egui doit se reveiller pile a l'expiration, sinon la
+        // ligne rouge survit jusqu'au prochain tick de rotation.
+        let t0 = Instant::now();
+        let mut s = Statut::default();
+        s.poser_a("mpv introuvable", NiveauStatut::Erreur, t0);
+        assert_eq!(s.reste_a(t0), Some(STATUT_TTL_ERREUR));
+        assert_eq!(s.reste_a(t0 + STATUT_TTL_ERREUR), Some(Duration::ZERO));
+        assert!(s.reste_a(t0 + STATUT_TTL_ERREUR * 2).is_none());
     }
 
     #[test]

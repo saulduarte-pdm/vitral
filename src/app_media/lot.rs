@@ -431,7 +431,7 @@ impl App {
             .map(|p| p.is_exhausted())
             .unwrap_or(true);
         let videos_vides = self.media.videos.is_empty();
-        let (texte, niveau) = statut_lot_applique(
+        if let Some((texte, niveau)) = statut_lot_applique(
             self.interface.lang,
             last_err,
             nb_echecs,
@@ -439,8 +439,9 @@ impl App {
             recycles,
             playlist_epuisee,
             videos_vides,
-        );
-        self.interface.status.poser(texte, niveau);
+        ) {
+            self.interface.status.poser(texte, niveau);
+        }
 
         diag::log_mesures("apply_batch", t_total.elapsed().as_micros());
     }
@@ -496,7 +497,6 @@ impl App {
         }
         let (texte, niveau) = if let Some(dernier) = last_err {
             let msg = format_erreurs_lot(nb_echecs, &dernier, self.interface.lang);
-            diag::log(&msg);
             (msg, NiveauStatut::Erreur)
         } else {
             (
@@ -512,12 +512,13 @@ impl App {
 /// priorite existant : une erreur de pose prime sur tout, puis une video
 /// illisible, puis un recyclage d'images deja vues (lot P1-5 : une
 /// information, jamais une alerte), puis l'avertissement de dernieres
-/// images, et enfin le statut nominal "fonds appliques".
+/// images. Le succes nominal ("Fond applique") n'est **pas** affiche : il
+/// ferait apparaitre puis disparaitre la ligne de statut a chaque tick.
+/// Il est seulement journalise.
 ///
-/// Fonction pure (aucun acces disque ni COM), extraite de `apply_batch_on`
-/// pour rester testable sans environnement Windows : seule la composition
-/// des quatre issues est couverte ici, pas leur calcul (qui reste dans
-/// `apply_batch_on`, lequel a besoin de l'etat reel de l'App et du shell).
+/// Fonction extraite de `apply_batch_on` pour rester testable sans
+/// environnement Windows : seule la composition des issues est couverte
+/// ici, pas leur calcul (qui reste dans `apply_batch_on`).
 fn statut_lot_applique(
     lang: Lang,
     last_err: Option<String>,
@@ -526,28 +527,25 @@ fn statut_lot_applique(
     recycles: usize,
     playlist_epuisee: bool,
     videos_vides: bool,
-) -> (String, NiveauStatut) {
+) -> Option<(String, NiveauStatut)> {
     if let Some(dernier) = last_err {
         let msg = format_erreurs_lot(nb_echecs, &dernier, lang);
-        diag::log(&msg);
-        (msg, NiveauStatut::Erreur)
+        Some((msg, NiveauStatut::Erreur))
     } else if let Some(msg) = video_illisible {
-        (msg, NiveauStatut::Avertissement)
+        Some((msg, NiveauStatut::Avertissement))
     } else if recycles > 0 {
-        (
+        Some((
             tr(lang, TrKey::StatutImagesRecyclees).to_owned(),
             NiveauStatut::Info,
-        )
+        ))
     } else if playlist_epuisee && videos_vides {
-        (
+        Some((
             tr(lang, TrKey::StatutDernieresImages).to_owned(),
             NiveauStatut::Avertissement,
-        )
+        ))
     } else {
-        (
-            tr(lang, TrKey::StatutFondsAppliques).to_owned(),
-            NiveauStatut::Info,
-        )
+        diag::log(tr(lang, TrKey::StatutFondsAppliques));
+        None
     }
 }
 
@@ -560,7 +558,8 @@ mod tests {
         // Coeur du point 5 (lot P1-5) : un recyclage sans erreur ni video
         // illisible doit rendre StatutImagesRecyclees en niveau Info, jamais
         // Avertissement ni Erreur.
-        let (texte, niveau) = statut_lot_applique(Lang::Fr, None, 0, None, 3, false, false);
+        let (texte, niveau) =
+            statut_lot_applique(Lang::Fr, None, 0, None, 3, false, false).expect("recyclage");
         assert_eq!(texte, tr(Lang::Fr, TrKey::StatutImagesRecyclees));
         assert_eq!(niveau, NiveauStatut::Info);
     }
@@ -575,7 +574,8 @@ mod tests {
             2,
             false,
             false,
-        );
+        )
+        .expect("erreur");
         assert_eq!(niveau, NiveauStatut::Erreur);
         assert!(texte.contains("boum"));
     }
@@ -590,23 +590,29 @@ mod tests {
             5,
             false,
             false,
-        );
+        )
+        .expect("video illisible");
         assert_eq!(texte, "video.mp4 illisible");
         assert_eq!(niveau, NiveauStatut::Avertissement);
     }
 
     #[test]
     fn statut_lot_applique_sans_recyclage_playlist_epuisee_donne_dernieres_images() {
-        let (texte, niveau) = statut_lot_applique(Lang::Fr, None, 0, None, 0, true, true);
+        let (texte, niveau) =
+            statut_lot_applique(Lang::Fr, None, 0, None, 0, true, true).expect("dernieres images");
         assert_eq!(texte, tr(Lang::Fr, TrKey::StatutDernieresImages));
         assert_eq!(niveau, NiveauStatut::Avertissement);
     }
 
     #[test]
-    fn statut_lot_applique_nominal_donne_fonds_appliques() {
-        let (texte, niveau) = statut_lot_applique(Lang::Fr, None, 0, None, 0, false, true);
-        assert_eq!(texte, tr(Lang::Fr, TrKey::StatutFondsAppliques));
-        assert_eq!(niveau, NiveauStatut::Info);
+    fn statut_lot_applique_nominal_ne_pose_pas_d_affichage() {
+        // Le succes de rotation n'a rien a dire a l'ecran : la ligne de
+        // statut apparaitrait puis disparaitrait a chaque tick et ferait
+        // bouger la console. Le message reste dans le journal (diag).
+        assert_eq!(
+            statut_lot_applique(Lang::Fr, None, 0, None, 0, false, true),
+            None
+        );
     }
 
     use crate::app_update::tests_support::fixture_test;

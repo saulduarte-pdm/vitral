@@ -132,9 +132,13 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
   apparaît sous la bande statut en vue compacte comme en vue étendue : témoin
   7 px coloré par la sévérité (encre atténuée pour une information, ambre pour
   un avertissement, oxyde pour une erreur), message élidé par la fin, texte
-  complet en infobulle. Les informations s'effacent seules après 6 secondes,
-  les avertissements après 10 ; **les erreurs restent affichées** jusqu'au
-  message suivant. Aucun message n'est ajouté, modifié ni supprimé : ils sont
+  complet en infobulle. **Les trois sévérités s'effacent seules** : une
+  information après 6 secondes, un avertissement après 10, une erreur après
+  15. Une erreur qui serait restée affichée jusqu'au message suivant figeait
+  la ligne de statut de la vue compacte pour toute la session — un seul
+  fichier illisible dans un lot suffisait. La trace durable est le journal :
+  **toute erreur est écrite dans `diagnostic.log`**, quel que soit l'endroit
+  qui la pose. Aucun message n'est ajouté, modifié ni supprimé : ils sont
   seulement lus à l'écran. Quand aucun message n'est vivant, la ligne n'existe
   pas et la console garde exactement sa hauteur d'avant.
 
@@ -154,6 +158,10 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ### Modifié
 
+- **« Fond appliqué » hors écran** : le succès nominal d'une rotation n'ouvre
+  plus la ligne de statut (elle faisait sauter la hauteur de la console à
+  chaque tick). Le texte reste dans `diagnostic.log`. Erreurs, vidéos
+  illisibles, recyclage et dernières images s'affichent toujours.
 - **Fond précédent remonte la pile (5 fonds)** : `◀◀`, l'item tray et
   Win+Maj+P ne basculent plus vers un seul lot (−1 / +1). Chaque appui
   pose le fond suivant dans la pile RAM de la session (`historique`,
