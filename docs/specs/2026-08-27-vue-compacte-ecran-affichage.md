@@ -126,6 +126,8 @@ contexte (ancrage tray vs clamp).
 
 - Choix d'écran pour la **vue étendue** (hors déplacement manuel existant).
 - DPI mixte par moniteur (rester sur l'approximation actuelle ; chantier séparé).
+  Constat terrain 2026-08-30 : vue compacte **étirée** sur écran 1080p vs
+  principal ~1440p — voir `2026-08-30-vue-compacte-proportions-multi-ecran.md`.
 - Positionnement horizontal (gauche / droite / centre) : le coin bas-droit reste
   la convention Vitral.
 

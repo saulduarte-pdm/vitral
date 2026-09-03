@@ -354,11 +354,8 @@ mod tests_noir {
         impl Drop for RestaureFonds {
             fn drop(&mut self) {
                 for (i, chemin) in &self.fonds {
-                    let _ = crate::wallpaper::set_wallpaper(
-                        &self.dw,
-                        *i,
-                        std::path::Path::new(chemin),
-                    );
+                    let _ =
+                        crate::wallpaper::set_wallpaper(&self.dw, *i, std::path::Path::new(chemin));
                 }
             }
         }
