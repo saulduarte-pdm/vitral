@@ -9,6 +9,12 @@ use crate::{App, ReviewKind};
 
 use super::decisions::{decider_action_ban, ActionBan, EffetBan};
 
+fn nom_fichier(path: &Path) -> String {
+    path.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
 impl App {
     /// Fond suivant : zappe aussi la video en cours (tuer mpv rend
     /// l'ecran video disponible pour le lot qui suit), puis rearme le timer.
@@ -49,8 +55,10 @@ impl App {
         } else {
             self.persist_state();
         }
-        self.interface.status.poser(
-            tr(self.interface.lang, TrKey::StatutImageBannie),
+        let libelle = tr(self.interface.lang, TrKey::StatutImageBannie);
+        self.interface.status.poser_detaille(
+            libelle,
+            format!("{libelle} : {}", nom_fichier(&path)),
             NiveauStatut::Info,
         );
     }
@@ -66,8 +74,10 @@ impl App {
             self.persist();
             self.media.folder_infos_dirty = true;
             self.refresh();
-            self.interface.status.poser(
-                tr(self.interface.lang, TrKey::StatutImageDebannie),
+            let libelle = tr(self.interface.lang, TrKey::StatutImageDebannie);
+            self.interface.status.poser_detaille(
+                libelle,
+                format!("{libelle} : {}", nom_fichier(path)),
                 NiveauStatut::Info,
             );
         }
@@ -162,18 +172,21 @@ impl App {
                 } else {
                     self.persist_state();
                 }
-                self.interface.status.poser(
-                    tr(self.interface.lang, TrKey::StatutImageEnvoyeeCorbeille),
+                let libelle = tr(self.interface.lang, TrKey::StatutImageEnvoyeeCorbeille);
+                self.interface.status.poser_detaille(
+                    libelle,
+                    format!("{libelle} : {}", nom_fichier(&path)),
                     NiveauStatut::Info,
                 );
             }
-            Err(e) => self.interface.status.poser(
-                format!(
-                    "{}{e}",
-                    tr(self.interface.lang, TrKey::PrefixeErreurCorbeille)
-                ),
-                NiveauStatut::Erreur,
-            ),
+            Err(e) => {
+                let prefixe = tr(self.interface.lang, TrKey::PrefixeErreurCorbeille);
+                self.interface.status.poser_detaille(
+                    format!("{prefixe}{e}"),
+                    format!("{prefixe}{} : {e}", nom_fichier(&path)),
+                    NiveauStatut::Erreur,
+                );
+            }
         }
     }
 }

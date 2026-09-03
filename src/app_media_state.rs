@@ -73,6 +73,11 @@ pub(crate) struct MediaState {
     /// lance : garde-fou pour n'en lancer qu'un seul par execution, meme si
     /// plusieurs videos demarrent successivement (un ecran, puis un autre).
     pub(crate) integrite_mpv_lancee: bool,
+    /// Vrai des que le resultat d'integrite a ete porte au JOURNAL (P2-2).
+    /// Le calcul finit dans un thread de fond : la ligne ne peut donc pas
+    /// etre ecrite au lancement, elle l'est au premier tick qui voit le
+    /// resultat disponible. Ce drapeau evite de la reecrire ensuite.
+    pub(crate) integrite_mpv_journalisee: bool,
     /// Vrai quand `mpv.exe` est introuvable a cote de l'executable, constate
     /// a la derniere tentative de lancement video. Etat de SESSION, jamais
     /// persiste (`state.json` n'en garde pas trace) : ecrit dans les deux

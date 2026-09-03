@@ -30,6 +30,7 @@ mod historique;
 mod hotkeys;
 mod i18n;
 mod instance;
+mod journal;
 mod mpv_integrite;
 mod paths;
 mod plein_ecran;
@@ -240,6 +241,7 @@ impl App {
                 videos: Vec::new(),
                 integrite_mpv: mpv_integrite::nouveau_resultat_partage(),
                 integrite_mpv_lancee: false,
+                integrite_mpv_journalisee: false,
                 mpv_absent: false,
             },
             interface: InterfaceState {

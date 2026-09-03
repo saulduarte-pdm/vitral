@@ -113,6 +113,7 @@ pub(crate) fn fixture_test() -> App {
             videos: Vec::new(),
             integrite_mpv: mpv_integrite::nouveau_resultat_partage(),
             integrite_mpv_lancee: false,
+            integrite_mpv_journalisee: false,
             mpv_absent: false,
         },
         interface: InterfaceState {

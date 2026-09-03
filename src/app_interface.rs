@@ -195,6 +195,10 @@ pub(crate) struct Statut {
     niveau: NiveauStatut,
     /// None quand aucun message n'a jamais ete pose.
     pose: Option<std::time::Instant>,
+    /// JOURNAL de session (P2-2) : trace horodatee de tous les messages
+    /// poses, conservee bien apres l'expiration de leur TTL d'affichage.
+    /// Memoire seule, jamais persistee.
+    journal: crate::journal::Journal,
 }
 
 impl Statut {
@@ -219,6 +223,33 @@ impl Statut {
         niveau: NiveauStatut,
         maintenant: std::time::Instant,
     ) {
+        self.poser_interne(texte, niveau, maintenant, None);
+    }
+
+    /// Comme `poser`, mais la ligne portee au JOURNAL nomme l'objet concerne.
+    /// La ligne de statut vit 10 a 15 s et doit rester courte ; le journal se
+    /// relit a froid et gagne a preciser « Fond banni : photo.jpg ».
+    pub(crate) fn poser_detaille(
+        &mut self,
+        texte: impl Into<String>,
+        detail: impl Into<String>,
+        niveau: NiveauStatut,
+    ) {
+        self.poser_interne(
+            texte,
+            niveau,
+            std::time::Instant::now(),
+            Some(detail.into()),
+        );
+    }
+
+    fn poser_interne(
+        &mut self,
+        texte: impl Into<String>,
+        niveau: NiveauStatut,
+        maintenant: std::time::Instant,
+        detail: Option<String>,
+    ) {
         self.texte = texte.into();
         self.niveau = niveau;
         self.pose = Some(maintenant);
@@ -229,6 +260,29 @@ impl Statut {
         if niveau == NiveauStatut::Erreur {
             crate::diag::log(&self.texte);
         }
+        // P2-2 : meme point unique pour le JOURNAL de la bande HISTORIQUE.
+        // Tout message deja ecrit par le produit (scan, ban, corbeille, mpv,
+        // cycle epuise, profils) y atterrit sans instrumenter les appelants.
+        self.journal
+            .ajouter(detail.as_deref().unwrap_or(self.texte.as_str()));
+    }
+
+    /// Ajoute une ligne au JOURNAL sans toucher a la ligne de statut : pour
+    /// les evenements qui n'ont pas vocation a s'afficher (resultat de la
+    /// verification d'integrite de mpv, arrive apres coup).
+    pub(crate) fn journaliser(&mut self, evenement: &str) {
+        self.journal.ajouter(evenement);
+    }
+
+    /// Lignes du JOURNAL, la plus recente en tete.
+    pub(crate) fn journal(&self) -> &[crate::journal::LigneJournal] {
+        self.journal.lignes()
+    }
+
+    /// Bouton « Effacer le journal » de la bande HISTORIQUE : n'efface que la
+    /// trace de session, ni l'historique des poses ni le log de diagnostic.
+    pub(crate) fn vider_journal(&mut self) {
+        self.journal.vider();
     }
 
     /// Duree de vie du message courant : toujours finie, les trois severites
@@ -295,6 +349,9 @@ pub(crate) enum FiltreEtendu {
     Bannis,
     Vid,
     Img,
+    /// JOURNAL (P2-2) : lignes horodatees, pas des fichiers. Derniere puce de
+    /// la piste, apres les filtres de type.
+    Journal,
 }
 
 /// Onglets de la page Paramètres. Non persisté.
@@ -523,5 +580,58 @@ mod tests {
     fn cycle_epuise_est_faux_par_defaut_a_la_construction() {
         let interface = interface_minimal();
         assert!(!interface.cycle_epuise);
+    }
+
+    #[test]
+    fn poser_a_ecrit_une_ligne_journal() {
+        let t0 = Instant::now();
+        let mut s = Statut::default();
+        s.poser_a("Analyse terminee", NiveauStatut::Info, t0);
+        assert_eq!(s.journal().len(), 1);
+        assert_eq!(s.journal()[0].evenement, "Analyse terminee");
+    }
+
+    #[test]
+    fn poser_detaille_met_le_detail_au_journal_et_le_court_au_statut() {
+        let mut s = Statut::default();
+        s.poser_detaille("Fond banni", "Fond banni : photo.jpg", NiveauStatut::Info);
+        assert_eq!(
+            s.visible_a(Instant::now()).map(|(t, _)| t),
+            Some("Fond banni")
+        );
+        assert_eq!(s.journal().len(), 1);
+        assert_eq!(s.journal()[0].evenement, "Fond banni : photo.jpg");
+    }
+
+    #[test]
+    fn journaliser_n_ecrase_pas_le_texte_de_statut() {
+        let t0 = Instant::now();
+        let mut s = Statut::default();
+        s.poser_a("Analyse terminee", NiveauStatut::Info, t0);
+        s.journaliser("Integrite du mpv: OK");
+        assert_eq!(s.visible_a(t0).map(|(t, _)| t), Some("Analyse terminee"));
+        assert_eq!(s.journal().len(), 2);
+        assert_eq!(s.journal()[0].evenement, "Integrite du mpv: OK");
+        assert_eq!(s.journal()[1].evenement, "Analyse terminee");
+    }
+
+    #[test]
+    fn vider_journal_vide_le_vec_et_laisse_le_statut_intact() {
+        let t0 = Instant::now();
+        let mut s = Statut::default();
+        s.poser_a("Fonds appliques", NiveauStatut::Info, t0);
+        assert_eq!(s.journal().len(), 1);
+        s.vider_journal();
+        assert!(s.journal().is_empty());
+        assert_eq!(s.visible_a(t0).map(|(t, _)| t), Some("Fonds appliques"));
+    }
+
+    #[test]
+    fn repetition_immediate_de_poser_a_ne_doublonne_pas_le_journal() {
+        let t0 = Instant::now();
+        let mut s = Statut::default();
+        s.poser_a("Analyse terminee", NiveauStatut::Info, t0);
+        s.poser_a("Analyse terminee", NiveauStatut::Info, t0);
+        assert_eq!(s.journal().len(), 1);
     }
 }

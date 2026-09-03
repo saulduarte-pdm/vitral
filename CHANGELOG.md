@@ -5,9 +5,17 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/),
 et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
-## [2026-09-03] — 0.18.0 (P2-1 : tray riche)
+## [2026-09-03] — 0.18.0 (P2-1 : tray riche, P2-2 : journal de session)
 
 ### Ajouté
+
+- **Journal de session** (bande HISTORIQUE, puce JOURNAL en dernière position) :
+  lignes horodatées « HH:MM · événement » de tous les messages de statut
+  (scan, ban, corbeille, intégrité mpv, cycle épuisé, profils), conservées
+  après expiration du TTL d'affichage. Mémoire seule, jamais persisté.
+  Bouton « Effacer le journal » à droite de la bande, visible uniquement sur
+  cette puce. `poser_detaille` pour les actions ban/débannir/corbeille ;
+  `journaliser` pour l'intégrité mpv sans toucher à la ligne de statut.
 
 - **Sous-menus tray par écran** : le clic droit sur l'icône de la zone de
   notification affiche désormais, après « Pause », un sous-menu par écran

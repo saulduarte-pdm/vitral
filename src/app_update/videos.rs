@@ -4,11 +4,48 @@
 use std::time::Duration;
 
 use crate::diag;
+use crate::i18n::{tr, TrKey};
+use crate::mpv_integrite::EtatIntegriteMpv;
 use crate::App;
+
+/// Porte au JOURNAL (P2-2) le resultat de la verification d'integrite de
+/// mpv.exe, une seule fois par execution. Le hachage tourne dans un thread de
+/// fond declenche au premier lancement video : le resultat n'existe donc pas
+/// au moment ou la video demarre, on le releve au premier tick qui le voit.
+///
+/// `EtatIntegriteMpv::Inconnu` (build depuis les sources, aucune empreinte de
+/// reference) ne produit aucune ligne : il n'y a rien a en dire a
+/// l'utilisateur. La trace complete reste dans le journal de diagnostic.
+fn journaliser_integrite_mpv(app: &mut App) {
+    if app.media.integrite_mpv_journalisee {
+        return;
+    }
+    let Some((etat, _)) = app
+        .media
+        .integrite_mpv
+        .lock()
+        .ok()
+        .and_then(|g| g.as_ref().map(|(e, h)| (*e, h.clone())))
+    else {
+        return;
+    };
+    app.media.integrite_mpv_journalisee = true;
+    let cle = match etat {
+        EtatIntegriteMpv::Conforme => TrKey::JournalIntegriteMpvOk,
+        EtatIntegriteMpv::NonConforme => TrKey::JournalIntegriteMpvAlerte,
+        EtatIntegriteMpv::Indisponible => TrKey::JournalIntegriteMpvIndisponible,
+        EtatIntegriteMpv::Inconnu => return,
+    };
+    app.interface
+        .status
+        .journaliser(tr(app.interface.lang, cle));
+}
 
 pub(in crate::app_update) fn executer(app: &mut App, ctx: &egui::Context) {
     #[cfg(test)]
     super::tests_support::trace_etape("videos");
+
+    journaliser_integrite_mpv(app);
 
     // Fin de video detectee entre deux ticks : remplacer immediatement
     // les seuls ecrans liberes, sans attendre le prochain tick ni faire

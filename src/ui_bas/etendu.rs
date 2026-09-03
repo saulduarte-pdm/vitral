@@ -91,6 +91,9 @@ pub(crate) fn composer_lignes(
                 at: None,
             })
             .collect(),
+        // Le JOURNAL ne liste pas des fichiers : ses lignes sont composees et
+        // dessinees a part (voir `table_journal`).
+        FiltreEtendu::Journal => Vec::new(),
     }
 }
 
@@ -289,15 +292,20 @@ fn bande_statut(app: &mut App, ui: &mut egui::Ui) {
 
 fn bande_onglets(app: &mut App, ui: &mut egui::Ui) {
     let lang = app.interface.lang;
-    let n = composer_lignes(
-        app.interface.filtre_etendu,
-        &app.historique_state.session,
-        &app.media.current_batch,
-        &app.state.favoris,
-        &app.config.banned,
-        scanner::is_video,
-    )
-    .len();
+    let journal_actif = app.interface.filtre_etendu == FiltreEtendu::Journal;
+    let n = if journal_actif {
+        app.interface.status.journal().len()
+    } else {
+        composer_lignes(
+            app.interface.filtre_etendu,
+            &app.historique_state.session,
+            &app.media.current_batch,
+            &app.state.favoris,
+            &app.config.banned,
+            scanner::is_video,
+        )
+        .len()
+    };
     bande(ui, |ui| {
         ui.horizontal(|ui| {
             titre_historique(ui, tr(lang, TrKey::BtnHistorique));
@@ -306,6 +314,15 @@ fn bande_onglets(app: &mut App, ui: &mut egui::Ui) {
             // soulignement oxide sous un bouton transparent.
             piste_onglets(ui, app, lang);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                // JOURNAL : « Effacer le journal » au bord droit, comme
+                // « Effacer l'historique » vit au bord de sa propre bande.
+                // La puce n'etant active que la, le bouton ne pese pas sur
+                // les autres filtres.
+                if journal_actif
+                    && bouton_action(ui, tr(lang, TrKey::BtnEffacerJournal), false).clicked()
+                {
+                    app.interface.status.vider_journal();
+                }
                 ui.label(
                     egui::RichText::new(format!(
                         "{n} {} · {}",
@@ -342,6 +359,9 @@ fn piste_onglets(ui: &mut egui::Ui, app: &mut App, lang: crate::i18n::Lang) {
         (FiltreEtendu::Bannis, tr(lang, TrKey::FiltreBannis)),
         (FiltreEtendu::Vid, tr(lang, TrKey::FiltreVideos)),
         (FiltreEtendu::Img, tr(lang, TrKey::FiltreImages)),
+        // P2-2 : le JOURNAL vient en derniere puce, apres les filtres de
+        // type -- il ne filtre pas les memes objets que les cinq autres.
+        (FiltreEtendu::Journal, tr(lang, TrKey::FiltreJournal)),
     ];
     egui::Frame::none()
         .fill(ui.visuals().extreme_bg_color)
@@ -433,8 +453,13 @@ fn table_historique(app: &mut App, ui: &mut egui::Ui, ctx: &egui::Context) {
     let (_, work_top, _, work_bottom) = rect_en_logique(work_area, ppp);
     let work_h = (work_bottom - work_top) as f32;
     let bordure = compensation_ancrage(ppp);
+    let journal_actif = app.interface.filtre_etendu == FiltreEtendu::Journal;
     bande(ui, |ui| {
-        en_tete(ui, lang, &cols);
+        if journal_actif {
+            en_tete_journal(ui, lang, &cols);
+        } else {
+            en_tete(ui, lang, &cols);
+        }
         let above_scroll = ui.cursor().top() - central_top;
         let body_h = hauteur_corps_table(
             work_h,
@@ -444,6 +469,28 @@ fn table_historique(app: &mut App, ui: &mut egui::Ui, ctx: &egui::Context) {
             above_scroll,
             TABLE_LIGNE_H,
         );
+        if journal_actif {
+            let lignes_journal = app.interface.status.journal();
+            if lignes_journal.is_empty() {
+                ui.add_space(SPACING_XS);
+                ui.label(
+                    egui::RichText::new(tr(lang, TrKey::JournalVide))
+                        .size(FONT_UI_SMALL)
+                        .color(ui.visuals().weak_text_color()),
+                );
+                return;
+            }
+            egui::ScrollArea::vertical()
+                .id_salt("etendu_journal")
+                .max_height(body_h)
+                .auto_shrink([false, false])
+                .show_rows(ui, TABLE_LIGNE_H, lignes_journal.len(), |ui, range| {
+                    for i in range {
+                        ligne_journal(ui, &lignes_journal[i], &cols);
+                    }
+                });
+            return;
+        }
         egui::ScrollArea::vertical()
             .id_salt("etendu_histo")
             .max_height(body_h)
@@ -507,6 +554,60 @@ fn en_tete(ui: &mut egui::Ui, lang: crate::i18n::Lang, cols: &Cols) {
         egui::Stroke::new(1.0, palette_ui(ui).hairline),
     );
     ui.add_space(SPACING_XS);
+}
+
+/// En-tete du JOURNAL : deux colonnes seulement (HEURE, EVENEMENT). Meme
+/// filet 1 px que la table des poses, pour que la bascule de puce ne fasse
+/// pas sauter la geometrie.
+fn en_tete_journal(ui: &mut egui::Ui, lang: crate::i18n::Lang, cols: &Cols) {
+    table_rangee(ui, TABLE_ENTETE_H, false, |ui| {
+        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            cellule(ui, cols.heure, TABLE_ENTETE_H, |ui| {
+                table_en_tete_lib(ui, tr(lang, TrKey::ColHeure));
+            });
+            table_en_tete_lib(ui, tr(lang, TrKey::ColEvenement));
+        });
+    });
+    let r = ui.max_rect();
+    let y = ui.cursor().top();
+    ui.painter().hline(
+        r.x_range(),
+        y,
+        egui::Stroke::new(1.0, palette_ui(ui).hairline),
+    );
+    ui.add_space(SPACING_XS);
+}
+
+/// Une ligne du JOURNAL : « HH:MM » puis le texte de l'evenement. Format
+/// retenu (decision P2-2) : la minute suffit, la seconde n'apporte rien a la
+/// lecture d'une session.
+fn ligne_journal(ui: &mut egui::Ui, ligne: &crate::journal::LigneJournal, cols: &Cols) {
+    let heure = historique::format_heure(ligne.at);
+    table_rangee(ui, TABLE_LIGNE_H, false, |ui| {
+        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            cellule(ui, cols.heure, TABLE_LIGNE_H, |ui| {
+                ui.add(
+                    egui::Label::new(
+                        egui::RichText::new(&heure)
+                            .size(FONT_MONO_SMALL)
+                            .monospace()
+                            .color(ui.visuals().weak_text_color()),
+                    )
+                    .truncate(),
+                );
+            });
+            ui.add_sized(
+                [ui.available_width(), TABLE_LIGNE_H],
+                egui::Label::new(
+                    egui::RichText::new(&ligne.evenement)
+                        .size(FONT_UI_SMALL)
+                        .color(ui.visuals().text_color()),
+                )
+                .truncate(),
+            )
+            .on_hover_text(&ligne.evenement);
+        });
+    });
 }
 
 /// Droite d'abord : ACTIONS au bord, FICHIER prend le reste. `h` distingue
@@ -850,6 +951,13 @@ mod tests {
         assert_eq!(encre_filtre(FiltreEtendu::Tout, false, s, g), g);
         assert_eq!(encre_filtre(FiltreEtendu::Favoris, true, s, g), s);
         assert_eq!(encre_filtre(FiltreEtendu::Bannis, false, s, g), g);
+    }
+
+    #[test]
+    fn journal_rend_aucune_ligne_fichier() {
+        let session = session_avec(&[("a.jpg", 0, 1)]);
+        let lignes = composer_lignes(FiltreEtendu::Journal, &session, &[], &[], &[], est_vid);
+        assert!(lignes.is_empty());
     }
 
     #[test]
