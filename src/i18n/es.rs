@@ -35,6 +35,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::LabelDureePlaceholder => "duración",
         TrKey::TitreIntervalle => "Intervalo",
         TrKey::LabelSecondes => "s",
+        TrKey::AmorceProchain => "Próximo arranque",
         TrKey::BtnParametres => "Ajustes",
         TrKey::TitreDemarrage => "Inicio",
         TrKey::TooltipLancerDemarrage => "Iniciar con Windows",

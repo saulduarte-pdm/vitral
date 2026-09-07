@@ -35,6 +35,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::LabelDureePlaceholder => "अवधि",
         TrKey::TitreIntervalle => "अंतराल",
         TrKey::LabelSecondes => "से",
+        TrKey::AmorceProchain => "अगला स्टार्टअप",
         TrKey::BtnParametres => "सेटिंग्स",
         TrKey::TitreDemarrage => "स्टार्टअप",
         TrKey::TooltipLancerDemarrage => "Windows स्टार्टअप पर लॉन्च करें",

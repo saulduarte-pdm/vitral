@@ -35,6 +35,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::LabelDureePlaceholder => "时长",
         TrKey::TitreIntervalle => "间隔",
         TrKey::LabelSecondes => "秒",
+        TrKey::AmorceProchain => "下次启动",
         TrKey::BtnParametres => "设置",
         TrKey::TitreDemarrage => "启动",
         TrKey::TooltipLancerDemarrage => "随 Windows 启动",
