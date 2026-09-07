@@ -87,9 +87,6 @@ pub(in crate::ui_bas) fn poser_valeur(app: &mut App, ui: &mut egui::Ui, hauteur:
                 .margin(egui::Margin::symmetric(5.0, 0.0))
                 .horizontal_align(egui::Align::Center),
         );
-        if !resp.has_focus() {
-            resp.request_focus();
-        }
         let entree = ui.input(|i| i.key_pressed(egui::Key::Enter));
         if entree || resp.lost_focus() {
             match fin_saisie(&app.rotation.interval_input, n, MIN_INTERVAL_SECS) {
@@ -101,6 +98,8 @@ pub(in crate::ui_bas) fn poser_valeur(app: &mut App, ui: &mut egui::Ui, hauteur:
             }
             app.rotation.interval_input = app.config.interval_secs.to_string();
             app.interface.saisie_intervalle = false;
+        } else if !resp.has_focus() {
+            resp.request_focus();
         }
     } else {
         let valeur = format!("{n} {suffixe}");
