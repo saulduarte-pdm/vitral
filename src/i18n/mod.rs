@@ -105,6 +105,11 @@ pub enum TrKey {
     BtnReinitialiserCycle,
     BtnArreter,
     BtnDemarrer,
+    /// Libelle du grand CTA de transport (regie compacte et etendue) : capitales
+    /// dans les ecritures qui en ont, pour le niveau "grosses touches magnetoscope".
+    /// Distinct de BtnArreter/BtnDemarrer, qui restent en casse normale pour le menu tray.
+    BtnArreterCta,
+    BtnDemarrerCta,
     BtnFondPrecedent,
     BtnFondSuivant,
     BtnHistorique,
@@ -414,6 +419,8 @@ impl TrKey {
         TrKey::BtnReinitialiserCycle,
         TrKey::BtnArreter,
         TrKey::BtnDemarrer,
+        TrKey::BtnArreterCta,
+        TrKey::BtnDemarrerCta,
         TrKey::BtnFondPrecedent,
         TrKey::BtnFondSuivant,
         TrKey::BtnHistorique,
@@ -697,6 +704,21 @@ mod tests {
     }
 
     #[test]
+    fn stop_est_identique_dans_les_six_locales() {
+        // Invariant sur lequel repose le budget de largeur du bouton NOIR : le
+        // libelle agrandi tient dans NOIR_W parce qu'il fait quatre caracteres
+        // dans TOUTES les locales. Traduire cette cle casserait le calcul.
+        for lang in Lang::TOUTES {
+            assert_eq!(
+                tr(*lang, TrKey::LabelNoir),
+                "STOP",
+                "LabelNoir traduit en {:?}",
+                lang
+            );
+        }
+    }
+
+    #[test]
     fn toutes_les_langues_ont_un_nom_natif() {
         for lang in Lang::TOUTES {
             assert!(!lang.nom_natif().is_empty());
@@ -777,6 +799,46 @@ mod tests {
     }
 
     #[test]
+    fn cta_transport_en_capitales_sans_toucher_le_tray() {
+        // Le grand CTA de transport appartient au niveau "grosses touches
+        // magnetoscope" : capitales dans les ecritures qui en ont. Les cles
+        // BtnArreter / BtnDemarrer restent en casse normale, elles servent au
+        // menu tray.
+        for lang in Lang::TOUTES {
+            for (cta, base) in [
+                (TrKey::BtnArreterCta, TrKey::BtnArreter),
+                (TrKey::BtnDemarrerCta, TrKey::BtnDemarrer),
+            ] {
+                let valeur = tr(*lang, cta);
+                assert_eq!(
+                    valeur,
+                    valeur.to_uppercase(),
+                    "CTA {cta:?} pas en capitales en {lang:?} : {valeur:?}"
+                );
+                // Meme mot que le libelle tray, a la casse pres.
+                assert_eq!(
+                    valeur,
+                    tr(*lang, base).to_uppercase(),
+                    "CTA {cta:?} diverge du libelle tray en {lang:?}"
+                );
+            }
+        }
+        assert_eq!(tr(Lang::Fr, TrKey::BtnArreterCta), "ARRÊTER");
+        assert_eq!(tr(Lang::Fr, TrKey::BtnDemarrerCta), "DÉMARRER");
+        // Les libelles du menu tray ne bougent pas.
+        assert_eq!(tr(Lang::Fr, TrKey::BtnArreter), "Arrêter");
+        assert_eq!(tr(Lang::Fr, TrKey::BtnDemarrer), "Démarrer");
+        // Ecritures sans casse : texte identique au libelle tray.
+        for lang in [Lang::Hi, Lang::Zh] {
+            assert_eq!(tr(lang, TrKey::BtnArreterCta), tr(lang, TrKey::BtnArreter));
+            assert_eq!(
+                tr(lang, TrKey::BtnDemarrerCta),
+                tr(lang, TrKey::BtnDemarrer)
+            );
+        }
+    }
+
+    #[test]
     fn aucune_traduction_vide() {
         for key in TrKey::ALL {
             for lang in Lang::TOUTES {
@@ -837,6 +899,8 @@ mod tests {
             TrKey::LabelMoins10m,
             TrKey::LabelVid,
             TrKey::LabelImg,
+            // Libelle du bouton regie : "STOP" identique dans les six langues.
+            TrKey::LabelNoir,
         ];
         for key in TrKey::ALL {
             if exemptions.contains(key) {
@@ -874,6 +938,8 @@ mod tests {
             TrKey::LabelMoins10m,
             TrKey::LabelVid,
             TrKey::LabelImg,
+            // Libelle du bouton regie : "STOP" identique dans les six langues.
+            TrKey::LabelNoir,
         ];
         for key in TrKey::ALL {
             if exemptions.contains(key) {

@@ -15,6 +15,10 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::BtnReinitialiserCycle => "Reset cycle",
         TrKey::BtnArreter => "Stop",
         TrKey::BtnDemarrer => "Start",
+        // Doublon assume avec LabelNoir ("STOP") : les deux boutons de la bande
+        // de transport affichent STOP en anglais, decision produit validee.
+        TrKey::BtnArreterCta => "STOP",
+        TrKey::BtnDemarrerCta => "START",
         TrKey::BtnFondPrecedent => "Previous wallpaper",
         TrKey::BtnFondSuivant => "Next wallpaper",
         TrKey::BtnHistorique => "HISTORY",
@@ -198,7 +202,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::LabelEnLecture => "PLAYING",
         TrKey::LabelEnPause => "PAUSED",
         TrKey::LabelArrete => "STOPPED",
-        TrKey::LabelNoir => "BLK",
+        TrKey::LabelNoir => "STOP",
         TrKey::LabelVid => "VID",
         TrKey::LabelImg => "IMG",
         TrKey::LabelDossiers => "folders",

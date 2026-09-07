@@ -300,7 +300,7 @@ impl App {
             .add(
                 egui::Button::new(
                     egui::RichText::new(lib)
-                        .size(FONT_UI_SMALL)
+                        .size(FONT_REGIE_ACTION)
                         .color(pal.oxide_label()),
                 )
                 .stroke(egui::Stroke::new(1.0, pal.oxide.gamma_multiply(0.45)))

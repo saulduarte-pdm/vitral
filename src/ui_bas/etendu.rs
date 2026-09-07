@@ -144,7 +144,7 @@ pub(in crate::ui_bas) fn poser_pied(
                 .add(
                     egui::Button::new(
                         egui::RichText::new(lib)
-                            .size(FONT_UI_SMALL)
+                            .size(FONT_REGIE_ACTION)
                             .color(ui.visuals().weak_text_color()),
                     )
                     .min_size(egui::vec2(w, BTN_H_MD))

@@ -187,6 +187,19 @@ pub const FONT_CHRONO: f32 = 15.0;
 /// Texte courant dense (11.5 / 12 px maquette) : nom de fichier d'une ligne
 /// de table, libelle des boutons d'action, libelle de profil.
 pub const FONT_UI_SMALL: f32 = 12.5;
+// Libelles des GRANDS boutons de regie (CTA Demarrer/Arreter, bouton NOIR,
+// Reinitialiser le cycle, Quitter du pied etendu). Ces boutons ont une boite
+// imposee et bien plus haute que leur libelle : le texte y flottait a la
+// taille des libelles denses. Regle retenue : taille = 0,50 x hauteur de
+// boite, ce qui laisse la moitie de la boite en air et reste sous le plafond
+// impose par `BTN_H_MD` et le `button_padding` (voir les tests plus bas).
+// Ces deux tokens ne servent QUE a ces quatre libelles : ils ne remplacent
+// ni FONT_BUTTON (echelle globale des boutons egui), ni FONT_UI_SMALL, ni
+// FONT_MONO_MICRO, tous inchanges.
+/// Libelle des grands boutons en boite `TRANSPORT_H` (CTA, NOIR).
+pub const FONT_REGIE_CTA: f32 = 17.0;
+/// Libelle des grands boutons en boite `BTN_H_MD` (pied etendu).
+pub const FONT_REGIE_ACTION: f32 = 16.0;
 
 // --- Geometrie de la maquette ---
 /// Hauteur de la bande transport : carres et CTA (maquette : 34 px).
@@ -635,6 +648,33 @@ mod tests {
         // Le chronometre domine le corps (15 px maquette).
         assert!(FONT_CHRONO > FONT_BODY);
         assert!(FONT_CHRONO < FONT_TITLE);
+    }
+
+    #[test]
+    fn echelle_regie_grands_boutons_moitie_de_leur_boite() {
+        assert_eq!(FONT_REGIE_CTA, 17.0);
+        assert_eq!(FONT_REGIE_ACTION, 16.0);
+        // Chaque token vaut la moitie de la hauteur de la boite qu'il habille.
+        assert_eq!(FONT_REGIE_CTA, TRANSPORT_H / 2.0);
+        assert_eq!(FONT_REGIE_ACTION, BTN_H_MD / 2.0);
+        // Les grands boutons dominent l'echelle dense, sans atteindre le titre.
+        assert!(FONT_REGIE_ACTION > FONT_UI_SMALL);
+        assert!(FONT_REGIE_CTA > FONT_BUTTON);
+        assert!(FONT_REGIE_ACTION < FONT_REGIE_CTA);
+        assert!(FONT_REGIE_CTA < FONT_TITLE);
+        // GEOMETRIE INCHANGEE : la taille intrinseque d'un `egui::Button`
+        // (hauteur de galley + 2 x button_padding.y, soit 4 px de chaque cote
+        // dans le pied etendu) doit rester SOUS `min_size`, sinon le bouton
+        // grandirait. Facteur 1.34 : hauteur de ligne Segoe UI.
+        assert!(FONT_REGIE_ACTION * 1.34 + 8.0 <= BTN_H_MD);
+        // Les libelles peints (CTA, NOIR) n'ont pas de padding, mais doivent
+        // garder de l'air dans leur boite de TRANSPORT_H.
+        assert!(FONT_REGIE_CTA * 1.34 < TRANSPORT_H);
+        // Les constantes existantes ne bougent pas : aucun autre bouton ne
+        // grossit.
+        assert_eq!(FONT_BUTTON, 14.0);
+        assert_eq!(FONT_UI_SMALL, 12.5);
+        assert_eq!(FONT_MONO_MICRO, 10.5);
     }
 
     #[test]

@@ -14,6 +14,12 @@ use super::prolonger::{etats_ligne_ecran, EtatsLigneEcran};
 
 /// Carres transport : 44 px (maquette). L'ancienne valeur, 36, serrait ◀◀.
 const CARRE_W: f32 = TRANSPORT_CARRE_W;
+
+/// Ecart glyphe -> libelle du CTA. Reprend les deux espaces Segoe qui les
+/// separaient quand ils partageaient FONT_BUTTON (~7.3 px) ; fige en points
+/// pour que l'ecart ne suive plus la taille du texte, desormais differente de
+/// celle du glyphe.
+const CTA_GLYPHE_GAP: f32 = 7.0;
 /// Bouton NOIR : 60 px maquette + LED 6 px. Les libellés i18n longs
 /// (« Écran noir ») débordent : 72 px tient FR/EN courts, pas la phrase.
 const NOIR_W: f32 = 72.0;
@@ -83,6 +89,21 @@ fn cta_transport(
         return (fill, fill, egui::Color32::WHITE);
     }
     (fill_repos, pal.hairline, pal.ink)
+}
+
+/// Format du glyphe du CTA (LED pleine en marche, Play a l'arret).
+///
+/// Il reste a `FONT_BUTTON` alors que le libelle est a `FONT_REGIE_CTA` : sur
+/// la ligne de base commune, le petit glyphe tombait visiblement trop bas.
+/// `valign: Center` le recentre sur la hauteur de la ligne, comme la LED du
+/// bouton STOP qui est peinte a `rect.center().y`.
+fn format_glyphe_cta(fg: egui::Color32) -> egui::TextFormat {
+    egui::TextFormat {
+        font_id: egui::FontId::proportional(FONT_BUTTON),
+        color: fg,
+        valign: egui::Align::Center,
+        ..Default::default()
+    }
 }
 
 fn bande_statut(app: &mut App, ui: &mut egui::Ui) {
@@ -259,11 +280,10 @@ pub(in crate::ui_bas) fn bande_transport(app: &mut App, ui: &mut egui::Ui, ctx: 
                     char::from(Icon::Play).to_string()
                 };
                 let texte = if running {
-                    tr(lang, TrKey::BtnArreter)
+                    tr(lang, TrKey::BtnArreterCta)
                 } else {
-                    tr(lang, TrKey::BtnDemarrer)
+                    tr(lang, TrKey::BtnDemarrerCta)
                 };
-                let libelle = format!("{glyphe}  {texte}");
                 let sense = if bascule_active {
                     egui::Sense::click()
                 } else {
@@ -286,9 +306,23 @@ pub(in crate::ui_bas) fn bande_transport(app: &mut App, ui: &mut egui::Ui, ctx: 
                         egui::Rounding::same(RADIUS),
                         egui::Stroke::new(1.0, stroke),
                     );
-                    let galley = ui.fonts(|f| {
-                        f.layout_no_wrap(libelle, egui::FontId::proportional(FONT_BUTTON), fg)
-                    });
+                    // Glyphe et libelle dans une SEULE galley (LayoutJob) :
+                    // le glyphe reste a FONT_BUTTON (l'icone ne grossit pas),
+                    // seul le texte passe a FONT_REGIE_CTA, et le bloc garde
+                    // le meme centrage dans le rect deja alloue. Le glyphe est
+                    // recentre verticalement (voir `format_glyphe_cta`).
+                    let mut job = egui::text::LayoutJob::default();
+                    job.append(&glyphe, 0.0, format_glyphe_cta(fg));
+                    job.append(
+                        texte,
+                        CTA_GLYPHE_GAP,
+                        egui::TextFormat {
+                            font_id: egui::FontId::proportional(FONT_REGIE_CTA),
+                            color: fg,
+                            ..Default::default()
+                        },
+                    );
+                    let galley = ui.fonts(|f| f.layout_job(job));
                     let pos = egui::pos2(
                         rect.center().x - galley.size().x / 2.0,
                         rect.center().y - galley.size().y / 2.0,
@@ -924,16 +958,28 @@ fn bouton_slot(ui: &mut egui::Ui, w: f32, h: f32, bouton: egui::Button<'_>) -> e
     .inner
 }
 
-fn cle_libelle_noir(en_pause: bool) -> TrKey {
+/// Libelle du bouton NOIR : toujours `STOP`, comme la touche d'un
+/// magnetoscope. L'etat ne change pas le mot, seulement sa couleur.
+fn cle_libelle_noir(_en_pause: bool) -> TrKey {
+    TrKey::LabelNoir
+}
+
+/// Encre du libelle `STOP` : oxyde (rouge) quand l'arret est actif, encre
+/// d'interaction normale au repos.
+///
+/// `STOP` fait quatre caracteres, identiques dans les six locales, largement
+/// au large dans les ~50 px utiles de la boite de `NOIR_W` : la taille reste
+/// `FONT_REGIE_CTA` dans les deux etats.
+fn encre_libelle_noir(en_pause: bool, pal: &Palette, encre: egui::Color32) -> egui::Color32 {
     if en_pause {
-        TrKey::LabelArrete
+        pal.oxide
     } else {
-        TrKey::LabelNoir
+        encre
     }
 }
 
 /// NOIR : LED 6 px + libellé capitale (maquette 60×34, élargi à 72 pour i18n).
-/// Bascule pause : LED allumée et libellé À L'ARRÊT, `running` inchangé.
+/// Bascule pause : LED allumée et STOP passé en oxyde, `running` inchangé.
 fn bouton_noir(ui: &mut egui::Ui, lang: crate::i18n::Lang, en_pause: bool) -> egui::Response {
     let (rect, resp) =
         ui.allocate_exact_size(egui::vec2(NOIR_W, TRANSPORT_H), egui::Sense::click());
@@ -945,11 +991,12 @@ fn bouton_noir(ui: &mut egui::Ui, lang: crate::i18n::Lang, en_pause: bool) -> eg
         NOIR_LED / 2.0,
         couleur_led_noir(temoin_noir(en_pause), &pal),
     );
-    let encre = ui.style().interact(&resp).text_color();
+    let encre = encre_libelle_noir(en_pause, &pal, ui.style().interact(&resp).text_color());
+    let cle = cle_libelle_noir(en_pause);
     let galley = ui.fonts(|f| {
         f.layout_no_wrap(
-            tr(lang, cle_libelle_noir(en_pause)).to_owned(),
-            egui::FontId::monospace(FONT_MONO_MICRO),
+            tr(lang, cle).to_owned(),
+            egui::FontId::monospace(FONT_REGIE_CTA),
             encre,
         )
     });
@@ -1000,13 +1047,14 @@ fn format_mmss(secs: u64) -> String {
 mod tests {
     use super::{
         chrono_puits, chrono_serre, cle_libelle_noir, cta_transport, duree_totale_puits,
-        encre_seek, est_console_vide, format_min_dixieme, format_mmss, intervalle_apres_delta,
-        largeur_bouton_texte_pied, largeur_cluster_pied, largeur_groupe_seek,
-        puits_en_deux_colonnes, CARRE_W, GUTTER, NOIR_W, PIED_H, PLUSMOINS_S,
+        encre_libelle_noir, encre_seek, est_console_vide, format_glyphe_cta, format_min_dixieme,
+        format_mmss, intervalle_apres_delta, largeur_bouton_texte_pied, largeur_cluster_pied,
+        largeur_groupe_seek, puits_en_deux_colonnes, CARRE_W, GUTTER, NOIR_LED, NOIR_W, PIED_H,
+        PLUSMOINS_S,
     };
     use crate::ds::{
-        Palette, COMPACT_W, PRIMARY_ACTIVE, PRIMARY_HOVER, PRIMARY_INERTE, SEEK_H, SEEK_INK,
-        SEEK_W_LARGE, SEEK_W_PETIT, TRANSPORT_CARRE_W,
+        Palette, COMPACT_W, FONT_BUTTON, FONT_REGIE_CTA, PRIMARY_ACTIVE, PRIMARY_HOVER,
+        PRIMARY_INERTE, SEEK_H, SEEK_INK, SEEK_W_LARGE, SEEK_W_PETIT, TRANSPORT_CARRE_W,
     };
     use crate::i18n::TrKey;
 
@@ -1048,16 +1096,41 @@ mod tests {
     }
 
     #[test]
-    fn libelle_noir_bascule_entre_noir_et_a_l_arret() {
+    fn libelle_noir_reste_stop_dans_les_deux_etats() {
         assert_eq!(cle_libelle_noir(false), TrKey::LabelNoir);
-        assert_eq!(cle_libelle_noir(true), TrKey::LabelArrete);
+        assert_eq!(cle_libelle_noir(true), TrKey::LabelNoir);
         assert_eq!(
             crate::i18n::tr(crate::i18n::Lang::Fr, TrKey::LabelNoir),
-            "NOIR"
+            "STOP"
         );
-        assert_eq!(
-            crate::i18n::tr(crate::i18n::Lang::Fr, TrKey::LabelArrete),
-            "À L'ARRÊT"
+    }
+
+    #[test]
+    fn stop_passe_en_oxyde_quand_l_arret_est_actif() {
+        let pal = Palette::graphite();
+        let repos = egui::Color32::from_rgb(1, 2, 3);
+        assert_eq!(encre_libelle_noir(true, &pal, repos), pal.oxide);
+        assert_eq!(encre_libelle_noir(false, &pal, repos), repos);
+    }
+
+    #[test]
+    fn glyphe_cta_est_centre_verticalement() {
+        // Le glyphe est plus petit que le libelle : sans valign Center il
+        // s'aligne sur la ligne de base et tombe trop bas.
+        let fmt = format_glyphe_cta(egui::Color32::WHITE);
+        assert_eq!(fmt.valign, egui::Align::Center);
+        assert_eq!(fmt.font_id, egui::FontId::proportional(FONT_BUTTON));
+    }
+
+    #[test]
+    fn stop_agrandi_tient_dans_la_boite_du_bouton_noir() {
+        // Le texte demarre apres la LED (marge gauche 10 + rayon + 5) ; on
+        // garde 4 px de respiration a droite. Mono Hack : avance ~0.6 em.
+        let utile = NOIR_W - (10.0 + NOIR_LED / 2.0 + 5.0) - 4.0;
+        let largeur_stop = 4.0 * 0.6 * FONT_REGIE_CTA;
+        assert!(
+            largeur_stop <= utile,
+            "STOP deborde : {largeur_stop} > {utile}"
         );
     }
 
