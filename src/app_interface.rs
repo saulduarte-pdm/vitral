@@ -40,6 +40,9 @@ pub(crate) struct InterfaceState {
     /// d'ecrire la config, in-place dans la bande, sans fenetre modale (meme
     /// motif que `confirm_remove_all`).
     pub(crate) confirm_historique_memoire: bool,
+    /// Confirmation in-place « Effacer l'historique de session » (vue étendue, filtre TOUT).
+    /// Non persisté. N'écrit pas `state.json`.
+    pub(crate) confirm_effacer_session: bool,
     /// Clic sur `N s` dans le pied : le TextEdit d'intervalle a le focus.
     /// Non persisté. Échap / blur / Entrée le remet à false.
     pub(crate) saisie_intervalle: bool,
@@ -558,6 +561,7 @@ mod tests {
             filter_input: String::new(),
             confirm_remove_all: false,
             confirm_historique_memoire: false,
+            confirm_effacer_session: false,
             saisie_intervalle: false,
             show_filter: false,
             show_settings: false,

@@ -31,7 +31,6 @@ impl HistoriqueSession {
             .insert(0, EntreeHistoriqueSession { ecran, path, at });
     }
 
-    #[allow(dead_code)] // effacer historique : branche en commit 6
     pub(crate) fn vider(&mut self) {
         self.entrees.clear();
     }
@@ -127,6 +126,17 @@ mod tests {
         let mut session = HistoriqueSession::default();
         session.pousser(0, p("a.jpg"), 1);
         session.vider();
+        assert!(session.entrees.is_empty());
+    }
+
+    #[test]
+    fn vider_ne_touche_pas_state_json() {
+        let mut session = HistoriqueSession::default();
+        session.pousser(0, p("a.jpg"), 1);
+        session.vider();
+        let state = crate::state::State::default();
+        let json = serde_json::to_string(&state).unwrap();
+        assert!(!json.contains("historique_session"));
         assert!(session.entrees.is_empty());
     }
 

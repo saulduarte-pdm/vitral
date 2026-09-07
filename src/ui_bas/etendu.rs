@@ -286,6 +286,10 @@ fn bande_statut(app: &mut App, ui: &mut egui::Ui) {
 fn bande_onglets(app: &mut App, ui: &mut egui::Ui) {
     let lang = app.interface.lang;
     let journal_actif = app.interface.filtre_etendu == FiltreEtendu::Journal;
+    let tout_actif = app.interface.filtre_etendu == FiltreEtendu::Tout;
+    if !tout_actif {
+        app.interface.confirm_effacer_session = false;
+    }
     let n = if journal_actif {
         app.interface.status.journal().len()
     } else {
@@ -307,14 +311,35 @@ fn bande_onglets(app: &mut App, ui: &mut egui::Ui) {
             // soulignement oxide sous un bouton transparent.
             piste_onglets(ui, app, lang);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                // JOURNAL : « Effacer le journal » au bord droit, comme
-                // « Effacer l'historique » vit au bord de sa propre bande.
-                // La puce n'etant active que la, le bouton ne pese pas sur
-                // les autres filtres.
+                // JOURNAL : « Effacer le journal » au bord droit.
+                // TOUT : « Effacer l'historique » au même bord, exclusif.
                 if journal_actif
                     && bouton_action(ui, tr(lang, TrKey::BtnEffacerJournal), false).clicked()
                 {
                     app.interface.status.vider_journal();
+                }
+                if tout_actif {
+                    if app.interface.confirm_effacer_session {
+                        ui.label(
+                            egui::RichText::new(tr(lang, TrKey::EffacerHistoriqueTitre)).strong(),
+                        );
+                        // Message trop long pour la bande : tooltip sur Confirmer.
+                        if bouton_action(ui, tr(lang, TrKey::EffacerHistorique), true)
+                            .on_hover_text(tr(lang, TrKey::EffacerHistoriqueMessage))
+                            .clicked()
+                        {
+                            app.historique_state.session.vider();
+                            app.interface.confirm_effacer_session = false;
+                        }
+                        if bouton_action(ui, tr(lang, TrKey::BtnAnnuler), false).clicked() {
+                            app.interface.confirm_effacer_session = false;
+                        }
+                    } else if bouton_action(ui, tr(lang, TrKey::EffacerHistorique), false)
+                        .on_hover_text(tr(lang, TrKey::EffacerHistoriqueMessage))
+                        .clicked()
+                    {
+                        app.interface.confirm_effacer_session = true;
+                    }
                 }
                 ui.label(
                     egui::RichText::new(format!(
@@ -855,6 +880,20 @@ mod tests {
             session.pousser(ecran, p(path), at);
         }
         session
+    }
+
+    fn doit_afficher_effacer_session(filtre: FiltreEtendu) -> bool {
+        filtre == FiltreEtendu::Tout
+    }
+
+    #[test]
+    fn effacer_session_seulement_sur_tout() {
+        assert!(doit_afficher_effacer_session(FiltreEtendu::Tout));
+        assert!(!doit_afficher_effacer_session(FiltreEtendu::Journal));
+        assert!(!doit_afficher_effacer_session(FiltreEtendu::Favoris));
+        assert!(!doit_afficher_effacer_session(FiltreEtendu::Bannis));
+        assert!(!doit_afficher_effacer_session(FiltreEtendu::Vid));
+        assert!(!doit_afficher_effacer_session(FiltreEtendu::Img));
     }
 
     #[test]
