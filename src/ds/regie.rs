@@ -250,6 +250,41 @@ pub fn badge_type(ui: &mut Ui, texte: &str, est_video: bool) -> Response {
         .response
 }
 
+/// Badge de type (VID / IMG) au gabarit des boutons de ligne (Étoile,
+/// Bannir/Débannir, Corbeille) : même boîte `CHIP_W x CHIP_H` et même
+/// centrage que `glyphe_teinte` / `glyphe_corbeille`. Réservé à la ligne
+/// unique étendue serrée ; `badge_type` garde son gabarit auto-dimensionné
+/// pour la colonne TYPE de la table (etendu.rs).
+pub fn badge_type_chip(ui: &mut Ui, texte: &str, est_video: bool) -> Response {
+    let pal = palette_ui(ui);
+    let encre = encre_type_media(est_video);
+    let filet = filet_badge_type(pal.bg, encre);
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(CHIP_W, CHIP_H), egui::Sense::hover());
+    ui.painter().rect_stroke(
+        rect,
+        egui::Rounding::same(RADIUS),
+        egui::Stroke::new(1.0, filet),
+    );
+    let mut job = egui::text::LayoutJob::default();
+    job.append(
+        texte,
+        0.0,
+        egui::TextFormat {
+            font_id: egui::FontId::monospace(FONT_MONO_MICRO),
+            extra_letter_spacing: MONO_TRACKING,
+            color: encre,
+            ..Default::default()
+        },
+    );
+    let galley = ui.fonts(|f| f.layout_job(job));
+    let pos = egui::pos2(
+        rect.center().x - galley.size().x / 2.0,
+        rect.center().y - galley.size().y / 2.0,
+    );
+    ui.painter().galley(pos, galley, encre);
+    resp
+}
+
 /// Largeur REELLE d'un bouton d'action : galley + les deux marges de bouton
 /// du theme courant. Sert a mesurer un cluster AVANT de le poser (colonne
 /// ACTIONS, rangee de boutons), pour que la mesure et le rendu coincident.

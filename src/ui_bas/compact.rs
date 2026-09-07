@@ -38,6 +38,22 @@ const PIED_BTN_PAD_X: f32 = 8.0;
 const PUITS_ECRAN_W: f32 = 22.0;
 /// Largeur du slot chronometre d'un puits d'ecran (maquette : 52 px).
 const PUITS_CHRONO_W: f32 = 52.0;
+/// Gap local M{n} -> chrono sur la ligne unique etendue serree (running &&
+/// serre), plus etroit que GUTTER (6.0) pour liberer de la place pour le
+/// badge IMG/VID. N'affecte que cet intervalle : chrono -> badge et
+/// badge -> actions restent a GUTTER (restaure juste apres le chrono).
+const GUTTER_LIBELLE_CHRONO: f32 = 2.0;
+/// Ecart interne fixe entre les trois boutons du bloc actions (Etoile,
+/// Bannir/Debannir, Corbeille) sur la ligne unique etendue serree. Meme
+/// valeur que l'ancien `item_spacing.x = 4.0` de `actions_fav_ban_seek`.
+const ACTIONS_GAP_INTERNE: f32 = 4.0;
+/// Marge interne (chaque cote) du cadre du groupe seeks (`groupe_seek`).
+const SEEK_FRAME_MARGIN: f32 = 2.0;
+/// Ecart minimal -- et, hors surplus, unique -- badge <-> bloc actions et
+/// bloc actions <-> seeks sur la ligne unique etendue serree. Meme valeur
+/// que GUTTER (maquette : gap 6) : toujours strictement positif, pour que
+/// le badge IMG/VID ne soit jamais recouvert par Etoile.
+const GAP_ACTIONS_MIN: f32 = GUTTER;
 
 pub(in crate::ui_bas) fn poser(
     app: &mut App,
@@ -404,12 +420,6 @@ fn puits_un_ecran(
     let running = app.rotation.running;
     let chrono = chrono_puits(est_vid, running, video.map(|(pos, _)| pos));
     let duree_totale = duree_totale_puits(est_vid, video.and_then(|(_, d)| d));
-    let chrono_2col = chrono_serre(
-        est_vid,
-        running,
-        video.map(|(pos, _)| pos),
-        video.and_then(|(_, d)| d),
-    );
     let deja_favori = fond.is_some_and(|p| crate::favoris::est_favori(&app.state.favoris, p));
     let deja_banni = fond.is_some_and(|p| app.config.banned.contains(p));
     let tip_fav = if deja_favori {
@@ -433,100 +443,147 @@ fn puits_un_ecran(
     ui.scope(|ui| {
         ui.set_opacity(opacite);
         bande(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-                ui.add_sized(
-                    [PUITS_ECRAN_W, TRANSPORT_H],
-                    egui::Label::new(
-                        egui::RichText::new(format!("M{}", i + 1))
-                            .size(FONT_MONO_MICRO)
-                            .strong()
-                            .monospace()
-                            .color(ui.visuals().weak_text_color()),
-                    ),
-                );
-                if !running {
-                    ui.label(
-                        egui::RichText::new(tr(lang, TrKey::LabelArrete))
-                            .size(FONT_UI_SMALL)
-                            .color(ui.visuals().weak_text_color()),
+            if running && serre {
+                ui.horizontal(|ui| {
+                    ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+                    // Mesuree en tete de ligne, avant tout widget : sert a
+                    // calculer l'ecart badge <-> actions <-> seeks plus bas.
+                    let disponible = ui.available_width();
+                    // GUTTER (6.0) au lieu du defaut egui item_spacing.x=8.0 :
+                    // etendu::poser_pied, contrairement a compact::poser, ne
+                    // fixe pas item_spacing.x pour cette ligne.
+                    ui.spacing_mut().item_spacing.x = GUTTER;
+                    let couleur_chrono = if est_vid {
+                        ui.visuals().text_color()
+                    } else {
+                        ui.visuals().weak_text_color()
+                    };
+                    // Trois groupes explicites, poses en sequence strictement
+                    // LTR : media (M{n} + chrono + badge), actions (Etoile ->
+                    // Bannir/Debannir -> Corbeille), seeks (-10 -> -1 -> +1 ->
+                    // +10). Le badge etait recouvert par Etoile car les
+                    // actions etaient posees dans un with_layout(RTL) : ce
+                    // paquet s'empile depuis le bord droit et, des que son
+                    // contenu (actions + seeks) depasse la largeur restante,
+                    // deborde VERS LA GAUCHE par-dessus le badge deja peint --
+                    // egui ne retrecit ni ne clippe ce paquet. En posant les
+                    // trois groupes dans l'ordre de lecture, rien n'est plus
+                    // jamais dessine avant un groupe deja pose : le badge ne
+                    // peut plus etre recouvert, quelle que soit la largeur.
+                    //
+                    // FONT_CHRONO (pas FONT_MONO_MICRO) : add_sized centre
+                    // M{n} dans son slot PUITS_ECRAN_W (Layout::centered_and_
+                    // justified) ; un glyphe plus grand reduit le vide autour,
+                    // largeur du slot inchangee.
+                    // item_spacing lu au moment ou le widget PRECEDENT le gap
+                    // est ajoute (avance du curseur juste apres son ajout) :
+                    // GUTTER_LIBELLE_CHRONO doit donc etre actif AVANT
+                    // libelle_moniteur_puits pour ne reduire QUE M{n} ->
+                    // chrono, puis GUTTER est restaure avant le chrono pour
+                    // que chrono -> badge reste inchange.
+                    ui.spacing_mut().item_spacing.x = GUTTER_LIBELLE_CHRONO;
+                    libelle_moniteur_puits(ui, i, FONT_CHRONO);
+                    ui.spacing_mut().item_spacing.x = GUTTER;
+                    ui.add_sized(
+                        [PUITS_CHRONO_W, TRANSPORT_H],
+                        egui::Label::new(
+                            egui::RichText::new(&chrono)
+                                .size(FONT_CHRONO)
+                                .monospace()
+                                .color(couleur_chrono),
+                        ),
                     );
-                } else if serre {
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.spacing_mut().item_spacing.x = 4.0;
-                        actions_fav_ban_seek(
-                            ui,
-                            app,
-                            i,
-                            e,
-                            unite,
-                            deja_favori,
-                            deja_banni,
-                            tip_fav,
-                            tip_ban,
-                            tip_corbeille,
+                    // Ecart badge -> actions : fixe AVANT le badge (meme regle
+                    // de lecture que ci-dessus), pour qu'il gouverne bien ce
+                    // gap et non le precedent (chrono -> badge, reste GUTTER).
+                    let gap_actions = gap_bloc_actions(disponible);
+                    ui.spacing_mut().item_spacing.x = gap_actions;
+                    badge_type_chip(ui, badge, est_vid);
+                    boutons_favori_ban_corbeille(
+                        ui,
+                        app,
+                        i,
+                        e,
+                        deja_favori,
+                        deja_banni,
+                        tip_fav,
+                        tip_ban,
+                        tip_corbeille,
+                        gap_actions,
+                    );
+                    groupe_seek(ui, app, i, e, unite);
+                });
+            } else {
+                ui.horizontal(|ui| {
+                    ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+                    libelle_moniteur_puits(ui, i, FONT_MONO_MICRO);
+                    if !running {
+                        ui.label(
+                            egui::RichText::new(tr(lang, TrKey::LabelArrete))
+                                .size(FONT_UI_SMALL)
+                                .color(ui.visuals().weak_text_color()),
+                        );
+                    } else {
+                        ui.add_sized(
+                            [PUITS_CHRONO_W, TRANSPORT_H],
+                            egui::Label::new(
+                                egui::RichText::new(chrono)
+                                    .size(FONT_CHRONO)
+                                    .monospace()
+                                    .color(if est_vid {
+                                        ui.visuals().text_color()
+                                    } else {
+                                        ui.visuals().weak_text_color()
+                                    }),
+                            ),
                         );
                         badge_type(ui, badge, est_vid);
-                        let rest = ui.available_width();
-                        let tip = format!("{chrono} / {duree_totale}");
-                        ui.allocate_ui_with_layout(
-                            egui::vec2(rest.max(1.0), TRANSPORT_H),
-                            egui::Layout::left_to_right(egui::Align::Center),
-                            |ui| {
-                                ui.add(egui::Label::new(
-                                    egui::RichText::new(&chrono_2col)
-                                        .size(FONT_MONO_MICRO)
-                                        .monospace()
-                                        .color(ui.visuals().text_color()),
-                                ))
-                                .on_hover_text(tip);
-                            },
+                        ui.add_sized(
+                            [PUITS_CHRONO_W, TRANSPORT_H],
+                            egui::Label::new(
+                                egui::RichText::new(duree_totale)
+                                    .size(FONT_CHRONO)
+                                    .monospace()
+                                    .color(ui.visuals().weak_text_color()),
+                            ),
                         );
-                    });
-                } else {
-                    ui.add_sized(
-                        [PUITS_CHRONO_W, TRANSPORT_H],
-                        egui::Label::new(
-                            egui::RichText::new(chrono)
-                                .size(FONT_CHRONO)
-                                .monospace()
-                                .color(if est_vid {
-                                    ui.visuals().text_color()
-                                } else {
-                                    ui.visuals().weak_text_color()
-                                }),
-                        ),
-                    );
-                    badge_type(ui, badge, est_vid);
-                    ui.add_sized(
-                        [PUITS_CHRONO_W, TRANSPORT_H],
-                        egui::Label::new(
-                            egui::RichText::new(duree_totale)
-                                .size(FONT_CHRONO)
-                                .monospace()
-                                .color(ui.visuals().weak_text_color()),
-                        ),
-                    );
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.spacing_mut().item_spacing.x = 4.0;
-                        actions_fav_ban_seek(
-                            ui,
-                            app,
-                            i,
-                            e,
-                            unite,
-                            deja_favori,
-                            deja_banni,
-                            tip_fav,
-                            tip_ban,
-                            tip_corbeille,
-                        );
-                    });
-                }
-            });
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.spacing_mut().item_spacing.x = 4.0;
+                            actions_fav_ban_seek(
+                                ui,
+                                app,
+                                i,
+                                e,
+                                unite,
+                                deja_favori,
+                                deja_banni,
+                                tip_fav,
+                                tip_ban,
+                                tip_corbeille,
+                            );
+                        });
+                    }
+                });
+            }
         });
     });
     ui.add_space(4.0);
+}
+
+/// `taille` : FONT_MONO_MICRO aux deux appels historiques (compact et
+/// etendu non serre) ; FONT_CHRONO au seul appel de la ligne unique etendue
+/// serree (`running && serre`), pour approcher la hauteur du chrono voisin.
+fn libelle_moniteur_puits(ui: &mut egui::Ui, i: usize, taille: f32) {
+    ui.add_sized(
+        [PUITS_ECRAN_W, TRANSPORT_H],
+        egui::Label::new(
+            egui::RichText::new(format!("M{}", i + 1))
+                .size(taille)
+                .strong()
+                .monospace()
+                .color(ui.visuals().weak_text_color()),
+        ),
+    );
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -584,6 +641,105 @@ fn actions_fav_ban_seek(
             app.basculer_favori_ecran(i);
         }
     });
+}
+
+/// Bloc actions seul (Etoile -> Bannir/Debannir -> Corbeille), sans les
+/// seeks : reservee a la ligne unique etendue serree (`running && serre`),
+/// qui pose les trois groupes en sequence LTR plutot que dans le
+/// `with_layout(RTL)` de [`actions_fav_ban_seek`] (qui reste, lui, inchange
+/// et sert toujours l'autre branche). Memes handlers/tooltips/ordre visible
+/// que `actions_fav_ban_seek`, simplement composes en LTR direct.
+///
+/// `gap_apres_corbeille` fixe l'ecart AVANT la Corbeille (pas apres, cf.
+/// regle de lecture de `item_spacing` documentee sur le site d'appel) pour
+/// qu'il gouverne le gap Corbeille -> seeks a la sortie de cette fonction.
+#[allow(clippy::too_many_arguments)]
+fn boutons_favori_ban_corbeille(
+    ui: &mut egui::Ui,
+    app: &mut App,
+    i: usize,
+    e: EtatsLigneEcran,
+    deja_favori: bool,
+    deja_banni: bool,
+    tip_fav: &str,
+    tip_ban: &str,
+    tip_corbeille: &str,
+    gap_apres_corbeille: f32,
+) {
+    ui.spacing_mut().item_spacing.x = ACTIONS_GAP_INTERNE;
+    ui.add_enabled_ui(e.favori, |ui| {
+        if glyphe_teinte(
+            ui,
+            char::from(Icon::Star).to_string(),
+            deja_favori,
+            TeinteGlyphe::Favori,
+        )
+        .on_hover_text(tip_fav)
+        .clicked()
+        {
+            app.basculer_favori_ecran(i);
+        }
+    });
+    ui.add_enabled_ui(e.ban, |ui| {
+        if glyphe_teinte(
+            ui,
+            char::from(Icon::Ban).to_string(),
+            deja_banni,
+            TeinteGlyphe::Ban,
+        )
+        .on_hover_text(tip_ban)
+        .clicked()
+        {
+            app.basculer_ban_ecran(i);
+        }
+    });
+    ui.spacing_mut().item_spacing.x = gap_apres_corbeille;
+    ui.add_enabled_ui(e.favori, |ui| {
+        if glyphe_corbeille(ui, char::from(Icon::Trash2).to_string())
+            .on_hover_text(tip_corbeille)
+            .clicked()
+        {
+            if let Some(path) = app.media.current_batch.get(i).cloned() {
+                if !path.as_os_str().is_empty() {
+                    app.recycle(path, i, ReviewKind::Current);
+                }
+            }
+        }
+    });
+}
+
+/// Largeur fixe du groupe media (M{n} + chrono + badge) de la ligne unique
+/// etendue serree.
+fn largeur_bloc_media() -> f32 {
+    PUITS_ECRAN_W + GUTTER_LIBELLE_CHRONO + PUITS_CHRONO_W + GUTTER + CHIP_W
+}
+
+/// Largeur fixe du bloc actions (Etoile, Bannir/Debannir, Corbeille).
+fn largeur_bloc_actions() -> f32 {
+    3.0 * CHIP_W + 2.0 * ACTIONS_GAP_INTERNE
+}
+
+/// Largeur fixe du groupe seeks, cadre de `groupe_seek` inclus.
+fn largeur_bloc_seeks() -> f32 {
+    largeur_groupe_seek() + 2.0 * SEEK_FRAME_MARGIN
+}
+
+/// Ecart badge <-> bloc actions <-> seeks de la ligne unique etendue serree.
+/// `disponible` : largeur restante mesuree en tete de ligne, avant tout
+/// widget. Reserve toujours au moins `GAP_ACTIONS_MIN` de chaque cote du
+/// bloc actions (jamais de recouvrement du badge, quelle que soit la
+/// largeur) ; si `disponible` depasse la somme des trois blocs fixes + les
+/// deux ecarts minimaux, le surplus est reparti a parts egales pour centrer
+/// le bloc actions entre le badge et les seeks. Sinon, faute de place pour
+/// les trois groupes avec deux ecarts positifs, la ligne deborde a droite
+/// (jamais de chevauchement, jamais de largeur forcee ni de valeur negative).
+fn gap_bloc_actions(disponible: f32) -> f32 {
+    let reste = disponible - largeur_bloc_media() - largeur_bloc_actions() - largeur_bloc_seeks();
+    if reste >= 2.0 * GAP_ACTIONS_MIN {
+        GAP_ACTIONS_MIN + (reste - 2.0 * GAP_ACTIONS_MIN) / 2.0
+    } else {
+        GAP_ACTIONS_MIN
+    }
 }
 
 fn groupe_seek(ui: &mut egui::Ui, app: &mut App, ecran: usize, e: EtatsLigneEcran, unite: &str) {
@@ -1024,11 +1180,17 @@ fn duree_totale_puits(est_vid: bool, duree: Option<u64>) -> String {
     }
 }
 
+/// Ancien format condense de la ligne 1 etendue serree (minutes-dixiemes).
+/// Plus appele par `puits_un_ecran` depuis que la ligne 1 reutilise le rendu
+/// compact (chrono_puits/duree_totale_puits) ; garde teste comme fonction
+/// pure, au cas ou un format condense redevienne necessaire.
+#[allow(dead_code)]
 fn format_min_dixieme(secs: u64) -> String {
     format!("{:.1}", secs as f32 / 60.0).replace('.', ",")
 }
 
 /// Vue étendue 2 colonnes : position / durée en minutes (0,2 / 4,6).
+#[allow(dead_code)]
 fn chrono_serre(est_vid: bool, running: bool, pos: Option<u64>, duree: Option<u64>) -> String {
     if est_vid && running {
         let a = format_min_dixieme(pos.unwrap_or(0));
@@ -1048,9 +1210,10 @@ mod tests {
     use super::{
         chrono_puits, chrono_serre, cle_libelle_noir, cta_transport, duree_totale_puits,
         encre_libelle_noir, encre_seek, est_console_vide, format_glyphe_cta, format_min_dixieme,
-        format_mmss, intervalle_apres_delta, largeur_bouton_texte_pied, largeur_cluster_pied,
-        largeur_groupe_seek, puits_en_deux_colonnes, CARRE_W, GUTTER, NOIR_LED, NOIR_W, PIED_H,
-        PLUSMOINS_S,
+        format_mmss, gap_bloc_actions, intervalle_apres_delta, largeur_bloc_actions,
+        largeur_bloc_media, largeur_bloc_seeks, largeur_bouton_texte_pied, largeur_cluster_pied,
+        largeur_groupe_seek, puits_en_deux_colonnes, CARRE_W, GAP_ACTIONS_MIN, GUTTER, NOIR_LED,
+        NOIR_W, PIED_H, PLUSMOINS_S,
     };
     use crate::ds::{
         Palette, COMPACT_W, FONT_BUTTON, FONT_REGIE_CTA, PRIMARY_ACTIVE, PRIMARY_HOVER,
@@ -1265,5 +1428,60 @@ mod tests {
         assert!(!puits_en_deux_colonnes(true, 0));
         assert!(puits_en_deux_colonnes(true, 2));
         assert!(puits_en_deux_colonnes(true, 3));
+        assert!(puits_en_deux_colonnes(true, 4));
+    }
+
+    #[test]
+    fn largeurs_blocs_ligne_unique_etendue_serree() {
+        // 22 (M{n}) + 2 (gap libelle->chrono) + 52 (chrono) + 6 (GUTTER) + 28
+        // (badge, CHIP_W).
+        assert_eq!(largeur_bloc_media(), 110.0);
+        // 3 chips (28 chacune) + 2 ecarts internes de 4.
+        assert_eq!(largeur_bloc_actions(), 92.0);
+        // groupe_seek (134) + 2 marges de cadre de 2.
+        assert_eq!(largeur_bloc_seeks(), largeur_groupe_seek() + 4.0);
+        assert_eq!(largeur_bloc_seeks(), 138.0);
+    }
+
+    #[test]
+    fn gap_bloc_actions_reste_toujours_positif_et_jamais_sous_le_minimum() {
+        // Largeur nulle, negative ou tres etroite : jamais de gap sous
+        // GAP_ACTIONS_MIN (donc jamais de recouvrement du badge), jamais de
+        // valeur negative.
+        assert_eq!(gap_bloc_actions(0.0), GAP_ACTIONS_MIN);
+        assert_eq!(gap_bloc_actions(-500.0), GAP_ACTIONS_MIN);
+        assert_eq!(gap_bloc_actions(100.0), GAP_ACTIONS_MIN);
+        assert!(GAP_ACTIONS_MIN > 0.0);
+    }
+
+    #[test]
+    fn gap_bloc_actions_seuil_exact_du_minimum() {
+        // Sous ce seuil (somme des 3 blocs + 2 ecarts minimaux), repli sur le
+        // minimum ; au seuil et au-dela, le minimum reste le plancher.
+        let seuil = largeur_bloc_media()
+            + largeur_bloc_actions()
+            + largeur_bloc_seeks()
+            + 2.0 * GAP_ACTIONS_MIN;
+        assert_eq!(seuil, 352.0);
+        assert_eq!(gap_bloc_actions(seuil - 1.0), GAP_ACTIONS_MIN);
+        assert_eq!(gap_bloc_actions(seuil), GAP_ACTIONS_MIN);
+    }
+
+    #[test]
+    fn gap_bloc_actions_centre_le_bloc_actions_quand_la_place_le_permet() {
+        // Au-dela du seuil, le surplus est reparti a parts egales : le bloc
+        // actions est centre entre le badge et les seeks, et la ligne remplit
+        // exactement `disponible` (les seeks restent cales sur le bord droit).
+        let seuil = largeur_bloc_media()
+            + largeur_bloc_actions()
+            + largeur_bloc_seeks()
+            + 2.0 * GAP_ACTIONS_MIN;
+        for disponible in [seuil + 1.0, seuil + 20.0, seuil + 200.0] {
+            let gap = gap_bloc_actions(disponible);
+            assert!(gap > GAP_ACTIONS_MIN);
+            let largeur_ligne =
+                largeur_bloc_media() + gap + largeur_bloc_actions() + gap + largeur_bloc_seeks();
+            assert!((largeur_ligne - disponible).abs() < 0.01);
+        }
     }
 }
