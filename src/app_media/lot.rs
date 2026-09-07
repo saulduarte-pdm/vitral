@@ -467,6 +467,9 @@ impl App {
             );
             return;
         }
+        if self.historique_state.recul_index == 0 {
+            self.historique_state.lot_avant_recul = self.media.current_batch.clone();
+        }
         self.kill_all_videos();
         let seen_before = self.media.seen.len();
         let unreadable_before = self.media.unreadable.len();
@@ -633,6 +636,7 @@ mod tests {
             }
         }
         app.historique_state.recul_index = 0;
+        app.historique_state.lot_avant_recul.clear();
     }
 
     #[test]
@@ -644,6 +648,10 @@ mod tests {
         app.apply_previous();
 
         assert_eq!(app.historique_state.recul_index, 0);
+        assert!(
+            app.historique_state.lot_avant_recul.is_empty(),
+            "pile vide: pas de snapshot"
+        );
         let (texte, niveau) = app
             .interface
             .status
@@ -719,6 +727,40 @@ mod tests {
             tr(app.interface.lang, TrKey::StatutAucunFondPrecedent)
         );
         assert_eq!(niveau, NiveauStatut::Avertissement);
+    }
+
+    #[test]
+    fn apply_previous_premier_clone_current_batch_dans_lot_avant_recul() {
+        let mut app = fixture_test();
+        if app.media.monitor_count == 0 {
+            return;
+        }
+        preparer_piles(&mut app, vec![vec![p("b.jpg"), p("a.jpg")]]);
+        let present = p("c.jpg");
+        app.media.current_batch[0] = present.clone();
+
+        app.apply_previous();
+
+        assert_eq!(app.historique_state.recul_index, 1);
+        assert_eq!(app.historique_state.lot_avant_recul[0], present);
+    }
+
+    #[test]
+    fn apply_previous_deuxieme_ne_ecrase_pas_lot_avant_recul() {
+        let mut app = fixture_test();
+        if app.media.monitor_count == 0 {
+            return;
+        }
+        preparer_piles(&mut app, vec![vec![p("b.jpg"), p("a.jpg")]]);
+        app.media.current_batch[0] = p("c.jpg");
+
+        app.apply_previous();
+        let snap = app.historique_state.lot_avant_recul.clone();
+        assert_eq!(snap[0], p("c.jpg"));
+
+        app.apply_previous();
+        assert_eq!(app.historique_state.recul_index, 2);
+        assert_eq!(app.historique_state.lot_avant_recul, snap);
     }
 
     #[test]
