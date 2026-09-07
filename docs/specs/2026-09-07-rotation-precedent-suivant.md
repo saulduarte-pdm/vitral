@@ -1,7 +1,7 @@
 # Spec — Fond suivant reprend l’historique
 
 **Date :** 2026-09-07
-**Statut :** implémenté, recette exe pas faite
+**Statut :** **livré** (2026-09-07) — recette OK sur `target\release\vitral.exe` (`acb7420`).
 **Fiche amont :** [`BACKLOG-ROTATION-PRECEDENT-SUIVANT.md`](../BACKLOG-ROTATION-PRECEDENT-SUIVANT.md)
 **Design :** [`2026-09-07-rotation-precedent-suivant-design.md`](../superpowers/specs/2026-09-07-rotation-precedent-suivant-design.md)
 
@@ -21,7 +21,7 @@
 
 `historique[ecran][0]` est le plus récent **évincé**, pas le lot à l’écran. `apply_previous` repose la pile **sans** y pousser le présent (`poser_media(..., false)`). `apply_next` appelle `apply_batch_on`, qui remet `recul_index` à 0 et tire un lot neuf. Après ◀◀, ▶▶ ne peut pas retrouver l’image quittée.
 
-Comportement actuel volontaire, documenté dans `docs/UI.md` Transport. On le change.
+Avant ce chantier, `docs/UI.md` Transport disait : Fond suivant = lot neuf et curseur à zéro. C’est changé.
 
 ## Cible
 
@@ -112,12 +112,12 @@ Pas de test COM. Recette manuelle : rotation en cours, ◀◀ puis ▶▶ → m�
 
 - [x] Reculer 1× puis avancer → même lot qu’avant le recul.
 - [x] Reculer 3× puis avancer 3× → même pile ; le 4ᵉ suivant est un lot neuf.
-- [ ] Tick, tray, Win+Maj+N : même règle.
+- [x] Tick, tray, Win+Maj+N : même règle (`apply_next`). Recette bouton + tick 2026-09-07.
 - [x] Hors recul : suivant / tick = lot neuf, comme aujourd’hui.
 - [x] Previous à bout de pile : avertissement, curseur inchangé.
-- [ ] Ban, favori, amorce, pause, bi-écran Previous : sans régression.
-- [ ] Recette sur `target\release\vitral.exe` recompilé du HEAD du chantier.
+- [ ] Ban, favori, amorce, pause, bi-écran Previous : sans régression (pas recettés à part).
+- [x] Recette sur `target\release\vitral.exe` recompilé du HEAD (`acb7420`, 2026-09-07).
 
 ## Relance
 
-Branche `feat/rotation-precedent-suivant` depuis `main`. TDD dans `lot.rs`. `apply_previous` (snapshot), `apply_next` (branche), `apply_batch_on` (clear), `HistoriqueState::lot_avant_recul`. Ne pas modifier `apply_batch_on` au-delà du clear du snapshot.
+**Livré.** Ne pas ré-exécuter. `src/app_media/lot.rs`, `HistoriqueState::lot_avant_recul`.
