@@ -813,8 +813,12 @@ fn largeur_groupe_seek() -> f32 {
     2.0 * SEEK_W_LARGE + 2.0 * SEEK_W_PETIT + 6.0
 }
 
-fn encre_seek(_avant: bool) -> egui::Color32 {
-    SEEK_INK
+fn encre_seek(avant: bool) -> egui::Color32 {
+    if avant {
+        SEEK_FWD_INK
+    } else {
+        SEEK_BACK_INK
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1216,8 +1220,9 @@ mod tests {
         NOIR_W, PIED_H, PLUSMOINS_S,
     };
     use crate::ds::{
-        Palette, COMPACT_W, FONT_BUTTON, FONT_REGIE_CTA, PRIMARY_ACTIVE, PRIMARY_HOVER,
-        PRIMARY_INERTE, SEEK_H, SEEK_INK, SEEK_W_LARGE, SEEK_W_PETIT, TRANSPORT_CARRE_W,
+        Palette, COLOR_ERROR, COMPACT_W, FONT_BUTTON, FONT_REGIE_CTA, MEDIA_IMG, MEDIA_VID,
+        PRIMARY_ACTIVE, PRIMARY_HOVER, PRIMARY_INERTE, SEEK_BACK_INK, SEEK_FWD_INK, SEEK_H,
+        SEEK_INK, SEEK_W_LARGE, SEEK_W_PETIT, TRANSPORT_CARRE_W,
     };
     use crate::i18n::TrKey;
 
@@ -1351,9 +1356,24 @@ mod tests {
     }
 
     #[test]
-    fn seeks_neutres_meme_encre_quelque_soit_la_direction() {
-        assert_eq!(encre_seek(false), SEEK_INK);
-        assert_eq!(encre_seek(true), SEEK_INK);
+    fn seeks_directionnels_recul_bleu_avance_rose() {
+        // -10/-1 partagent une teinte, +1/+10 partagent l'autre (comportement
+        // historique restaure, cf. commit 9042429 qui les avait neutralisees).
+        assert_eq!(encre_seek(false), SEEK_BACK_INK);
+        assert_eq!(encre_seek(true), SEEK_FWD_INK);
+        assert_ne!(encre_seek(false), encre_seek(true));
+        // Distinctes du gris neutre (ancien SEEK_INK, toujours utilise pour
+        // l'etat desactive via bouton_texte_centre / weak_text_color).
+        assert_ne!(encre_seek(false), SEEK_INK);
+        assert_ne!(encre_seek(true), SEEK_INK);
+        // Distinctes des badges/filtres media (reserves depuis P2-3).
+        assert_ne!(encre_seek(false), MEDIA_IMG);
+        assert_ne!(encre_seek(false), MEDIA_VID);
+        assert_ne!(encre_seek(true), MEDIA_IMG);
+        assert_ne!(encre_seek(true), MEDIA_VID);
+        // Jamais l'aplat plein d'erreur sur +10/+1.
+        assert_ne!(encre_seek(true), COLOR_ERROR);
+        assert_ne!(encre_seek(false), COLOR_ERROR);
     }
 
     #[test]

@@ -109,7 +109,10 @@ pub const FAVORI: Color32 = Color32::from_rgb(253, 197, 0);
 pub const MEDIA_VID: Color32 = Color32::from_rgb(214, 154, 122);
 /// Badge IMG et filtre IMAGES : cyan de console.
 pub const MEDIA_IMG: Color32 = Color32::from_rgb(122, 168, 186);
-/// Seeks ±10/±1 allumés : chrome neutre (distinct du transport oxyde).
+/// Ancien chrome neutre des seeks (P2-3). Plus consomme par `encre_seek`
+/// depuis la restauration des teintes directionnelles ; garde pour les tests
+/// de non-collision et comme reference historique.
+#[allow(dead_code)]
 pub const SEEK_INK: Color32 = Color32::from_rgb(196, 200, 206);
 /// Alias historique de `MEDIA_IMG` (badges / filtres IMG).
 #[allow(dead_code)]
@@ -117,6 +120,16 @@ pub const SEEK_REWIND: Color32 = MEDIA_IMG;
 /// Alias historique de `MEDIA_VID` (badges / filtres VID).
 #[allow(dead_code)]
 pub const SEEK_FORWARD: Color32 = MEDIA_VID;
+
+/// Seeks recul (-10 / -1) allumés : bleu pastel. Distinct de `MEDIA_IMG`
+/// (cyan reserve aux badges/filtres depuis P2-3) : dominante bleue (b > g)
+/// plus marquee que `MEDIA_IMG` (b et g proches).
+pub const SEEK_BACK_INK: Color32 = Color32::from_rgb(150, 190, 224);
+/// Seeks avance (+1 / +10) allumés : rouge/rose pastel. Distinct de
+/// `MEDIA_VID` (sable chaud, b < g < r) et de la famille oxyde de
+/// Bannir/Corbeille (`regie.rs`, meme ordre b < g < r) : ici b > g, teinte
+/// froide (magenta) plutot que chaude (orange). Jamais `COLOR_ERROR` plein.
+pub const SEEK_FWD_INK: Color32 = Color32::from_rgb(230, 140, 168);
 
 // Fond des boutons neutres et des cartes (#2E2E2E, theme sombre).
 // Plus consomme par l'UI : `apply_style` lit `Palette.surface`. Garde pour
@@ -459,6 +472,35 @@ mod tests {
         assert_eq!(SEEK_INK, Color32::from_rgb(196, 200, 206));
         assert_eq!(SEEK_REWIND, MEDIA_IMG);
         assert_eq!(SEEK_FORWARD, MEDIA_VID);
+    }
+
+    #[test]
+    fn seek_back_fwd_ink_distincts_et_pastel() {
+        assert_eq!(SEEK_BACK_INK, Color32::from_rgb(150, 190, 224));
+        assert_eq!(SEEK_FWD_INK, Color32::from_rgb(230, 140, 168));
+        assert_ne!(SEEK_BACK_INK, SEEK_FWD_INK);
+        assert_ne!(SEEK_BACK_INK, SEEK_INK);
+        assert_ne!(SEEK_FWD_INK, SEEK_INK);
+        assert_ne!(SEEK_BACK_INK, MEDIA_IMG);
+        assert_ne!(SEEK_BACK_INK, MEDIA_VID);
+        assert_ne!(SEEK_FWD_INK, MEDIA_IMG);
+        assert_ne!(SEEK_FWD_INK, MEDIA_VID);
+        assert_ne!(SEEK_FWD_INK, COLOR_ERROR);
+        assert_ne!(SEEK_BACK_INK, COLOR_ERROR);
+        // Jamais l'aplat plein d'erreur : le rouge/rose seek reste un pastel,
+        // moins sature que COLOR_ERROR.
+        let chroma = |c: Color32| {
+            let mx = u16::from(c.r().max(c.g()).max(c.b()));
+            let mn = u16::from(c.r().min(c.g()).min(c.b()));
+            mx - mn
+        };
+        assert!(chroma(COLOR_ERROR) > chroma(SEEK_FWD_INK));
+        // Bleu pastel : dominante bleue, pas cyan (MEDIA_IMG a g et b proches).
+        assert!(SEEK_BACK_INK.b() > SEEK_BACK_INK.g());
+        // Rouge/rose pastel : b > g, a l'oppose de la famille oxyde chaude
+        // (Bannir/Corbeille/PRIMARY, ou b < g < r).
+        assert!(SEEK_FWD_INK.b() > SEEK_FWD_INK.g());
+        assert!(SEEK_FWD_INK.r() > SEEK_FWD_INK.b());
     }
 
     #[test]
