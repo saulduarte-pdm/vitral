@@ -40,6 +40,9 @@ pub(crate) struct InterfaceState {
     /// d'ecrire la config, in-place dans la bande, sans fenetre modale (meme
     /// motif que `confirm_remove_all`).
     pub(crate) confirm_historique_memoire: bool,
+    /// Clic sur `N s` dans le pied : le TextEdit d'intervalle a le focus.
+    /// Non persisté. Échap / blur / Entrée le remet à false.
+    pub(crate) saisie_intervalle: bool,
     /// Panneau tri+filtre visible (bascule par le bouton Filtrer, non persiste).
     pub(crate) show_filter: bool,
     /// Page Parametres affichee a la place des panneaux habituels (non persiste,
@@ -555,6 +558,7 @@ mod tests {
             filter_input: String::new(),
             confirm_remove_all: false,
             confirm_historique_memoire: false,
+            saisie_intervalle: false,
             show_filter: false,
             show_settings: false,
             fontes_toutes_ecritures: false,

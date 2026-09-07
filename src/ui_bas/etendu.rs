@@ -18,9 +18,8 @@ use crate::window::{
 };
 use crate::{App, ReviewKind};
 
-use super::compact::{
-    bande_transport, bump_interval, plus_moins_median, puits_ecrans, texte_median,
-};
+use super::compact::{bande_transport, plus_moins_median, puits_ecrans, texte_median};
+use super::intervalle::bump_interval;
 
 /// Meme cote ± que le pied compact (maquette 20 px).
 const PLUSMOINS_PIED: f32 = 20.0;

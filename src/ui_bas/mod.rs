@@ -4,9 +4,8 @@
 //! la table d'historique vit dans le panneau central.
 
 mod compact;
-#[allow(dead_code)]
-mod intervalle;
 mod etendu;
+mod intervalle;
 #[allow(dead_code)]
 mod pied;
 #[allow(dead_code)]

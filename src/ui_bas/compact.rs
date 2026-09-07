@@ -3,13 +3,13 @@
 //! INTERVALLE ± / Vue étendue / engrenage / Quitter). La bande transport est
 //! aussi posée au pied de l'étendu. Hors compact : historique, langue, dossiers.
 
-use crate::config::MIN_INTERVAL_SECS;
 use crate::ds::*;
 use crate::i18n::{tr, TrKey};
 use crate::profil;
 use crate::scanner;
 use crate::{App, ReviewKind};
 
+use super::intervalle::bump_interval;
 use super::prolonger::{etats_ligne_ecran, EtatsLigneEcran};
 
 /// Carres transport : 44 px (maquette). L'ancienne valeur, 36, serrait ◀◀.
@@ -974,17 +974,6 @@ fn est_console_vide(folders_vides: bool) -> bool {
     folders_vides
 }
 
-pub(in crate::ui_bas) fn intervalle_apres_delta(actuel: u64, delta: i64) -> u64 {
-    (actuel as i64 + delta).max(MIN_INTERVAL_SECS as i64) as u64
-}
-
-pub(in crate::ui_bas) fn bump_interval(app: &mut App, delta: i64) {
-    let v = intervalle_apres_delta(app.config.interval_secs, delta);
-    app.config.interval_secs = v;
-    app.rotation.interval_input = v.to_string();
-    app.persist();
-}
-
 /// Texte des seeks : Y identique pour les 4 cases (pas le centre de chaque
 /// galley — « -10 » et « +1 » n'ont pas la meme boite, d'ou le zigzag).
 fn bouton_texte_centre(
@@ -1211,13 +1200,14 @@ fn format_mmss(secs: u64) -> String {
 
 #[cfg(test)]
 mod tests {
+    use super::super::intervalle::intervalle_apres_delta;
     use super::{
         chrono_puits, chrono_serre, cle_libelle_noir, cta_transport, duree_totale_puits,
         encre_libelle_noir, encre_seek, est_console_vide, format_glyphe_cta, format_min_dixieme,
-        format_mmss, gap_bloc_actions, intervalle_apres_delta, largeur_bloc_actions,
-        largeur_bloc_media, largeur_bloc_seeks, largeur_bouton_texte_pied, largeur_cluster_pied,
-        largeur_groupe_seek, puits_en_deux_colonnes, CARRE_W, GAP_ACTIONS_MIN, GUTTER, NOIR_LED,
-        NOIR_W, PIED_H, PLUSMOINS_S,
+        format_mmss, gap_bloc_actions, largeur_bloc_actions, largeur_bloc_media,
+        largeur_bloc_seeks, largeur_bouton_texte_pied, largeur_cluster_pied, largeur_groupe_seek,
+        puits_en_deux_colonnes, CARRE_W, GAP_ACTIONS_MIN, GUTTER, NOIR_LED, NOIR_W, PIED_H,
+        PLUSMOINS_S,
     };
     use crate::ds::{
         Palette, COLOR_ERROR, COMPACT_W, FONT_BUTTON, FONT_REGIE_CTA, MEDIA_IMG, MEDIA_VID,
