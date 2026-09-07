@@ -195,6 +195,14 @@ pub(crate) fn meme_chemin(a: &str, b: &str) -> bool {
     a.eq_ignore_ascii_case(b)
 }
 
+/// Premier rectangle Win32 qui contient `(x, y)`.
+/// Contient ssi `left <= x < right` et `top <= y < bottom`.
+pub(crate) fn index_ecran_contenant(rects: &[RECT], x: i32, y: i32) -> Option<usize> {
+    rects
+        .iter()
+        .position(|r| x >= r.left && x < r.right && y >= r.top && y < r.bottom)
+}
+
 #[cfg(test)]
 mod tests_meme_chemin {
     use super::meme_chemin;
@@ -212,5 +220,44 @@ mod tests_meme_chemin {
     #[test]
     fn chaines_vides_sont_egales() {
         assert!(meme_chemin("", ""));
+    }
+}
+
+#[cfg(test)]
+mod tests_index_ecran_contenant {
+    use super::index_ecran_contenant;
+    use windows::Win32::Foundation::RECT;
+
+    fn r(left: i32, top: i32, right: i32, bottom: i32) -> RECT {
+        RECT {
+            left,
+            top,
+            right,
+            bottom,
+        }
+    }
+
+    #[test]
+    fn point_dans_m0() {
+        let rects = [r(0, 0, 1920, 1080)];
+        assert_eq!(index_ecran_contenant(&rects, 10, 10), Some(0));
+    }
+
+    #[test]
+    fn point_dans_m1_bi_ecran() {
+        let rects = [r(0, 0, 1920, 1080), r(1920, 0, 3840, 1080)];
+        assert_eq!(index_ecran_contenant(&rects, 2000, 100), Some(1));
+    }
+
+    #[test]
+    fn trou_entre_deux_rects() {
+        let rects = [r(0, 0, 1920, 1080), r(2000, 0, 3840, 1080)];
+        assert_eq!(index_ecran_contenant(&rects, 1960, 100), None);
+    }
+
+    #[test]
+    fn bord_droit_exclus() {
+        let rects = [r(0, 0, 1920, 1080), r(1920, 0, 3840, 1080)];
+        assert_eq!(index_ecran_contenant(&rects, 1920, 100), Some(1));
     }
 }
