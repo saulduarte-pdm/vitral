@@ -6,7 +6,7 @@ use crate::ds::{
     WINDOW_MIN_H,
 };
 use crate::window::{
-    ancrage_atteint, centre_physique, compensation_ancrage,
+    ancrage_atteint, centre_a_bouge, centre_physique, compensation_ancrage,
     consommer_demande_foreground_apres_tray, demander_foreground, pos_preserving_bottom_right,
     pos_si_hors_zone_ancrer_bas_droite, predicted_outer_size, rect_en_logique, tray_anchor_pos,
     tray_anchor_pos_from_rect, work_area_rect, work_area_rect_pour_moniteur,
@@ -41,12 +41,30 @@ pub(in crate::app_update) fn executer(app: &mut App, ctx: &egui::Context) {
     // clamp). Sans outer_rect mesure (viewport pas encore rempli), on
     // retombe sur la zone de travail primaire.
     let ppp_courant = ctx.pixels_per_point();
-    let zone_courante =
-        ctx.input(|i| i.viewport().outer_rect)
-            .map_or_else(work_area_rect, |outer| {
+    let (centre_opt, zone_courante) = ctx
+        .input(|i| i.viewport().outer_rect)
+        .map_or_else(
+            || (None, work_area_rect()),
+            |outer| {
                 let (x, y) = centre_physique(outer, ppp_courant);
-                work_area_rect_pour_point(x, y)
-            });
+                (Some((x, y)), work_area_rect_pour_point(x, y))
+            },
+        );
+    if let Some((x, y)) = centre_opt {
+        if centre_a_bouge(app.interface.dernier_centre_physique, (x, y), 8) {
+            crate::diag::log(&format!(
+                "dpi compact ppp={ppp_courant} centre={x},{y} work_area=({},{},{},{}) inner={:?} outer={:?} compact={}",
+                zone_courante.left,
+                zone_courante.top,
+                zone_courante.right,
+                zone_courante.bottom,
+                ctx.input(|i| i.viewport().inner_rect.map(|r| r.size())),
+                ctx.input(|i| i.viewport().outer_rect.map(|r| r.size())),
+                app.config.compact,
+            ));
+            app.interface.dernier_centre_physique = Some((x, y));
+        }
+    }
     let zone_pin = app.config.ecran_fenetre.and_then(|i| {
         crate::wallpaper::monitor_rect(&app.media.dw, i as u32)
             .ok()

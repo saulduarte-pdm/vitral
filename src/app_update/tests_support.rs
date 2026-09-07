@@ -140,6 +140,7 @@ pub(crate) fn fixture_test() -> App {
             wants_clamp: false,
             clamp_anchor_br: None,
             last_auto_size: None,
+            dernier_centre_physique: None,
             bottom_used_h: 0.0,
             central_used_h: 0.0,
             cached_palette: None,

@@ -96,6 +96,9 @@ pub(crate) struct InterfaceState {
     /// tray).
     pub(crate) clamp_anchor_br: Option<egui::Pos2>,
     pub(crate) last_auto_size: Option<egui::Vec2>,
+    /// Dernier centre physique (pixels) observé, pour journaliser un changement
+    /// d'écran sans micro-arrondi DPI. Non persisté. Défaut `None`.
+    pub(crate) dernier_centre_physique: Option<(i32, i32)>,
     pub(crate) bottom_used_h: f32,
     pub(crate) central_used_h: f32,
     /// Derniere palette appliquee par `apply_style` ; evite de reposer le
@@ -578,6 +581,7 @@ mod tests {
             wants_clamp: false,
             clamp_anchor_br: None,
             last_auto_size: None,
+            dernier_centre_physique: None,
             bottom_used_h: 0.0,
             central_used_h: 0.0,
             cached_palette: None,

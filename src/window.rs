@@ -184,6 +184,19 @@ pub(crate) fn centre_physique(outer: egui::Rect, ppp: f32) -> (i32, i32) {
     )
 }
 
+/// Vrai quand le centre physique a changé d'au moins `seuil` pixels
+/// (évite de logger à chaque micro-arrondi DPI).
+pub(crate) fn centre_a_bouge(
+    precedent: Option<(i32, i32)>,
+    courant: (i32, i32),
+    seuil: i32,
+) -> bool {
+    match precedent {
+        None => true,
+        Some((x, y)) => (x - courant.0).abs() >= seuil || (y - courant.1).abs() >= seuil,
+    }
+}
+
 /// Zone de travail de l'ecran qui porte la zone de notification (le tray).
 ///
 /// On cherche explicitement la fenetre `Shell_TrayWnd` plutot que de supposer
@@ -881,5 +894,25 @@ mod tray_tests {
         let mut flag = true;
         assert!(!consommer_demande_foreground_apres_tray(&mut flag, false));
         assert!(flag);
+    }
+}
+
+#[cfg(test)]
+mod centre_a_bouge_tests {
+    use super::centre_a_bouge;
+
+    #[test]
+    fn premier_point_compte_comme_changement() {
+        assert!(centre_a_bouge(None, (10, 20), 8));
+    }
+
+    #[test]
+    fn micro_arrondi_ignore() {
+        assert!(!centre_a_bouge(Some((100, 200)), (101, 200), 8));
+    }
+
+    #[test]
+    fn saut_decran_detecte() {
+        assert!(centre_a_bouge(Some((100, 200)), (2000, 200), 8));
     }
 }
