@@ -28,7 +28,12 @@ pub(in crate::ui_bas) fn poser(app: &mut App, ui: &mut egui::Ui, ecrans_actifs: 
     // hotkeys::issue_frappe) et ne doit pas etre consomme ici. Les deux
     // surfaces ne coexistent pas aujourd'hui (la page Parametres remplace le
     // panneau du bas), la garde protege ce lot d'une evolution future.
-    if app.interface.capturing.is_none() && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+    // `saisie_intervalle` consomme Echap comme `capturing` : la revue est posee
+    // AVANT le pied, donc `key_pressed` ici verrait la touche avant le widget.
+    if app.interface.capturing.is_none()
+        && !app.interface.saisie_intervalle
+        && ui.input(|i| i.key_pressed(egui::Key::Escape))
+    {
         app.fermer_revue();
         return;
     }

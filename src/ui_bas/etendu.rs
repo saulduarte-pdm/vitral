@@ -19,7 +19,7 @@ use crate::window::{
 use crate::{App, ReviewKind};
 
 use super::compact::{bande_transport, plus_moins_median, puits_ecrans, texte_median};
-use super::intervalle::bump_interval;
+use super::intervalle::{bump_interval, poser_valeur};
 
 /// Meme cote ± que le pied compact (maquette 20 px).
 const PLUSMOINS_PIED: f32 = 20.0;
@@ -160,9 +160,7 @@ pub(in crate::ui_bas) fn poser_pied(
 
 fn cadre_intervalle(app: &mut App, ui: &mut egui::Ui) {
     let lang = app.interface.lang;
-    let n = app.config.interval_secs;
     let lbl_int = tr(lang, TrKey::TitreIntervalle);
-    let valeur = format!("{n} {}", tr(lang, TrKey::LabelSecondes));
     let pal = palette_ui(ui);
     egui::Frame::none()
         .fill(pal.surface)
@@ -183,13 +181,7 @@ fn cadre_intervalle(app: &mut App, ui: &mut egui::Ui) {
                 ui.visuals().weak_text_color(),
                 PIED_ETENDU_H,
             );
-            texte_median(
-                ui,
-                &valeur,
-                FONT_MONO_SMALL,
-                ui.visuals().text_color(),
-                PIED_ETENDU_H,
-            );
+            poser_valeur(app, ui, PIED_ETENDU_H);
             plus_moins_median(ui, PIED_ETENDU_H, PLUSMOINS_PIED, false, || {
                 bump_interval(app, -1)
             });

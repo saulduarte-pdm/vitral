@@ -9,7 +9,7 @@ use crate::profil;
 use crate::scanner;
 use crate::{App, ReviewKind};
 
-use super::intervalle::bump_interval;
+use super::intervalle::{bump_interval, poser_valeur};
 use super::prolonger::{etats_ligne_ecran, EtatsLigneEcran};
 
 /// Carres transport : 44 px (maquette). L'ancienne valeur, 36, serrait ◀◀.
@@ -843,9 +843,7 @@ fn seek_txt(
 
 fn bande_pied(app: &mut App, ui: &mut egui::Ui) {
     let lang = app.interface.lang;
-    let n = app.config.interval_secs;
     let lbl_int = tr(lang, TrKey::TitreIntervalle);
-    let valeur = format!("{n} {}", tr(lang, TrKey::LabelSecondes));
     ui.allocate_ui_with_layout(
         egui::vec2(ui.available_width(), PIED_H + 8.0),
         egui::Layout::left_to_right(egui::Align::Center),
@@ -871,13 +869,7 @@ fn bande_pied(app: &mut App, ui: &mut egui::Ui) {
                         ui.visuals().weak_text_color(),
                         PIED_H,
                     );
-                    texte_median(
-                        ui,
-                        &valeur,
-                        FONT_MONO_SMALL,
-                        ui.visuals().text_color(),
-                        PIED_H,
-                    );
+                    poser_valeur(app, ui, PIED_H);
                     plus_moins_median(ui, PIED_H, PLUSMOINS_S, false, || bump_interval(app, -1));
                     plus_moins_median(ui, PIED_H, PLUSMOINS_S, true, || bump_interval(app, 1));
                 });
