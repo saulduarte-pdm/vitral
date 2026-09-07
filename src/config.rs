@@ -30,6 +30,10 @@ pub struct Hotkeys {
     pub pause: String,
     /// Raccourci pour afficher/masquer la fenêtre.
     pub window: String,
+    /// Raccourci pour basculer le favori de l'écran sous le curseur.
+    pub favorite: String,
+    /// Raccourci pour bannir / débannir l'écran sous le curseur.
+    pub ban: String,
 }
 
 impl Default for Hotkeys {
@@ -41,6 +45,8 @@ impl Default for Hotkeys {
             previous: "super+shift+KeyP".into(),
             pause: "super+shift+Space".into(),
             window: "super+shift+KeyW".into(),
+            favorite: "super+shift+KeyF".into(),
+            ban: "super+shift+KeyX".into(),
         }
     }
 }
@@ -432,6 +438,8 @@ mod tests_persistance_0_15_1 {
                 previous: "super+shift+KeyP".into(),
                 pause: "super+shift+Space".into(),
                 window: "super+shift+KeyW".into(),
+                favorite: "super+shift+KeyF".into(),
+                ban: "super+shift+KeyX".into(),
             },
             recursive: false,
             theme: ThemeMode::Dark,
@@ -728,6 +736,8 @@ mod tests_persistance_0_15_1 {
             "previous",
             "pause",
             "window",
+            "favorite",
+            "ban",
         ];
         attendues_hk.sort_unstable();
         assert_eq!(
@@ -970,6 +980,8 @@ mod tests {
         assert!(!h.previous.is_empty());
         assert!(!h.pause.is_empty());
         assert!(!h.window.is_empty());
+        assert!(!h.favorite.is_empty());
+        assert!(!h.ban.is_empty());
     }
 
     #[test]
@@ -991,6 +1003,8 @@ mod tests {
         assert_eq!(loaded.hotkeys.next, "ctrl+alt+KeyZ");
         assert_eq!(loaded.hotkeys.previous, Hotkeys::default().previous);
         assert_eq!(loaded.hotkeys.window, Hotkeys::default().window);
+        assert_eq!(loaded.hotkeys.favorite, Hotkeys::default().favorite);
+        assert_eq!(loaded.hotkeys.ban, Hotkeys::default().ban);
         let _ = std::fs::remove_file(&path);
     }
 
@@ -1014,6 +1028,8 @@ mod tests {
             &h.previous,
             &h.pause,
             &h.window,
+            &h.favorite,
+            &h.ban,
         ] {
             global_hotkey::hotkey::HotKey::from_str(s)
                 .unwrap_or_else(|e| panic!("combo non parsable '{s}': {e}"));
