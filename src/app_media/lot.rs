@@ -104,7 +104,8 @@ impl App {
     }
 
     /// Applique un batch de media (images et videos) immediatement, sur tous
-    /// les ecrans libres.
+    /// les ecrans libres. Tant que recul_index > 0, reprend l'historique
+    /// jusqu'au present.
     pub(crate) fn apply_next(&mut self) {
         if self.historique_state.recul_index == 0 {
             self.apply_batch_on(None);
@@ -139,6 +140,7 @@ impl App {
     /// une sortie de mpv en erreur rapide marque la video unreadable.
     pub(crate) fn apply_batch_on(&mut self, restrict: Option<&[usize]>) {
         self.historique_state.recul_index = 0;
+        self.historique_state.lot_avant_recul.clear();
         // Instrumentation de la phase 1 du chantier
         // docs/specs/2026-08-15-latence-demarrage-thread-ui.md : mesure la
         // repartition du cout du gel de l'interface au clic sur "Demarrer".
@@ -844,9 +846,30 @@ mod tests {
     fn apply_batch_on_remet_recul_index_a_zero() {
         let mut app = fixture_test();
         app.historique_state.recul_index = 3;
+        app.historique_state.lot_avant_recul = vec![p("c.jpg")];
 
         app.apply_batch_on(None);
 
         assert_eq!(app.historique_state.recul_index, 0);
+        assert!(app.historique_state.lot_avant_recul.is_empty());
+    }
+
+    #[test]
+    fn apply_next_au_present_vide_lot_avant_recul() {
+        let mut app = fixture_test();
+        if app.media.monitor_count == 0 {
+            return;
+        }
+        preparer_piles(&mut app, vec![vec![p("b.jpg")]]);
+        app.media.current_batch[0] = p("c.jpg");
+
+        app.apply_previous();
+        app.apply_next();
+        assert_eq!(app.historique_state.recul_index, 0);
+        assert_eq!(app.historique_state.lot_avant_recul[0], p("c.jpg"));
+
+        app.apply_next();
+        assert_eq!(app.historique_state.recul_index, 0);
+        assert!(app.historique_state.lot_avant_recul.is_empty());
     }
 }
