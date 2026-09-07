@@ -1,6 +1,9 @@
 //! Affichage de l'amorce persistée (prochain démarrage), sans poser de fond.
 
 use crate::amorce;
+use crate::ds::{badge_type_chip, bande_surface, label_elide_px, libelle_capitale, SPACING_XS};
+use crate::i18n::{tr, TrKey};
+use crate::App;
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -31,6 +34,39 @@ pub(in crate::ui_bas) fn lignes_amorce(
             chemin_tooltip: path.display().to_string(),
         })
         .collect()
+}
+
+pub(in crate::ui_bas) fn poser(app: &mut App, ui: &mut egui::Ui, ecrans_actifs: &[usize]) {
+    let lignes = lignes_amorce(
+        &app.state.amorce,
+        ecrans_actifs,
+        &|p| p.exists(),
+        app.rotation.running,
+        app.config.folders.is_empty(),
+    );
+    if lignes.is_empty() {
+        return;
+    }
+    let lang = app.interface.lang;
+    ui.add_space(SPACING_XS);
+    bande_surface(ui, |ui| {
+        libelle_capitale(
+            ui,
+            tr(lang, TrKey::AmorceProchain),
+            ui.visuals().weak_text_color(),
+        );
+        for ligne in &lignes {
+            ui.horizontal(|ui| {
+                ui.label(
+                    egui::RichText::new(format!("M{}", ligne.ecran_affiche))
+                        .monospace()
+                        .size(crate::ds::FONT_MONO_SMALL),
+                );
+                badge_type_chip(ui, tr(lang, TrKey::LabelImg), false);
+                label_elide_px(ui, &ligne.nom, &ligne.chemin_tooltip);
+            });
+        }
+    });
 }
 
 #[cfg(test)]

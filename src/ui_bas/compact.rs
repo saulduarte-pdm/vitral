@@ -66,6 +66,7 @@ pub(in crate::ui_bas) fn poser(
     ui.spacing_mut().item_spacing.x = GUTTER;
     bande_statut(app, ui);
     super::ligne_message(app, ui);
+    super::amorce_ui::poser(app, ui, ecrans_actifs);
     ui.add_space(SPACING_XS);
     if est_console_vide(app.config.folders.is_empty()) {
         etat_vide(app, ui);
