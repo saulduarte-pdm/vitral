@@ -127,23 +127,44 @@ pub(in crate::ui_bas) fn poser(app: &mut App, ui: &mut egui::Ui, ecrans_actifs: 
                                 egui::vec2(largeur_cluster_actions(needed), h),
                                 egui::Layout::right_to_left(egui::Align::Center),
                                 |ui| {
-                                    if small_button_danger(
-                                        ui,
-                                        &icon_label(Icon::Trash2, lbl_corbeille),
-                                    )
-                                    .clicked()
+                                    let pal = palette_ui(ui);
+                                    if ui
+                                        .add(
+                                            egui::Button::new(
+                                                egui::RichText::new(icon_label(
+                                                    Icon::Trash2,
+                                                    lbl_corbeille,
+                                                ))
+                                                .color(encre_corbeille(&pal)),
+                                            )
+                                            .small(),
+                                        )
+                                        .clicked()
                                     {
                                         app.recycle(path.clone(), i, kind);
                                     }
                                     if banni {
-                                        if ui.small_button(lbl_ban).clicked() {
+                                        if ui
+                                            .add(
+                                                egui::Button::new(
+                                                    egui::RichText::new(lbl_ban)
+                                                        .color(encre_bannir(&pal)),
+                                                )
+                                                .small(),
+                                            )
+                                            .clicked()
+                                        {
                                             app.debannir(path);
                                         }
-                                    } else if small_button_danger(
-                                        ui,
-                                        &icon_label(Icon::Ban, lbl_ban),
-                                    )
-                                    .clicked()
+                                    } else if ui
+                                        .add(
+                                            egui::Button::new(
+                                                egui::RichText::new(icon_label(Icon::Ban, lbl_ban))
+                                                    .color(encre_bannir(&pal)),
+                                            )
+                                            .small(),
+                                        )
+                                        .clicked()
                                     {
                                         let effet = if kind == ReviewKind::Current {
                                             EffetBan::Remplacer

@@ -788,7 +788,7 @@ fn ligne_table(app: &mut App, ui: &mut egui::Ui, entree: &EntreeHistorique, cols
         |ui| {
             ui.spacing_mut().item_spacing.x = ACTION_BTN_GAP;
             if banni {
-                if bouton_action(ui, tr(lang, TrKey::BtnDebannir), false).clicked() {
+                if bouton_action_bannir(ui, tr(lang, TrKey::BtnDebannir)).clicked() {
                     app.debannir(&path);
                 }
                 if bouton_action(ui, tr(lang, TrKey::BtnOuvrir), false).clicked() {
@@ -814,10 +814,8 @@ fn ligne_table(app: &mut App, ui: &mut egui::Ui, entree: &EntreeHistorique, cols
                 if bouton_action(ui, tr(lang, TrKey::BtnOuvrir), false).clicked() {
                     shellops::open_in_viewer(&path);
                 }
-                // Maquette : Bannir reste neutre, seule Corbeille porte
-                // l'encre saumon -- l'action destructrice se distingue par son
-                // encre, pas par un aplat rouge.
-                if bouton_action(ui, tr(lang, TrKey::BtnBannir), false).clicked() {
+                // Bannir : rose pastel. Corbeille : oxyde plus affirmé.
+                if bouton_action_bannir(ui, tr(lang, TrKey::BtnBannir)).clicked() {
                     let sur_ecran = ecran
                         .and_then(|i| app.media.current_batch.get(i))
                         .is_some_and(|p| *p == path);
@@ -828,7 +826,7 @@ fn ligne_table(app: &mut App, ui: &mut egui::Ui, entree: &EntreeHistorique, cols
                     };
                     app.ban(path.clone(), ecran.unwrap_or(0), effet);
                 }
-                if bouton_action(ui, tr(lang, TrKey::BtnCorbeille), true).clicked() {
+                if bouton_action_corbeille(ui, tr(lang, TrKey::BtnCorbeille)).clicked() {
                     let kind = if ecran
                         .and_then(|i| app.media.current_batch.get(i))
                         .is_some_and(|p| *p == path)

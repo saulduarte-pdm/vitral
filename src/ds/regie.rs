@@ -11,8 +11,8 @@ use egui::{Color32, Response, RichText, Ui};
 
 use crate::ds::palette::{palette_ui, Palette};
 use crate::ds::tokens::{
-    ACTION_BTN_H, CHIP_H, CHIP_W, COLOR_ERROR, FAVORI, FONT_MONO_MICRO, FONT_UI_SMALL,
-    MEDIA_IMG, MEDIA_VID, MONO_TRACKING, PILL_H, PISTE_H, PISTE_MARGE, RADIUS,
+    ACTION_BTN_H, CHIP_H, CHIP_W, FAVORI, FONT_MONO_MICRO, FONT_UI_SMALL, MEDIA_IMG, MEDIA_VID,
+    MONO_TRACKING, PILL_H, PISTE_H, PISTE_MARGE, RADIUS,
 };
 
 /// Interpole `a` vers `b` par `t` (0 = `a`, 1 = `b`), canal par canal.
@@ -109,35 +109,60 @@ pub fn temoin_couleur(ui: &mut Ui, couleur: Color32) {
     ui.painter().circle_filled(rect.center(), 3.5, couleur);
 }
 
-/// Rôle d'un chip glyphe : or pour l'étoile, rouge pour le ban.
+/// Rôle d'un chip glyphe : or pour l'étoile, pastel pour le ban réversible.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TeinteGlyphe {
     Favori,
     Ban,
 }
 
-/// Accent du glyphe (or / rouge). Fonction pure, testable hors egui.
-pub fn accent_glyphe(teinte: TeinteGlyphe) -> Color32 {
+/// Tirage de `oxide_label` vers le pôle clair (pastel Bannir).
+const BAN_MELANGE_CLAIR: f32 = 0.38;
+/// Tirage de `oxide_label` vers `oxide` (Corbeille plus affirmée).
+const CORBEILLE_MELANGE_OXIDE: f32 = 0.42;
+
+/// Pôle clair du thème : fond sur Papier, encre sur Graphite / Ardoise.
+fn pole_clair(pal: &Palette) -> Color32 {
+    if pal.bg.r() > 128 {
+        pal.bg
+    } else {
+        pal.ink
+    }
+}
+
+/// Encre Bannir : rose pastel de la famille oxyde (réversible).
+/// Distinct de `COLOR_ERROR` (erreurs vraies) et de `encre_corbeille`.
+pub fn encre_bannir(pal: &Palette) -> Color32 {
+    melange(pal.oxide_label(), pole_clair(pal), BAN_MELANGE_CLAIR)
+}
+
+/// Encre Corbeille : oxyde plus saturé que Bannir, moins que `COLOR_ERROR`.
+pub fn encre_corbeille(pal: &Palette) -> Color32 {
+    melange(pal.oxide_label(), pal.oxide, CORBEILLE_MELANGE_OXIDE)
+}
+
+/// Accent du glyphe (or / pastel bannir). Fonction pure, testable hors egui.
+pub fn accent_glyphe(teinte: TeinteGlyphe, pal: &Palette) -> Color32 {
     match teinte {
         TeinteGlyphe::Favori => FAVORI,
-        TeinteGlyphe::Ban => COLOR_ERROR,
+        TeinteGlyphe::Ban => encre_bannir(pal),
     }
 }
 
 /// Fond, filet et encre d'un chip étoile / ban.
 /// Repos : chrome neutre, glyphe déjà teinté. Enclenché : case teintée,
-/// glyphe blanc (contraste sur l'or / le rouge).
+/// glyphe blanc (contraste sur l'or / le pastel).
 pub fn couleurs_glyphe(
     allume: bool,
     teinte: TeinteGlyphe,
-    bg: Color32,
+    pal: &Palette,
     chrome_fond: Color32,
     chrome_filet: egui::Stroke,
 ) -> (Color32, egui::Stroke, Color32) {
-    let accent = accent_glyphe(teinte);
+    let accent = accent_glyphe(teinte, pal);
     if allume {
         (
-            melange(accent, bg, 0.55),
+            melange(accent, pal.bg, 0.55),
             egui::Stroke::new(1.0, accent),
             Color32::WHITE,
         )
@@ -146,7 +171,7 @@ pub fn couleurs_glyphe(
     }
 }
 
-/// Corbeille d'un puits : chip 28x24, encre saumon (action destructive
+/// Corbeille d'un puits : chip 28x24, encre oxyde affirmée (action destructive
 /// fichier). Chrome neutre au repos, comme ban/etoile ; pas d'etat enclenche.
 pub fn glyphe_corbeille(ui: &mut Ui, glyphe: String) -> Response {
     let pal = palette_ui(ui);
@@ -154,7 +179,7 @@ pub fn glyphe_corbeille(ui: &mut Ui, glyphe: String) -> Response {
     let vis = ui.style().interact(&resp);
     let fond = vis.bg_fill;
     let filet = vis.bg_stroke;
-    let encre = pal.oxide_label();
+    let encre = encre_corbeille(&pal);
     ui.painter()
         .rect_filled(rect, egui::Rounding::same(RADIUS), fond);
     if filet.width > 0.0 {
@@ -171,13 +196,13 @@ pub fn glyphe_corbeille(ui: &mut Ui, glyphe: String) -> Response {
     resp
 }
 
-/// Étoile / ban d'un puits : glyphe or ou rouge au repos ; case teintée
+/// Étoile / ban d'un puits : glyphe or ou pastel au repos ; case teintée
 /// et glyphe blanc une fois enclenché.
 pub fn glyphe_teinte(ui: &mut Ui, glyphe: String, allume: bool, teinte: TeinteGlyphe) -> Response {
     let pal = palette_ui(ui);
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(CHIP_W, CHIP_H), egui::Sense::click());
     let vis = ui.style().interact(&resp);
-    let (fond, filet, encre) = couleurs_glyphe(allume, teinte, pal.bg, vis.bg_fill, vis.bg_stroke);
+    let (fond, filet, encre) = couleurs_glyphe(allume, teinte, &pal, vis.bg_fill, vis.bg_stroke);
     ui.painter()
         .rect_filled(rect, egui::Rounding::same(RADIUS), fond);
     if filet.width > 0.0 {
@@ -256,6 +281,20 @@ pub fn bouton_action(ui: &mut Ui, texte: &str, accent: bool) -> Response {
     } else {
         ui.visuals().text_color()
     };
+    bouton_action_couleur(ui, texte, couleur)
+}
+
+/// Même géométrie que `bouton_action` ; encre pastel Bannir (réversible).
+pub fn bouton_action_bannir(ui: &mut Ui, texte: &str) -> Response {
+    bouton_action_couleur(ui, texte, encre_bannir(&palette_ui(ui)))
+}
+
+/// Même géométrie que `bouton_action` ; encre Corbeille (oxyde affirmé).
+pub fn bouton_action_corbeille(ui: &mut Ui, texte: &str) -> Response {
+    bouton_action_couleur(ui, texte, encre_corbeille(&palette_ui(ui)))
+}
+
+fn bouton_action_couleur(ui: &mut Ui, texte: &str, couleur: Color32) -> Response {
     ui.add(
         egui::Button::new(RichText::new(texte).size(FONT_UI_SMALL).color(couleur))
             .min_size(egui::vec2(0.0, ACTION_BTN_H))
@@ -404,6 +443,7 @@ pub fn bouton_action_temoin(ui: &mut Ui, texte: &str, allume: bool) -> Response 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ds::tokens::COLOR_ERROR;
 
     #[test]
     fn melange_aux_bornes_rend_les_extremites() {
@@ -516,11 +556,12 @@ mod tests {
     fn glyphe_favori_or_au_repos_case_or_enclenchee() {
         let chrome = Color32::from_rgb(34, 37, 40);
         let filet_neutre = egui::Stroke::new(1.0, Color32::from_rgb(49, 53, 58));
-        let bg = Palette::graphite().bg;
-        let (_, _, encre) = couleurs_glyphe(false, TeinteGlyphe::Favori, bg, chrome, filet_neutre);
+        let pal = Palette::graphite();
+        let (_, _, encre) =
+            couleurs_glyphe(false, TeinteGlyphe::Favori, &pal, chrome, filet_neutre);
         assert_eq!(encre, FAVORI);
         let (fond, filet, encre_on) =
-            couleurs_glyphe(true, TeinteGlyphe::Favori, bg, chrome, filet_neutre);
+            couleurs_glyphe(true, TeinteGlyphe::Favori, &pal, chrome, filet_neutre);
         assert_eq!(encre_on, Color32::WHITE);
         assert_eq!(filet.color, FAVORI);
         assert_ne!(fond, chrome);
@@ -528,20 +569,50 @@ mod tests {
     }
 
     #[test]
-    fn glyphe_ban_rouge_au_repos_case_rouge_enclenchee() {
+    fn glyphe_ban_pastel_au_repos_case_teintee_enclenchee() {
         let chrome = Color32::from_rgb(34, 37, 40);
         let filet_neutre = egui::Stroke::new(1.0, Color32::from_rgb(49, 53, 58));
-        let bg = Palette::graphite().bg;
-        let (_, _, encre) = couleurs_glyphe(false, TeinteGlyphe::Ban, bg, chrome, filet_neutre);
-        assert_eq!(encre, COLOR_ERROR);
+        let pal = Palette::graphite();
+        let ban = encre_bannir(&pal);
+        let (_, _, encre) = couleurs_glyphe(false, TeinteGlyphe::Ban, &pal, chrome, filet_neutre);
+        assert_eq!(encre, ban);
+        assert_ne!(encre, COLOR_ERROR);
         let (fond, filet, encre_on) =
-            couleurs_glyphe(true, TeinteGlyphe::Ban, bg, chrome, filet_neutre);
+            couleurs_glyphe(true, TeinteGlyphe::Ban, &pal, chrome, filet_neutre);
         assert_eq!(encre_on, Color32::WHITE);
-        assert_eq!(filet.color, COLOR_ERROR);
+        assert_eq!(filet.color, ban);
         assert_ne!(fond, chrome);
         assert_ne!(
-            accent_glyphe(TeinteGlyphe::Favori),
-            accent_glyphe(TeinteGlyphe::Ban)
+            accent_glyphe(TeinteGlyphe::Favori, &pal),
+            accent_glyphe(TeinteGlyphe::Ban, &pal)
         );
+    }
+
+    fn chroma(c: Color32) -> u16 {
+        let mx = u16::from(c.r().max(c.g()).max(c.b()));
+        let mn = u16::from(c.r().min(c.g()).min(c.b()));
+        mx - mn
+    }
+
+    #[test]
+    fn encre_bannir_distincte_erreur_et_corbeille() {
+        for pal in [Palette::graphite(), Palette::papier(), Palette::ardoise()] {
+            let ban = encre_bannir(&pal);
+            let cor = encre_corbeille(&pal);
+            assert_ne!(ban, COLOR_ERROR);
+            assert_ne!(cor, COLOR_ERROR);
+            assert_ne!(ban, cor);
+            assert_ne!(ban, FAVORI);
+            assert_ne!(cor, FAVORI);
+            assert_eq!(accent_glyphe(TeinteGlyphe::Ban, &pal), ban);
+            assert!(
+                chroma(cor) > chroma(ban),
+                "corbeille plus chromatique que bannir"
+            );
+            assert!(
+                chroma(COLOR_ERROR) > chroma(cor),
+                "erreur plus chromatique que corbeille"
+            );
+        }
     }
 }

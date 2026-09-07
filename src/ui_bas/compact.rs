@@ -509,6 +509,21 @@ fn actions_fav_ban_seek(
     tip_corbeille: &str,
 ) {
     groupe_seek(ui, app, i, e, unite);
+    ui.add_space(8.0);
+    // Parent RTL : premier appel = plus à droite. Ordre visible LTR :
+    // Étoile → Bannir/Débannir → Corbeille | −10 → −1 → +1 → +10.
+    ui.add_enabled_ui(e.favori, |ui| {
+        if glyphe_corbeille(ui, char::from(Icon::Trash2).to_string())
+            .on_hover_text(tip_corbeille)
+            .clicked()
+        {
+            if let Some(path) = app.media.current_batch.get(i).cloned() {
+                if !path.as_os_str().is_empty() {
+                    app.recycle(path, i, ReviewKind::Current);
+                }
+            }
+        }
+    });
     ui.add_enabled_ui(e.ban, |ui| {
         if glyphe_teinte(
             ui,
@@ -520,19 +535,6 @@ fn actions_fav_ban_seek(
         .clicked()
         {
             app.basculer_ban_ecran(i);
-        }
-    });
-    // Layout RTL : pose avant l'etoile pour afficher la corbeille a sa droite.
-    ui.add_enabled_ui(e.favori, |ui| {
-        if glyphe_corbeille(ui, char::from(Icon::Trash2).to_string())
-            .on_hover_text(tip_corbeille)
-            .clicked()
-        {
-            if let Some(path) = app.media.current_batch.get(i).cloned() {
-                if !path.as_os_str().is_empty() {
-                    app.recycle(path, i, ReviewKind::Current);
-                }
-            }
         }
     });
     ui.add_enabled_ui(e.favori, |ui| {
