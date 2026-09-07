@@ -2,7 +2,7 @@
 
 **Statut :** clos. Les cinq lots ont été extraits et poussés sur `main` le 2026-09-07.  
 **Date :** 2026-09-07.  
-**Voir aussi :** fiches hors sprint — [`BACKLOG-AMORCE-LANCEMENT-PREMIER-FOND.md`](BACKLOG-AMORCE-LANCEMENT-PREMIER-FOND.md), [`BACKLOG-TRAY-ENTREES-WINDOWS.md`](BACKLOG-TRAY-ENTREES-WINDOWS.md), [`BACKLOG-CODE-DORMANT.md`](BACKLOG-CODE-DORMANT.md).
+**Voir aussi :** fiches hors sprint — [`BACKLOG-AMORCE-LANCEMENT-PREMIER-FOND.md`](BACKLOG-AMORCE-LANCEMENT-PREMIER-FOND.md), [`BACKLOG-TRAY-ENTREES-WINDOWS.md`](BACKLOG-TRAY-ENTREES-WINDOWS.md), [`BACKLOG-CODE-DORMANT.md`](BACKLOG-CODE-DORMANT.md). Specs du 2026-09-07 : [`liste-amorce`](specs/2026-09-07-liste-amorce-premier-fond.md), [`tray Windows`](specs/2026-09-07-tray-entrees-windows.md), [`code dormant`](specs/2026-09-07-code-dormant.md), [`intervalle clavier`](specs/2026-09-07-intervalle-saisie-clavier.md), [`proportions DPI`](specs/2026-09-07-vue-compacte-proportions-dpi.md).
 
 Archive d’un working tree de 22 fichiers (~+961 / −234) mélangé en cinq lots, extraits sans squash dans le commit docs `4a1e409`.
 

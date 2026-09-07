@@ -1,9 +1,8 @@
 # Idée — Saisir l'intervalle au clavier (clic sur le chiffre)
 
 Date : 2026-08-30  
-Statut : **backlog** — recette P1-3. À traiter **seulement si** le pied
-INTERVALLE ± survit à la suite de la console (A1 / éventuelle évolution UI).
-Ne pas implémenter tant que le gabarit compact/étendu n'est pas figé.
+Statut : **idée amont** — gabarit compact/étendu figé (2026-09-07).  
+Spec d'implémentation : [`2026-09-07-intervalle-saisie-clavier.md`](2026-09-07-intervalle-saisie-clavier.md).
 
 ## Constat terrain (2026-08-30)
 
@@ -38,6 +37,6 @@ là à ce moment-là.
 
 ## Dépendance
 
-Si le pied ou le widget INTERVALLE est redessiné (P2 Compact, piste B),
-réévaluer : le champ texte peut devenir natif dans la nouvelle maquette, ou
-devenir inutile.
+Le pied INTERVALLE ± a survécu à la refonte (2026-09-07). La spec
+`2026-09-07-intervalle-saisie-clavier.md` s'y accroche. Ne plus réévaluer
+comme si le widget allait disparaître.

@@ -2,7 +2,8 @@
 
 **Statut :** inventaire ouvert, priorité basse, hors sprint courant.  
 **Date d’inventaire :** 2026-09-04.  
-**Périmètre :** *ne pas nettoyer maintenant.* Cette fiche recense le code présent mais non branché au chemin live, ou marqué mort volontairement. Elle complète [`BACKLOG-AMORCE-LANCEMENT-PREMIER-FOND.md`](BACKLOG-AMORCE-LANCEMENT-PREMIER-FOND.md).
+**Spec d’implémentation :** [`specs/2026-09-07-code-dormant.md`](specs/2026-09-07-code-dormant.md) — lots 1–4 séquencés.  
+**Périmètre :** *ne pas nettoyer tant que le chantier n’est pas ouvert.* Cette fiche recense le code présent mais non branché au chemin live, ou marqué mort volontairement. Elle complète [`BACKLOG-AMORCE-LANCEMENT-PREMIER-FOND.md`](BACKLOG-AMORCE-LANCEMENT-PREMIER-FOND.md).
 
 ## Méthode
 
@@ -19,8 +20,8 @@ Le PRD et la clôture design (2026-08-20) **excluent une chasse agressive au cod
 
 | Fonctionnalité | État | Fichiers / symboles | Note |
 |----------------|------|---------------------|------|
-| **Liste des médias d’amorce au démarrage** | Moteur OK, UI absente | `state.amorce`, `src/amorce.rs`, `bascule.rs` | Fiche dédiée : [`BACKLOG-AMORCE-LANCEMENT-PREMIER-FOND.md`](BACKLOG-AMORCE-LANCEMENT-PREMIER-FOND.md) |
-| **Effacer l’historique de session** (table vue étendue) | `vider()` jamais appelé en prod | `HistoriqueSession::vider` (`historique_session.rs`) | Clés i18n prêtes (`EffacerHistorique*`, voir §4) ; bouton non monté (audit FABL A2) |
+| **Liste des médias d’amorce au démarrage** | Moteur OK, UI absente | `state.amorce`, `src/amorce.rs`, `bascule.rs` | Fiche : [`BACKLOG-AMORCE-LANCEMENT-PREMIER-FOND.md`](BACKLOG-AMORCE-LANCEMENT-PREMIER-FOND.md) — spec : [`specs/2026-09-07-liste-amorce-premier-fond.md`](specs/2026-09-07-liste-amorce-premier-fond.md) |
+| **Effacer l’historique de session** (table vue étendue) | **Réactivé** (lot 1 P3, 2026-09-07) | `HistoriqueSession::vider` + `confirm_effacer_session` (`etendu.rs`) | Vue étendue, filtre TOUT ; confirmation in-place ; pas d’écriture `state.json` |
 | **Sélecteur de langue drapeaux** (popup stitch) | Remplacé par combo texte Paramètres | `App::ui_selecteur_langue` (`ui.rs`) | Appelé uniquement depuis `ui_panneau_central` (§2), lui-même mort |
 | **Panneau central legacy** (vignette + « Vue étendue » + drapeaux) | Remplacé par console compacte / étendue | `App::ui_panneau_central` (`ui_central.rs`) | `ui_gestion_dossiers` du même fichier reste **vivant** (onglet Dossiers Paramètres) |
 | **Pied compact / étendu legacy** | Remplacé par pied intégré compact / `etendu::poser_pied` | Module `ui_bas/pied.rs` (`poser_compact`, `poser_etendu`) | Module entier marqué `dead_code` |
@@ -139,8 +140,8 @@ Référence : `docs/specs/2026-07-02-backlog.md`
 |----------|--------|
 | P2 — Miniatures revue | Abandonné (coût binaire `image`) |
 | P4 — Contrôle par écran | Gelé |
-| Saisie clavier intervalle | Backlog (`2026-08-30-intervalle-saisie-clavier.md`) |
-| Proportions compact multi-écran | Backlog (`2026-08-30-vue-compacte-proportions-multi-ecran.md`) |
+| Saisie clavier intervalle | Spec [`2026-09-07-intervalle-saisie-clavier.md`](specs/2026-09-07-intervalle-saisie-clavier.md) (idée : `2026-08-30-intervalle-saisie-clavier.md`) |
+| Proportions compact multi-écran | Spec [`2026-09-07-vue-compacte-proportions-dpi.md`](specs/2026-09-07-vue-compacte-proportions-dpi.md) (idée : `2026-08-30-vue-compacte-proportions-multi-ecran.md`) |
 
 ---
 
@@ -148,12 +149,12 @@ Référence : `docs/specs/2026-07-02-backlog.md`
 
 **Ne pas** lancer un grand nettoyage en parallèle d’un chantier UI actif.
 
-Ordre suggéré (au choix, plus tard) :
+Ordre d’exécution : [`specs/2026-09-07-code-dormant.md`](specs/2026-09-07-code-dormant.md). Résumé :
 
-1. **Réactiver** ce qui a une valeur produit : liste d’amorce (fiche dédiée), bouton effacer historique session.
-2. **Retirer le chargement stitch inutile** si les drapeaux / icônes bitmap ne reviennent pas (gain mémoire + premier rendu).
-3. **Supprimer** les modules entièrement remplacés (`pied.rs`, `ui_panneau_central`, `prolonger::poser`) une fois sûr qu’aucune maquette ne les réutilise.
-4. **Réduire** les `#[allow(dead_code)]` sur jetons DS seulement quand une tranche de destylisation le justifie.
+1. **Réactiver** ce qui a une valeur produit : liste d’amorce (spec dédiée), bouton effacer historique session (lot 1 de la spec code dormant).
+2. **Retirer le chargement stitch inutile** si les drapeaux / icônes bitmap ne reviennent pas (lot 2).
+3. **Supprimer** les modules entièrement remplacés (`pied.rs`, `ui_panneau_central`, `prolonger::poser`) une fois sûr qu’aucune maquette ne les réutilise (lot 3).
+4. **Réduire** les `#[allow(dead_code)]` sur jetons DS seulement quand une tranche de destylisation le justifie (lot 4).
 
 ## Critère d’acceptation (futur nettoyage)
 
@@ -163,4 +164,4 @@ Ordre suggéré (au choix, plus tard) :
 
 ## Relance
 
-Avant un passage nettoyage : relancer `rg '#\[allow\(dead_code\)\]' src/` et mettre à jour ce document ; comparer avec les audits `FABL-AUDIT-REDESIGN.md` et `KIMI-AUDIT-REDESIGN.md` (points P0/P2 sur code mort).
+Avant un passage nettoyage : suivre [`specs/2026-09-07-code-dormant.md`](specs/2026-09-07-code-dormant.md). Relancer `rg '#\[allow\(dead_code\)\]' src/` et mettre à jour ce document ; comparer avec les audits `FABL-AUDIT-REDESIGN.md` et `KIMI-AUDIT-REDESIGN.md` (points P0/P2 sur code mort).

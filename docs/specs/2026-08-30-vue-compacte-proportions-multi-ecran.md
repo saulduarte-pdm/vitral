@@ -1,7 +1,8 @@
 # Idée — Proportions de la vue compacte sur écrans de résolutions différentes
 
 Date : 2026-08-30  
-Statut : **backlog** — constat terrain, à traiter **après** la refonte UI (A1 / redesign console)
+Statut : **idée amont** — refonte UI livrée.  
+Spec d'implémentation : [`2026-09-07-vue-compacte-proportions-dpi.md`](2026-09-07-vue-compacte-proportions-dpi.md). Constat terrain et pistes conservés ici.
 
 ## Contexte
 

@@ -2,7 +2,8 @@
 
 **Statut :** ouvert, priorité basse, hors sprint courant.  
 **Date d'observation :** 2026-09-04.  
-**Périmètre :** *ne pas coder maintenant.* Cette fiche documente un chantier futur.  
+**Spec d'implémentation :** [`specs/2026-09-07-liste-amorce-premier-fond.md`](specs/2026-09-07-liste-amorce-premier-fond.md) — prête, à ouvrir explicitement.  
+**Périmètre :** *ne pas coder tant que le chantier n'est pas ouvert.* Cette fiche reste le constat terrain.  
 **Voir aussi :** inventaire global du code dormant — [`BACKLOG-CODE-DORMANT.md`](BACKLOG-CODE-DORMANT.md).
 
 ## Observation utilisateur
@@ -42,4 +43,4 @@ Le problème d'origine (scan ~2 s avant le premier fond si l'utilisateur clique 
 
 ## Relance
 
-Quand ce backlog passe en chantier : relire la spec `2026-08-16-amorce-persistee-premiers-fonds.md`, `src/amorce.rs`, `src/app_update/bascule.rs`, et le bandeau statut / puits dans `docs/UI.md` pour choisir l'emplacement UI.
+Quand ce backlog passe en chantier : suivre [`specs/2026-09-07-liste-amorce-premier-fond.md`](specs/2026-09-07-liste-amorce-premier-fond.md). Relire aussi la spec moteur `2026-08-16-amorce-persistee-premiers-fonds.md`, `src/amorce.rs`, `src/app_update/bascule.rs`, et le bandeau statut / puits dans `docs/UI.md`.

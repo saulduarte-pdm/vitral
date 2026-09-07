@@ -2,7 +2,8 @@
 
 **Statut :** ouvert, priorité basse, hors sprint courant.  
 **Date d’observation :** 2026-09-03.  
-**Périmètre :** *ne pas coder maintenant.* Cette fiche documente un chantier futur. Elle n’autorise ni correctif tray, ni nettoyage registre, ni changement d’installateur.
+**Spec d’implémentation :** [`specs/2026-09-07-tray-entrees-windows.md`](specs/2026-09-07-tray-entrees-windows.md) — lot 1 = diagnostic lecture seule.  
+**Périmètre :** *ne pas coder tant que le chantier n’est pas ouvert.* Cette fiche documente le constat. Elle n’autorise ni correctif tray, ni nettoyage registre, ni changement d’installateur.
 
 ## Observation
 
@@ -105,4 +106,4 @@ Les préférences Vitral (config, profils, thèmes) ne doivent pas être touché
 
 ## Relance
 
-Quand ce backlog passe en chantier : partir de cette fiche, relire `src/tray/construction.rs` et la garde dans `src/app_interface.rs`, puis un diagnostic lecture-seule des identités Windows *avant* tout patch.
+Quand ce backlog passe en chantier : suivre [`specs/2026-09-07-tray-entrees-windows.md`](specs/2026-09-07-tray-entrees-windows.md). Relire `src/tray/construction.rs` et la garde dans `src/app_interface.rs`, puis un diagnostic lecture-seule des identités Windows *avant* tout patch.
