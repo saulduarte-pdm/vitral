@@ -11,7 +11,8 @@
 //! (`filter_input`, `confirm_remove_all`), visibilite des panneaux
 //! (`show_filter`, `show_settings`), fermeture (`quitting`), masquage
 //! (`hidden`) et surface a retrouver au reveil (`mode_avant_masquage`),
-//! ancrage tray (`wants_tray_anchor`, `tray_anchor_frames`),
+//! ancrage tray (`wants_tray_anchor`, `tray_anchor_frames`,
+//! `wants_foreground_apres_tray`),
 //! auto-resize (`wants_clamp`, `clamp_anchor_br`, `last_auto_size`,
 //! `bottom_used_h`, `central_used_h`), textures (`stitch_tex`) et handle
 //! Win32 de la fenetre principale (`hwnd`) ; la zone de notification
@@ -72,6 +73,11 @@ pub(crate) struct InterfaceState {
     /// TRAY_ANCHOR_MAX_FRAMES, on rend la main meme si l'OS n'a pas applique
     /// la position demandee.
     pub(crate) tray_anchor_frames: u8,
+    /// Vrai apres un reveil explicite (`show_from_tray` : double-clic tray,
+    /// raccourci Afficher/masquer). Le foreground Win32 n'est demande qu'une
+    /// fois l'ancrage tray observe ; desarme par `hide_to_tray` ou apres
+    /// activation. Jamais arme par la rotation, le flyout ou le demarrage.
+    pub(crate) wants_foreground_apres_tray: bool,
     /// Vrai apres un auto-resize : une fois la taille stabilisee, replace la
     /// fenetre dans la zone de travail (une section depliee en mode compact
     /// agrandit la fenetre vers le bas, qui sortirait sinon sous la barre des
@@ -560,6 +566,7 @@ mod tests {
             mode_avant_masquage: None,
             wants_tray_anchor: false,
             tray_anchor_frames: 0,
+            wants_foreground_apres_tray: false,
             wants_clamp: false,
             clamp_anchor_br: None,
             last_auto_size: None,

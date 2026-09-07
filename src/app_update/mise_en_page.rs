@@ -6,7 +6,8 @@ use crate::ds::{
     WINDOW_MIN_H,
 };
 use crate::window::{
-    ancrage_atteint, centre_physique, compensation_ancrage, pos_preserving_bottom_right,
+    ancrage_atteint, centre_physique, compensation_ancrage,
+    consommer_demande_foreground_apres_tray, demander_foreground, pos_preserving_bottom_right,
     pos_si_hors_zone_ancrer_bas_droite, predicted_outer_size, rect_en_logique, tray_anchor_pos,
     tray_anchor_pos_from_rect, work_area_rect, work_area_rect_pour_moniteur,
     work_area_rect_pour_point, work_area_rect_tray, zone_travail_pour_placement,
@@ -191,13 +192,21 @@ pub(in crate::app_update) fn executer(app: &mut App, ctx: &egui::Context) {
                 tray_anchor_pos(ctx)
             };
             let outer_min = ctx.input(|i| i.viewport().outer_rect).map(|r| r.min);
-            if ancrage_atteint(outer_min, pos)
-                || app.interface.tray_anchor_frames >= TRAY_ANCHOR_MAX_FRAMES
-            {
+            let ancrage_termine = ancrage_atteint(outer_min, pos)
+                || app.interface.tray_anchor_frames >= TRAY_ANCHOR_MAX_FRAMES;
+            if ancrage_termine {
                 app.interface.wants_tray_anchor = false;
                 app.interface.wants_clamp = false;
                 app.interface.clamp_anchor_br = None;
                 app.interface.tray_anchor_frames = 0;
+                if consommer_demande_foreground_apres_tray(
+                    &mut app.interface.wants_foreground_apres_tray,
+                    true,
+                ) {
+                    if let Some(hwnd) = app.interface.hwnd {
+                        demander_foreground(hwnd);
+                    }
+                }
             } else {
                 app.interface.tray_anchor_frames =
                     app.interface.tray_anchor_frames.saturating_add(1);

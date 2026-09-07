@@ -134,6 +134,7 @@ pub(crate) fn fixture_test() -> App {
             mode_avant_masquage: None,
             wants_tray_anchor: false,
             tray_anchor_frames: 0,
+            wants_foreground_apres_tray: false,
             wants_clamp: false,
             clamp_anchor_br: None,
             last_auto_size: None,

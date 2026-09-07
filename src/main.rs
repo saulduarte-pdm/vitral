@@ -272,6 +272,7 @@ impl App {
                 // comme une ouverture depuis le tray (choix utilisateur 2026-07-10).
                 wants_tray_anchor: !start_hidden,
                 tray_anchor_frames: 0,
+                wants_foreground_apres_tray: false,
                 wants_clamp: false,
                 clamp_anchor_br: None,
                 last_auto_size: None,
@@ -334,6 +335,7 @@ impl App {
         self.fermer_revue();
         ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(OFFSCREEN_POS));
         self.interface.hidden = true;
+        self.interface.wants_foreground_apres_tray = false;
         // Retire la fenetre d'Alt+Tab et de la barre des taches pendant qu'elle
         // est masquee (voir window::appliquer_ex_style_masquage). Position deja
         // envoyee hors ecran ci-dessus : la danse ShowWindow interne n'est donc
@@ -343,14 +345,14 @@ impl App {
         }
     }
 
-    /// Ramene la fenetre a l'ecran (position memorisee) et lui donne le focus.
-    pub(crate) fn show_from_tray(&mut self, ctx: &egui::Context) {
-        // Redevient une fenetre normale (Alt+Tab, barre des taches) AVANT de
-        // prendre le focus : voir window::appliquer_ex_style_masquage.
+    /// Ramene la fenetre a l'ecran (position memorisee) et arme le foreground
+    /// explicite une fois l'ancrage tray observe (voir `demander_foreground`).
+    pub(crate) fn show_from_tray(&mut self, _ctx: &egui::Context) {
+        // Redevient une fenetre normale (Alt+Tab, barre des taches) AVANT le
+        // foreground : voir window::appliquer_ex_style_masquage.
         if let Some(hwnd) = self.interface.hwnd {
             window::appliquer_ex_style_masquage(hwnd, false);
         }
-        ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
         // Restaure la surface quittee au dernier masquage : compact, etendu,
         // ou Parametres SUR SON ONGLET. Sans memoire (fenetre jamais masquee
         // dans cette session : lancement `--tray`, reveil d'une seconde
@@ -370,6 +372,7 @@ impl App {
         // (hors-ecran) pourrait ne pas correspondre a la taille finale.
         self.interface.wants_tray_anchor = true;
         self.interface.tray_anchor_frames = 0;
+        self.interface.wants_foreground_apres_tray = true;
     }
 
     /// Bascule entre vue compacte et vue etendue ; persiste le mode et

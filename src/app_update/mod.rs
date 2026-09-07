@@ -163,6 +163,7 @@ mod tests_tray_afficher {
         assert!(!app.config.compact);
         assert!(!app.interface.hidden);
         assert!(app.interface.wants_tray_anchor);
+        assert!(app.interface.wants_foreground_apres_tray);
     }
 
     #[test]
@@ -255,6 +256,35 @@ mod tests_tray_afficher {
         app.show_from_tray(&ctx);
         assert!(app.interface.mode_avant_masquage.is_none());
     }
+
+    #[test]
+    fn show_from_tray_arme_wants_foreground_apres_tray() {
+        let mut app = tests_support::fixture_test();
+        app.interface.hidden = false;
+        let ctx = contexte(&app);
+        app.hide_to_tray(&ctx);
+        assert!(!app.interface.wants_foreground_apres_tray);
+        app.show_from_tray(&ctx);
+        assert!(app.interface.wants_foreground_apres_tray);
+    }
+
+    #[test]
+    fn hide_to_tray_desarme_wants_foreground_apres_tray() {
+        let mut app = tests_support::fixture_test();
+        app.interface.hidden = false;
+        app.interface.wants_foreground_apres_tray = true;
+        let ctx = contexte(&app);
+        app.hide_to_tray(&ctx);
+        assert!(!app.interface.wants_foreground_apres_tray);
+    }
+
+    #[test]
+    fn action_next_n_arme_pas_wants_foreground_apres_tray() {
+        let mut app = tests_support::fixture_test();
+        app.rotation.running = true;
+        app.action_next();
+        assert!(!app.interface.wants_foreground_apres_tray);
+    }
 }
 
 #[cfg(test)]
@@ -324,6 +354,13 @@ mod tests_vue_parametres {
         app.interface.show_settings = true;
         app.action_fermer_parametres();
         assert!(!app.interface.show_settings);
+    }
+
+    #[test]
+    fn action_basculer_vue_n_arme_pas_wants_foreground_apres_tray() {
+        let mut app = tests_support::fixture_test();
+        app.action_basculer_vue(false);
+        assert!(!app.interface.wants_foreground_apres_tray);
     }
 }
 

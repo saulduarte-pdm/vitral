@@ -317,6 +317,71 @@ pub(crate) fn appliquer_ex_style_masquage(hwnd_raw: isize, masquee: bool) {
     }
 }
 
+/// Vrai si un reveil explicite tray attend le foreground apres ancrage.
+pub(crate) fn doit_activer_foreground_apres_ancrage(
+    wants_foreground_apres_tray: bool,
+    ancrage_termine: bool,
+) -> bool {
+    wants_foreground_apres_tray && ancrage_termine
+}
+
+/// Consomme la demande de foreground si l'ancrage est termine.
+/// Renvoie true si l'appelant doit invoquer `demander_foreground`.
+pub(crate) fn consommer_demande_foreground_apres_tray(
+    wants_foreground_apres_tray: &mut bool,
+    ancrage_termine: bool,
+) -> bool {
+    if doit_activer_foreground_apres_ancrage(*wants_foreground_apres_tray, ancrage_termine) {
+        *wants_foreground_apres_tray = false;
+        true
+    } else {
+        false
+    }
+}
+
+/// Ramene la fenetre principale au premier plan apres un reveil explicite
+/// (double-clic tray, raccourci Afficher/masquer). A appeler uniquement
+/// lorsque la fenetre est deja visible et ancree.
+pub(crate) fn demander_foreground(hwnd_raw: isize) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::System::Threading::AttachThreadInput;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        BringWindowToTop, GetForegroundWindow, GetWindowThreadProcessId, IsIconic,
+        SetForegroundWindow, ShowWindow, SW_RESTORE, SW_SHOW,
+    };
+
+    if hwnd_raw == 0 {
+        return;
+    }
+    let hwnd = HWND(hwnd_raw as *mut core::ffi::c_void);
+    unsafe {
+        if IsIconic(hwnd).as_bool() {
+            let _ = ShowWindow(hwnd, SW_RESTORE);
+        } else {
+            let _ = ShowWindow(hwnd, SW_SHOW);
+        }
+        if SetForegroundWindow(hwnd).as_bool() {
+            let _ = BringWindowToTop(hwnd);
+            return;
+        }
+        let fg = GetForegroundWindow();
+        if fg.0.is_null() {
+            return;
+        }
+        let fg_thread = GetWindowThreadProcessId(fg, None);
+        let target_thread = GetWindowThreadProcessId(hwnd, None);
+        if fg_thread == 0 || target_thread == 0 || fg_thread == target_thread {
+            let _ = SetForegroundWindow(hwnd);
+            let _ = BringWindowToTop(hwnd);
+            return;
+        }
+        let _ = AttachThreadInput(target_thread, fg_thread, true);
+        let _ = SetForegroundWindow(hwnd);
+        let _ = BringWindowToTop(hwnd);
+        let _ = AttachThreadInput(target_thread, fg_thread, false);
+    }
+}
+
 pub(crate) fn tray_anchor_pos(ctx: &egui::Context) -> egui::Pos2 {
     let work = work_area_rect_tray();
     let ppp = ctx.pixels_per_point();
@@ -425,7 +490,8 @@ pub(crate) fn work_area_rect_pour_moniteur(
 mod tray_tests {
     use super::{
         ancrage_atteint, bascule_ecran_fenetre, centre_physique, clamp_pos_to_work_area,
-        compensation_ancrage_from_bordure, doit_proposer_pin, ex_style_pour_etat,
+        compensation_ancrage_from_bordure, consommer_demande_foreground_apres_tray,
+        doit_activer_foreground_apres_ancrage, doit_proposer_pin, ex_style_pour_etat,
         pos_preserving_bottom_right, pos_si_hors_zone_ancrer_bas_droite, predicted_outer_size,
         rect_en_logique, tray_anchor_pos_from_rect, zone_travail_pour_placement,
     };
@@ -793,5 +859,27 @@ mod tray_tests {
             8.0,
         );
         assert_eq!(pos, egui::pos2(3328.0, 748.0));
+    }
+
+    #[test]
+    fn foreground_apres_ancrage_exige_les_deux_conditions() {
+        assert!(!doit_activer_foreground_apres_ancrage(false, true));
+        assert!(!doit_activer_foreground_apres_ancrage(true, false));
+        assert!(doit_activer_foreground_apres_ancrage(true, true));
+    }
+
+    #[test]
+    fn consommer_demande_foreground_apres_tray_consomme_une_fois() {
+        let mut flag = true;
+        assert!(consommer_demande_foreground_apres_tray(&mut flag, true));
+        assert!(!flag);
+        assert!(!consommer_demande_foreground_apres_tray(&mut flag, true));
+    }
+
+    #[test]
+    fn consommer_demande_foreground_apres_tray_ignore_sans_ancrage() {
+        let mut flag = true;
+        assert!(!consommer_demande_foreground_apres_tray(&mut flag, false));
+        assert!(flag);
     }
 }
