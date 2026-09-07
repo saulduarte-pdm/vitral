@@ -15,7 +15,9 @@
     "next": "ctrl+alt+KeyN",
     "previous": "super+shift+KeyP",
     "pause": "super+shift+Space",
-    "window": "super+shift+KeyW"
+    "window": "super+shift+KeyW",
+    "favorite": "super+shift+KeyF",
+    "ban": "super+shift+KeyX"
   },
   "recursive": false,
   "theme": "Dark",
