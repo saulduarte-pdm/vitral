@@ -196,6 +196,7 @@ impl App {
                 historique: historique_initial,
                 historique_dirty: false,
                 recul_index: 0,
+                lot_avant_recul: Vec::new(),
                 session: Default::default(),
             },
             review_state: ReviewState::default(),

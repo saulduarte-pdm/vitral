@@ -33,8 +33,13 @@ pub(crate) struct HistoriqueState {
     ///
     /// `0` = on affiche le lot courant ; le prochain Fond precedent lit
     /// `historique[ecran][recul_index]`. Remis a 0 par `apply_batch_on`
-    /// (Fond suivant, tick, Demarrer). Jamais persiste.
+    /// (tirage neuf : fin de video, etc.). `apply_next` ne le remet a 0
+    /// que s'il n'y a plus de recul a defaire. Jamais persiste.
     pub(crate) recul_index: usize,
+    /// Lot a l'ecran au moment du premier Fond precedent reussi.
+    /// `historique` ne contient pas ce present. Jamais persiste.
+    /// Vide par `apply_batch_on` seulement — pas par `apply_next`.
+    pub(crate) lot_avant_recul: Vec<PathBuf>,
     /// Journal illimite de la session courante (vue etendue). Jamais persisté.
     pub(crate) session: HistoriqueSession,
 }
@@ -46,5 +51,10 @@ mod tests {
     #[test]
     fn recul_index_vaut_zero_par_defaut() {
         assert_eq!(HistoriqueState::default().recul_index, 0);
+    }
+
+    #[test]
+    fn lot_avant_recul_vide_par_defaut() {
+        assert!(HistoriqueState::default().lot_avant_recul.is_empty());
     }
 }
