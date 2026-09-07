@@ -6,8 +6,8 @@ use crate::favoris;
 use crate::i18n::{tr, Lang, TrKey};
 use crate::plein_ecran;
 use crate::rotation::{
-    ecrans_du_lot, format_erreurs_lot, image_recyclable, lot_depuis_historique, plan_batch,
-    tirer_existant, MAX_TENTATIVES_TIRAGE,
+    ecrans_du_lot, format_erreurs_lot, image_recyclable, lot_depuis_historique, lot_precedent,
+    plan_batch, tirer_existant, MAX_TENTATIVES_TIRAGE,
 };
 use crate::scanner;
 use crate::scanner::Playlist;
@@ -106,7 +106,29 @@ impl App {
     /// Applique un batch de media (images et videos) immediatement, sur tous
     /// les ecrans libres.
     pub(crate) fn apply_next(&mut self) {
-        self.apply_batch_on(None);
+        if self.historique_state.recul_index == 0 {
+            self.apply_batch_on(None);
+            return;
+        }
+        self.historique_state.recul_index -= 1;
+        let mut lot = if self.historique_state.recul_index == 0 {
+            lot_precedent(&self.historique_state.lot_avant_recul)
+        } else {
+            lot_depuis_historique(
+                &self.historique_state.historique,
+                self.historique_state.recul_index - 1,
+            )
+        };
+        lot.retain(|(ecran, _)| self.ecran_utilisable(*ecran));
+        if lot.is_empty() {
+            self.historique_state.recul_index += 1;
+            self.interface.status.poser(
+                tr(self.interface.lang, TrKey::StatutAucunFondPrecedent),
+                NiveauStatut::Avertissement,
+            );
+            return;
+        }
+        self.reposer_lot_historique(lot);
     }
 
     /// Applique un batch de media sur les ecrans libres, eventuellement
@@ -470,6 +492,11 @@ impl App {
         if self.historique_state.recul_index == 0 {
             self.historique_state.lot_avant_recul = self.media.current_batch.clone();
         }
+        self.reposer_lot_historique(lot);
+        self.historique_state.recul_index += 1;
+    }
+
+    fn reposer_lot_historique(&mut self, lot: Vec<(usize, PathBuf)>) {
         self.kill_all_videos();
         let seen_before = self.media.seen.len();
         let unreadable_before = self.media.unreadable.len();
@@ -489,8 +516,6 @@ impl App {
                 ));
             }
         }
-        self.historique_state.recul_index += 1;
-        // Re-affirmer le z-order des fenetres video.
         for v in &self.media.videos {
             v.raise();
         }
@@ -761,6 +786,58 @@ mod tests {
         app.apply_previous();
         assert_eq!(app.historique_state.recul_index, 2);
         assert_eq!(app.historique_state.lot_avant_recul, snap);
+    }
+
+    #[test]
+    fn apply_previous_deux_puis_apply_next_un_laisse_recul_a_un() {
+        let mut app = fixture_test();
+        if app.media.monitor_count == 0 {
+            return;
+        }
+        preparer_piles(&mut app, vec![vec![p("b.jpg"), p("a.jpg")]]);
+        app.media.current_batch[0] = p("c.jpg");
+
+        app.apply_previous();
+        app.apply_previous();
+        assert_eq!(app.historique_state.recul_index, 2);
+
+        app.apply_next();
+        assert_eq!(app.historique_state.recul_index, 1);
+        assert_eq!(app.historique_state.lot_avant_recul[0], p("c.jpg"));
+    }
+
+    #[test]
+    fn apply_previous_trois_puis_apply_next_trois_revient_au_present() {
+        let mut app = fixture_test();
+        if app.media.monitor_count == 0 {
+            return;
+        }
+        preparer_piles(
+            &mut app,
+            vec![vec![p("m1.jpg"), p("m2.jpg"), p("m3.jpg")]],
+        );
+        app.media.current_batch[0] = p("present.jpg");
+
+        app.apply_previous();
+        app.apply_previous();
+        app.apply_previous();
+        assert_eq!(app.historique_state.recul_index, 3);
+
+        app.apply_next();
+        assert_eq!(app.historique_state.recul_index, 2);
+        app.apply_next();
+        assert_eq!(app.historique_state.recul_index, 1);
+        app.apply_next();
+        assert_eq!(app.historique_state.recul_index, 0);
+        assert_eq!(app.historique_state.lot_avant_recul[0], p("present.jpg"));
+    }
+
+    #[test]
+    fn apply_next_sans_recul_laisse_recul_a_zero() {
+        let mut app = fixture_test();
+        assert_eq!(app.historique_state.recul_index, 0);
+        app.apply_next();
+        assert_eq!(app.historique_state.recul_index, 0);
     }
 
     #[test]
