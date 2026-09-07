@@ -57,6 +57,8 @@ Colonnes : HEURE, ÉCR, FICHIER, TYPE, VUE, ACTIONS (Ouvrir, Bannir, Corbeille, 
 
 **Étendu** : INTERVALLE · Réinitialiser le cycle · Quitter (encre saumon)
 
+Le chiffre `N s` est éditable (clic → champ ; Entrée persiste ; Échap annule).
+
 **État vide** (aucun dossier) : INTERVALLE, Vue étendue et engrenage restent
 accessibles ; CTA Ajouter un dossier et Paramètres au centre.
 
