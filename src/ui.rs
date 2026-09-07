@@ -1,5 +1,4 @@
 use crate::app_interface::NiveauStatut;
-use crate::config::MIN_INTERVAL_SECS;
 use crate::ds::*;
 use crate::i18n::{tr, TrKey};
 use crate::{startup, App};
@@ -310,44 +309,6 @@ impl App {
             .clicked()
         {
             self.action_quitter(&ctx, "quit-bouton");
-        }
-    }
-
-    /// Largeur du champ d'edition de l'intervalle, ajustee au nombre de
-    /// chiffres saisis (mesure galley), avec un minimum pour rester cliquable
-    /// a 1-2 chiffres. Partagee entre la carte de statut (vue etendue) et la
-    /// ligne compacte Parametres / intervalle / demarrage.
-    #[allow(dead_code)]
-    pub(crate) fn largeur_champ_intervalle(&self, ui: &egui::Ui) -> f32 {
-        let g = ui.fonts(|f| {
-            f.layout_no_wrap(
-                self.rotation.interval_input.clone(),
-                egui::FontId::monospace(FONT_BODY),
-                egui::Color32::WHITE,
-            )
-        });
-        largeur_valeur_intervalle(g.size().x)
-    }
-
-    /// Champ d'edition de l'intervalle (largeur `field_w`), valide et persiste
-    /// a la perte de focus. Marge verticale nulle : la boite colle au texte,
-    /// donc le bas de l'ecriture s'aligne sur les textes voisins.
-    #[allow(dead_code)]
-    pub(crate) fn ui_champ_intervalle(&mut self, ui: &mut egui::Ui, field_w: f32) {
-        let resp = ui.add(
-            egui::TextEdit::singleline(&mut self.rotation.interval_input)
-                .desired_width(field_w.max(PASTILLE_INTERVALLE_W))
-                .font(egui::FontId::monospace(FONT_BODY))
-                .margin(egui::Margin::symmetric(5.0, 0.0))
-                .horizontal_align(egui::Align::Center),
-        );
-        if resp.lost_focus() {
-            if let Ok(v) = self.rotation.interval_input.parse::<u64>() {
-                self.config.interval_secs = v.max(MIN_INTERVAL_SECS);
-            }
-            // Resynchronise toujours le champ sur la valeur reelle.
-            self.rotation.interval_input = self.config.interval_secs.to_string();
-            self.persist();
         }
     }
 }
