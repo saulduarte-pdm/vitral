@@ -2,7 +2,7 @@
 
 **Statut :** **spec prête**, pas implémenté.  
 **Date :** 2026-09-07.  
-**Spec :** [`specs/2026-09-07-raccourcis-fav-ban.md`](specs/2026-09-07-raccourcis-fav-ban.md) (curseur, Win+Maj+A / X, fil fin).
+**Spec :** [`specs/2026-09-07-raccourcis-fav-ban.md`](specs/2026-09-07-raccourcis-fav-ban.md) (curseur, Win+Maj+G / X, fil fin).
 
 ## Observation utilisateur
 
@@ -26,7 +26,7 @@ Aujourd’hui : étoile et ban existent dans les **puits**, le **tray** (par éc
 ## Tranché (2026-09-07)
 
 1. **Cible :** écran sous le curseur (index `IDesktopWallpaper`). Tray = écran nommé.
-2. **Défauts :** Win+Maj+A (Favori), Win+Maj+X (Bannir). Win+Maj+F est pris par la recherche visuelle Windows / Bing.
+2. **Défauts :** Win+Maj+G (Favori), Win+Maj+X (Bannir). Win+Maj+F = recherche visuelle Bing ; Win+Maj+A = astuce Windows.
 3. **Toggle :** identique au glyphe / tray.
 
 ## Critère d'acceptation

@@ -14,7 +14,7 @@ Mettre en favori et bannir le fond de **l’écran sous le curseur**, au clavier
 | Question | Décision |
 |---|---|
 | Cible | **Écran sous le curseur.** Le tray reste le chemin « un écran nommé ». |
-| Combos défaut | **Win+Maj+A** (Favori), **Win+Maj+X** (Bannir). Personnalisables. Pas Win+Maj+S (capture). Pas Win+Maj+F (recherche visuelle Windows / Bing). B déjà pris par Revoir précédentes. |
+| Combos défaut | **Win+Maj+G** (Favori), **Win+Maj+X** (Bannir). Personnalisables. Pas Win+Maj+S (capture). Pas Win+Maj+F (Bing). Pas Win+Maj+A (astuce Windows). B déjà pris par Revoir précédentes. |
 | Approche | **A** — fil fin : deux `HotkeyAction` + hit-test → `basculer_favori_ecran` / `basculer_ban_ecran`. |
 | Miss | Curseur hors écran Vitral utilisable, `GetCursorPos` en échec, écran exclu / éteint : **no-op** + log diag. Pas de focus fenêtre (contrairement à la revue). |
 | Toggle | Inchangé : déjà favori → retirer ; déjà banni → débannir. |

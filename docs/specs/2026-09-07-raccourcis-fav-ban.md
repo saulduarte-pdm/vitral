@@ -10,7 +10,7 @@
 | Question | Décision |
 |---|---|
 | Cible | Écran sous le curseur (index `IDesktopWallpaper`, pas GDI). |
-| Défauts | `super+shift+KeyA` / `super+shift+KeyX`. Win+Maj+F est pris par la recherche visuelle Windows / Bing (constat recette 2026-09-08). |
+| Défauts | `super+shift+KeyG` / `super+shift+KeyX`. Win+Maj+F = Bing ; Win+Maj+A = astuce Windows (constat recette 2026-09-08). |
 | Miss | No-op + diag, pas de focus. |
 | Toggle | Identique au tray / glyphe. |
 | Ban / timer / flash favori | Hors périmètre. |
@@ -23,8 +23,8 @@ Six raccourcis globaux (`HotkeyAction`). Ban et favori n’existent que dans les
 
 ```
 Curseur sur M2, fond B affiché
-Win+Maj+A → B favori (M1 inchangé)
-Win+Maj+A → B plus favori
+Win+Maj+G → B favori (M1 inchangé)
+Win+Maj+G → B plus favori
 Win+Maj+X → B banni + remplacé (timer déjà réarmé par 8705333)
 Curseur hors écran utilisable → rien
 ```
@@ -61,7 +61,7 @@ Ne pas appeler `MonitorFromPoint`.
 
 `src/config.rs` — `Hotkeys` :
 
-- `favorite: String` défaut `"super+shift+KeyA"`
+- `favorite: String` défaut `"super+shift+KeyG"`
 - `ban: String` défaut `"super+shift+KeyX"`
 
 `#[serde(default)]` déjà sur la struct : JSON sans ces champs → défauts. Étendre le test `hotkeys_anciens_sans_previous_ni_window_migrent_vers_defaut` (ou jumeau) : config à 6 champs conserve `next` custom, pose F / X. Étendre `hotkeys_defaut_parsent` et `hotkeys_defaut_non_vides`. Fixture littérale ~L428 : ajouter les deux champs.
@@ -111,7 +111,7 @@ Pas de test COM `GetCursorPos` en CI.
 
 ## Critères d’acceptation
 
-- [ ] Win+Maj+A / X (ou combos perso) favorisent / bannissent **l’écran sous le curseur**, fenêtre masquée comprise.
+- [ ] Win+Maj+G / X (ou combos perso) favorisent / bannissent **l’écran sous le curseur**, fenêtre masquée comprise.
 - [ ] Second appui inverse (toggle).
 - [ ] Curseur hors écran utilisable : rien, fenêtre pas ramenée.
 - [ ] Paramètres → Raccourcis : 8 lignes, conflit signalé comme aujourd’hui.

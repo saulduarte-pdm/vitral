@@ -45,7 +45,7 @@ impl Default for Hotkeys {
             previous: "super+shift+KeyP".into(),
             pause: "super+shift+Space".into(),
             window: "super+shift+KeyW".into(),
-            favorite: "super+shift+KeyA".into(),
+            favorite: "super+shift+KeyG".into(),
             ban: "super+shift+KeyX".into(),
         }
     }
@@ -358,8 +358,11 @@ impl Config {
         config.interval_secs = config.interval_secs.max(MIN_INTERVAL_SECS);
         config.intervalles_session.normaliser();
         crate::profil::normaliser(&mut config);
-        // Win+Maj+F : recherche visuelle Windows / Bing. Ancien défaut inopérant.
-        if config.hotkeys.favorite == "super+shift+KeyF" {
+        // Win+Maj+F : recherche visuelle Bing. Win+Maj+A : astuce Windows.
+        // Anciens défauts inopérants — migrer uniquement ces deux valeurs.
+        if config.hotkeys.favorite == "super+shift+KeyF"
+            || config.hotkeys.favorite == "super+shift+KeyA"
+        {
             config.hotkeys.favorite = Hotkeys::default().favorite;
         }
         config
@@ -442,7 +445,7 @@ mod tests_persistance_0_15_1 {
                 previous: "super+shift+KeyP".into(),
                 pause: "super+shift+Space".into(),
                 window: "super+shift+KeyW".into(),
-                favorite: "super+shift+KeyA".into(),
+                favorite: "super+shift+KeyG".into(),
                 ban: "super+shift+KeyX".into(),
             },
             recursive: false,
@@ -1022,29 +1025,34 @@ mod tests {
     }
 
     #[test]
-    fn hotkeys_favori_win_maj_f_migre_vers_a() {
-        // Win+Maj+F est pris par la recherche visuelle Windows / Bing :
-        // l'ancien défaut ne s'enregistre pas. On migre uniquement cette
-        // valeur exacte ; un combo perso sur F (improbable) suivrait aussi.
-        let path = temp_path("hk_migr_fav_f");
-        std::fs::write(
-            &path,
-            r#"{"folders":[],"interval_secs":300,"hotkeys":{
+    fn hotkeys_favori_win_maj_f_ou_a_migrent_vers_g() {
+        // Win+Maj+F : recherche visuelle Bing. Win+Maj+A : astuce Windows.
+        for (tag, ancien) in [
+            ("hk_migr_fav_f", "super+shift+KeyF"),
+            ("hk_migr_fav_a", "super+shift+KeyA"),
+        ] {
+            let path = temp_path(tag);
+            std::fs::write(
+                &path,
+                format!(
+                    r#"{{"folders":[],"interval_secs":300,"hotkeys":{{
                 "review_current":"super+shift+KeyV",
                 "review_previous":"super+shift+KeyB",
                 "next":"ctrl+alt+KeyZ",
                 "previous":"super+shift+KeyP",
                 "pause":"super+shift+Space",
                 "window":"super+shift+KeyW",
-                "favorite":"super+shift+KeyF",
-                "ban":"super+shift+KeyX"}}"#,
-        )
-        .unwrap();
-        let loaded = Config::load(&path);
-        assert_eq!(loaded.hotkeys.favorite, "super+shift+KeyA");
-        assert_eq!(loaded.hotkeys.next, "ctrl+alt+KeyZ");
-        assert_eq!(loaded.hotkeys.ban, "super+shift+KeyX");
-        let _ = std::fs::remove_file(&path);
+                "favorite":"{ancien}",
+                "ban":"super+shift+KeyX"}}}}"#
+                ),
+            )
+            .unwrap();
+            let loaded = Config::load(&path);
+            assert_eq!(loaded.hotkeys.favorite, "super+shift+KeyG");
+            assert_eq!(loaded.hotkeys.next, "ctrl+alt+KeyZ");
+            assert_eq!(loaded.hotkeys.ban, "super+shift+KeyX");
+            let _ = std::fs::remove_file(&path);
+        }
     }
 
     #[test]

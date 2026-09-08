@@ -492,7 +492,7 @@ Attendu : 0 failed ; clippy silencieux. Plafond 800 : `raccourcis.rs` et `wallpa
 
 - [ ] **Step 2: Recette manuelle** (après `rebuild.ps1` du HEAD de **cette** branche, exe de **ce** dépôt)
 
-1. Rotation en cours, curseur sur M1 : Win+Maj+A → étoile M1 ; second A → retire. M2 inchangé.
+1. Rotation en cours, curseur sur M1 : Win+Maj+G → étoile M1 ; second G → retire. M2 inchangé.
 2. Curseur sur M2 : Win+Maj+X → M2 banni et remplacé ; M1 inchangé.
 3. Fenêtre masquée (`--tray` ou croix) : mêmes gestes.
 4. Curseur sur un écran exclu / hors zone : rien, fenêtre pas ramenée.
