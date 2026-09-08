@@ -43,7 +43,7 @@ Un puits par écran actif (M1, M2, …) :
 - Chrono `mm:ss` et durée totale (vidéo) ou tirets (image)
 - Badge **VID** (sable) ou **IMG** (cyan)
 - Seeks −10 / −1 / +1 / +10 minutes (vidéo en cours)
-- Ban et favori (glyphes teintés)
+- Ban et favori (glyphes teintés). Raccourcis globaux : Win+Maj+F (favori) et Win+Maj+X (bannir) sur l'écran sous le curseur — [`BACKLOG-RACCOURCIS-FAV-BAN.md`](BACKLOG-RACCOURCIS-FAV-BAN.md).
 
 En vue étendue avec 2+ écrans : grille deux colonnes, chrono condensé.
 
@@ -99,6 +99,8 @@ sur son onglet) pour la session en cours.
 | Fond suivant | Win+Maj+N |
 | Fond précédent | Win+Maj+P |
 | Pause / Reprise | Win+Maj+Espace |
+| Favori | Win+Maj+F (écran sous le curseur) |
+| Bannir | Win+Maj+X (écran sous le curseur) |
 | Afficher / masquer | Win+Maj+W |
 
 Personnalisables dans Paramètres → Raccourcis.
