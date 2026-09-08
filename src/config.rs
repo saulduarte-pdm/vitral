@@ -45,7 +45,7 @@ impl Default for Hotkeys {
             previous: "super+shift+KeyP".into(),
             pause: "super+shift+Space".into(),
             window: "super+shift+KeyW".into(),
-            favorite: "super+shift+KeyF".into(),
+            favorite: "super+shift+KeyA".into(),
             ban: "super+shift+KeyX".into(),
         }
     }
@@ -358,6 +358,10 @@ impl Config {
         config.interval_secs = config.interval_secs.max(MIN_INTERVAL_SECS);
         config.intervalles_session.normaliser();
         crate::profil::normaliser(&mut config);
+        // Win+Maj+F : recherche visuelle Windows / Bing. Ancien défaut inopérant.
+        if config.hotkeys.favorite == "super+shift+KeyF" {
+            config.hotkeys.favorite = Hotkeys::default().favorite;
+        }
         config
     }
 
@@ -438,7 +442,7 @@ mod tests_persistance_0_15_1 {
                 previous: "super+shift+KeyP".into(),
                 pause: "super+shift+Space".into(),
                 window: "super+shift+KeyW".into(),
-                favorite: "super+shift+KeyF".into(),
+                favorite: "super+shift+KeyA".into(),
                 ban: "super+shift+KeyX".into(),
             },
             recursive: false,
@@ -1014,6 +1018,32 @@ mod tests {
         std::fs::write(&path, r#"{"folders":[],"interval_secs":300}"#).unwrap();
         let loaded = Config::load(&path);
         assert_eq!(loaded.hotkeys, Hotkeys::default());
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn hotkeys_favori_win_maj_f_migre_vers_a() {
+        // Win+Maj+F est pris par la recherche visuelle Windows / Bing :
+        // l'ancien défaut ne s'enregistre pas. On migre uniquement cette
+        // valeur exacte ; un combo perso sur F (improbable) suivrait aussi.
+        let path = temp_path("hk_migr_fav_f");
+        std::fs::write(
+            &path,
+            r#"{"folders":[],"interval_secs":300,"hotkeys":{
+                "review_current":"super+shift+KeyV",
+                "review_previous":"super+shift+KeyB",
+                "next":"ctrl+alt+KeyZ",
+                "previous":"super+shift+KeyP",
+                "pause":"super+shift+Space",
+                "window":"super+shift+KeyW",
+                "favorite":"super+shift+KeyF",
+                "ban":"super+shift+KeyX"}}"#,
+        )
+        .unwrap();
+        let loaded = Config::load(&path);
+        assert_eq!(loaded.hotkeys.favorite, "super+shift+KeyA");
+        assert_eq!(loaded.hotkeys.next, "ctrl+alt+KeyZ");
+        assert_eq!(loaded.hotkeys.ban, "super+shift+KeyX");
         let _ = std::fs::remove_file(&path);
     }
 

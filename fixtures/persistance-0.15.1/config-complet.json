@@ -16,7 +16,7 @@
     "previous": "super+shift+KeyP",
     "pause": "super+shift+Space",
     "window": "super+shift+KeyW",
-    "favorite": "super+shift+KeyF",
+    "favorite": "super+shift+KeyA",
     "ban": "super+shift+KeyX"
   },
   "recursive": false,
