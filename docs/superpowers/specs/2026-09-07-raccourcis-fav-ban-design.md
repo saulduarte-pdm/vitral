@@ -1,6 +1,6 @@
 # Design : Raccourcis globaux Favori et Bannir
 
-Date : 2026-09-07. Décisions validées en session (cible **curseur**, combos **F / X**, approche **A**).
+Date : 2026-09-07. Décisions validées en session (cible **curseur**, combos **G / X**, approche **A**). Livré 2026-09-08.
 
 Spec opérationnelle : [`docs/specs/2026-09-07-raccourcis-fav-ban.md`](../../specs/2026-09-07-raccourcis-fav-ban.md).
 Fiche : [`docs/BACKLOG-RACCOURCIS-FAV-BAN.md`](../../BACKLOG-RACCOURCIS-FAV-BAN.md).
@@ -33,7 +33,7 @@ Helper pur testable : `index_ecran_contenant(rects, x, y) -> Option<usize>` (con
 
 ## Fil
 
-- `Hotkeys` : champs `favorite` / `ban` (`#[serde(default)]` : config ancienne → F / X).
+- `Hotkeys` : champs `favorite` / `ban` (`#[serde(default)]` : config ancienne → G / X).
 - `HotkeyAction::{Favorite, Ban}`.
 - `hotkeys::apply` : deux paires de plus.
 - `handle_hotkey` : résoudre l’écran, puis les `basculer_*` existants. **Pas** de `ViewportCommand::Focus`.

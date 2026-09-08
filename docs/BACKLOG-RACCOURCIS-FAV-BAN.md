@@ -1,6 +1,6 @@
 # Backlog — Raccourcis globaux Favori et Bannir
 
-**Statut :** **spec prête**, pas implémenté.  
+**Statut :** **livré**, recette OK 2026-09-08 (Win+Maj+G favori, Win+Maj+X bannir).  
 **Date :** 2026-09-07.  
 **Spec :** [`specs/2026-09-07-raccourcis-fav-ban.md`](specs/2026-09-07-raccourcis-fav-ban.md) (curseur, Win+Maj+G / X, fil fin).
 
@@ -37,4 +37,4 @@ Aujourd’hui : étoile et ban existent dans les **puits**, le **tray** (par éc
 
 ## Relance
 
-Branche `feat/raccourcis-fav-ban` depuis `main`. Spec [`2026-09-07-raccourcis-fav-ban.md`](specs/2026-09-07-raccourcis-fav-ban.md). Ne pas ré-ouvrir cible / combos.
+Chantier clos (branche mergée dans `main`). Ne pas ré-ouvrir cible / combos. Flash ~1 s : fiche [`BACKLOG-ROTATION-FLASH-APRES-BAN-FAV.md`](BACKLOG-ROTATION-FLASH-APRES-BAN-FAV.md).

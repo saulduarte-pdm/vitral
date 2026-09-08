@@ -2,9 +2,11 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Deux raccourcis globaux (Win+Maj+F / X par défaut) favorisent ou bannissent le fond de l’écran sous le curseur, fenêtre masquée comprise, même toggle que le tray.
+**Statut :** livré, recette OK 2026-09-08 (défauts Win+Maj+G / X ; F et A pris par Windows).
 
-**Architecture:** Fil fin. Helper pur `index_ecran_contenant` sur les `RECT` `IDesktopWallpaper` (pas GDI). `handle_hotkey` résout l’index puis appelle `basculer_favori_ecran` / `basculer_ban_ecran` déjà là. `#[serde(default)]` sur `Hotkeys` pose F/X si la config ancienne n’a pas les champs.
+**Goal:** Deux raccourcis globaux (Win+Maj+G / X par défaut) favorisent ou bannissent le fond de l’écran sous le curseur, fenêtre masquée comprise, même toggle que le tray.
+
+**Architecture:** Fil fin. Helper pur `index_ecran_contenant` sur les `RECT` `IDesktopWallpaper` (pas GDI). `handle_hotkey` résout l’index puis appelle `basculer_favori_ecran` / `basculer_ban_ecran` déjà là. `#[serde(default)]` sur `Hotkeys` pose G/X si la config ancienne n’a pas les champs.
 
 **Tech Stack:** Rust, `cargo test --locked --lib`, Windows 11, crate `windows` 0.58 (`Win32_UI_WindowsAndMessaging` déjà activé), `global-hotkey` 0.6.
 

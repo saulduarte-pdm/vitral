@@ -1,7 +1,7 @@
 # Spec — Raccourcis globaux Favori et Bannir
 
 **Date :** 2026-09-07
-**Statut :** spec prête, pas implémenté
+**Statut :** livré, recette OK 2026-09-08
 **Fiche amont :** [`BACKLOG-RACCOURCIS-FAV-BAN.md`](../BACKLOG-RACCOURCIS-FAV-BAN.md)
 **Design :** [`2026-09-07-raccourcis-fav-ban-design.md`](../superpowers/specs/2026-09-07-raccourcis-fav-ban-design.md)
 
@@ -64,7 +64,7 @@ Ne pas appeler `MonitorFromPoint`.
 - `favorite: String` défaut `"super+shift+KeyG"`
 - `ban: String` défaut `"super+shift+KeyX"`
 
-`#[serde(default)]` déjà sur la struct : JSON sans ces champs → défauts. Étendre le test `hotkeys_anciens_sans_previous_ni_window_migrent_vers_defaut` (ou jumeau) : config à 6 champs conserve `next` custom, pose F / X. Étendre `hotkeys_defaut_parsent` et `hotkeys_defaut_non_vides`. Fixture littérale ~L428 : ajouter les deux champs.
+`#[serde(default)]` déjà sur la struct : JSON sans ces champs → défauts. Étendre le test `hotkeys_anciens_sans_previous_ni_window_migrent_vers_defaut` (ou jumeau) : config à 6 champs conserve `next` custom, pose G / X. Étendre `hotkeys_defaut_parsent` et `hotkeys_defaut_non_vides`. Fixture littérale ~L428 : ajouter les deux champs.
 
 `src/hotkeys.rs` — `HotkeyAction::{Favorite, Ban}` + deux tuples dans `apply`.
 
@@ -97,7 +97,7 @@ Miss : `diag::log("hotkey favori ignore: pas d'ecran sous curseur")` (idem ban).
 
 - Hit-test : point dans M0 ; dans M1 (bi-écran) ; dans le trou entre deux rects → `None` ; sur le bord droit exclus (`x == right`) → pas cet écran.
 - Migration JSON 6 champs → `favorite` / `ban` = défauts, `next` conservé.
-- `hotkeys_defaut_parsent` accepte F et X.
+- `hotkeys_defaut_parsent` accepte G et X.
 - `aucune_traduction_vide` reste vert (`ActionFavori` dans `ALL` + 6 fichiers).
 
 Pas de test COM `GetCursorPos` en CI.
@@ -111,14 +111,14 @@ Pas de test COM `GetCursorPos` en CI.
 
 ## Critères d’acceptation
 
-- [ ] Win+Maj+G / X (ou combos perso) favorisent / bannissent **l’écran sous le curseur**, fenêtre masquée comprise.
-- [ ] Second appui inverse (toggle).
-- [ ] Curseur hors écran utilisable : rien, fenêtre pas ramenée.
-- [ ] Paramètres → Raccourcis : 8 lignes, conflit signalé comme aujourd’hui.
-- [ ] Config ancienne sans les champs : F et X posés, autres combos conservés.
-- [ ] Suivant / précédent / revue / pause / tray par écran : sans régression.
-- [ ] Recette sur `target\release\vitral.exe` recompilé du HEAD du chantier.
+- [x] Win+Maj+G / X (ou combos perso) favorisent / bannissent **l’écran sous le curseur**, fenêtre masquée comprise.
+- [x] Second appui inverse (toggle).
+- [x] Curseur hors écran utilisable : rien, fenêtre pas ramenée.
+- [x] Paramètres → Raccourcis : 8 lignes, conflit signalé comme aujourd’hui.
+- [x] Config ancienne sans les champs : G et X posés, autres combos conservés.
+- [x] Suivant / précédent / revue / pause / tray par écran : sans régression.
+- [x] Recette sur `target\release\vitral.exe` recompilé du HEAD du chantier.
 
 ## Relance
 
-Branche `feat/raccourcis-fav-ban` depuis `main`. TDD hit-test dans `wallpaper.rs`. Ne pas toucher `basculer_*_ecran` ni le timer.
+Chantier clos (recette 2026-09-08). TDD hit-test dans `wallpaper.rs`. Ne pas toucher `basculer_*_ecran` ni le timer.
