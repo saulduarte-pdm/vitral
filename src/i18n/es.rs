@@ -71,6 +71,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::ActionRevoirPrecedentes => "Revisar anteriores",
         TrKey::ActionPauseReprise => "Pausar / Reanudar",
         TrKey::ActionAfficherMasquerFenetre => "Mostrar / ocultar ventana",
+        TrKey::ActionFavori => "Favorito",
         TrKey::SuffixeDejaUtilise => " (ya utilizado)",
         TrKey::StatutAppuieTouche => "Presiona una tecla...",
         TrKey::BtnDefinirTouche => "Definir la tecla",

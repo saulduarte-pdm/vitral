@@ -71,6 +71,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::ActionRevoirPrecedentes => "पिछली समीक्षा करें",
         TrKey::ActionPauseReprise => "रोकें / फिर से शुरू करें",
         TrKey::ActionAfficherMasquerFenetre => "विंडो दिखाएँ / छिपाएँ",
+        TrKey::ActionFavori => "पसंदीदा",
         TrKey::SuffixeDejaUtilise => " (पहले से उपयोग में)",
         TrKey::StatutAppuieTouche => "एक कुंजी दबाएँ...",
         TrKey::BtnDefinirTouche => "कुंजी सेट करें",

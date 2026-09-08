@@ -1,6 +1,6 @@
 //! Carte Raccourcis de la page Parametres.
 //!
-//! Table des six actions avec leur combinaison courante (signalee en rouge si
+//! Table des huit actions avec leur combinaison courante (signalee en rouge si
 //! en conflit) et bouton de capture. La capture lit la combinaison reellement
 //! frappee : ni cases de modificateurs, ni bouton de reinitialisation.
 
@@ -13,7 +13,7 @@ use crate::App;
 /// reste a la charge du parent.
 pub(in crate::ui_parametres) fn poser(app: &mut App, ui: &mut egui::Ui) {
     bande_section(ui, tr(app.interface.lang, TrKey::TitreRaccourcis), |ui| {
-        let action_defs: [(hotkeys::HotkeyAction, &str); 6] = [
+        let action_defs: [(hotkeys::HotkeyAction, &str); 8] = [
             (
                 hotkeys::HotkeyAction::ReviewCurrent,
                 tr(app.interface.lang, TrKey::BtnRevoirEnCours),
@@ -35,6 +35,14 @@ pub(in crate::ui_parametres) fn poser(app: &mut App, ui: &mut egui::Ui) {
                 tr(app.interface.lang, TrKey::ActionPauseReprise),
             ),
             (
+                hotkeys::HotkeyAction::Favorite,
+                tr(app.interface.lang, TrKey::ActionFavori),
+            ),
+            (
+                hotkeys::HotkeyAction::Ban,
+                tr(app.interface.lang, TrKey::BtnBannir),
+            ),
+            (
                 hotkeys::HotkeyAction::ToggleWindow,
                 tr(app.interface.lang, TrKey::ActionAfficherMasquerFenetre),
             ),
@@ -45,6 +53,8 @@ pub(in crate::ui_parametres) fn poser(app: &mut App, ui: &mut egui::Ui) {
             app.config.hotkeys.next.clone(),
             app.config.hotkeys.previous.clone(),
             app.config.hotkeys.pause.clone(),
+            app.config.hotkeys.favorite.clone(),
+            app.config.hotkeys.ban.clone(),
             app.config.hotkeys.window.clone(),
         ];
 

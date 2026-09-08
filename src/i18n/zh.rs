@@ -71,6 +71,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::ActionRevoirPrecedentes => "查看之前的",
         TrKey::ActionPauseReprise => "暂停/继续",
         TrKey::ActionAfficherMasquerFenetre => "显示/隐藏窗口",
+        TrKey::ActionFavori => "收藏",
         TrKey::SuffixeDejaUtilise => "（已被使用）",
         TrKey::StatutAppuieTouche => "请按一个键……",
         TrKey::BtnDefinirTouche => "设置按键",
