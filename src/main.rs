@@ -713,6 +713,27 @@ impl App {
         self.persist();
     }
 
+    /// Index `IDesktopWallpaper` de l'écran qui contient le curseur, s'il est utilisable.
+    pub(crate) fn ecran_sous_curseur(&self) -> Option<usize> {
+        let (x, y) = crate::window::position_curseur()?;
+        let n = self.media.monitor_count as usize;
+        let mut rects = Vec::with_capacity(n);
+        let mut indices = Vec::with_capacity(n);
+        for i in 0..n {
+            if let Ok(r) = crate::wallpaper::monitor_rect(&self.media.dw, i as u32) {
+                rects.push(r);
+                indices.push(i);
+            }
+        }
+        let k = crate::wallpaper::index_ecran_contenant(&rects, x, y)?;
+        let i = indices[k];
+        if self.ecran_utilisable(i) {
+            Some(i)
+        } else {
+            None
+        }
+    }
+
     /// Traite une action issue d'un raccourci global.
     pub(crate) fn handle_hotkey(&mut self, action: hotkeys::HotkeyAction, ctx: &egui::Context) {
         use hotkeys::HotkeyAction::*;
@@ -743,6 +764,20 @@ impl App {
                     self.show_from_tray(ctx);
                 } else {
                     self.hide_to_tray(ctx);
+                }
+            }
+            Favorite => {
+                if let Some(i) = self.ecran_sous_curseur() {
+                    self.basculer_favori_ecran(i);
+                } else {
+                    crate::diag::log("hotkey favori ignore: pas d'ecran sous curseur");
+                }
+            }
+            Ban => {
+                if let Some(i) = self.ecran_sous_curseur() {
+                    self.basculer_ban_ecran(i);
+                } else {
+                    crate::diag::log("hotkey ban ignore: pas d'ecran sous curseur");
                 }
             }
         }

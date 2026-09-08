@@ -32,6 +32,10 @@ pub enum HotkeyAction {
     Pause,
     /// Affiche ou masque la fenêtre (aller-retour avec le tray).
     ToggleWindow,
+    /// Bascule le favori du fond sous le curseur.
+    Favorite,
+    /// Bannit ou débannit le fond sous le curseur.
+    Ban,
 }
 
 /// État partagé entre le handler (thread OS) et le fil egui.
@@ -106,6 +110,8 @@ impl HotkeyManager {
             (HotkeyAction::Previous, &hk.previous),
             (HotkeyAction::Pause, &hk.pause),
             (HotkeyAction::ToggleWindow, &hk.window),
+            (HotkeyAction::Favorite, &hk.favorite),
+            (HotkeyAction::Ban, &hk.ban),
         ] {
             match HotKey::from_str(combo) {
                 Ok(key) => {

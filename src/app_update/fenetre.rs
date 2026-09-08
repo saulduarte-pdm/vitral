@@ -121,6 +121,12 @@ pub(in crate::app_update) fn capture_touche(app: &mut App, ctx: &egui::Context) 
             hotkeys::HotkeyAction::ToggleWindow => {
                 app.config.hotkeys.window = combo;
             }
+            hotkeys::HotkeyAction::Favorite => {
+                app.config.hotkeys.favorite = combo;
+            }
+            hotkeys::HotkeyAction::Ban => {
+                app.config.hotkeys.ban = combo;
+            }
         }
         app.reapply_hotkeys();
     }

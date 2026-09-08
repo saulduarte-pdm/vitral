@@ -269,6 +269,15 @@ pub(crate) fn work_area_rect_pour_point(
     }
 }
 
+/// Position du curseur en pixels virtuels, ou `None` si l'API échoue.
+pub(crate) fn position_curseur() -> Option<(i32, i32)> {
+    use windows::Win32::Foundation::POINT;
+    use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+    let mut p = POINT::default();
+    unsafe { GetCursorPos(&mut p) }.ok()?;
+    Some((p.x, p.y))
+}
+
 /// Nouveau style etendu Win32 pour l'etat masque/visible de la fenetre.
 ///
 /// Pose le bit `WS_EX_TOOLWINDOW` quand `masquee` est vrai (une fenetre qui le
