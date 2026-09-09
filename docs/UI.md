@@ -8,8 +8,8 @@ Guide de la console Vitral après la refonte Claude Design (commit `f70f755`).
 
 | Mode | Largeur | Contenu |
 |---|---|---|
-| **Compact** | 480 px | statut → transport → puits → pied |
-| **Étendu** | 760 px | statut → table session → puits (2 col.) → pied |
+| **Compact** | 480 px | bande statut → ligne message (si vivante) → amorce → transport → puits → pied |
+| **Étendu** | 760 px | bande statut → ligne message → amorce → table session → puits (2 col.) → pied |
 | **Paramètres** | 760 px | Retour, onglets, contenu (sans transport) |
 
 La hauteur du mode compact s'ajuste au nombre d'écrans actifs. Les modes
@@ -28,7 +28,18 @@ La hauteur du mode compact s'ajuste au nombre d'écrans actifs. Les modes
 - À l'arrêt, si une amorce posable existe : bloc « Prochain démarrage » (une ligne `Mn IMG fichier` par écran). Disparaît dès que la rotation tourne.
 - Écart connu (**vue étendue uniquement**) : la ligne statut est collée en haut de la case — [`BACKLOG-BANDE-STATUT-ALIGNEMENT.md`](BACKLOG-BANDE-STATUT-ALIGNEMENT.md).
 - Vue compacte : rythme `STATUT · N dossiers · vues/total` (si sources présentes) — [`BACKLOG-BANDE-STATUT-SEPARATEURS.md`](BACKLOG-BANDE-STATUT-SEPARATEURS.md).
-- Écart connu (**vue compacte**) : la ligne message sous la bande fait **sursauter** la fenêtre (messages trop brefs, illisibles) — n’afficher que le résultat d’une action user ou une panne, le reste au journal — [`BACKLOG-LIGNE-MESSAGE-SURSAUTS.md`](BACKLOG-LIGNE-MESSAGE-SURSAUTS.md).
+- Ligne message : geste ou panne seulement (journal pour le reste) — [`BACKLOG-LIGNE-MESSAGE-SURSAUTS.md`](BACKLOG-LIGNE-MESSAGE-SURSAUTS.md) (fait, 2026-09-09).
+
+### Ligne message (sous la bande, pas la bande)
+
+La **bande statut** (pastille, EN LECTURE / À L'ARRÊT, compteurs) est permanente. La **ligne message** (`ligne_message`) n’existe que si un texte est vivant : hauteur 0 sinon. En compact, son apparition / disparition redimensionne la fenêtre (auto-size au contenu).
+
+- **AFFICHER** : résultat d’un geste (ban, favori, débannir, corbeille, dossiers retirés, cycle réinitialisé, précédent vide, profil, démarrage auto, historique effacé) **ou** panne (`Erreur` : pose, sauvegarde, corbeille, mpv ; avertissements d’échec réel : stock épuisé, aucun favori, aucune image). TTL : Info 6 s, avertissement 10 s, erreur 15 s. Un AFFICHER non-Erreur **tient** jusqu’à la fin de son TTL (un scan ne l’écrase pas).
+- **JOURNAL session** (onglet HISTORIQUE) : scan, « N images à voir », « N écrans détectés », recyclage, « seules des vidéos restent », « dernières images », « fond appliqué », intégrité mpv. Pas de ligne sous la bande.
+- **`diagnostic.log`** : toute `Erreur` affichée (et les traces techniques déjà journalisées à part). Distinct du JOURNAL de session.
+- Épuisement du cycle : canal dédié `cycle_epuise` (texte ambre, sans TTL ; bouton Recommencer en étendu seulement), pas un `poser`.
+
+Ne pas réserver de hauteur morte sous la bande.
 
 ### Transport
 

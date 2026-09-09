@@ -354,29 +354,27 @@ impl App {
                 // Recyclage d'abord (rejoue une image deja vue) : le noir n'est
                 // plus que le dernier recours, gere par servir_ecrans_affames.
                 let servis = self.servir_ecrans_affames(&screens);
-                let (texte, niveau) = if servis > 0 {
-                    (
-                        tr(self.interface.lang, TrKey::StatutImagesRecyclees),
-                        NiveauStatut::Info,
-                    )
+                if servis > 0 {
+                    self.interface
+                        .status
+                        .journaliser(tr(self.interface.lang, TrKey::StatutImagesRecyclees));
                 } else if epuisee {
-                    (
+                    self.interface.status.poser(
                         tr(self.interface.lang, TrKey::StatutPlusImagesStock),
                         NiveauStatut::Avertissement,
-                    )
+                    );
                 } else {
-                    (
-                        tr(self.interface.lang, TrKey::StatutSeulesVideosRestent),
-                        NiveauStatut::Avertissement,
-                    )
-                };
-                self.interface.status.poser(texte, niveau);
+                    self.interface
+                        .status
+                        .journaliser(tr(self.interface.lang, TrKey::StatutSeulesVideosRestent));
+                }
             }
             diag::log_mesures("apply_batch", t_total.elapsed().as_micros());
             return;
         }
 
         // Appliquer le lot : images via IDesktopWallpaper, video via mpv+WorkerW.
+        let mpv_deja_signale = self.media.mpv_absent;
         let mut last_err: Option<String> = None;
         let mut nb_echecs = 0usize;
         let seen_before = self.media.seen.len();
@@ -455,7 +453,7 @@ impl App {
             .map(|p| p.is_exhausted())
             .unwrap_or(true);
         let videos_vides = self.media.videos.is_empty();
-        if let Some((texte, niveau)) = statut_lot_applique(
+        match statut_lot_applique(
             self.interface.lang,
             last_err,
             nb_echecs,
@@ -464,7 +462,11 @@ impl App {
             playlist_epuisee,
             videos_vides,
         ) {
-            self.interface.status.poser(texte, niveau);
+            IssueStatutLot::Afficher(texte, NiveauStatut::Erreur) => {
+                self.emettre_erreur_pose(texte, mpv_deja_signale);
+            }
+            IssueStatutLot::Afficher(texte, niveau) => self.interface.status.poser(texte, niveau),
+            IssueStatutLot::Journal(texte) => self.interface.status.journaliser(&texte),
         }
 
         diag::log_mesures("apply_batch", t_total.elapsed().as_micros());
@@ -500,6 +502,7 @@ impl App {
 
     fn reposer_lot_historique(&mut self, lot: Vec<(usize, PathBuf)>) {
         self.kill_all_videos();
+        let mpv_deja_signale = self.media.mpv_absent;
         let seen_before = self.media.seen.len();
         let unreadable_before = self.media.unreadable.len();
         let mut last_err: Option<String> = None;
@@ -525,26 +528,43 @@ impl App {
         {
             self.persist_state();
         }
-        let (texte, niveau) = if let Some(dernier) = last_err {
+        if let Some(dernier) = last_err {
             let msg = format_erreurs_lot(nb_echecs, &dernier, self.interface.lang);
-            (msg, NiveauStatut::Erreur)
+            self.emettre_erreur_pose(msg, mpv_deja_signale);
         } else {
-            (
-                tr(self.interface.lang, TrKey::StatutFondsPrecedentsReappliques).to_owned(),
+            self.interface.status.poser(
+                tr(self.interface.lang, TrKey::StatutFondsPrecedentsReappliques),
                 NiveauStatut::Info,
-            )
-        };
-        self.interface.status.poser(texte, niveau);
+            );
+        }
+    }
+
+    /// mpv manquant : une Erreur a l'ecran par session, les lots suivants au JOURNAL.
+    /// Le nom de fichier change d'un tick a l'autre, donc une dedup par texte
+    /// identique dans `Statut` ne suffirait pas ; `mpv_absent` est le bon signal.
+    fn emettre_erreur_pose(&mut self, texte: String, mpv_deja_signale: bool) {
+        let marqueur = tr(self.interface.lang, TrKey::ErreurMpvIntrouvable);
+        if mpv_deja_signale && texte.contains(marqueur) {
+            diag::log(&texte);
+            self.interface.status.journaliser(&texte);
+        } else {
+            self.interface.status.poser(texte, NiveauStatut::Erreur);
+        }
     }
 }
 
-/// Calcule le statut final a poser apres `apply_batch_on`, dans l'ordre de
-/// priorite existant : une erreur de pose prime sur tout, puis une video
-/// illisible, puis un recyclage d'images deja vues (lot P1-5 : une
-/// information, jamais une alerte), puis l'avertissement de dernieres
-/// images. Le succes nominal ("Fond applique") n'est **pas** affiche : il
-/// ferait apparaitre puis disparaitre la ligne de statut a chaque tick.
-/// Il est seulement journalise.
+#[derive(Debug, PartialEq)]
+enum IssueStatutLot {
+    Afficher(String, NiveauStatut),
+    Journal(String),
+}
+
+/// Calcule le statut final apres `apply_batch_on`, dans l'ordre de priorite
+/// existant : une erreur de pose prime sur tout, puis une video illisible
+/// (affichage), puis un recyclage d'images deja vues (journal session), puis
+/// les dernieres images (journal session). Le succes nominal ("Fond applique")
+/// n'est **pas** affiche : il ferait apparaitre puis disparaitre la ligne de
+/// statut a chaque tick ; il est journalise en session.
 ///
 /// Fonction extraite de `apply_batch_on` pour rester testable sans
 /// environnement Windows : seule la composition des issues est couverte
@@ -557,25 +577,18 @@ fn statut_lot_applique(
     recycles: usize,
     playlist_epuisee: bool,
     videos_vides: bool,
-) -> Option<(String, NiveauStatut)> {
+) -> IssueStatutLot {
     if let Some(dernier) = last_err {
         let msg = format_erreurs_lot(nb_echecs, &dernier, lang);
-        Some((msg, NiveauStatut::Erreur))
+        IssueStatutLot::Afficher(msg, NiveauStatut::Erreur)
     } else if let Some(msg) = video_illisible {
-        Some((msg, NiveauStatut::Avertissement))
+        IssueStatutLot::Afficher(msg, NiveauStatut::Avertissement)
     } else if recycles > 0 {
-        Some((
-            tr(lang, TrKey::StatutImagesRecyclees).to_owned(),
-            NiveauStatut::Info,
-        ))
+        IssueStatutLot::Journal(tr(lang, TrKey::StatutImagesRecyclees).to_owned())
     } else if playlist_epuisee && videos_vides {
-        Some((
-            tr(lang, TrKey::StatutDernieresImages).to_owned(),
-            NiveauStatut::Avertissement,
-        ))
+        IssueStatutLot::Journal(tr(lang, TrKey::StatutDernieresImages).to_owned())
     } else {
-        diag::log(tr(lang, TrKey::StatutFondsAppliques));
-        None
+        IssueStatutLot::Journal(tr(lang, TrKey::StatutFondsAppliques).to_owned())
     }
 }
 
@@ -586,17 +599,16 @@ mod tests {
     #[test]
     fn statut_lot_applique_recycles_donne_info() {
         // Coeur du point 5 (lot P1-5) : un recyclage sans erreur ni video
-        // illisible doit rendre StatutImagesRecyclees en niveau Info, jamais
-        // Avertissement ni Erreur.
-        let (texte, niveau) =
-            statut_lot_applique(Lang::Fr, None, 0, None, 3, false, false).expect("recyclage");
-        assert_eq!(texte, tr(Lang::Fr, TrKey::StatutImagesRecyclees));
-        assert_eq!(niveau, NiveauStatut::Info);
+        // illisible doit journaliser StatutImagesRecyclees, jamais afficher.
+        assert_eq!(
+            statut_lot_applique(Lang::Fr, None, 0, None, 3, false, false),
+            IssueStatutLot::Journal(tr(Lang::Fr, TrKey::StatutImagesRecyclees).to_owned())
+        );
     }
 
     #[test]
     fn statut_lot_applique_erreur_prime_sur_recyclage() {
-        let (texte, niveau) = statut_lot_applique(
+        let IssueStatutLot::Afficher(texte, niveau) = statut_lot_applique(
             Lang::Fr,
             Some("ecran 1: boum".to_string()),
             1,
@@ -604,15 +616,16 @@ mod tests {
             2,
             false,
             false,
-        )
-        .expect("erreur");
+        ) else {
+            panic!("erreur attendue en affichage");
+        };
         assert_eq!(niveau, NiveauStatut::Erreur);
         assert!(texte.contains("boum"));
     }
 
     #[test]
     fn statut_lot_applique_video_illisible_prime_sur_recyclage() {
-        let (texte, niveau) = statut_lot_applique(
+        let IssueStatutLot::Afficher(texte, niveau) = statut_lot_applique(
             Lang::Fr,
             None,
             0,
@@ -620,28 +633,29 @@ mod tests {
             5,
             false,
             false,
-        )
-        .expect("video illisible");
+        ) else {
+            panic!("video illisible attendue en affichage");
+        };
         assert_eq!(texte, "video.mp4 illisible");
         assert_eq!(niveau, NiveauStatut::Avertissement);
     }
 
     #[test]
     fn statut_lot_applique_sans_recyclage_playlist_epuisee_donne_dernieres_images() {
-        let (texte, niveau) =
-            statut_lot_applique(Lang::Fr, None, 0, None, 0, true, true).expect("dernieres images");
-        assert_eq!(texte, tr(Lang::Fr, TrKey::StatutDernieresImages));
-        assert_eq!(niveau, NiveauStatut::Avertissement);
+        assert_eq!(
+            statut_lot_applique(Lang::Fr, None, 0, None, 0, true, true),
+            IssueStatutLot::Journal(tr(Lang::Fr, TrKey::StatutDernieresImages).to_owned())
+        );
     }
 
     #[test]
     fn statut_lot_applique_nominal_ne_pose_pas_d_affichage() {
         // Le succes de rotation n'a rien a dire a l'ecran : la ligne de
         // statut apparaitrait puis disparaitrait a chaque tick et ferait
-        // bouger la console. Le message reste dans le journal (diag).
+        // bouger la console. Le message reste dans le journal session.
         assert_eq!(
             statut_lot_applique(Lang::Fr, None, 0, None, 0, false, true),
-            None
+            IssueStatutLot::Journal(tr(Lang::Fr, TrKey::StatutFondsAppliques).to_owned())
         );
     }
 
@@ -814,10 +828,7 @@ mod tests {
         if app.media.monitor_count == 0 {
             return;
         }
-        preparer_piles(
-            &mut app,
-            vec![vec![p("m1.jpg"), p("m2.jpg"), p("m3.jpg")]],
-        );
+        preparer_piles(&mut app, vec![vec![p("m1.jpg"), p("m2.jpg"), p("m3.jpg")]]);
         app.media.current_batch[0] = p("present.jpg");
 
         app.apply_previous();

@@ -4,7 +4,6 @@
 //! virtuel « Favoris » reste dans la carte Profils : on ne la duplique pas.
 
 use crate::ds::*;
-use crate::favoris;
 use crate::i18n::{tr, TrKey};
 use crate::{shellops, App};
 
@@ -53,8 +52,7 @@ pub(in crate::ui_parametres) fn poser(app: &mut App, ui: &mut egui::Ui) {
         shellops::open_in_viewer(&path);
     }
     if let Some(path) = a_retirer {
-        favoris::basculer(&mut app.state.favoris, &path);
-        app.persist_state();
+        app.basculer_favori(&path);
         if app.config.favoris_actif {
             app.refresh();
         }

@@ -195,8 +195,9 @@ impl InterfaceState {
 /// du temoin 7 px et la duree de vie du message.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub(crate) enum NiveauStatut {
-    /// Information courante (scan, lot applique, cycle reinitialise) : encre
-    /// attenuee, effacement automatique.
+    /// Information courante (resultat d'un geste : ban, cycle, dossiers
+    /// retires) : encre attenuee, effacement automatique. Les evenements de
+    /// routine (scan, rotation) passent par `journaliser`, pas par cette ligne.
     #[default]
     Info,
     /// Avertissement (stock epuise, aucun fond precedent, dernier profil) :
@@ -222,33 +223,36 @@ pub(crate) const STATUT_TTL_ERREUR: std::time::Duration = std::time::Duration::f
 
 /// Message de la ligne de statut : texte, severite, instant de pose.
 ///
-/// Contrat (P0-1) : le produit ecrit deja des messages un peu partout
-/// (`refresh`, lots, bans, corbeille, profils, demarrage auto) ; ce type leur
-/// ajoute le minimum pour etre AFFICHES sans encombrer l'ecran a vie. Les
-/// trois severites s'effacent seules, l'erreur simplement plus tard ; toute
-/// erreur est en outre journalisee par `poser_a`.
+/// Contrat : `poser` n'affiche que le resultat d'un geste utilisateur ou une
+/// panne. Un AFFICHER non-Erreur pose un hold jusqu'a la fin de son TTL : tout
+/// `poser` non-Erreur pendant ce hold est redirige vers `journaliser`. Une
+/// `Erreur` perce toujours le hold. Les trois severites s'effacent seules ;
+/// toute erreur affichee est en outre portee au journal de diagnostic.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Statut {
     texte: String,
     niveau: NiveauStatut,
     /// None quand aucun message n'a jamais ete pose.
     pose: Option<std::time::Instant>,
-    /// JOURNAL de session (P2-2) : trace horodatee de tous les messages
-    /// poses, conservee bien apres l'expiration de leur TTL d'affichage.
-    /// Memoire seule, jamais persistee.
+    /// Fin du hold d'un AFFICHER non-Erreur encore lisible.
+    hold_action_jusqua: Option<std::time::Instant>,
+    /// JOURNAL de session (P2-2) : trace horodatee, y compris les evenements
+    /// seulement journalises. Memoire seule, jamais persistee.
     journal: crate::journal::Journal,
 }
 
 impl Statut {
-    /// Message initial (construction de `App`).
+    /// Message initial (tests).
+    #[cfg(test)]
     pub(crate) fn nouveau(texte: impl Into<String>, niveau: NiveauStatut) -> Self {
         let mut s = Self::default();
         s.poser(texte, niveau);
         s
     }
 
-    /// Pose un message maintenant, remplacant le precedent quelle qu'ait ete
-    /// sa severite.
+    /// Pose un message maintenant. Un AFFICHER non-Erreur en hold n'est pas
+    /// ecrase par un autre non-Erreur (redirige au JOURNAL). Une Erreur
+    /// remplace toujours la ligne.
     pub(crate) fn poser(&mut self, texte: impl Into<String>, niveau: NiveauStatut) {
         self.poser_a(texte, niveau, std::time::Instant::now());
     }
@@ -288,21 +292,27 @@ impl Statut {
         maintenant: std::time::Instant,
         detail: Option<String>,
     ) {
-        self.texte = texte.into();
+        let texte = texte.into();
+        let evenement = detail.clone().unwrap_or_else(|| texte.clone());
+        if niveau != NiveauStatut::Erreur {
+            if self
+                .hold_action_jusqua
+                .is_some_and(|limite| maintenant < limite)
+            {
+                self.journal.ajouter(&evenement);
+                return;
+            }
+        }
+        self.texte = texte;
         self.niveau = niveau;
         self.pose = Some(maintenant);
-        // Une erreur ne reste plus a l'ecran jusqu'au message suivant : sans
-        // cette trace, les echecs de sauvegarde, de corbeille ou de demarrage
-        // auto s'effaceraient sans rien laisser. Point unique de
-        // journalisation, pour que tous les appelants en beneficient.
         if niveau == NiveauStatut::Erreur {
             crate::diag::log(&self.texte);
+            self.hold_action_jusqua = None;
+        } else if let Some(ttl) = self.ttl() {
+            self.hold_action_jusqua = Some(maintenant + ttl);
         }
-        // P2-2 : meme point unique pour le JOURNAL de la bande HISTORIQUE.
-        // Tout message deja ecrit par le produit (scan, ban, corbeille, mpv,
-        // cycle epuise, profils) y atterrit sans instrumenter les appelants.
-        self.journal
-            .ajouter(detail.as_deref().unwrap_or(self.texte.as_str()));
+        self.journal.ajouter(&evenement);
     }
 
     /// Ajoute une ligne au JOURNAL sans toucher a la ligne de statut : pour
@@ -658,6 +668,31 @@ mod tests {
         assert_eq!(s.journal().len(), 2);
         assert_eq!(s.journal()[0].evenement, "Integrite du mpv: OK");
         assert_eq!(s.journal()[1].evenement, "Analyse terminee");
+        // Hold : un second Info pendant le TTL n'ecrase pas la ligne.
+        s.poser_a(
+            "Analyse des dossiers...",
+            NiveauStatut::Info,
+            t0 + Duration::from_secs(1),
+        );
+        assert_eq!(s.visible_a(t0).map(|(t, _)| t), Some("Analyse terminee"));
+        assert_eq!(s.journal()[0].evenement, "Analyse des dossiers...");
+        assert_eq!(s.journal().len(), 3);
+    }
+
+    #[test]
+    fn une_erreur_perce_le_hold() {
+        let t0 = Instant::now();
+        let mut s = Statut::default();
+        s.poser_a("Cycle reinitialise", NiveauStatut::Info, t0);
+        s.poser_a(
+            "mpv introuvable",
+            NiveauStatut::Erreur,
+            t0 + Duration::from_secs(1),
+        );
+        assert_eq!(
+            s.visible_a(t0 + Duration::from_secs(1)),
+            Some(("mpv introuvable", NiveauStatut::Erreur))
+        );
     }
 
     #[test]

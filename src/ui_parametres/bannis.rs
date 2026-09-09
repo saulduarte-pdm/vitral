@@ -3,7 +3,7 @@
 use crate::ds::*;
 use crate::folders::ordre_bans;
 use crate::i18n::{tr, TrKey};
-use crate::{shellops, App};
+use crate::{shellops, App, ReviewKind};
 
 use super::hauteur_liste_bannis;
 
@@ -54,25 +54,17 @@ pub(in crate::ui_parametres) fn poser(app: &mut App, ui: &mut egui::Ui) {
         }
     });
     if let Some(i) = to_unban {
-        app.config.banned.remove(i);
-        app.persist();
-        app.refresh();
+        let path = app.config.banned[i].clone();
+        app.debannir(&path);
     }
     if let Some(i) = to_recycle {
         let path = app.config.banned[i].clone();
-        match shellops::recycle(&path) {
-            Ok(()) => {
-                app.config.banned.remove(i);
+        if app.recycle(path.clone(), 0, ReviewKind::Previous) {
+            if let Some(j) = app.config.banned.iter().position(|p| p == &path) {
+                app.config.banned.remove(j);
                 app.persist();
                 app.refresh();
             }
-            Err(e) => app.interface.status.poser(
-                format!(
-                    "{}{e}",
-                    tr(app.interface.lang, TrKey::PrefixeErreurCorbeille)
-                ),
-                crate::app_interface::NiveauStatut::Erreur,
-            ),
         }
     }
 }

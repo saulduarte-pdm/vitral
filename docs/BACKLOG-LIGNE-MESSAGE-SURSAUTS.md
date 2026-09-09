@@ -1,9 +1,14 @@
 # Backlog — Sursauts de la vue compacte (ligne message trop brève)
 
-**Statut :** **pas fait**, hors sprint.  
+**Statut :** **fait**.  
 **Date d'observation :** 2026-09-07.  
-**Périmètre :** *ne pas coder tant que le chantier n'est pas ouvert.* Cette fiche reste le constat et la règle produit.  
+**Date de clôture :** 2026-09-09.  
+**Périmètre (à l'ouverture) :** *ne pas coder tant que le chantier n'est pas ouvert.* Cette fiche conserve le constat et la règle produit.  
 **Vue :** **surtout compacte** (hauteur au contenu). L’étendu occupe la zone de travail : pas le même sursaut de fenêtre, mais la même ligne s’affiche encore.
+
+## Résolution
+
+`ligne_message` n’affiche plus que le résultat d’un geste ou une panne. Scan, recyclage, « N images à voir », « N écrans détectés », « seules des vidéos », « dernières images » et « fond appliqué » passent par `Statut::journaliser`. Hold TTL : un AFFICHER non-Erreur n’est pas écrasé par un `poser` de routine (tout-retirer / reset cycle). Favori : `App::basculer_favori` (écran, tray, table étendue, Paramètres). Une `Erreur` perce `cycle_epuise` jusqu’à expiration du TTL. Pas de hauteur morte ni de `COMPACT_W` figé. Contrat dans [`UI.md`](UI.md) (bande ≠ ligne message).
 
 ## Observation utilisateur
 
@@ -37,7 +42,7 @@ Attendu :
 3. Garder l’affichage pour les pannes (`NiveauStatut::Erreur`, et les avertissements d’échec réel : stock épuisé, aucun favori, mpv, corbeille) et pour le retour d’un geste (ban, débannir, précédent vide, reset cycle, profil, démarrage auto).
 4. Recette **compacte** : rotation qui tourne **sans** saut de hauteur ; un ban / une panne **se lit** ; étendu inchangé hors la même règle d’affichage.
 
-## Critère d'acceptation (futur)
+## Critère d'acceptation
 
 - Vue compacte en lecture : **pas de sursaut** dû à un message de routine (lot, scan, recyclage).
 - Un message à l’écran = action user **ou** panne, et il reste assez longtemps pour être lu (plus de flash écrasé par le scan si c’est un résultat d’action).

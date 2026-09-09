@@ -247,13 +247,14 @@ impl App {
             },
             interface: InterfaceState {
                 lang,
-                status: Statut::nouveau(
-                    format!(
+                status: {
+                    let mut s = Statut::default();
+                    s.journaliser(&format!(
                         "{monitor_count}{}",
                         tr(lang, TrKey::StatutEcransDetectesSuffixe)
-                    ),
-                    NiveauStatut::Info,
-                ),
+                    ));
+                    s
+                },
                 launch_at_startup,
                 filter_input: String::new(),
                 confirm_remove_all: false,
@@ -580,10 +581,9 @@ impl App {
             favoris_actif: self.config.favoris_actif,
         };
         self.media.refresh_rx = Some(refresh::lancer(entrees, self.media.refresh_generation));
-        self.interface.status.poser(
-            tr(self.interface.lang, TrKey::StatutScanEnCours),
-            NiveauStatut::Info,
-        );
+        self.interface
+            .status
+            .journaliser(tr(self.interface.lang, TrKey::StatutScanEnCours));
     }
 
     /// Applique a `App` le resultat d'un calcul de refresh (voir `refresh::calculer`).
@@ -647,7 +647,7 @@ impl App {
         let statut_rotation = rotation_status(total, remaining);
         self.interface.cycle_epuise =
             rotation::cycle_epuise(statut_rotation, self.config.favoris_actif);
-        let (texte, niveau) = match statut_rotation {
+        match statut_rotation {
             RotationStatus::NoImages => {
                 // Mode favoris avec un total de 0 : "aucune image" parlerait
                 // a tort de dossiers scannes, alors que le probleme est
@@ -657,18 +657,21 @@ impl App {
                 } else {
                     tr(lang, TrKey::StatutAucuneImage).to_owned()
                 };
-                (texte, NiveauStatut::Avertissement)
+                self.interface
+                    .status
+                    .poser(texte, NiveauStatut::Avertissement);
             }
-            RotationStatus::AllSeen => (
-                tr(lang, TrKey::StatutToutesVues).to_owned(),
-                NiveauStatut::Avertissement,
-            ),
-            RotationStatus::Remaining(n) => (
-                format!("{n}{}", tr(lang, TrKey::StatutImagesAVoirSuffixe)),
-                NiveauStatut::Info,
-            ),
-        };
-        self.interface.status.poser(texte, niveau);
+            RotationStatus::AllSeen => {
+                self.interface
+                    .status
+                    .journaliser(tr(lang, TrKey::StatutToutesVues));
+            }
+            RotationStatus::Remaining(n) => {
+                self.interface
+                    .status
+                    .journaliser(&format!("{n}{}", tr(lang, TrKey::StatutImagesAVoirSuffixe)));
+            }
+        }
     }
 
     /// Calcule les dimensions de chaque ecran (appel COM), retourne un Vec<String>

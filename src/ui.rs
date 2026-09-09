@@ -40,13 +40,6 @@ impl App {
 
     /// Logique metier "Tout retirer" : efface dossiers + cache, persiste, rafraichit.
     /// Appelant responsable de gerer confirm_remove_all avant/apres.
-    ///
-    /// Depuis le lot 2 (docs/specs/2026-08-15-latence-demarrage-thread-ui.md),
-    /// `refresh()` est asynchrone : le statut metier pose juste apres sera
-    /// ecrase par le statut de rotation (`appliquer_refresh`) des que le
-    /// resultat du scan de fond arrivera, quelques dizaines de ms plus tard.
-    /// Comportement accepte : le statut "N dossier(s) retire(s)" ne fait donc
-    /// que flasher brievement. Pas de contournement voulu.
     pub(crate) fn action_tout_retirer(&mut self) {
         let n = self.config.folders.len();
         self.config.folders.clear();
@@ -66,10 +59,6 @@ impl App {
 
     /// Logique metier "Reinitialiser le cycle" : vide seen/unreadable, persiste,
     /// rafraichit.
-    ///
-    /// Meme remarque que `action_tout_retirer` : `refresh()` etant asynchrone
-    /// depuis le lot 2, le statut pose ici sera ecrase par le statut de
-    /// rotation a la reception du resultat. Voulu, pas de contournement.
     pub(crate) fn action_reset_cycle(&mut self) {
         self.media.seen.clear();
         self.media.folder_infos_dirty = true;

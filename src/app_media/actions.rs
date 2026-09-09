@@ -138,23 +138,50 @@ impl App {
             .get(screen)
             .cloned()
             .unwrap_or_default();
-        match crate::favoris::basculer(&mut self.state.favoris, &courant) {
+        match self.basculer_favori(&courant) {
             crate::favoris::ActionFavori::Rien => {
                 diag::log(&format!("tray favori ignore: ecran {screen} sans fond"));
             }
             crate::favoris::ActionFavori::Ajouter => {
                 diag::log(&format!("tray favori: ajouter ecran {screen}"));
-                self.persist_state();
             }
             crate::favoris::ActionFavori::Retirer => {
                 diag::log(&format!("tray favori: retirer ecran {screen}"));
-                self.persist_state();
             }
         }
     }
 
+    /// Bascule favori pour un chemin (table etendue, Parametres, ecran/tray).
+    /// Persiste et pose le statut metier ; `Rien` est un no-op.
+    pub(crate) fn basculer_favori(&mut self, path: &Path) -> crate::favoris::ActionFavori {
+        let action = crate::favoris::basculer(&mut self.state.favoris, path);
+        match action {
+            crate::favoris::ActionFavori::Rien => {}
+            crate::favoris::ActionFavori::Ajouter | crate::favoris::ActionFavori::Retirer => {
+                self.persist_state();
+                self.poser_detaille_favori(action, path);
+            }
+        }
+        action
+    }
+
+    fn poser_detaille_favori(&mut self, action: crate::favoris::ActionFavori, path: &Path) {
+        let cle = match action {
+            crate::favoris::ActionFavori::Ajouter => TrKey::TrayActionFavoriAjouter,
+            crate::favoris::ActionFavori::Retirer => TrKey::TrayActionFavoriRetirer,
+            crate::favoris::ActionFavori::Rien => return,
+        };
+        let libelle = tr(self.interface.lang, cle);
+        self.interface.status.poser_detaille(
+            libelle,
+            format!("{libelle} : {}", nom_fichier(path)),
+            NiveauStatut::Info,
+        );
+    }
+
     /// Envoie `path` a la Corbeille et retire l'image de la rotation.
-    pub(crate) fn recycle(&mut self, path: PathBuf, screen: usize, kind: ReviewKind) {
+    /// Retourne `true` si le fichier a bien ete envoye a la Corbeille.
+    pub(crate) fn recycle(&mut self, path: PathBuf, screen: usize, kind: ReviewKind) -> bool {
         // Si la video en cours de lecture est celle qu'on envoie a la Corbeille, la tuer.
         if let Some(pos) = self.media.videos.iter().position(|v| v.path == path) {
             let ecran = self.media.videos[pos].screen;
@@ -178,6 +205,7 @@ impl App {
                     format!("{libelle} : {}", nom_fichier(&path)),
                     NiveauStatut::Info,
                 );
+                true
             }
             Err(e) => {
                 let prefixe = tr(self.interface.lang, TrKey::PrefixeErreurCorbeille);
@@ -186,6 +214,7 @@ impl App {
                     format!("{prefixe}{} : {e}", nom_fichier(&path)),
                     NiveauStatut::Erreur,
                 );
+                false
             }
         }
     }

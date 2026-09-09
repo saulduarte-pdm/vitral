@@ -834,8 +834,7 @@ fn ligne_table(app: &mut App, ui: &mut egui::Ui, entree: &EntreeHistorique, cols
                 })
                 .clicked()
                 {
-                    crate::favoris::basculer(&mut app.state.favoris, &path);
-                    app.persist_state();
+                    app.basculer_favori(&path);
                 }
                 if bouton_action(ui, tr(lang, TrKey::BtnOuvrir), false).clicked() {
                     shellops::open_in_viewer(&path);
@@ -957,8 +956,22 @@ mod tests {
     fn favoris_et_bannis_dernier_ajoute_en_tete() {
         let fav = vec![p("old-fav.jpg"), p("new-fav.jpg")];
         let ban = vec![p("old-ban.jpg"), p("new-ban.jpg")];
-        let favs = composer_lignes(FiltreEtendu::Favoris, &HistoriqueSession::default(), &[], &fav, &ban, est_vid);
-        let bans = composer_lignes(FiltreEtendu::Bannis, &HistoriqueSession::default(), &[], &fav, &ban, est_vid);
+        let favs = composer_lignes(
+            FiltreEtendu::Favoris,
+            &HistoriqueSession::default(),
+            &[],
+            &fav,
+            &ban,
+            est_vid,
+        );
+        let bans = composer_lignes(
+            FiltreEtendu::Bannis,
+            &HistoriqueSession::default(),
+            &[],
+            &fav,
+            &ban,
+            est_vid,
+        );
         assert_eq!(
             favs.iter().map(|e| e.path.clone()).collect::<Vec<_>>(),
             vec![p("new-fav.jpg"), p("old-fav.jpg")]
