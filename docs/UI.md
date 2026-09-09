@@ -24,7 +24,7 @@ La hauteur du mode compact s'ajuste au nombre d'écrans actifs. Les modes
 - Pastille 7 px : pleine oxide (lecture), anneau oxide (pause), atténuée (arrêt / aucune source)
 - Libellé capitale : EN LECTURE, EN PAUSE, À L'ARRÊT, AUCUNE SOURCE
 - Droite : profil (compact) ou synthèse dossiers/épuisés (étendu) ; engrenage + bascule de vue (étendu)
-- Vue compacte : « Jouer les favoris » coché → slot Profil = **Favoris** (`TrKey::ProfilFavoris`) ; décoché → nom du profil réel. Étendu : synthèse au profil réel (inchangé) — [`BACKLOG-PROFIL-FAVORIS-COMPACT.md`](BACKLOG-PROFIL-FAVORIS-COMPACT.md) (fait, recette compacte 2026-09-09 ; étendu à confirmer).
+- Vue compacte : « Jouer les favoris » coché → slot Profil = **Favoris** (`TrKey::ProfilFavoris`) ; décoché → nom du profil réel. Étendu : synthèse au profil réel (inchangé) — [`BACKLOG-PROFIL-FAVORIS-COMPACT.md`](BACKLOG-PROFIL-FAVORIS-COMPACT.md) (fait, recette compacte + étendu 2026-09-09).
 - À l'arrêt, si une amorce posable existe : bloc « Prochain démarrage » (une ligne `Mn IMG fichier` par écran). Disparaît dès que la rotation tourne.
 - Écart connu (**vue étendue uniquement**) : la ligne statut est collée en haut de la case — [`BACKLOG-BANDE-STATUT-ALIGNEMENT.md`](BACKLOG-BANDE-STATUT-ALIGNEMENT.md).
 - Vue compacte : rythme `STATUT · N dossiers · vues/total` (si sources présentes) — [`BACKLOG-BANDE-STATUT-SEPARATEURS.md`](BACKLOG-BANDE-STATUT-SEPARATEURS.md).
@@ -58,8 +58,7 @@ Un puits par écran actif (M1, M2, …) :
 - Chrono `mm:ss` et durée totale (vidéo) ou tirets (image)
 - Badge **VID** (sable) ou **IMG** (cyan)
 - Seeks −10 / −1 / +1 / +10 minutes (vidéo en cours)
-- Ban et favori (glyphes teintés). Raccourcis globaux : Win+Maj+G (favori) et Win+Maj+X (bannir) sur l'écran sous le curseur — [`BACKLOG-RACCOURCIS-FAV-BAN.md`](BACKLOG-RACCOURCIS-FAV-BAN.md).
-- Écart connu (rotation) : après ban ou favori, une image peut ne rester qu’~1 s — [`BACKLOG-ROTATION-FLASH-APRES-BAN-FAV.md`](BACKLOG-ROTATION-FLASH-APRES-BAN-FAV.md).
+- Ban et favori (glyphes teintés). Raccourcis globaux : Win+Maj+G (favori) et Win+Maj+X (bannir) sur l'écran sous le curseur — [`BACKLOG-RACCOURCIS-FAV-BAN.md`](BACKLOG-RACCOURCIS-FAV-BAN.md). Flash ~1 s après ban/fav : **clos** 2026-09-09 (plus observé, pas de patch) — [`BACKLOG-ROTATION-FLASH-APRES-BAN-FAV.md`](BACKLOG-ROTATION-FLASH-APRES-BAN-FAV.md).
 - Vue compacte : libellés puits `M1`–`M9` en `FONT_CHRONO` ; `M10+` en `FONT_MONO_MICRO` afin de tenir dans le slot 22 px (sans élargissement ni troncature). Étendu inchangé. Recette visuelle runtime OK (2026-09-09) — [`BACKLOG-PUITS-LABEL-M-COMPACT.md`](BACKLOG-PUITS-LABEL-M-COMPACT.md).
 
 En vue étendue avec 2+ écrans : grille deux colonnes, chrono condensé.

@@ -10,7 +10,7 @@
 
 Dans `compact.rs` `bande_statut`, `profil_libelle` suit `historique::cle_courante(profil_actif, favoris_actif)` : `CleHistorique::Favoris` → `tr(lang, TrKey::ProfilFavoris)` ; sinon le nom du profil réel. Slot 96 px et séparateurs ` · ` inchangés. `etendu.rs` non ouvert.
 
-**Recette 2026-09-09 :** compacte, Jouer les favoris coché → Profil **Favoris** ; décoché → nom réel — **validée**. Synthèse étendue (profil réel dans les deux cas) : **à confirmer au prochain passage**. Tray / Paramètres / `profil_actif` persisté : hors changement.
+**Recette 2026-09-09 :** compacte, Jouer les favoris coché → Profil **Favoris** ; décoché → nom réel — **validée**. Synthèse étendue (profil réel dans les deux cas) — **validée** le soir. Tray / Paramètres / `profil_actif` persisté : hors changement.
 
 ## Observation utilisateur
 
@@ -37,15 +37,15 @@ Décoche « Jouer les favoris » : la compacte reprend le nom du profil réel.
 
 ## À faire ultérieurement
 
-Livré (compacte). Reste : confirmer en étendu que la synthèse garde le profil réel, favoris coché ou non.
+Livré (compacte + recette étendu).
 
 ## Critères d'acceptation
 
 - Compacte + Jouer les favoris : à droite, `Profil` + **Favoris** — **OK** (2026-09-09).
 - Compacte sans favoris : `Profil` + nom réel — **OK** (2026-09-09).
-- Étendu : synthèse avec le profil réel, favoris ou non — **à confirmer**.
+- Étendu : synthèse avec le profil réel, favoris ou non — **OK** (2026-09-09).
 - Séparateurs compacte, alignement étendu, ligne message : sans régression compacte observée.
 
 ## Relance
 
-Chantier clos. Prochain passage : recette étendu seulement (ne pas rouvrir `compact.rs` pour cet écart).
+Chantier clos. Ne pas rouvrir `compact.rs` pour cet écart.
