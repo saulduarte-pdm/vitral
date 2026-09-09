@@ -27,7 +27,7 @@ La hauteur du mode compact s'ajuste au nombre d'écrans actifs. Les modes
 - Écart connu (**vue compacte**) : « Jouer les favoris » coché, le slot Profil montre encore le profil réel — [`BACKLOG-PROFIL-FAVORIS-COMPACT.md`](BACKLOG-PROFIL-FAVORIS-COMPACT.md).
 - À l'arrêt, si une amorce posable existe : bloc « Prochain démarrage » (une ligne `Mn IMG fichier` par écran). Disparaît dès que la rotation tourne.
 - Écart connu (**vue étendue uniquement**) : la ligne statut est collée en haut de la case — [`BACKLOG-BANDE-STATUT-ALIGNEMENT.md`](BACKLOG-BANDE-STATUT-ALIGNEMENT.md).
-- Écart connu (**vue compacte**) : à l’arrêt, pas de ` · ` entre le libellé statut et « N dossiers » — [`BACKLOG-BANDE-STATUT-SEPARATEURS.md`](BACKLOG-BANDE-STATUT-SEPARATEURS.md).
+- Vue compacte : rythme `STATUT · N dossiers · vues/total` (si sources présentes) — [`BACKLOG-BANDE-STATUT-SEPARATEURS.md`](BACKLOG-BANDE-STATUT-SEPARATEURS.md).
 - Écart connu (**vue compacte**) : la ligne message sous la bande fait **sursauter** la fenêtre (messages trop brefs, illisibles) — n’afficher que le résultat d’une action user ou une panne, le reste au journal — [`BACKLOG-LIGNE-MESSAGE-SURSAUTS.md`](BACKLOG-LIGNE-MESSAGE-SURSAUTS.md).
 
 ### Transport

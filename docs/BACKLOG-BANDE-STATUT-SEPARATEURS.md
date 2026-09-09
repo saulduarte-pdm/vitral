@@ -1,9 +1,14 @@
 # Backlog — Points médians ` · ` manquants dans la bande statut compacte à l’arrêt
 
-**Statut :** **pas fait**, priorité basse, hors sprint.  
+**Statut :** **fait**.  
 **Date d'observation :** 2026-09-07.  
-**Périmètre :** *ne pas coder tant que le chantier n'est pas ouvert.* Cette fiche reste le constat terrain.  
+**Date de clôture :** 2026-09-09.  
+**Périmètre (à l'ouverture) :** *ne pas coder tant que le chantier n'est pas ouvert.* Cette fiche conserve le constat terrain.  
 **Vue :** **compacte**, surtout **à l’arrêt**. Distinct de l’alignement vertical étendu ([`BACKLOG-BANDE-STATUT-ALIGNEMENT.md`](BACKLOG-BANDE-STATUT-ALIGNEMENT.md)).
+
+## Résolution
+
+Séparateur ` · ` préfixé dans la chaîne `comptes` (`bande_statut`, `src/ui_bas/compact.rs`) : widget unique, `item_spacing` et padding inchangés. Recette manuelle 2026-09-09 (arrêt / lecture / pause / aucune source / étendu inchangé) validée par l’utilisateur.
 
 ## Observation utilisateur
 
