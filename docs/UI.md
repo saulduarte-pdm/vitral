@@ -60,7 +60,7 @@ Un puits par écran actif (M1, M2, …) :
 - Seeks −10 / −1 / +1 / +10 minutes (vidéo en cours)
 - Ban et favori (glyphes teintés). Raccourcis globaux : Win+Maj+G (favori) et Win+Maj+X (bannir) sur l'écran sous le curseur — [`BACKLOG-RACCOURCIS-FAV-BAN.md`](BACKLOG-RACCOURCIS-FAV-BAN.md).
 - Écart connu (rotation) : après ban ou favori, une image peut ne rester qu’~1 s — [`BACKLOG-ROTATION-FLASH-APRES-BAN-FAV.md`](BACKLOG-ROTATION-FLASH-APRES-BAN-FAV.md).
-- Écart connu (**vue compacte**) : `M1` / `M2` plus petits que l’étendu — [`BACKLOG-PUITS-LABEL-M-COMPACT.md`](BACKLOG-PUITS-LABEL-M-COMPACT.md).
+- Vue compacte : libellés puits `M1`–`M9` en `FONT_CHRONO` ; `M10+` en `FONT_MONO_MICRO` afin de tenir dans le slot 22 px (sans élargissement ni troncature). Étendu inchangé. Recette visuelle runtime OK (2026-09-09) — [`BACKLOG-PUITS-LABEL-M-COMPACT.md`](BACKLOG-PUITS-LABEL-M-COMPACT.md).
 
 En vue étendue avec 2+ écrans : grille deux colonnes, chrono condensé.
 

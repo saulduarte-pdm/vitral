@@ -522,7 +522,17 @@ fn puits_un_ecran(
             } else {
                 ui.horizontal(|ui| {
                     ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-                    libelle_moniteur_puits(ui, i, FONT_MONO_MICRO);
+                    // Appel historique partage compacte + etendu `!(running &&
+                    // serre)`. Ne pas substituer FONT_CHRONO ici : l'etendu
+                    // 1 col / arrete / non serre doit rester FONT_MONO_MICRO.
+                    // Compacte : FONT_CHRONO M1–M9, repli FONT_MONO_MICRO dès
+                    // M10 (slot 22 px, pas de troncature).
+                    let taille_m = if app.config.compact {
+                        taille_libelle_puits_compacte(i)
+                    } else {
+                        FONT_MONO_MICRO
+                    };
+                    libelle_moniteur_puits(ui, i, taille_m);
                     if !running {
                         ui.label(
                             egui::RichText::new(tr(lang, TrKey::LabelArrete))
@@ -576,9 +586,9 @@ fn puits_un_ecran(
     ui.add_space(4.0);
 }
 
-/// `taille` : FONT_MONO_MICRO aux deux appels historiques (compact et
-/// etendu non serre) ; FONT_CHRONO au seul appel de la ligne unique etendue
-/// serree (`running && serre`), pour approcher la hauteur du chrono voisin.
+/// `taille` : choisie par l'appelant. Ligne unique etendue serree
+/// (`running && serre`) : FONT_CHRONO. Branche `!(running && serre)` : etendu
+/// inchange (FONT_MONO_MICRO) ; compacte via `taille_libelle_puits_compacte`.
 fn libelle_moniteur_puits(ui: &mut egui::Ui, i: usize, taille: f32) {
     ui.add_sized(
         [PUITS_ECRAN_W, TRANSPORT_H],
@@ -590,6 +600,16 @@ fn libelle_moniteur_puits(ui: &mut egui::Ui, i: usize, taille: f32) {
                 .color(ui.visuals().weak_text_color()),
         ),
     );
+}
+
+/// Vue compacte seulement. M1–M9 tiennent en FONT_CHRONO dans PUITS_ECRAN_W ;
+/// M10+ replie sur FONT_MONO_MICRO (pas d'elargissement de slot, pas de clip).
+fn taille_libelle_puits_compacte(i: usize) -> f32 {
+    if i + 1 >= 10 {
+        FONT_MONO_MICRO
+    } else {
+        FONT_CHRONO
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1204,11 +1224,12 @@ mod tests {
         encre_libelle_noir, encre_seek, est_console_vide, format_glyphe_cta, format_min_dixieme,
         format_mmss, gap_bloc_actions, largeur_bloc_actions, largeur_bloc_media,
         largeur_bloc_seeks, largeur_bouton_texte_pied, largeur_cluster_pied, largeur_groupe_seek,
-        puits_en_deux_colonnes, CARRE_W, GAP_ACTIONS_MIN, GUTTER, NOIR_LED, NOIR_W, PIED_H,
-        PLUSMOINS_S,
+        puits_en_deux_colonnes, taille_libelle_puits_compacte, CARRE_W, GAP_ACTIONS_MIN, GUTTER,
+        NOIR_LED, NOIR_W, PIED_H, PLUSMOINS_S,
     };
     use crate::ds::{
-        Palette, COLOR_ERROR, COMPACT_W, FONT_BUTTON, FONT_REGIE_CTA, MEDIA_IMG, MEDIA_VID,
+        Palette, COLOR_ERROR, COMPACT_W, FONT_BUTTON, FONT_CHRONO, FONT_MONO_MICRO, FONT_REGIE_CTA,
+        MEDIA_IMG, MEDIA_VID,
         PRIMARY_ACTIVE, PRIMARY_HOVER, PRIMARY_INERTE, SEEK_BACK_INK, SEEK_FWD_INK, SEEK_H,
         SEEK_INK, SEEK_W_LARGE, SEEK_W_PETIT, TRANSPORT_CARRE_W,
     };
@@ -1241,6 +1262,12 @@ mod tests {
     fn sans_dossier_la_console_compacte_est_un_etat_vide_sans_transport() {
         assert!(est_console_vide(true));
         assert!(!est_console_vide(false));
+    }
+
+    #[test]
+    fn taille_libelle_puits_compacte_seuil_m9_m10() {
+        assert_eq!(taille_libelle_puits_compacte(8), FONT_CHRONO); // M9
+        assert_eq!(taille_libelle_puits_compacte(9), FONT_MONO_MICRO); // M10
     }
 
     #[test]
