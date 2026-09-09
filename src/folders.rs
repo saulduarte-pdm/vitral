@@ -40,18 +40,13 @@ pub fn ordre_dossiers(infos: &[FolderInfo], tri: FolderSort, filtre: &str) -> Ve
     indices
 }
 
-/// Retourne les indices de `banned` dans l'ordre alphabetique insensible
-/// a la casse du chemin complet. L'ordre d'insertion dans `banned` est preserve
-/// pour les egalites. Les actions UI doivent utiliser ces indices pour cibler
-/// le bon element dans le Vec original.
+/// Indices de `banned` du plus récent au plus ancien.
+///
+/// `banned.push` ajoute en fin : l'index le plus grand est le dernier ban.
+/// Les actions UI doivent utiliser ces indices pour cibler le Vec original
+/// (Debannir / Corbeille), pas la position à l'écran.
 pub fn ordre_bans(banned: &[PathBuf]) -> Vec<usize> {
-    let mut keyed: Vec<(usize, Vec<u16>)> = banned
-        .iter()
-        .enumerate()
-        .map(|(i, p)| (i, crate::paths::cle_comparaison(p)))
-        .collect();
-    keyed.sort_by(|(_, a), (_, b)| a.cmp(b));
-    keyed.into_iter().map(|(i, _)| i).collect()
+    (0..banned.len()).rev().collect()
 }
 
 /// Determine les entrees a retirer d'une liste persistante (bannies, vues,
@@ -269,14 +264,14 @@ mod tests {
     }
 
     #[test]
-    fn ordre_bans_tri_alphabetique_insensible_casse() {
+    fn ordre_bans_dernier_ajoute_en_tete() {
         let banned = vec![
             PathBuf::from("C:/images/Zebra.jpg"),
             PathBuf::from("C:/images/apple.jpg"),
             PathBuf::from("C:/images/Mango.jpg"),
         ];
-        // attendu : apple < mango < zebra (insensible a la casse)
-        assert_eq!(ordre_bans(&banned), vec![1, 2, 0]);
+        // push order : Zebra, apple, Mango → affichage Mango, apple, Zebra
+        assert_eq!(ordre_bans(&banned), vec![2, 1, 0]);
     }
 
     #[test]
@@ -288,9 +283,7 @@ mod tests {
         ];
         let reference = ["C:/z/zz.jpg", "C:/a/aa.jpg", "C:/m/mm.jpg"];
         let ordre = ordre_bans(&banned);
-        // premier element trie doit pointer vers "C:/a/aa.jpg"
-        assert_eq!(reference[ordre[0]], "C:/a/aa.jpg");
-        // dernier element trie doit pointer vers "C:/z/zz.jpg"
+        assert_eq!(reference[ordre[0]], "C:/m/mm.jpg");
         assert_eq!(reference[ordre[2]], "C:/z/zz.jpg");
     }
 
