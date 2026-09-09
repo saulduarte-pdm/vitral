@@ -7,29 +7,57 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [0.20.0] — 2026-09-09
+
+Les 43 commits `v0.19.0-alpha1..HEAD`, plus les deux anciennes sections
+`[Non publié]` (P2-4 / P2-5, et la section vide). Crate : 0.18.0 → 0.20.0.
+
 ### Ajouté
 
-- **Flyout au clic gauche tray** (P2-5) : panneau egui borderless (~300 px de
-  large), ancre sous l'icone de la zone de notification. Affiche les ecrans
-  actifs avec le fond courant et les memes actions que les sous-menus tray
-  (ban, favori, seeks video, ouvrir). Fermeture au clic exterieur ou Echap ;
-  double-clic gauche ouvre toujours la fenetre principale.
-
-- **Corbeille dans les puits** (compact et étendu) : glyphe Trash2 (28×24)
-  après l'étoile, encre saumon, désactivé sans fond courant. Envoie le fichier
-  à la Corbeille Windows (réversible OS) ; remplacement automatique si un lot
-  est en cours (`ReviewKind::Current`).
-
-## [2026-09-03] — 0.19.0-alpha1 (P2-3 : seeks neutres)
+- **Corbeille et flyout (P2-4, P2-5)** : glyphe Trash2 dans les puits compact
+  et étendu (après l'étoile, encre saumon, désactivé sans fond courant) ;
+  envoi à la Corbeille Windows, remplacement auto si un lot `ReviewKind::Current`
+  est en cours. Flyout au clic gauche tray : panneau egui borderless (~300 px),
+  ancré sous l'icône ; mêmes actions que les sous-menus tray ; fermeture clic
+  extérieur ou Échap ; le double-clic gauche ouvre toujours la fenêtre.
+- **Hotkeys Favori / Bannir** : Paramètres → Raccourcis ; dispatch vers l'écran
+  sous le curseur (`IDesktopWallpaper`). Défaut **Win+Maj+G** (Favori) et
+  **Win+Maj+X** (Bannir) — Win+Maj+A et Win+Maj+F sont pris par Windows.
+  Fixture de config de test étendue (`favorite` / `ban`).
+- **Pile fond précédent / suivant** : au premier précédent réussi, la session
+  garde le présent (`lot_avant_recul`) ; Fond suivant rejoue la pile jusqu'à
+  ce présent. Effacer l'historique de session (vue étendue, filtre TOUT).
+- **Amorce UI** : liste des fonds d'amorce posables sous la bande statut à
+  l'arrêt (sans poser) ; titre i18n « Prochain démarrage ».
+- **Intervalle éditable** : clic sur le chiffre N s du pied ; brouillon ;
+  valider / annuler ; commit du brouillon avant un ±.
 
 ### Modifié
 
-- **Seeks ±10/±1** (puits compact, prolongé, revue) : encre chrome neutre
-  (`SEEK_INK`), distincte du transport oxyde. Le sable et le cyan restent
-  réservés aux badges VID/IMG et aux filtres VIDÉOS/IMAGES (`MEDIA_VID` /
-  `MEDIA_IMG`).
+- **Annulation P2-3** : seeks ±10/±1 à nouveau directionnels (bleu pastel /
+  rose), plus le chrome neutre de `0.19.0-alpha1`. Sable et cyan restent aux
+  badges / filtres média.
+- **Listes plus récent en haut** : Favoris (Paramètres), tables FAVORIS /
+  BANNIS, liste Bannis (plus de tri alpha).
+- **Chrome régie** : STOP et CTA en capitales ; palette oxyde pastel Bannir /
+  Corbeille ; une seule ligne LTR pour les puits étendus serrés.
+- Champ intervalle mort retiré de Paramètres (le pied reste la source).
 
-## [2026-09-03] — 0.18.0 (P2-1 : tray riche, P2-2 : journal de session)
+### Corrigé
+
+- `apply_batch_on` vide `lot_avant_recul` avec le curseur.
+- Intervalle : valider à la perte de focus avant de redemander le focus.
+- Fenêtre ramenée au premier plan après un réveil tray explicite.
+
+### Documentation
+
+- Specs / plans backlog 2026-09-07, fiches amorce / code dormant / tray,
+  index UI, convention « plus récent en haut », clôture Favori/Bannir,
+  recette fond suivant, amorce à l'arrêt, intervalle éditable, lots working
+  tree A–E, constat DPI lot 1 (pas de lot 2). Journalisation du centre
+  fenêtre au changement d'écran (diag).
+
+## [2026-09-03] — 0.19.0-alpha1 (P2-2 : journal de session, P2-3 : seeks neutres)
 
 ### Ajouté
 
@@ -40,6 +68,17 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
   Bouton « Effacer le journal » à droite de la bande, visible uniquement sur
   cette puce. `poser_detaille` pour les actions ban/débannir/corbeille ;
   `journaliser` pour l'intégrité mpv sans toucher à la ligne de statut.
+
+### Modifié
+
+- **Seeks ±10/±1** (puits compact, prolongé, revue) : encre chrome neutre
+  (`SEEK_INK`), distincte du transport oxyde. Le sable et le cyan restent
+  réservés aux badges VID/IMG et aux filtres VIDÉOS/IMAGES (`MEDIA_VID` /
+  `MEDIA_IMG`).
+
+## [2026-09-03] — 0.18.0-alpha1 (P2-1 : tray riche)
+
+### Ajouté
 
 - **Sous-menus tray par écran** : le clic droit sur l'icône de la zone de
   notification affiche désormais, après « Pause », un sous-menu par écran
@@ -100,8 +139,6 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 - Hauteur auto-size (vs 322 px fixes)
 - Typo Segoe UI (vs Public Sans / JetBrains Mono)
 - Seeks sable/cyan (directionnels, chrome unifié)
-
-## [Non publié]
 
 ## [0.17.0] — 2026-09-03 — Redesign A1
 
@@ -913,7 +950,8 @@ Première version.
 - Tests unitaires : playlist, scan/filtre d'extensions, round-trip et clamp de
   la configuration.
 
-[Non publié]: https://github.com/Sauldu/vitral/compare/v0.15.1...HEAD
+[Non publié]: https://github.com/Sauldu/vitral/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/Sauldu/vitral/compare/v0.19.0-alpha1...v0.20.0
 [0.15.1]: https://github.com/Sauldu/vitral/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/Sauldu/vitral/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/Sauldu/vitral/compare/v0.13.0...v0.14.0
