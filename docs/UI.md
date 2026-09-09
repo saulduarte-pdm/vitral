@@ -53,6 +53,8 @@ Filtres en puces : **TOUT** · **FAVORIS** · **BANNIS** · **VID** · **IMG**
 
 Colonnes : HEURE, ÉCR, FICHIER, TYPE, VUE, ACTIONS (Ouvrir, Bannir, Corbeille, étoile).
 
+- Listes événementielles (bannis, favoris, table FAVORIS/BANNIS, journal session) : **plus récent en haut**. Dossiers : tri Nom / Ajout / Avancement inchangé — [`BACKLOG-LISTES-PLUS-RECENT-EN-HAUT.md`](BACKLOG-LISTES-PLUS-RECENT-EN-HAUT.md).
+
 ### Pied
 
 **Compact** : cadre INTERVALLE (± 20 px) · Vue étendue · engrenage
