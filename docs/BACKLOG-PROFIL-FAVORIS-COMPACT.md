@@ -1,9 +1,16 @@
 # Backlog — Compacte : afficher « Favoris » quand « Jouer les favoris » est coché
 
-**Statut :** **pas fait**, hors sprint.  
+**Statut :** **fait**. Chantier clos.  
 **Date d'observation :** 2026-09-07.  
-**Périmètre :** *ne pas coder tant que le chantier n'est pas ouvert.* Cette fiche reste le constat terrain.  
+**Date de clôture :** 2026-09-09.  
+**Périmètre :** compacte livrée (`d3129d2`). Cette fiche conserve le constat.  
 **Vue :** **compacte uniquement.** L’étendu **ne change pas** (le vrai profil reste dans la synthèse).
+
+## Résolution
+
+Dans `compact.rs` `bande_statut`, `profil_libelle` suit `historique::cle_courante(profil_actif, favoris_actif)` : `CleHistorique::Favoris` → `tr(lang, TrKey::ProfilFavoris)` ; sinon le nom du profil réel. Slot 96 px et séparateurs ` · ` inchangés. `etendu.rs` non ouvert.
+
+**Recette 2026-09-09 :** compacte, Jouer les favoris coché → Profil **Favoris** ; décoché → nom réel — **validée**. Synthèse étendue (profil réel dans les deux cas) : **à confirmer au prochain passage**. Tray / Paramètres / `profil_actif` persisté : hors changement.
 
 ## Observation utilisateur
 
@@ -23,24 +30,22 @@ Décoche « Jouer les favoris » : la compacte reprend le nom du profil réel.
 
 ## Contexte code (lecture seule)
 
-- Compacte : `src/ui_bas/compact.rs` — `bande_statut`. Slot droite : `LabelProfil` + `profil_libelle` lu sur `config.profil_actif` **sans** regarder `config.favoris_actif`.
+- Compacte : `src/ui_bas/compact.rs` — `bande_statut`. Slot droite : `LabelProfil` + `profil_libelle` via `cle_courante` (`Favoris` si `favoris_actif`).
 - Étendu : `src/ui_bas/etendu.rs` — `bande_statut`. Synthèse `{profil_libelle} · {n} dossiers · …` : même lecture du profil réel. **À laisser.**
 - Le moteur sait déjà que Favoris est un profil virtuel : `historique::cle_courante(profil_actif, favoris_actif)` → `CleHistorique::Favoris`. Tray : `profil_specs` coche Favoris et **décoche** les profils réels (`src/tray/specs_profils.rs`). Paramètres : case `LibJouerFavoris`.
 - Libellé à poser : `tr(lang, TrKey::ProfilFavoris)` (« Favoris » / « Favorites » / …). Pas `LibJouerFavoris` (« Jouer les favoris ») : trop long pour le slot 96 px.
 
 ## À faire ultérieurement
 
-1. Dans `compact.rs` `bande_statut` seulement : si `favoris_actif`, `profil_libelle` = `ProfilFavoris` ; sinon le profil réel comme aujourd’hui.
-2. Recette compacte : favoris coché → Profil **Favoris** ; décoché → nom réel. Recette étendu : le vrai profil **dans les deux cas**.
-3. Tray, Paramètres, `profil_actif` persisté : sans régression.
+Livré (compacte). Reste : confirmer en étendu que la synthèse garde le profil réel, favoris coché ou non.
 
-## Critère d'acceptation (futur)
+## Critères d'acceptation
 
-- Compacte + Jouer les favoris : à droite, `Profil` + **Favoris**.
-- Compacte sans favoris : `Profil` + nom réel.
-- Étendu : synthèse avec le profil réel, favoris ou non.
-- Séparateurs compacte, alignement étendu, ligne message : sans régression.
+- Compacte + Jouer les favoris : à droite, `Profil` + **Favoris** — **OK** (2026-09-09).
+- Compacte sans favoris : `Profil` + nom réel — **OK** (2026-09-09).
+- Étendu : synthèse avec le profil réel, favoris ou non — **à confirmer**.
+- Séparateurs compacte, alignement étendu, ligne message : sans régression compacte observée.
 
 ## Relance
 
-Quand ce backlog passe en chantier : `src/ui_bas/compact.rs` (`bande_statut`, `profil_libelle`). Relire `docs/UI.md` (bande statut). Ne pas ouvrir `etendu.rs` pour cet écart.
+Chantier clos. Prochain passage : recette étendu seulement (ne pas rouvrir `compact.rs` pour cet écart).

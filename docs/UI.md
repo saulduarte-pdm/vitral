@@ -24,7 +24,7 @@ La hauteur du mode compact s'ajuste au nombre d'écrans actifs. Les modes
 - Pastille 7 px : pleine oxide (lecture), anneau oxide (pause), atténuée (arrêt / aucune source)
 - Libellé capitale : EN LECTURE, EN PAUSE, À L'ARRÊT, AUCUNE SOURCE
 - Droite : profil (compact) ou synthèse dossiers/épuisés (étendu) ; engrenage + bascule de vue (étendu)
-- Écart connu (**vue compacte**) : « Jouer les favoris » coché, le slot Profil montre encore le profil réel — [`BACKLOG-PROFIL-FAVORIS-COMPACT.md`](BACKLOG-PROFIL-FAVORIS-COMPACT.md).
+- Vue compacte : « Jouer les favoris » coché → slot Profil = **Favoris** (`TrKey::ProfilFavoris`) ; décoché → nom du profil réel. Étendu : synthèse au profil réel (inchangé) — [`BACKLOG-PROFIL-FAVORIS-COMPACT.md`](BACKLOG-PROFIL-FAVORIS-COMPACT.md) (fait, recette compacte 2026-09-09 ; étendu à confirmer).
 - À l'arrêt, si une amorce posable existe : bloc « Prochain démarrage » (une ligne `Mn IMG fichier` par écran). Disparaît dès que la rotation tourne.
 - Écart connu (**vue étendue uniquement**) : la ligne statut est collée en haut de la case — [`BACKLOG-BANDE-STATUT-ALIGNEMENT.md`](BACKLOG-BANDE-STATUT-ALIGNEMENT.md).
 - Vue compacte : rythme `STATUT · N dossiers · vues/total` (si sources présentes) — [`BACKLOG-BANDE-STATUT-SEPARATEURS.md`](BACKLOG-BANDE-STATUT-SEPARATEURS.md).

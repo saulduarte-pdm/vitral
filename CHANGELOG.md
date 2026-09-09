@@ -7,6 +7,11 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Corrigé
+
+- Vue compacte : le slot Profil affiche **Favoris** lorsque « Jouer les favoris »
+  est coché (`TrKey::ProfilFavoris`). L’étendu garde le nom du profil réel.
+
 ## [0.20.0] — 2026-09-09
 
 Les 43 commits `v0.19.0-alpha1..HEAD`, plus les deux anciennes sections
