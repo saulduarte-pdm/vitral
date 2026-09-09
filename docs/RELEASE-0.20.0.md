@@ -10,5 +10,5 @@ Ne pas retagger `v0.16.0`. Rien pousser sans go humain.
 - [ ] `git push origin v0.20.0` — **interdit** sans go humain (déclenche `.github/workflows/release.yml`)
 - [ ] Vérifier workflow GitHub Release (artefacts : `vitral.exe`, `mpv.exe`, SHA256)
 - [ ] Smoke test local 3 écrans (mix image/vidéo, bascule compact/étendu, tray, crash/restart)
-- [ ] Vérifier **une seule ligne Vitral** dans Autres icônes (nettoyage des 4 chemins backlog fait le 09/09 ; reste hors fiche : `vitral-ui-listes-plus-recent`)
+- [x] Vérifier **une seule ligne Vitral** dans Autres icônes (recette 2026-09-09 : une seule version de Vitral)
 - [ ] Publier notes release sur GitHub (copier section CHANGELOG `[0.20.0]`)

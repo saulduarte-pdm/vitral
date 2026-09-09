@@ -59,4 +59,4 @@ Vitral vs Lively Wallpaper, Wallpaper Engine, John's Background Switcher, BioniX
 
 ## Ne pas confondre
 
-`docs/superpowers/plans/2026-09-07-backlog-cinq-entrees.md` : P1–P3 lot 1 livrés, P4 clos (étirement plus observé), P5 constat / nettoyage publication. Le plan d’audit-corrections est orthogonal.
+`docs/superpowers/plans/2026-09-07-backlog-cinq-entrees.md` : P1–P3 lot 1 livrés, P4–P5 clos. Le plan d’audit-corrections est orthogonal.

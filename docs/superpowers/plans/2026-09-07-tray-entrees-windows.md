@@ -2,6 +2,8 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+**Statut :** **clos** 2026-09-09 (une seule ligne Vitral). Lot 2 GUID **écarté**.
+
 **Goal:** Identifier les cinq lignes « Vitral » dans Autres icônes système. **Aucun patch tray** avant le tableau écrit dans la spec.
 
 **Architecture:** Lot 1 = diagnostic lecture seule (machine utilisateur + relecture code). Lot 2 = **une** piste parmi orphelines / multi-chemins dev / AUMID, choisie après le tableau.

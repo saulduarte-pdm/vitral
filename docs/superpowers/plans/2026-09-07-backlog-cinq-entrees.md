@@ -4,9 +4,9 @@
 
 **Goal:** Enchaîner les cinq specs du 2026-09-07 sans mélanger les diffs.
 
-**État au 2026-09-07 (utilisateur) :** P1, P2 lot 1 et P3 lot 1 **livrés**. P4 **clos** (étirement compact plus observé). P5 lot 1 **constaté** ; nettoyage gelé jusqu’à la publication.
+**État au 2026-09-07 (utilisateur) :** P1, P2 lot 1 et P3 lot 1 **livrés**. P4 **clos** (étirement compact plus observé). P5 **clos** (2026-09-09, une seule ligne Vitral).
 
-**Architecture:** Cinq plans indépendants. `compact.rs` / `etendu.rs` sont partagés par P1 et P2 : les exécuter **en série**. P4 est clos. P5 lot 1 = constat machine ; pas de correctif tray tant que l’app n’est pas publiée.
+**Architecture:** Cinq plans indépendants. `compact.rs` / `etendu.rs` sont partagés par P1 et P2 : les exécuter **en série**. P4 et P5 sont clos. Pas de correctif tray (GUID écarté).
 
 **Tech Stack:** Rust, egui/eframe, `cargo test --lib`, Windows 11.
 
@@ -22,7 +22,7 @@
 | P2 lot 1 | [`2026-09-07-liste-amorce-premier-fond.md`](2026-09-07-liste-amorce-premier-fond.md) | `docs/specs/2026-09-07-liste-amorce-premier-fond.md` | **Fait** (`c8dab24`, `a54ee0c`) |
 | P3 lot 1 | [`2026-09-07-code-dormant.md`](2026-09-07-code-dormant.md) | `docs/specs/2026-09-07-code-dormant.md` | **Fait** (`daf750f` — vider session) |
 | P4 | [`2026-09-07-vue-compacte-proportions-dpi.md`](2026-09-07-vue-compacte-proportions-dpi.md) | `docs/specs/2026-09-07-vue-compacte-proportions-dpi.md` | **Clos** — étirement plus observé (2026-09-07). Lots 2–3 **non ouverts** |
-| P5 lot 1 | [`2026-09-07-tray-entrees-windows.md`](2026-09-07-tray-entrees-windows.md) | `docs/specs/2026-09-07-tray-entrees-windows.md` | **Fait** (constat). Nettoyage **pas fait**, gelé jusqu’à la publication |
+| P5 lot 1 | [`2026-09-07-tray-entrees-windows.md`](2026-09-07-tray-entrees-windows.md) | `docs/specs/2026-09-07-tray-entrees-windows.md` | **Clos** (2026-09-09) — une seule Vitral dans Autres icônes |
 
 ## Gelé / pas fait (hors P1–P4)
 
@@ -30,9 +30,9 @@
 - P3 lots 2–3 — stitch live + `pied` / panneau central / drapeaux **faits** via audit P2.1 (`4f20da0`). Restent : `prolonger::poser`, fichiers `assets/stitch/*` (gel)
 - P3 lot 4 (jetons DS) — seulement avec une tranche de `docs/PLAN.md`
 - P4 lots 2–3 — **annulés** (constat : plus d’étirement)
-- P5 lot 2 code (GUID / AUMID) — **écarté**. Nettoyage des 4 chemins : **à la publication** (`docs/RELEASE-0.16.0.md` + `docs/BACKLOG-TRAY-ENTREES-WINDOWS.md`)
+- P5 lot 2 code (GUID / AUMID) — **écarté**. Nettoyage machine + recette « une seule ligne » — **clos** 2026-09-09 (`docs/BACKLOG-TRAY-ENTREES-WINDOWS.md`)
 
-Fiches hors cinq-entrées encore **ouvertes** : [`BACKLOG-APP-METHODES-DOMAINES.md`](../../BACKLOG-APP-METHODES-DOMAINES.md) (moyenne, hors sprint). **Livrés** : historique vues/en cours **clos** (2026-09-09, pas de code, [`BACKLOG-HISTORIQUE-VUES-ENTRE-EN-COURS.md`](../../BACKLOG-HISTORIQUE-VUES-ENTRE-EN-COURS.md)), flash ban/fav **clos** (2026-09-09, pas de code, plus observé, [`BACKLOG-ROTATION-FLASH-APRES-BAN-FAV.md`](../../BACKLOG-ROTATION-FLASH-APRES-BAN-FAV.md)), alignement bande statut étendue (recette OK 2026-09-09), séparateurs bande statut compacte, `ligne_message` (2026-09-09), listes plus récent en haut (recette OK 2026-09-09), précédent/suivant (`acb7420`), raccourcis fav/ban (2026-09-08), profil Favoris compacte (`d3129d2`, recette compacte + étendu 2026-09-09), libellés puits compacte ([`BACKLOG-PUITS-LABEL-M-COMPACT.md`](../../BACKLOG-PUITS-LABEL-M-COMPACT.md), `17970ee`, fait, vue compacte M1–M9 `FONT_CHRONO` / M10+ `FONT_MONO_MICRO` slot 22 px, étendu inchangé, recette visuelle 2 écrans OK, seuil M9/M10 test unitaire). Tray/publication : P5 constat **fait**, nettoyage **pas fait** / gelé, recette « une seule ligne » et checklist `RELEASE-0.20.0` **incertaines**.
+Fiches hors cinq-entrées encore **ouvertes** : [`BACKLOG-APP-METHODES-DOMAINES.md`](../../BACKLOG-APP-METHODES-DOMAINES.md) (moyenne, hors sprint). **Livrés** : historique vues/en cours **clos** (2026-09-09, pas de code, [`BACKLOG-HISTORIQUE-VUES-ENTRE-EN-COURS.md`](../../BACKLOG-HISTORIQUE-VUES-ENTRE-EN-COURS.md)), flash ban/fav **clos** (2026-09-09, pas de code, plus observé, [`BACKLOG-ROTATION-FLASH-APRES-BAN-FAV.md`](../../BACKLOG-ROTATION-FLASH-APRES-BAN-FAV.md)), alignement bande statut étendue (recette OK 2026-09-09), séparateurs bande statut compacte, `ligne_message` (2026-09-09), listes plus récent en haut (recette OK 2026-09-09), précédent/suivant (`acb7420`), raccourcis fav/ban (2026-09-08), profil Favoris compacte (`d3129d2`, recette compacte + étendu 2026-09-09), libellés puits compacte ([`BACKLOG-PUITS-LABEL-M-COMPACT.md`](../../BACKLOG-PUITS-LABEL-M-COMPACT.md), `17970ee`, fait, vue compacte M1–M9 `FONT_CHRONO` / M10+ `FONT_MONO_MICRO` slot 22 px, étendu inchangé, recette visuelle 2 écrans OK, seuil M9/M10 test unitaire). Tray : P5 **clos** (2026-09-09, une seule ligne Vitral).
 
 ## Règles communes
 

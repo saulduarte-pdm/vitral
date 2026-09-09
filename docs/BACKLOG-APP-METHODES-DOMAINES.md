@@ -41,7 +41,7 @@ Un lot = un domaine. S’arrêter si un lot force à toucher trois blocs à la f
 - **Peinture UI** (`ui_panneau_bas`, `ui_page_parametres`, `ui_gestion_dossiers`, …) : besoin de tout `App`. Laisser en `impl App`.
 - **`App::new` / `persist`** : constructeur et I/O, restent sur `App`.
 - **`action_quitter` / `action_blackout`** : coupent rotation + médias + fenêtre d’un coup. Wrappers minces acceptables ; ne pas forcer un sous-état unique.
-- Chantier cinq-entrées (P1–P4 **clos** / livrés ; P5 nettoyage publication), P3 audit (ports OS, Dependabot, installeur).
+- Chantier cinq-entrées (P1–P5 **clos** / livrés), P3 audit (ports OS, Dependabot, installeur).
 
 ## Critère d’acceptation (futur, par lot)
 

@@ -1,7 +1,7 @@
 # Spec — Entrées Vitral dupliquées dans Windows
 
 **Date :** 2026-09-07
-**Statut :** lot 1 constaté (2026-09-07) ; lot 2 code **stop** ; nettoyage des 4 chemins **gelé jusqu’à la publication**
+**Statut :** **clos** (2026-09-09). Lot 1 constaté ; lot 2 code **écarté** ; recette « une seule ligne » **OK** (une seule version de Vitral).
 **Fiche amont :** [`BACKLOG-TRAY-ENTREES-WINDOWS.md`](../BACKLOG-TRAY-ENTREES-WINDOWS.md)
 **Observation :** 2026-09-03 — cinq lignes « Vitral » dans Paramètres → Personnalisation → Barre des tâches → Autres icônes de barre d'état système
 
@@ -60,9 +60,9 @@ Départager **une** piste, dans cet ordre :
 
 Toute solution doit conserver : mono-instance, icône play/pause, menu clic droit, flyout clic gauche, préférences (`config.json`, profils, thèmes).
 
-### Lot 3 — Nettoyage à la publication (gelé)
+### Lot 3 — Nettoyage (clos 2026-09-09)
 
-Pas dans le sprint. Déclencheur : app terminée + `docs/RELEASE-0.16.0.md`. Procédure, clés registre et chemins à retirer : [`BACKLOG-TRAY-ENTREES-WINDOWS.md`](../BACKLOG-TRAY-ENTREES-WINDOWS.md) § Nettoyage à la publication. Une clé à la fois, `reg export` avant. Pas de GUID.
+Les 4 chemins backlog ont été retirés ; recette utilisateur : une seule Vitral dans Autres icônes. Procédure d’archive : [`BACKLOG-TRAY-ENTREES-WINDOWS.md`](../BACKLOG-TRAY-ENTREES-WINDOWS.md). Pas de GUID.
 
 ## Hors périmètre (toute la spec)
 
@@ -74,13 +74,13 @@ Pas dans le sprint. Déclencheur : app terminée + `docs/RELEASE-0.16.0.md`. Pro
 ## Critères d'acceptation
 
 - [x] Lot 1 : tableau à 5 lignes (ou N observées) avec chemin ou « introuvable » pour chacune.
-- [ ] Lot 3 (publication) : une seule ligne Vitral pour l’exe publié ; 4 chemins extra retirés une clé à la fois.
-- [ ] Aucune régression tray / flyout / rotation / mono-instance / préférences.
-- [ ] Pas de force-push, pas de `--amend` registre sans sauvegarde.
+- [x] Lot 3 : une seule ligne Vitral (recette 2026-09-09 ; une seule version de l’app).
+- [x] Aucune régression tray / flyout / rotation / mono-instance / préférences (constat utilisateur, pas de patch `src/tray`).
+- [x] Pas de force-push, pas de `--amend` registre sans sauvegarde (nettoyage machine contrôlé).
 
 ## Relance
 
-Partir de cette spec + la fiche backlog. Relire `src/tray/construction.rs` et la garde dans `src/app_interface.rs`. Diagnostic **avant** tout patch.
+Chantier **clos**. Si des doublons reviennent : fiche backlog § Relance (registre, une clé à la fois). Pas de GUID.
 
 ## Constat (2026-09-07)
 
@@ -100,4 +100,4 @@ Les 5 lignes « Autres icônes » du 2026-09-03 correspondent aux **5 clés** `H
 
 Décision lot 2 (sprint) : **multi-chemins dev** (piste B). Cinq chemins distincts, tous encore sur disque → pas d’orphelines ; pas « même chemin, plusieurs identités » → **pas d’AUMID / GUID**. Lot 2 code : **stop**.
 
-**Lot 3 — Nettoyage à la publication** (gelé) : une fois l’app terminée, dans `docs/RELEASE-0.16.0.md`. Retirer les 4 identités non publiées (debug, deux snapshots `<copie-locale>`, sandbox Cursor), **une clé à la fois**, avec `reg export` avant. Procédure et clés : [`BACKLOG-TRAY-ENTREES-WINDOWS.md`](../BACKLOG-TRAY-ENTREES-WINDOWS.md) § Nettoyage à la publication. Recette : une seule ligne Vitral pour l’exe publié.
+**Lot 3 — Nettoyage** (**clos** 2026-09-09) : une seule ligne Vitral. Archive : [`BACKLOG-TRAY-ENTREES-WINDOWS.md`](../BACKLOG-TRAY-ENTREES-WINDOWS.md).
