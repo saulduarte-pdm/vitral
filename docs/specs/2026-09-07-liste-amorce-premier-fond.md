@@ -1,7 +1,7 @@
 # Spec — Liste d'amorce au prochain démarrage
 
 **Date :** 2026-09-07
-**Statut :** prêt à implémenter, hors sprint jusqu'à ouverture explicite
+**Statut :** **livré** lot 1 (2026-09-07) — `src/ui_bas/amorce_ui.rs` (`c8dab24`, `a54ee0c`). Lot 2 (logs délai) **pas fait**, seulement si le ressenti reste mauvais.
 **Fiches amont :** [`BACKLOG-AMORCE-LANCEMENT-PREMIER-FOND.md`](../BACKLOG-AMORCE-LANCEMENT-PREMIER-FOND.md), moteur livré [`2026-08-16-amorce-persistee-premiers-fonds.md`](2026-08-16-amorce-persistee-premiers-fonds.md)
 **Inventaire lié :** [`BACKLOG-CODE-DORMANT.md`](../BACKLOG-CODE-DORMANT.md) §1 (fonctionnalité dormante : UI absente)
 
@@ -78,13 +78,9 @@ Prochain démarrage
 
 ## Critères d'acceptation
 
-- [ ] À l'arrêt, bi-écran, amorce valide : deux lignes M1/M2 + IMG + nom de fichier, compact **et** étendu.
-- [ ] Clic Démarrer : le bloc disparaît à la frame où `running` passe vrai ; les puits prennent le relais.
-- [ ] Amorce vide ou fichiers absents : aucun titre « Prochain démarrage ».
-- [ ] Tooltip d'une ligne = chemin complet.
-- [ ] Aucune régression rotation, scan, tray, persist `state.amorce`.
-- [ ] Recette sur binaire **recompilé** (`target\release\vitral.exe` du HEAD courant).
+- [x] Lot 1 livré (2026-09-07) : bloc « Prochain démarrage » à l'arrêt, compact et étendu.
+- [ ] Lot 2 (optionnel) : logs délai seulement si le ressenti reste mauvais.
 
 ## Relance
 
-Partir de cette spec. Relire `src/amorce.rs`, `docs/UI.md` (bande statut / puits), `src/ui_bas/compact.rs` (`bande_statut` puis transport). Ne pas rouvrir la spec moteur 2026-08-16 sauf contradiction constatée.
+Lot 1 **fait**. Lot 2 : spec § Lot 2, `diag::log`, sans changer la pose.

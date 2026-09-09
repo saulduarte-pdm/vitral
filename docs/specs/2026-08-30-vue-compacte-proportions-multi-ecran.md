@@ -1,7 +1,7 @@
 # Idée — Proportions de la vue compacte sur écrans de résolutions différentes
 
 Date : 2026-08-30  
-Statut : **idée amont** — refonte UI livrée.  
+Statut : **clos** (2026-09-07) — étirement compact plus observé. Spec [`2026-09-07-vue-compacte-proportions-dpi.md`](2026-09-07-vue-compacte-proportions-dpi.md) § Constat.  
 Spec d'implémentation : [`2026-09-07-vue-compacte-proportions-dpi.md`](2026-09-07-vue-compacte-proportions-dpi.md). Constat terrain et pistes conservés ici.
 
 ## Contexte

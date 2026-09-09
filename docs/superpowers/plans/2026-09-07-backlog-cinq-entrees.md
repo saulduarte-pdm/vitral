@@ -4,7 +4,9 @@
 
 **Goal:** Enchaîner les cinq specs du 2026-09-07 sans mélanger les diffs.
 
-**Architecture:** Cinq plans indépendants. `compact.rs` / `etendu.rs` sont partagés par P1 et P2 : les exécuter **en série**. P4 et P5 commencent par un diagnostic sur la machine utilisateur ; pas de correctif tant que le constat n'est pas écrit dans la spec.
+**État au 2026-09-07 (utilisateur) :** P1, P2 lot 1 et P3 lot 1 **livrés**. P4 **clos** (étirement compact plus observé). P5 lot 1 **constaté** ; nettoyage gelé jusqu’à la publication.
+
+**Architecture:** Cinq plans indépendants. `compact.rs` / `etendu.rs` sont partagés par P1 et P2 : les exécuter **en série**. P4 est clos. P5 lot 1 = constat machine ; pas de correctif tray tant que l’app n’est pas publiée.
 
 **Tech Stack:** Rust, egui/eframe, `cargo test --lib`, Windows 11.
 
@@ -14,23 +16,23 @@
 
 ## Ordre
 
-| # | Plan | Spec | Bloquée par |
+| # | Plan | Spec | Statut |
 |---|---|---|---|
-| P1 | [`2026-09-07-intervalle-saisie-clavier.md`](2026-09-07-intervalle-saisie-clavier.md) | `docs/specs/2026-09-07-intervalle-saisie-clavier.md` | Rien |
-| P2 | [`2026-09-07-liste-amorce-premier-fond.md`](2026-09-07-liste-amorce-premier-fond.md) | `docs/specs/2026-09-07-liste-amorce-premier-fond.md` | P1 (mêmes fichiers UI) |
-| P3 | [`2026-09-07-code-dormant.md`](2026-09-07-code-dormant.md) lot 1 | `docs/specs/2026-09-07-code-dormant.md` | P2 (même `etendu.rs`) |
-| P4 | [`2026-09-07-vue-compacte-proportions-dpi.md`](2026-09-07-vue-compacte-proportions-dpi.md) lot 1 | `docs/specs/2026-09-07-vue-compacte-proportions-dpi.md` | Rien pour le diagnostic ; lot 2 bloqué par le constat |
-| P5 | [`2026-09-07-tray-entrees-windows.md`](2026-09-07-tray-entrees-windows.md) lot 1 | `docs/specs/2026-09-07-tray-entrees-windows.md` | Rien pour le diagnostic ; lot 2 bloqué par le tableau |
+| P1 | [`2026-09-07-intervalle-saisie-clavier.md`](2026-09-07-intervalle-saisie-clavier.md) | `docs/specs/2026-09-07-intervalle-saisie-clavier.md` | **Fait** (`c1075d8` … `2172839`, `71b32dd`) |
+| P2 lot 1 | [`2026-09-07-liste-amorce-premier-fond.md`](2026-09-07-liste-amorce-premier-fond.md) | `docs/specs/2026-09-07-liste-amorce-premier-fond.md` | **Fait** (`c8dab24`, `a54ee0c`) |
+| P3 lot 1 | [`2026-09-07-code-dormant.md`](2026-09-07-code-dormant.md) | `docs/specs/2026-09-07-code-dormant.md` | **Fait** (`daf750f` — vider session) |
+| P4 | [`2026-09-07-vue-compacte-proportions-dpi.md`](2026-09-07-vue-compacte-proportions-dpi.md) | `docs/specs/2026-09-07-vue-compacte-proportions-dpi.md` | **Clos** — étirement plus observé (2026-09-07). Lots 2–3 **non ouverts** |
+| P5 lot 1 | [`2026-09-07-tray-entrees-windows.md`](2026-09-07-tray-entrees-windows.md) | `docs/specs/2026-09-07-tray-entrees-windows.md` | **Fait** (constat). Nettoyage **pas fait**, gelé jusqu’à la publication |
 
-P4 lot 1 et P5 lot 1 peuvent tourner **en parallèle** de P1–P3 (lecture / logs, pas de conflit de fichiers avec le pied).
+## Gelé / pas fait (hors P1–P4)
 
-## Gelé jusqu'à validation explicite
-
-- P2 lot 2 (logs délai amorce) — seulement si le ressenti reste mauvais après P2 lot 1
-- P3 lots 2–3 (stitch, modules morts, `assets/stitch`) — grille validée ; **après** P1–P3 lot 1, pas pendant un chantier compact/étendu
+- P2 lot 2 (logs délai amorce) — seulement si le ressenti reste mauvais **après** le bloc « Prochain démarrage »
+- P3 lots 2–3 — stitch live + `pied` / panneau central / drapeaux **faits** via audit P2.1 (`4f20da0`). Restent : `prolonger::poser`, fichiers `assets/stitch/*` (gel)
 - P3 lot 4 (jetons DS) — seulement avec une tranche de `docs/PLAN.md`
-- P4 lots 2–3 — seulement après le paragraphe Constat dans la spec DPI
-- P5 lot 2 — seulement après le tableau des 5 lignes Vitral
+- P4 lots 2–3 — **annulés** (constat : plus d’étirement)
+- P5 lot 2 code (GUID / AUMID) — **écarté**. Nettoyage des 4 chemins : **à la publication** (`docs/RELEASE-0.16.0.md` + `docs/BACKLOG-TRAY-ENTREES-WINDOWS.md`)
+
+Fiches hors cinq-entrées encore **ouvertes** : [`BACKLOG-BANDE-STATUT-ALIGNEMENT.md`](../../BACKLOG-BANDE-STATUT-ALIGNEMENT.md), [`BACKLOG-BANDE-STATUT-SEPARATEURS.md`](../../BACKLOG-BANDE-STATUT-SEPARATEURS.md), [`BACKLOG-LIGNE-MESSAGE-SURSAUTS.md`](../../BACKLOG-LIGNE-MESSAGE-SURSAUTS.md), [`BACKLOG-PROFIL-FAVORIS-COMPACT.md`](../../BACKLOG-PROFIL-FAVORIS-COMPACT.md), [`BACKLOG-PUITS-LABEL-M-COMPACT.md`](../../BACKLOG-PUITS-LABEL-M-COMPACT.md), [`BACKLOG-HISTORIQUE-VUES-ENTRE-EN-COURS.md`](../../BACKLOG-HISTORIQUE-VUES-ENTRE-EN-COURS.md), [`BACKLOG-LISTES-PLUS-RECENT-EN-HAUT.md`](../../BACKLOG-LISTES-PLUS-RECENT-EN-HAUT.md), [`BACKLOG-ROTATION-FLASH-APRES-BAN-FAV.md`](../../BACKLOG-ROTATION-FLASH-APRES-BAN-FAV.md), [`BACKLOG-RACCOURCIS-FAV-BAN.md`](../../BACKLOG-RACCOURCIS-FAV-BAN.md), [`BACKLOG-APP-METHODES-DOMAINES.md`](../../BACKLOG-APP-METHODES-DOMAINES.md). Précédent/suivant **livré** (`acb7420`).
 
 ## Règles communes
 

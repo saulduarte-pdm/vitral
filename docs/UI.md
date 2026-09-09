@@ -24,7 +24,11 @@ La hauteur du mode compact s'ajuste au nombre d'écrans actifs. Les modes
 - Pastille 7 px : pleine oxide (lecture), anneau oxide (pause), atténuée (arrêt / aucune source)
 - Libellé capitale : EN LECTURE, EN PAUSE, À L'ARRÊT, AUCUNE SOURCE
 - Droite : profil (compact) ou synthèse dossiers/épuisés (étendu) ; engrenage + bascule de vue (étendu)
+- Écart connu (**vue compacte**) : « Jouer les favoris » coché, le slot Profil montre encore le profil réel — [`BACKLOG-PROFIL-FAVORIS-COMPACT.md`](BACKLOG-PROFIL-FAVORIS-COMPACT.md).
 - À l'arrêt, si une amorce posable existe : bloc « Prochain démarrage » (une ligne `Mn IMG fichier` par écran). Disparaît dès que la rotation tourne.
+- Écart connu (**vue étendue uniquement**) : la ligne statut est collée en haut de la case — [`BACKLOG-BANDE-STATUT-ALIGNEMENT.md`](BACKLOG-BANDE-STATUT-ALIGNEMENT.md).
+- Écart connu (**vue compacte**) : à l’arrêt, pas de ` · ` entre le libellé statut et « N dossiers » — [`BACKLOG-BANDE-STATUT-SEPARATEURS.md`](BACKLOG-BANDE-STATUT-SEPARATEURS.md).
+- Écart connu (**vue compacte**) : la ligne message sous la bande fait **sursauter** la fenêtre (messages trop brefs, illisibles) — n’afficher que le résultat d’une action user ou une panne, le reste au journal — [`BACKLOG-LIGNE-MESSAGE-SURSAUTS.md`](BACKLOG-LIGNE-MESSAGE-SURSAUTS.md).
 
 ### Transport
 
@@ -44,6 +48,8 @@ Un puits par écran actif (M1, M2, …) :
 - Badge **VID** (sable) ou **IMG** (cyan)
 - Seeks −10 / −1 / +1 / +10 minutes (vidéo en cours)
 - Ban et favori (glyphes teintés). Raccourcis globaux : Win+Maj+G (favori) et Win+Maj+X (bannir) sur l'écran sous le curseur — [`BACKLOG-RACCOURCIS-FAV-BAN.md`](BACKLOG-RACCOURCIS-FAV-BAN.md).
+- Écart connu (rotation) : après ban ou favori, une image peut ne rester qu’~1 s — [`BACKLOG-ROTATION-FLASH-APRES-BAN-FAV.md`](BACKLOG-ROTATION-FLASH-APRES-BAN-FAV.md).
+- Écart connu (**vue compacte**) : `M1` / `M2` plus petits que l’étendu — [`BACKLOG-PUITS-LABEL-M-COMPACT.md`](BACKLOG-PUITS-LABEL-M-COMPACT.md).
 
 En vue étendue avec 2+ écrans : grille deux colonnes, chrono condensé.
 
@@ -52,7 +58,7 @@ En vue étendue avec 2+ écrans : grille deux colonnes, chrono condensé.
 Filtres en puces : **TOUT** · **FAVORIS** · **BANNIS** · **VID** · **IMG**
 
 Colonnes : HEURE, ÉCR, FICHIER, TYPE, VUE, ACTIONS (Ouvrir, Bannir, Corbeille, étoile).
-
+- Écart connu : trop de « vue » entre les « en cours », un « en cours » en bas — [`BACKLOG-HISTORIQUE-VUES-ENTRE-EN-COURS.md`](BACKLOG-HISTORIQUE-VUES-ENTRE-EN-COURS.md).
 - Listes événementielles (bannis, favoris, table FAVORIS/BANNIS, journal session) : **plus récent en haut**. Dossiers : tri Nom / Ajout / Avancement inchangé — [`BACKLOG-LISTES-PLUS-RECENT-EN-HAUT.md`](BACKLOG-LISTES-PLUS-RECENT-EN-HAUT.md).
 
 ### Pied

@@ -10,7 +10,9 @@
 
 **Spec:** `docs/specs/2026-09-07-intervalle-saisie-clavier.md`
 
-**Coordinateur :** `docs/superpowers/plans/2026-09-07-backlog-cinq-entrees.md` (P1)
+**Statut :** **livré** (2026-09-07). Ne pas ré-exécuter.
+
+**Coordinateur :** `docs/superpowers/plans/2026-09-07-backlog-cinq-entrees.md` (P1, **fait**)
 
 ---
 

@@ -1,9 +1,9 @@
 # Backlog — Fonctionnalités dormantes & symboles inutilisés
 
-**Statut :** inventaire ouvert, priorité basse, hors sprint courant.  
-**Date d’inventaire :** 2026-09-04.  
-**Spec d’implémentation :** [`specs/2026-09-07-code-dormant.md`](specs/2026-09-07-code-dormant.md) — lots 1–4 séquencés.  
-**Périmètre :** *ne pas nettoyer tant que le chantier n’est pas ouvert.* Cette fiche recense le code présent mais non branché au chemin live, ou marqué mort volontairement. Elle complète [`BACKLOG-AMORCE-LANCEMENT-PREMIER-FOND.md`](BACKLOG-AMORCE-LANCEMENT-PREMIER-FOND.md).
+**Statut :** lots 1–3 **partiellement livrés** (2026-09-07). Restent : `prolonger::poser`, `assets/stitch/*`, lot 4 jetons DS.  
+**Date d’inventaire :** 2026-09-04, recalé 2026-09-07.  
+**Spec :** [`specs/2026-09-07-code-dormant.md`](specs/2026-09-07-code-dormant.md).  
+**Périmètre restant :** *ne pas* lancer un grand prune jetons DS ; `prolonger::poser` / stitch disque seulement si un chantier dédié s’ouvre. Complète [`BACKLOG-AMORCE-LANCEMENT-PREMIER-FOND.md`](BACKLOG-AMORCE-LANCEMENT-PREMIER-FOND.md).
 
 ## Méthode
 
@@ -20,14 +20,14 @@ Le PRD et la clôture design (2026-08-20) **excluent une chasse agressive au cod
 
 | Fonctionnalité | État | Fichiers / symboles | Note |
 |----------------|------|---------------------|------|
-| **Liste des médias d’amorce au démarrage** | Moteur OK, UI absente | `state.amorce`, `src/amorce.rs`, `bascule.rs` | Fiche : [`BACKLOG-AMORCE-LANCEMENT-PREMIER-FOND.md`](BACKLOG-AMORCE-LANCEMENT-PREMIER-FOND.md) — spec : [`specs/2026-09-07-liste-amorce-premier-fond.md`](specs/2026-09-07-liste-amorce-premier-fond.md) |
+| **Liste des médias d’amorce au démarrage** | **Livré** UI (2026-09-07) | `amorce_ui.rs` + moteur | Fiche : [`BACKLOG-AMORCE-LANCEMENT-PREMIER-FOND.md`](BACKLOG-AMORCE-LANCEMENT-PREMIER-FOND.md) |
 | **Effacer l’historique de session** (table vue étendue) | **Réactivé** (lot 1 P3, 2026-09-07) | `HistoriqueSession::vider` + `confirm_effacer_session` (`etendu.rs`) | Vue étendue, filtre TOUT ; confirmation in-place ; pas d’écriture `state.json` |
-| **Sélecteur de langue drapeaux** (popup stitch) | Remplacé par combo texte Paramètres | `App::ui_selecteur_langue` (`ui.rs`) | Appelé uniquement depuis `ui_panneau_central` (§2), lui-même mort |
-| **Panneau central legacy** (vignette + « Vue étendue » + drapeaux) | Remplacé par console compacte / étendue | `App::ui_panneau_central` (`ui_central.rs`) | `ui_gestion_dossiers` du même fichier reste **vivant** (onglet Dossiers Paramètres) |
-| **Pied compact / étendu legacy** | Remplacé par pied intégré compact / `etendu::poser_pied` | Module `ui_bas/pied.rs` (`poser_compact`, `poser_etendu`) | Module entier marqué `dead_code` |
+| **Sélecteur de langue drapeaux** (popup stitch) | **Retiré** (2026-09-07, P2.1) | — | `ui_selecteur_langue` plus compilé. Combo texte Paramètres (`ui_parametres/langue.rs`) reste le chemin live |
+| **Panneau central legacy** (vignette + « Vue étendue » + drapeaux) | **Retiré** (2026-09-07, P2.1) | — | `ui_panneau_central` supprimé. `ui_gestion_dossiers` du même fichier reste **vivant** (onglet Dossiers Paramètres) |
+| **Pied compact / étendu legacy** | **Retiré** (2026-09-07, P2.1) | — | Module `ui_bas/pied.rs` (`poser_compact`, `poser_etendu`) supprimé |
 | **Carte « Prolonger » legacy** | Remplacée par les **puits** (bande surface) | `prolonger::poser` (`prolonger.rs`) | `etats_ligne_ecran` / `EtatsLigneEcran` restent **vivants** (compact, revue) |
 | **Formats chrono condensés** | Remplacés par affichage puits actuel | `format_min_dixieme`, `chrono_serre` (`compact.rs`) | Conservés pour les tests unitaires du format |
-| **Champ intervalle éditable (ancienne ligne Paramètres)** | Remplacé par ± dans le pied | `largeur_champ_intervalle`, `ui_champ_intervalle` (`ui.rs`) | Spec : `docs/specs/2026-08-30-intervalle-saisie-clavier.md` (backlog saisie clavier) |
+| **Champ intervalle éditable (ancienne ligne Paramètres)** | **Déjà retiré** (avant P2.1) | — | `largeur_champ_intervalle` / `ui_champ_intervalle` absents du code. Spec : `docs/specs/2026-08-30-intervalle-saisie-clavier.md` |
 | **Pause minimale configurable** | Constante jamais branchée | `MIN_PAUSE_SECS` (`config.rs`) | Réservée à une future borne basse de pause |
 
 ---
@@ -35,17 +35,17 @@ Le PRD et la clôture design (2026-08-20) **excluent une chasse agressive au cod
 ## 2. Chemins UI remplacés (code hérité encore compilé)
 
 ```
-Ancien flux (dormant)                    Flux live (2026)
-─────────────────────                    ─────────────────
+Ancien flux (retiré 2026-09-07 P2.1)     Flux live (2026)
+────────────────────────────────────     ─────────────────
 ui_panneau_central                       ui_panneau_bas → compact / etendu
   ├─ vignette app_icon (stitch)            ├─ bande statut + transport + puits
   ├─ ui_selecteur_langue (drapeaux)        └─ pied intégré (intervalle, engrenage)
   └─ bouton Vue étendue
 pied::poser_compact / poser_etendu         compact::poser / etendu::poser_pied
-prolonger::poser                           puits par écran (compact + étendu)
+prolonger::poser (encore compilé)          puits par écran (compact + étendu)
 ```
 
-**Effet secondaire :** `ensure_stitch_textures` est encore appelé depuis `ui_bas/mod.rs` à chaque frame du panneau bas, mais le chemin live **n’affiche plus** `app_icon`, `plus1`, `plus10`, `reset` ni les drapeaux — seuls les glyphes Lucide / texte sont utilisés. Les bitmaps stitch sont donc **chargés en RAM sans consommation UI** (coût mémoire + temps de premier rendu).
+**Stitch (B1, 2026-09-07 P2.1) :** `ensure_stitch_textures`, `StitchTextures` et `InterfaceState.stitch_tex` ont été retirés. Les `include_bytes!` stitch ne sont plus compilés (gain RAM / binaire). Les fichiers `assets/stitch/*` restent **sur disque** (gel cinq-entrées, ne pas les supprimer ici). Rien ne peint stitch sur le chemin live.
 
 ---
 
@@ -53,24 +53,17 @@ prolonger::poser                           puits par écran (compact + étendu)
 
 ### `src/ui.rs` — textures et champs intervalle
 
-| Symbole | Rôle historique |
-|---------|-----------------|
-| `StitchTextures::plus1`, `plus10`, `reset` | Boutons seek / reset en icônes bitmap (Phase 8 → texte Lucide) |
-| `largeur_champ_intervalle`, `ui_champ_intervalle` | Saisie intervalle sur une ligne Paramètres |
-
-`ui_selecteur_langue` n’est pas marqué `dead_code` mais n’est **pas sur le chemin live** (voir §1).
+`StitchTextures` / `ensure_stitch_textures` / `ui_selecteur_langue` / `largeur_champ_intervalle` : **retirés** (P2.1 ou avant). Plus de `#[allow(dead_code)]` dans ce fichier pour ces symboles.
 
 ### `src/ui_central.rs`
 
-| Symbole | Rôle |
-|---------|------|
-| `ui_panneau_central` | Ancien `CentralPanel` compact avec vignette + drapeaux |
+`ui_panneau_central` : **retiré** (P2.1). `ui_gestion_dossiers` reste vivant.
 
 ### `src/ui_bas/`
 
 | Fichier / symbole | Rôle |
 |-------------------|------|
-| `mod pied` | Pied legacy |
+| `mod pied` | **Retiré** (P2.1) — fichier `pied.rs` supprimé |
 | `mod prolonger` (module) | Supprime l’avertissement sur `poser` ; le sous-module reste importé pour `etats_ligne_ecran` |
 | `prolonger::poser` | Carte Prolonger |
 | `compact::format_min_dixieme`, `chrono_serre` | Format chrono condensé (tests) |
@@ -79,7 +72,8 @@ prolonger::poser                           puits par écran (compact + étendu)
 
 Couleurs : `ACCENT`, `SEEK_INK`, `SEEK_REWIND`, `SEEK_FORWARD`, `SURFACE`, `BG`, `SURFACE_1`, `SURFACE_2`, `CTA`.  
 Typo : `TEXT_HEADING`, `TEXT_BODY`, `TEXT_BTN_FULL`, `TEXT_BTN_XL`, `TEXT_LABEL_LG`, `TEXT_LABEL_XL`, `STAT_TEXT_SIZE`, `STAT_POWER_COMPACT_SIZE`.  
-Espacement : `SPACING_SM`, `SPACING_MD`.
+Espacement : `SPACING_SM`, `SPACING_MD`.  
+Pied legacy (P2.1) : `PIED_H`, `PIED_BTN`, `PIED_PLUSMOINS_S`, `PIED_GAP`, `accent_font` — `#[allow(dead_code)]`, non supprimés (jetons DS / `docs/PLAN.md`).
 
 ### `src/ds/widgets.rs` — widgets legacy
 
@@ -88,6 +82,7 @@ Espacement : `SPACING_SM`, `SPACING_MD`.
 | `StatusKind::Error` | Variante seule morte ; `Warning` / `Empty` vivants via `status_label` |
 | `button_primary`, `toggle_button`, `button_primary_sized`, `button_danger_sized` | Boutons orange / danger taille fixe |
 | `pastille_intervalle`, `button_primary_full`, `button_utility_full` | Cartes compactes historiques |
+| `button_icon_text_centered`, `bouton_icone_pied`, `bouton_basculer_vue_pied`, `bouton_parametres_pied` | **Dormants** depuis P2.1 (selecteur drapeaux / pied.rs) ; conservés avec `#[allow(dead_code)]` |
 
 `small_button_danger` est **vivant** (`ui_central.rs` → gestion dossiers).
 
@@ -107,7 +102,7 @@ Espacement : `SPACING_SM`, `SPACING_MD`.
 
 | Symbole | Note |
 |---------|------|
-| `HistoriqueSession::vider` | Effacer la table session (UI non branchée) |
+| `HistoriqueSession::vider` | **Réactivé** (lot 1 P3, 2026-09-07) — UI étendue, filtre TOUT |
 
 ### `src/i18n/mod.rs`
 
@@ -126,7 +121,7 @@ Le commentaire « pas encore branché » sur `ErreurProfil` est **obsolète** : 
 
 | Clés `TrKey` | Intention |
 |--------------|-----------|
-| `EffacerHistorique`, `EffacerHistoriqueTitre`, `EffacerHistoriqueMessage` | Dialogue de confirmation « effacer l’historique de session » |
+| `EffacerHistorique`, `EffacerHistoriqueTitre`, `EffacerHistoriqueMessage` | **Vivantes** (lot 1 P3) — confirmation « effacer l’historique de session » (étendu, filtre TOUT) |
 
 Les clés `BtnEffacerHistorique` / `TitreConfirmEffacerHistorique` / `CorpsConfirmEffacerHistorique` sont **vivantes** mais servent à activer `config.historique_memoire` (Paramètres → Avancé), pas à vider la table session — naming ambigu à clarifier si le bouton session est remonté.
 
@@ -140,8 +135,8 @@ Référence : `docs/specs/2026-07-02-backlog.md`
 |----------|--------|
 | P2 — Miniatures revue | Abandonné (coût binaire `image`) |
 | P4 — Contrôle par écran | Gelé |
-| Saisie clavier intervalle | Spec [`2026-09-07-intervalle-saisie-clavier.md`](specs/2026-09-07-intervalle-saisie-clavier.md) (idée : `2026-08-30-intervalle-saisie-clavier.md`) |
-| Proportions compact multi-écran | Spec [`2026-09-07-vue-compacte-proportions-dpi.md`](specs/2026-09-07-vue-compacte-proportions-dpi.md) (idée : `2026-08-30-vue-compacte-proportions-multi-ecran.md`) |
+| Saisie clavier intervalle | **Livré** (2026-09-07) — [`2026-09-07-intervalle-saisie-clavier.md`](specs/2026-09-07-intervalle-saisie-clavier.md) |
+| Proportions compact multi-écran | **Clos** (2026-09-07) — étirement plus observé. Spec [`2026-09-07-vue-compacte-proportions-dpi.md`](specs/2026-09-07-vue-compacte-proportions-dpi.md) § Constat |
 
 ---
 
@@ -151,10 +146,10 @@ Référence : `docs/specs/2026-07-02-backlog.md`
 
 Ordre d’exécution : [`specs/2026-09-07-code-dormant.md`](specs/2026-09-07-code-dormant.md). Résumé :
 
-1. **Réactiver** ce qui a une valeur produit : liste d’amorce (spec dédiée), bouton effacer historique session (lot 1 de la spec code dormant).
-2. **Retirer le chargement stitch inutile** si les drapeaux / icônes bitmap ne reviennent pas (lot 2).
-3. **Supprimer** les modules entièrement remplacés (`pied.rs`, `ui_panneau_central`, `prolonger::poser`) une fois sûr qu’aucune maquette ne les réutilise (lot 3).
-4. **Réduire** les `#[allow(dead_code)]` sur jetons DS seulement quand une tranche de destylisation le justifie (lot 4).
+1. **Réactiver** ce qui a une valeur produit : liste d’amorce — **fait** ; bouton effacer historique session — **fait** lot 1 (`vider`).
+2. **Retirer le chargement stitch inutile** — **fait** P2.1 (`ensure_stitch_textures` / `StitchTextures` plus compilés). Fichiers `assets/stitch/*` encore sur disque (gel).
+3. **Supprimer** les modules entièrement remplacés — **fait** P2.1 pour `pied.rs`, `ui_panneau_central`, `ui_selecteur_langue`. `prolonger::poser` reste compilé (**pas fait**).
+4. **Réduire** les `#[allow(dead_code)]` sur jetons DS seulement quand une tranche de destylisation le justifie (lot 4, **pas fait**).
 
 ## Critère d’acceptation (futur nettoyage)
 

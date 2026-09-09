@@ -1,9 +1,9 @@
 # Backlog — Entrées Vitral dupliquées dans Windows
 
-**Statut :** ouvert, priorité basse, hors sprint courant.  
+**Statut :** lot 1 **constaté** (2026-09-07). Nettoyage des chemins **gelé** jusqu’à la publication.  
 **Date d’observation :** 2026-09-03.  
-**Spec d’implémentation :** [`specs/2026-09-07-tray-entrees-windows.md`](specs/2026-09-07-tray-entrees-windows.md) — lot 1 = diagnostic lecture seule.  
-**Périmètre :** *ne pas coder tant que le chantier n’est pas ouvert.* Cette fiche documente le constat. Elle n’autorise ni correctif tray, ni nettoyage registre, ni changement d’installateur.
+**Spec :** [`specs/2026-09-07-tray-entrees-windows.md`](specs/2026-09-07-tray-entrees-windows.md) (tableau Constat).  
+**Périmètre actuel :** aucun patch tray, aucun `reg delete`, aucun GUID. Le nettoyage machine se fait **une fois l’app terminée**, dans la préparation de publication (`docs/RELEASE-0.16.0.md`).
 
 ## Observation
 
@@ -11,21 +11,15 @@ Dans Windows 11 :
 
 **Paramètres → Personnalisation → Barre des tâches → Autres icônes de barre d'état système**
 
-cinq lignes portent le nom **Vitral**. Une seule correspond à l’installation fonctionnelle actuelle. Les quatre autres semblent des traces d’anciennes installations, d’exécutables déplacés, ou de builds de développement.
+cinq lignes portent le nom **Vitral**. Identifiées le 2026-09-07 : une **active** (`target\release`), plus debug, deux snapshots `<copie-locale>`, un cache sandbox Cursor. Les quatre extra se nettoient **à la publication**, pas maintenant.
 
 Capture : liste Windows des icônes système (cinq libellés identiques « Vitral », icônes et interrupteur Afficher/Masquer par ligne).
 
 ## Classement
 
-- Priorité : **basse** / backlog futur.
-- **Hors périmètre** du correctif visuel tray / flyout / rotation en cours.
-- Ne pas supprimer les entrées manuellement tant que leur origine n’est pas identifiée.
-- Ne pas modifier maintenant :
-  - le tray riche ;
-  - le flyout (clic gauche) ;
-  - le menu contextuel (clic droit) ;
-  - la logique de rotation ;
-  - l’installation ou le démarrage.
+- Diagnostic (origine des 5 lignes) : **fait**.
+- Nettoyage des 4 chemins non publiés : **prévu à la publication**, pas pendant le sprint.
+- **Hors périmètre** du tray / flyout / rotation / GUID. Pas de `reg delete` avant la checklist release.
 
 ## Contexte code (état au 2026-09-03, lecture seule)
 
@@ -39,9 +33,37 @@ Points d’ancrage utiles *quand* le chantier sera ouvert — pas des cibles de 
 
 Windows associe en général une ligne « Autres icônes » à une **identité persistante** (chemin d’exécutable, parfois AppUserModelID / GUID d’icône de notification), pas seulement au nom « Vitral ». Plusieurs chemins = plusieurs lignes, même si le binaire s’appelle encore Vitral.
 
-## À investiguer ultérieurement
+## Nettoyage à la publication (gelé)
 
-### 1. Comment Windows associe les entrées tray à l’application
+**Déclencheur :** app terminée **et** préparation de `docs/RELEASE-0.16.0.md` (smoke + zip). Pas avant.
+
+Windows garde une identité par **chemin d’exe** dans `HKCU\Control Panel\NotifyIconSettings`. Les copies debug / snapshot / sandbox existent encore sur disque : les lignes restent, même sans processus. Un GUID ne fusionne pas cinq chemins.
+
+**Garder** l’identité de l’install publiée. Aujourd’hui : `<session>\target\release\vitral.exe` (clé `<id>`). Si la publication pose l’exe **ailleurs**, ce nouveau chemin devient l’unique ligne à conserver — `target\release` passe alors dans la liste à retirer.
+
+**Retirer** (machine de prep, **une** clé à la fois, jamais une boucle sur « Vitral ») :
+
+| Chemin | Clé NotifyIconSettings (2026-09-07) |
+|--------|-------------------------------------|
+| `target\debug\vitral.exe` | `<id>` |
+| `Apps\<copie-locale>\2930a92\release\vitral.exe` | `<id>` |
+| `Apps\<copie-locale>\2930a92-dossiers\release\vitral.exe` | `<id>` |
+| `<cache-local>\…\cargo-target\release\vitral.exe` | `<id>` |
+
+**Méthode** (piste A du plan, appliquée aux copies mortes) :
+
+1. Relire le registre (les chemins / clés peuvent avoir bougé). Confirmer le `vitral.exe` **publié** encore vivant.
+2. Quitter Vitral.
+3. Optionnel : archiver ou supprimer les 4 exe ci-dessus (ils deviennent orphelins).
+4. Pour **une** clé non publiée : `reg export` de cette clé seule, puis retrait manuel, relancer l’exe publié, vérifier tray / flyout / menu / play-pause.
+5. Répéter. Recette : **une** ligne Vitral dans Autres icônes. Ne pas toucher la clé de l’install publiée.
+6. Après publication, ne plus lancer debug / snapshots / sandbox sur cette machine (sinon une nouvelle ligne revient).
+
+**Interdit :** script qui boucle sur toutes les clés Vitral ; GUID « pour voir » ; toucher `config.json` / profils.
+
+## Diagnostic (fait 2026-09-07)
+
+### 1. Comment Windows associe les entrées tray à l’application — **fait**
 
 Cartographier, pour *chaque* ligne « Vitral » visible :
 
@@ -53,9 +75,9 @@ Cartographier, pour *chaque* ligne « Vitral » visible :
 | Icône | Hash visuel vs ressource embarquée vs icône extraite du .exe |
 | Historique | Builds debug vs release, worktrees, dossiers `target\`, anciennes copies |
 
-Méthode : inspection **non destructive** (lecture registre / Explorer des propriétés, pas de suppression). Documenter les clés trouvées avant toute écriture.
+Méthode : inspection **non destructive** (faite). Réponses : spec § Constat — Windows clé par **chemin d’exe** ; pas de GUID/AUMID ; `IconName` vide.
 
-### 2. Origine probable des doublons
+### 2. Origine des doublons — **fait** (5 chemins distincts, tous sur disque)
 
 Vérifier, dans cet ordre, si les quatre lignes extra viennent de :
 
@@ -65,20 +87,13 @@ Vérifier, dans cet ordre, si les quatre lignes extra viennent de :
 - identifiants d’icône différents (tooltip, icône play vs pause, recréation du `TrayIcon`) ;
 - enregistrements Windows persistants qui survivent à la disparition du .exe.
 
-Ne pas conclure « bug Vitral » tant que plusieurs chemins d’exe n’ont pas été exclus.
+Réponse : pas un bug Vitral. Cinq chemins distincts encore sur disque (release, debug, deux copies `Apps\<copie-locale>`, sandbox Cursor). Aucun worktree `vitral-ui-*`.
 
-### 3. Stratégie propre (après identification)
+### 3. Stratégie — **tranchée**
 
-Objectif produit : **une seule entrée** correspondant à l’installation active.
-
-Pistes à départager *après* le diagnostic, jamais en premier :
-
-- désinstallation / nettoyage **contrôlé** des anciennes identités (une par une, avec sauvegarde) ;
-- stabilité du chemin et de l’identité de l’exécutable (emplacement d’install fixe) ;
-- éventuel installateur (raccourci, AUMID unique, désinstalleur qui retire l’entrée tray) ;
-- éventuellement un GUID d’icône de notification **stable** — seulement si le diagnostic le justifie.
-
-**Interdit sans sauvegarde et sans preuve d’origine :** suppression destructive du registre (`NotifyIconSettings`, etc.).
+- Sprint : piste B (multi-chemins dev) — pas de code, pas de GUID.
+- Publication : nettoyage contrôlé des 4 chemins non publiés (section ci-dessus).
+- Installateur / AUMID : seulement si l’exe publié **change encore de dossier** après v0.16.0.
 
 ### 4. Conservations obligatoires
 
@@ -92,18 +107,18 @@ Toute solution future doit laisser intact :
 
 Les préférences Vitral (config, profils, thèmes) ne doivent pas être touchées par un nettoyage d’entrées Windows.
 
-## Critère d’acceptation (futur)
+## Critère d’acceptation (publication)
 
-- Dans **Autres icônes de barre d'état système**, une seule ligne **Vitral** correspond à l’installation active.
-- Les anciennes lignes sont **identifiées** (chemin / identité) puis nettoyées, ou documentées comme orphelines inoffensives si Windows ne permet pas un retrait sûr.
-- Aucune régression tray / flyout / rotation / mono-instance / préférences.
+- Dans **Autres icônes**, une seule ligne **Vitral** pour l’exe publié.
+- Les 4 chemins du tableau « Retirer » sont partis (ou re-constatés orphelins inoffensifs si Windows refuse le retrait).
+- Tray / flyout / rotation / mono-instance / préférences inchangés.
 
 ## Hors fiche
 
-- Correctif visuel tray en cours.
-- Suppression manuelle « pour voir » des quatre interrupteurs.
-- Chantier installateur tant que le diagnostic chemin/identité n’est pas écrit.
+- Patch tray / flyout / menu / rotation.
+- Suppression « pour voir » des interrupteurs **pendant le sprint**.
+- GUID dans `TrayIconBuilder` (le constat l’écarte).
 
 ## Relance
 
-Quand ce backlog passe en chantier : suivre [`specs/2026-09-07-tray-entrees-windows.md`](specs/2026-09-07-tray-entrees-windows.md). Relire `src/tray/construction.rs` et la garde dans `src/app_interface.rs`, puis un diagnostic lecture-seule des identités Windows *avant* tout patch.
+À l’ouverture de `docs/RELEASE-0.16.0.md` : section **Nettoyage à la publication** de cette fiche + Constat de la spec. Relire le registre **le jour J** (ne pas faire confiance aux clés de septembre). Puis une clé, une relance.

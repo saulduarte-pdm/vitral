@@ -1,7 +1,7 @@
 # Spec — Code dormant : rebranchements utiles puis nettoyage
 
 **Date :** 2026-09-07
-**Statut :** prêt à implémenter par lots, hors sprint jusqu'à ouverture explicite
+**Statut :** lots 1–3 **partiellement livrés** (2026-09-07). Lot 1 (`vider`) **fait**. Stitch live + `pied` / panneau / drapeaux **faits** (audit P2.1). Restent : `prolonger::poser`, `assets/stitch/*`, lot 4 jetons DS.
 **Fiche amont :** [`BACKLOG-CODE-DORMANT.md`](../BACKLOG-CODE-DORMANT.md) (inventaire du 2026-09-04)
 **Politique PRD :** pas de chasse agressive au code mort ; ce chantier **sait ce qui dort** et n'autorise qu'un nettoyage séquencé.
 
@@ -13,22 +13,22 @@ Inventaire au **2026-09-07**. Paquet retenu : réactiver A1–A3, laisser A4 + t
 
 | # | Quoi | Où | Décision |
 |---|---|---|---|
-| A1 | Liste d’amorce (moteur vivant, UI absente) | `state.amorce`, `amorce.rs` | **Réactiver** via P2 — hors P3 |
-| A2 | Effacer l’historique de session | `HistoriqueSession::vider` + `EffacerHistorique*` | **Réactiver** — lot 1 P3 |
-| A3 | Champ intervalle Paramètres | `ui_champ_intervalle`, `largeur_champ_intervalle` | **Réactiver la logique** via P1, puis **supprimer** les 2 fn |
-| A4 | `MIN_PAUSE_SECS` | `config.rs` | **Laisser** (borne future) |
-| A5 | Sélecteur langue drapeaux stitch | `ui_selecteur_langue` | **Supprimer** (lot 3) |
-| A6 | Panneau central legacy | `ui_panneau_central` | **Supprimer** (lot 3). Garder `ui_gestion_dossiers` |
-| A7 | Pied legacy | `ui_bas/pied.rs` | **Supprimer** (lot 3) |
-| A8 | Carte « Prolonger » | `prolonger::poser` | **Supprimer** la carte. **Laisser** `etats_ligne_ecran` |
+| A1 | Liste d’amorce | `amorce_ui.rs` | **Fait** via P2 (2026-09-07) |
+| A2 | Effacer l’historique de session | `HistoriqueSession::vider` + `EffacerHistorique*` | **Fait** — lot 1 P3 (`daf750f`) |
+| A3 | Champ intervalle Paramètres | `ui_champ_intervalle` | **Fait** : logique dans le pied (P1), fn Paramètres **supprimées** |
+| A4 | `MIN_PAUSE_SECS` | `config.rs` | **Laisser** (borne future) — **pas fait** de branchement |
+| A5 | Sélecteur langue drapeaux stitch | `ui_selecteur_langue` | **Fait** (supprimé, P2.1) |
+| A6 | Panneau central legacy | `ui_panneau_central` | **Fait** (supprimé, P2.1). `ui_gestion_dossiers` vivant |
+| A7 | Pied legacy | `ui_bas/pied.rs` | **Fait** (supprimé, P2.1) |
+| A8 | Carte « Prolonger » | `prolonger::poser` | **Pas fait** — encore compilé. `etats_ligne_ecran` vivant |
 
 ### B — Charge inutile
 
 | # | Quoi | Décision |
 |---|---|---|
-| B1 | `ensure_stitch_textures` sur compact/étendu | **Supprimer les appels live** (lot 2) |
-| B2 | `StitchTextures::{plus1,plus10,reset}` (+ `app_icon`/`flags` avec A6) | **Supprimer** (lot 3) |
-| B3 | `assets/stitch/*` | **Supprimer** avec A6/B2 |
+| B1 | `ensure_stitch_textures` sur compact/étendu | **Fait** (P2.1, plus d’appels live) |
+| B2 | `StitchTextures` | **Fait** (P2.1, plus compilé) |
+| B3 | `assets/stitch/*` | **Pas fait** — fichiers encore sur disque (gel) |
 
 ### C — Destylisation / jetons DS
 
@@ -64,10 +64,10 @@ Inventaire au **2026-09-07**. Paquet retenu : réactiver A1–A3, laisser A4 + t
 |---|---|
 | Grand nettoyage unique ? | **Non.** Quatre lots, chacun testable seul. Un lot UI actif ailleurs → **stop**. |
 | Liste d'amorce | **Hors de cette spec.** C'est [`2026-09-07-liste-amorce-premier-fond.md`](2026-09-07-liste-amorce-premier-fond.md). |
-| Saisie clavier intervalle | **Hors de cette spec.** C'est [`2026-09-07-intervalle-saisie-clavier.md`](2026-09-07-intervalle-saisie-clavier.md). Le champ `ui_champ_intervalle` reste tant que cette spec-là n'est pas livrée. |
+| Saisie clavier intervalle | **Livré** P1. `ui_champ_intervalle` supprimé. |
 | Jetons DS `#[allow(dead_code)]` | **Laisser** (C1–C7). Lot 4 seulement avec `docs/PLAN.md`. |
 | `MIN_PAUSE_SECS` | **Laisser.** |
-| `assets/stitch/*` | **Supprimer** avec le lot 3 (B3). |
+| `assets/stitch/*` | **Pas fait** — encore sur disque (gel). |
 | Commentaire `ErreurProfil` / `nom_natif` allow | **Corriger** au passage (E1–E2), pas un lot dédié. |
 
 ## Problème
@@ -161,4 +161,4 @@ Avant un passage : `rg "#\[allow\(dead_code\)\]" src/` et mettre à jour `docs/B
 
 ## Relance
 
-Relire `docs/BACKLOG-CODE-DORMANT.md` (inventaire) puis cette spec (ordre). Ne pas lancer le lot 3 pendant un chantier UI compact/étendu ouvert.
+Restes : `prolonger::poser`, `assets/stitch/*`, lot 4 jetons (`docs/PLAN.md`). Ne pas recréer stitch live / `pied.rs`.

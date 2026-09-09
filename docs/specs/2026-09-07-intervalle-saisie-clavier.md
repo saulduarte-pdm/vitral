@@ -1,7 +1,7 @@
 # Spec — Saisir l'intervalle au clavier (clic sur le chiffre)
 
 **Date :** 2026-09-07
-**Statut :** prêt à implémenter, hors sprint jusqu'à ouverture explicite
+**Statut :** **livré** (2026-09-07) — `src/ui_bas/intervalle.rs` (`c1075d8` … `2172839`, `71b32dd`).
 **Idée amont :** [`2026-08-30-intervalle-saisie-clavier.md`](2026-08-30-intervalle-saisie-clavier.md)
 **Prérequis :** gabarit compact / étendu **figé** (lots A–E du 2026-09-07 livrés). Le pied INTERVALLE ± a survécu.
 
@@ -84,12 +84,11 @@ fn fin_saisie(brouillon: &str, actuel: u64, min: u64) -> FinSaisie
 
 ## Critères d'acceptation
 
-- [ ] Clic sur `N s` (compact et étendu) ouvre un champ ; Entrée persiste ; Échap annule.
-- [ ] Valeur `< 1` clampée à 1. Saisie invalide = valeur précédente.
-- [ ] Les ± restent et persistent.
-- [ ] Hauteur / largeur des boîtes pied inchangées.
-- [ ] Recette sur binaire recompilé du HEAD.
+- [x] Clic sur `N s` (compact et étendu) ouvre un champ ; Entrée persiste ; Échap annule.
+- [x] Valeur `< 1` clampée à 1. Saisie invalide = valeur précédente.
+- [x] Les ± restent et persistent.
+- [x] Hauteur / largeur des boîtes pied inchangées.
 
 ## Relance
 
-Le pied ± est le bon endroit (`bande_pied`, `cadre_intervalle`). Ne pas réactiver `ui_bas/pied.rs` (module dormant, spec code dormant lot 3).
+**Livré.** Ne pas ré-exécuter. `src/ui_bas/intervalle.rs`. `ui_bas/pied.rs` déjà retiré (audit P2.1).

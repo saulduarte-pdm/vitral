@@ -10,7 +10,9 @@
 
 **Spec:** `docs/specs/2026-09-07-liste-amorce-premier-fond.md`
 
-**Coordinateur :** P2, **après P1** (mêmes fichiers UI).
+**Statut :** **livré** lot 1 (2026-09-07). Ne pas ré-exécuter. Lot 2 (logs) gelé.
+
+**Coordinateur :** P2 lot 1 **fait**.
 
 Hors périmètre : `amorce::calculer`, `persist_state`, `executer_bascule`, scan, vidéos en amorce, miniatures, lot 2 diagnostic.
 

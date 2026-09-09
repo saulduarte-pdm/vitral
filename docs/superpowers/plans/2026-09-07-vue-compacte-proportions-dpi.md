@@ -10,7 +10,9 @@
 
 **Spec:** `docs/specs/2026-09-07-vue-compacte-proportions-dpi.md`
 
-**Coordinateur :** P4. Le lot 1 peut tourner en parallèle de P1–P3. **Lot 2 interdit** tant que la spec n'a pas sa section Constat.
+**Statut :** **ne pas exécuter.** P4 clos 2026-09-07 — étirement compact plus observé (spec § Constat). Lots 2–3 annulés.
+
+**Coordinateur :** P4 **clos**. Ne pas lancer le lot 1 (logs) ni le lot 2.
 
 ---
 

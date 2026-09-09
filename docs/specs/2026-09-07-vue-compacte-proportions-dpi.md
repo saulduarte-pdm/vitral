@@ -1,7 +1,7 @@
 # Spec — Proportions de la vue compacte (DPI / résolutions mixtes)
 
 **Date :** 2026-09-07
-**Statut :** lot 1 constaté (2026-09-07) ; lot 2 non ouvert
+**Statut :** **clos** (2026-09-07) — étirement compact **plus observé**. Lots 2–3 non ouverts.
 **Idée amont :** [`2026-08-30-vue-compacte-proportions-multi-ecran.md`](2026-08-30-vue-compacte-proportions-multi-ecran.md)
 **Lié :** ancrage [`2026-07-20-p1-3-ancrage-tray-multi-ecran.md`](2026-07-20-p1-3-ancrage-tray-multi-ecran.md) (DPI mixte y était hors périmètre) ; pin écran [`2026-08-27-vue-compacte-ecran-affichage.md`](2026-08-27-vue-compacte-ecran-affichage.md) (où afficher, pas comment scaler)
 **Prérequis produit :** refonte console **livrée**. Le gabarit `COMPACT_W = 480` est figé. On ne « patche plus une géométrie destinée à changer ».
@@ -37,9 +37,11 @@ Sur la machine terrain (1440p primaire + 1080p secondaire, échelles à noter) :
    - `InnerSize` demandé (`COMPACT_W` × hauteur calculée).
 3. Matrice minimale : 1080p / 1440p × 100 % / 125 % (ajouter 150 % / 4K si disponible).
 
-**Livrable :** paragraphe « Constat » en bas de cette spec : étirement **confirmé / infirmé**, et si le PPP reste constant alors que le moniteur change (hypothèse actuelle).
+**Livrable :** paragraphe « Constat » ci-dessous.
 
-Sans ce paragraphe, **pas de lot 2**.
+### Constat (2026-09-07)
+
+Étirement compact 1440p ↔ 1080p / DPI mixte : **infirmé** par l’utilisateur (« je ne le vois plus »). Pas de captures ni logs PPP. **Pas de lot 2 ni lot 3.** Réouvrir seulement si le symptôme revient.
 
 ### Lot 2 — Resynchroniser au changement de moniteur
 
@@ -68,30 +70,11 @@ Gabarit en unités physiques (piste 3 de l'idée 2026-08-30) : **refusée** dans
 
 ## Critères d'acceptation
 
-- [x] Lot 1 : logs PPP/moniteur écrits dans cette spec (recette visuelle 2026-09-07).
-- [ ] Après correctif : boutons carrés et bandes **non étirés** en passant 1440p ↔ 1080p et 100 % ↔ 125 %.
-- [ ] Masquer / rouvrir tray sur chaque écran : mêmes proportions.
-- [ ] Trois écrans ou plus : même critère sur chaque index Vitral.
-- [ ] Ancrage tray, pin `ecran_fenetre`, rotation, flyout : sans régression.
-- [ ] Recette sur binaire recompilé du HEAD, pas un `vitral.exe` d'un worktree.
+- [x] Constat : étirement **infirmé** (2026-09-07). Lots 2–3 non ouverts.
+- [ ] *(si réouverture)* Captures + logs PPP/moniteur, puis correctif si le symptôme revient.
+- [ ] *(si réouverture)* Boutons carrés et bandes non étirés 1440p ↔ 1080p et 100 % ↔ 125 %.
+- [ ] *(si réouverture)* Masquer / rouvrir tray : mêmes proportions. Ancrage / pin / rotation / flyout sans régression.
 
 ## Relance
 
-Ne pas coder le lot 2 sans le constat du lot 1. Relire `src/window.rs` (`rect_en_logique`, `compensation_ancrage`) et `src/app_update/mise_en_page.rs` (`ppp_courant`, `zone_courante`). Mettre à jour `docs/DESIGN.md` § accessibilité / DPI **après** le comportement cible figé par le lot 2 ou 3.
-
-## Constat (2026-09-07)
-
-Recette sur `target\release\vitral.exe` du HEAD `b0ccd40` (recompilé 13:00). Contrôle visuel utilisateur : **OK**.
-
-- Étirée : **non** (sur la session observée)
-- PPP constant entre moniteurs : **oui** — toutes les lignes `dpi compact` ont `ppp=1`. Aucune seconde `work_area` n’est apparue dans le journal (un seul rectangle `(0,0,1920,1032)`, soit 1080p + barre des tâches). Le 1440p de l’idée 2026-08-30 n’est **pas** dans ce journal.
-- InnerSize observé (compact) : largeur **480** (gabarit) ; hauteur selon contenu (~206–289). Outer ~496 × (inner+décorations). Inner demandé (`COMPACT_W` × hauteur calculée) non journalisé (calculé plus tard dans `mise_en_page`).
-
-Extraits :
-
-```
-dpi compact ppp=1 centre=1677,873 work_area=(0,0,1920,1032) inner=Some([480.0 289.0]) outer=Some([496.0 329.0]) compact=true
-dpi compact ppp=1 centre=1677,914 work_area=(0,0,1920,1032) inner=Some([480.0 206.0]) outer=Some([496.0 246.0]) compact=true
-```
-
-Décision : ouvrir le lot 2 : **non**. Symptôme d’étirement non reproduit ; PPP unique à 1.0 ; resync viewport injustifié tant qu’un 1440p ↔ 1080p (ou 100 % ↔ 125 %) n’apparaît pas dans le journal.
+**Ne pas** ouvrir le lot 2. Le constat infirme l’étirement. Si le symptôme revient : relire `src/window.rs` (`rect_en_logique`, `compensation_ancrage`) et `src/app_update/mise_en_page.rs` (`ppp_courant`, `zone_courante`), puis reprendre le lot 1 avec preuves.

@@ -10,7 +10,7 @@
 
 **Spec:** `docs/specs/2026-09-07-code-dormant.md`
 
-**Coordinateur :** P3 lot 1 **après P2**. Grille §0b **validée** (2026-09-07). Lots 2–3 (stitch + modules + `assets/stitch`) **après** P1–P3 lot 1, pas pendant un chantier compact/étendu. C1–C7 / D / A4 : ne pas toucher.
+**Coordinateur :** P3 lot 1 **fait** (`daf750f`). Tasks 3–4 du plan (stitch / modules) largement faites via audit P2.1 — ne pas recréer `pied.rs` / stitch live. Restent `prolonger::poser` et `assets/stitch/*` (gel). Task 5 (jetons) : ne pas faire.
 
 ---
 
