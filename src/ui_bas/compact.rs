@@ -4,6 +4,7 @@
 //! aussi posée au pied de l'étendu. Hors compact : historique, langue, dossiers.
 
 use crate::ds::*;
+use crate::historique::{self, CleHistorique};
 use crate::i18n::{tr, TrKey};
 use crate::profil;
 use crate::scanner;
@@ -146,13 +147,17 @@ fn bande_statut(app: &mut App, ui: &mut egui::Ui) {
         "· {n_dossiers} {} · {vues}/{total}",
         tr(lang, TrKey::LabelDossiers)
     );
-    let profil_libelle = app
-        .config
-        .profils
-        .iter()
-        .find(|p| p.nom == app.config.profil_actif)
-        .map(|p| profil::libelle(p, lang))
-        .unwrap_or_else(|| app.config.profil_actif.clone());
+    let profil_libelle =
+        match historique::cle_courante(&app.config.profil_actif, app.config.favoris_actif) {
+            CleHistorique::Favoris => tr(lang, TrKey::ProfilFavoris).to_string(),
+            CleHistorique::Profil(_) => app
+                .config
+                .profils
+                .iter()
+                .find(|p| p.nom == app.config.profil_actif)
+                .map(|p| profil::libelle(p, lang))
+                .unwrap_or_else(|| app.config.profil_actif.clone()),
+        };
 
     bande_surface(ui, |ui| {
         ui.horizontal(|ui| {
