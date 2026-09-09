@@ -23,7 +23,7 @@ pub(in crate::ui_parametres) fn poser(app: &mut App, ui: &mut egui::Ui) {
             let chemins = app.state.favoris.clone();
             let h = super::hauteur_liste_bannis(ui.available_height());
             bounded_scroll(ui, "favoris_scroll", h, |ui| {
-                for path in &chemins {
+                for path in chemins.iter().rev() {
                     let full = path.display().to_string();
                     ui.horizontal(|ui| {
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
