@@ -143,7 +143,7 @@ fn bande_statut(app: &mut App, ui: &mut egui::Ui) {
     let total: usize = app.media.folder_infos.iter().map(|f| f.total).sum();
     let lang = app.interface.lang;
     let comptes = format!(
-        "{n_dossiers} {} · {vues}/{total}",
+        "· {n_dossiers} {} · {vues}/{total}",
         tr(lang, TrKey::LabelDossiers)
     );
     let profil_libelle = app
