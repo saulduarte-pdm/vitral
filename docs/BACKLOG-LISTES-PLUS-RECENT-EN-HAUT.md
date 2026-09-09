@@ -1,8 +1,8 @@
 # Backlog — Listes : plus récent en haut (sauf dossiers)
 
-**Statut :** livré (affichage). Recette manuelle 2 écrans encore utile (en-cours en tête vs trop-plein « vue » : autre fiche).  
-**Date d'observation :** 2026-09-08.  
-**Périmètre :** affichage livré ; recette manuelle restante (2 écrans, en-cours en tête). Constat + règle produit.  
+**Statut :** **livré** (affichage + recette OK 2026-09-09). Trop-plein « vue » entre en-cours : autre fiche.  
+**Date d'observation :** 2026-09-08. Recette validée : 2026-09-09.  
+**Périmètre :** clos pour ce chantier. Constat + règle produit conservés en archive.  
 **Vue :** toutes les listes scrollables (Paramètres et table session).
 
 ## Règle
@@ -25,18 +25,16 @@ Les **dossiers** ne suivent pas le chrono : un **tri alphabétique** (chemin) es
 
 Le trop-plein de lignes « vue » entre deux « en cours » est **une autre fiche** : [`BACKLOG-HISTORIQUE-VUES-ENTRE-EN-COURS.md`](BACKLOG-HISTORIQUE-VUES-ENTRE-EN-COURS.md). Ne pas fusionner : ici on vérifie l’**ordre** (récent → ancien) ; là-bas, le **nombre** de vues et le second « en cours » qui tombe en bas.
 
-## Surfaces à recetter (checklist)
+## Surfaces recettées (2026-09-09)
 
-Ouvrir chaque liste, noter ce qui est en **première ligne visible** sans scroller.
-
-| Surface | Attendu | Soupçon actuel |
+| Surface | Attendu | Recette |
 |---|---|---|
-| Paramètres → **Bannis** | Dernier ban en haut | `ordre_bans` trie **alphabétique** (`folders.rs`) |
-| Paramètres → **Favoris** | Dernier favori en haut | Ordre du `Vec` d’insertion, pas un tri chrono explicite |
-| Table session **TOUT** | En-cours en tête, puis plus récent → plus ancien | `pousser` insère déjà en tête ; recette vs fiche vues/en-cours |
-| Table session **BANNIS** / **FAVORIS** | Même règle chrono que l’onglet Paramètres correspondant | À vérifier (filtre sur le journal, pas `ordre_bans`) |
-| Paramètres → **Dossiers** | Alpha (Nom) si c’est le tri choisi | Exception volontaire |
-| Bloc **Prochain démarrage** / amorce | Après / sous les en-cours, pas à la place du haut de l’historique | OK si « derrière » |
+| Paramètres → **Bannis** | Dernier ban en haut | OK |
+| Paramètres → **Favoris** | Dernier favori en haut | OK |
+| Table session **TOUT** | En-cours en tête, puis plus récent → plus ancien | OK |
+| Table session **BANNIS** / **FAVORIS** | Même règle chrono que l’onglet Paramètres correspondant | OK |
+| Paramètres → **Dossiers** | Alpha (Nom) si c’est le tri choisi | OK |
+| Bloc **Prochain démarrage** / amorce | Après / sous les en-cours, pas à la place du haut de l’historique | OK |
 
 Autres listes scrollables trouvées au passage (journal, profils, etc.) : même question — événement ? → chrono ; catalogue ? → alpha.
 
@@ -56,14 +54,7 @@ Autres listes scrollables trouvées au passage (journal, profils, etc.) : même 
 
 Si on inverse les bannis : décider si `banned` en JSON est déjà « dernier push = plus récent » (alors **inverser l’affichage**, plus un tri alpha), ou s’il faut un horodatage. Ne pas inventer de dates en recette.
 
-## À faire ultérieurement
-
-1. Recette seule : ouvrir Bannis après un ban frais → première ligne = ce fichier. Sinon, noter l’ordre (alpha vs chrono).
-2. Même geste Favoris, table TOUT / BANNIS / FAVORIS, dossiers (alpha).
-3. Patch **affichage** seulement si un écart est confirmé. Garder les indices réels pour Debannir / Retirer (`ordre_bans` existe pour ça).
-4. Recette 2 écrans : deux « en cours » en haut ; amorce derrière.
-
-## Critère d'acceptation (futur)
+## Critères d'acceptation (validés 2026-09-09)
 
 - Bannis : dernier banni visible **sans scroller** ; les anciens plus bas.
 - Favoris : même convention.
@@ -71,6 +62,6 @@ Si on inverse les bannis : décider si `banned` en JSON est déjà « dernier pu
 - Dossiers : toujours navigables par **nom** (pas un dump chrono).
 - Debannir / retirer favori / ouvrir : toujours la **bonne** ligne (indices, pas un tri qui décale les actions).
 
-## Relance
+## Implémentation
 
-Quand ce backlog passe en chantier : `src/ui_parametres/bannis.rs`, `src/folders.rs` (`ordre_bans`), `src/ui_parametres/favoris.rs`, table `etendu.rs`. Recette d’abord. Relire `docs/UI.md` (table session + Paramètres).
+`src/folders.rs` (`ordre_bans`), `src/ui_parametres/favoris.rs`, `src/ui_bas/etendu.rs`. Convention : `docs/UI.md`.

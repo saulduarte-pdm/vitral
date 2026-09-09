@@ -292,12 +292,14 @@ git commit -m "docs: convention listes plus récent en haut"
 
 Pas de code. Sur le binaire de **cette** branche (pas un `target\release` d’un autre worktree).
 
-- [ ] Paramètres → Bannis : bannir un fichier dont le nom est **après** Z dans l’alpha → il est **en haut**. Debannir cette ligne retire **ce** fichier.
-- [ ] Paramètres → Favoris : dernier étoile en haut ; Retirer retire **ce** chemin.
-- [ ] Table **FAVORIS** / **BANNIS** : même ordre que les onglets Paramètres.
-- [ ] Table **TOUT** : encore le plus récent en haut (régression).
-- [ ] Paramètres → Dossiers, tri Nom : toujours alpha (pas un dump chrono).
-- [ ] Profil Favoris en rotation : l’ordre de playlist n’a **pas** à suivre l’écran (volontaire).
+- [x] Paramètres → Bannis : bannir un fichier dont le nom est **après** Z dans l’alpha → il est **en haut**. Debannir cette ligne retire **ce** fichier.
+- [x] Paramètres → Favoris : dernier étoile en haut ; Retirer retire **ce** chemin.
+- [x] Table **FAVORIS** / **BANNIS** : même ordre que les onglets Paramètres.
+- [x] Table **TOUT** : encore le plus récent en haut (régression).
+- [x] Paramètres → Dossiers, tri Nom : toujours alpha (pas un dump chrono).
+- [x] Profil Favoris en rotation : l’ordre de playlist n’a **pas** à suivre l’écran (volontaire).
+
+Recette validée 2026-09-09.
 
 ---
 
