@@ -74,6 +74,7 @@ pub(crate) fn composer_lignes(
             .collect(),
         FiltreEtendu::Favoris => favoris
             .iter()
+            .rev()
             .filter(|p| !p.as_os_str().is_empty())
             .map(|p| EntreeHistorique {
                 ecran: ecran_de(p, session, lot_courant),
@@ -83,6 +84,7 @@ pub(crate) fn composer_lignes(
             .collect(),
         FiltreEtendu::Bannis => bannis
             .iter()
+            .rev()
             .filter(|p| !p.as_os_str().is_empty())
             .map(|p| EntreeHistorique {
                 ecran: ecran_de(p, session, lot_courant),
@@ -943,6 +945,22 @@ mod tests {
         assert_eq!(favs[0].path, p("fav.jpg"));
         assert_eq!(favs[0].ecran, Some(1));
         assert_eq!(bans[0].path, p("ban.jpg"));
+    }
+
+    #[test]
+    fn favoris_et_bannis_dernier_ajoute_en_tete() {
+        let fav = vec![p("old-fav.jpg"), p("new-fav.jpg")];
+        let ban = vec![p("old-ban.jpg"), p("new-ban.jpg")];
+        let favs = composer_lignes(FiltreEtendu::Favoris, &HistoriqueSession::default(), &[], &fav, &ban, est_vid);
+        let bans = composer_lignes(FiltreEtendu::Bannis, &HistoriqueSession::default(), &[], &fav, &ban, est_vid);
+        assert_eq!(
+            favs.iter().map(|e| e.path.clone()).collect::<Vec<_>>(),
+            vec![p("new-fav.jpg"), p("old-fav.jpg")]
+        );
+        assert_eq!(
+            bans.iter().map(|e| e.path.clone()).collect::<Vec<_>>(),
+            vec![p("new-ban.jpg"), p("old-ban.jpg")]
+        );
     }
 
     #[test]
