@@ -249,21 +249,12 @@ fn bande_statut(app: &mut App, ui: &mut egui::Ui) {
     );
 
     bande_surface(ui, |ui| {
+        // `horizontal` est déjà LTR + Align::Center (egui 0.29), mais sa hauteur
+        // initiale = interact_size.y. Les widgets gauches (7 px / micro) étaient
+        // donc alloués avant que les boutons BTN_H_MD n'étirent la rangée.
+        // RTL d'abord : la hauteur est posée, puis le cluster gauche se centre.
         ui.horizontal(|ui| {
             ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-            temoin(ui, led);
-            let encre = if matches!(led, TemoinEtat::Eteint) {
-                ui.visuals().weak_text_color()
-            } else {
-                ui.visuals().text_color()
-            };
-            libelle_capitale(ui, tr(lang, cle_statut), encre);
-            ui.label(
-                egui::RichText::new(synthese)
-                    .size(FONT_MONO_SMALL)
-                    .color(ui.visuals().weak_text_color())
-                    .monospace(),
-            );
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui
                     .add_sized(
@@ -280,6 +271,21 @@ fn bande_statut(app: &mut App, ui: &mut egui::Ui) {
                 {
                     app.action_basculer_vue(true);
                 }
+                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                    temoin(ui, led);
+                    let encre = if matches!(led, TemoinEtat::Eteint) {
+                        ui.visuals().weak_text_color()
+                    } else {
+                        ui.visuals().text_color()
+                    };
+                    libelle_capitale(ui, tr(lang, cle_statut), encre);
+                    ui.label(
+                        egui::RichText::new(synthese)
+                            .size(FONT_MONO_SMALL)
+                            .color(ui.visuals().weak_text_color())
+                            .monospace(),
+                    );
+                });
             });
         });
     });
