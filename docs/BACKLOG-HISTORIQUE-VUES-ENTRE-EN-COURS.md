@@ -1,11 +1,18 @@
 # Backlog — Historique : trop de « vue » entre les « en cours »
 
-**Statut :** **pas fait**, hors sprint.  
-**Date d'observation :** 2026-09-08.  
-**Périmètre :** *ne pas coder tant que le chantier n'est pas ouvert.* Cette fiche reste le constat terrain.  
+**Statut :** **clos** (pas de code). Le ressenti 2 écrans est suffisamment corrigé par l’ordre « plus récent en haut » ; H1/H2 non tranchés, **pas de patch moteur**.  
+**Date d'observation :** 2026-09-08. **Clôture :** 2026-09-09.  
 **Vue :** table session **étendue**, filtre **TOUT** (pas Favoris / Bannis / Journal).
 
-## Observation utilisateur
+## Décision (2026-09-09)
+
+Chantier ouvert, recette utilisateur : 2 écrans, le problème est **nettement moins prononcé** qu’au constat du 8. Choix produit : **A** — assez bon, on clôt.
+
+Cause retenue pour le « en cours » en bas : surtout un **problème d’ordre**, déjà livré le 2026-09-09 ([`BACKLOG-LISTES-PLUS-RECENT-EN-HAUT.md`](BACKLOG-LISTES-PLUS-RECENT-EN-HAUT.md) — table TOUT : en-cours en tête, puis chrono). Pas de changement à `plan_batch`, `en_cours`, `pousser`, ni au timer.
+
+H1 (vidéo longue / lots d’un écran) et H2 (trop de poses) restent des **mécanismes possibles** si le trop-plein de « vue » revient en recette images-seules ou vidéo. Pas de nouvelle fiche tant que ça ne gêne pas.
+
+## Observation d’origine (2026-09-08)
 
 2 écrans. En regardant l’historique **entre les lignes « en cours »** :
 
@@ -15,14 +22,12 @@
 
 Soupçon utilisateur : soit le **tri / marquage** de la table, soit le moteur **prend plus d’images qu’il n’y a d’écrans** à chaque tick de rotation.
 
-## Classement
+## Classement (archive)
 
-- Priorité : **moyenne** / lisibilité de la session + doute sur la taille des lots.
-- **Hors périmètre** des raccourcis fav/ban ([`BACKLOG-RACCOURCIS-FAV-BAN.md`](BACKLOG-RACCOURCIS-FAV-BAN.md)), du flash ~1 s après ban/fav ([`BACKLOG-ROTATION-FLASH-APRES-BAN-FAV.md`](BACKLOG-ROTATION-FLASH-APRES-BAN-FAV.md)), du slot Profil Favoris compacte, des séparateurs / alignement bande statut, de la convention **plus récent en haut** sur toutes les listes ([`BACKLOG-LISTES-PLUS-RECENT-EN-HAUT.md`](BACKLOG-LISTES-PLUS-RECENT-EN-HAUT.md) — ordre chrono vs trop-plein de « vue » : ne pas fusionner).
-- Ne pas fusionner avec le précédent/suivant (`lot_avant_recul`) tant que le constat n’est pas tranché.
-- Ne pas « corriger » le timer dans ce chantier.
+- Priorité à l’ouverture : **moyenne** / lisibilité de la session + doute sur la taille des lots.
+- **Hors périmètre** des raccourcis fav/ban, du flash ~1 s après ban/fav, du slot Profil Favoris compacte, des séparateurs / alignement bande statut, du précédent/suivant (`lot_avant_recul`), du timer.
 
-## Deux hypothèses (à trancher en recette, pas au jugé)
+## Deux hypothèses (non tranchées — archive)
 
 ### H1 — Affichage / tri
 
@@ -38,7 +43,7 @@ Soupçon utilisateur : soit le **tri / marquage** de la table, soit le moteur **
 - Chaque pose réussie appelle `session.pousser` (`src/app_media/pose.rs`). Un tick à 1 écran **ajoute une ligne** sans faire descendre l’autre « en cours ».
 - `next_batch` / playlist : à vérifier seulement si H1 ne suffit pas ; ne pas y toucher en premier.
 
-Le journal du 2026-09-08 (binaire bureau) montre bien l’alternance 2 écrans / 1 écran / `lot vide` tant que les vidéos jouent — cohérent avec H1+H2 **ensemble**, pas encore tranché.
+Le journal du 2026-09-08 (binaire bureau) montre bien l’alternance 2 écrans / 1 écran / `lot vide` tant que les vidéos jouent — cohérent avec H1+H2 **ensemble**, pas tranché.
 
 ## Contexte code (lecture seule)
 
@@ -47,20 +52,3 @@ Le journal du 2026-09-08 (binaire bureau) montre bien l’alternance 2 écrans /
 - Pose : `src/app_media/pose.rs` — `pousser` après pose réussie.
 - Lots : `src/app_media/lot.rs` — `apply_batch_on`, `ecrans_du_lot`, log `lot applique: N ecran(s) [restrict=…]`.
 - Tirage : `src/rotation.rs` — `plan_batch` (un chemin par écran du sous-ensemble).
-
-## À faire ultérieurement
-
-1. Recette 2 écrans, filtre TOUT, rotation avec **une vidéo longue + des images** : noter l’ordre des « en cours » / « vue » et coller 20 lignes de `diagnostic.log` (`lot applique`).
-2. Recette images seules, même intervalle : si les 2 « en cours » restent **en tête** et qu’il n’y a que **2 vue** entre deux paires → H1 (vidéo / lots partiels). Si le trop-plein reste → creuser H2.
-3. Ne changer ni `plan_batch` ni `en_cours` tant que la recette n’a pas choisi H1 ou H2 (ou les deux).
-
-## Critère d'acceptation (futur)
-
-- 2 écrans, images : les deux fonds affichés = les deux « en cours » **en haut** ; entre deux rotations complètes, **2** lignes « vue » (pas 4+).
-- Vidéo longue sur un écran : comportement **décidé** (épingler les « en cours », ou documenter que l’autre écran continue de journaliser au-dessus) — pas le flou actuel.
-- Pas deux « en cours » orphelins (haut + bas) pour le même écran sans règle claire.
-- Raccourcis, ban/fav, précédent/suivant : sans régression.
-
-## Relance
-
-Quand ce backlog passe en chantier : `src/ui_bas/etendu.rs` (`ligne_table`, `en_cours`), `src/historique_session.rs`, `src/app_media/lot.rs` (`apply_batch_on` / `restrict`). Relire `docs/UI.md` (table session). Recette d’abord, pas de patch au jugé.

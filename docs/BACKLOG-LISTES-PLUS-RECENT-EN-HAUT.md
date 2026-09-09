@@ -23,7 +23,7 @@ Les **dossiers** ne suivent pas le chrono : un **tri alphabétique** (chemin) es
 - Derrière : le reste de la session (vues, etc.).
 - Les images **en préparation** (amorce / prochain démarrage) **après** les en-cours, c’est cohérent — ne pas les coller au-dessus.
 
-Le trop-plein de lignes « vue » entre deux « en cours » est **une autre fiche** : [`BACKLOG-HISTORIQUE-VUES-ENTRE-EN-COURS.md`](BACKLOG-HISTORIQUE-VUES-ENTRE-EN-COURS.md). Ne pas fusionner : ici on vérifie l’**ordre** (récent → ancien) ; là-bas, le **nombre** de vues et le second « en cours » qui tombe en bas.
+Le trop-plein de lignes « vue » entre deux « en cours » était **une autre fiche**, **clos** le 2026-09-09 (ressenti 2 écrans OK, pas de patch moteur) : [`BACKLOG-HISTORIQUE-VUES-ENTRE-EN-COURS.md`](BACKLOG-HISTORIQUE-VUES-ENTRE-EN-COURS.md). Ici on a livré l’**ordre** (récent → ancien) ; le « en cours » en bas en découlait surtout.
 
 ## Surfaces recettées (2026-09-09)
 
@@ -41,7 +41,7 @@ Autres listes scrollables trouvées au passage (journal, profils, etc.) : même 
 ## Classement
 
 - Priorité : **moyenne** / lisibilité à l’ouverture. Pas un bug de rotation.
-- **Hors périmètre** du trop-plein « vue » ([`BACKLOG-HISTORIQUE-VUES-ENTRE-EN-COURS.md`](BACKLOG-HISTORIQUE-VUES-ENTRE-EN-COURS.md)), des raccourcis fav/ban, du flash ~1 s après ban/fav.
+- **Hors périmètre** (à l’époque) du trop-plein « vue » (depuis **clos**, [`BACKLOG-HISTORIQUE-VUES-ENTRE-EN-COURS.md`](BACKLOG-HISTORIQUE-VUES-ENTRE-EN-COURS.md)), des raccourcis fav/ban, du flash ~1 s après ban/fav.
 - Ne pas « corriger » le timer ni `plan_batch` dans ce chantier.
 
 ## Contexte code (lecture seule)

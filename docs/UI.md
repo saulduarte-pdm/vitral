@@ -69,8 +69,8 @@ En vue étendue avec 2+ écrans : grille deux colonnes, chrono condensé.
 Filtres en puces : **TOUT** · **FAVORIS** · **BANNIS** · **VID** · **IMG**
 
 Colonnes : HEURE, ÉCR, FICHIER, TYPE, VUE, ACTIONS (Ouvrir, Bannir, Corbeille, étoile).
-- Écart connu : trop de « vue » entre les « en cours », un « en cours » en bas — [`BACKLOG-HISTORIQUE-VUES-ENTRE-EN-COURS.md`](BACKLOG-HISTORIQUE-VUES-ENTRE-EN-COURS.md).
 - Listes événementielles (bannis, favoris, table FAVORIS/BANNIS, journal session) : **plus récent en haut**. Dossiers : tri Nom / Ajout / Avancement inchangé — [`BACKLOG-LISTES-PLUS-RECENT-EN-HAUT.md`](BACKLOG-LISTES-PLUS-RECENT-EN-HAUT.md).
+- Trop-plein « vue » / « en cours » en bas : **clos** (ordre déjà livré, pas de patch moteur) — [`BACKLOG-HISTORIQUE-VUES-ENTRE-EN-COURS.md`](BACKLOG-HISTORIQUE-VUES-ENTRE-EN-COURS.md).
 
 ### Pied
 
