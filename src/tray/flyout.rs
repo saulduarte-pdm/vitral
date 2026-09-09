@@ -4,7 +4,7 @@
 //! notification. Reprend le contenu des sous-menus tray par ecran (lot P2-1)
 //! via `specs_sous_menus_ecrans`, sans dupliquer la logique de calcul.
 
-use egui::{Pos2, ViewportId, ViewportBuilder, Vec2};
+use egui::{Pos2, Vec2, ViewportBuilder, ViewportId};
 
 use crate::i18n::Lang;
 use crate::window::{clamp_pos_to_work_area, rect_en_logique, work_area_rect_pour_point};
@@ -25,12 +25,7 @@ pub(crate) fn viewport_id() -> ViewportId {
 
 /// Position logique du coin haut-gauche du flyout, ancre au clic tray
 /// (coin bas-droit du panneau sur le curseur, comme un menu contextuel).
-pub(crate) fn position_flyout(
-    x_physique: i32,
-    y_physique: i32,
-    taille: Vec2,
-    ppp: f32,
-) -> Pos2 {
+pub(crate) fn position_flyout(x_physique: i32, y_physique: i32, taille: Vec2, ppp: f32) -> Pos2 {
     let zone = work_area_rect_pour_point(x_physique, y_physique);
     let (work_left, work_top, work_right, work_bottom) = rect_en_logique(zone, ppp);
     let ancre_x = x_physique as f32 / ppp;
@@ -66,10 +61,7 @@ pub(crate) fn hauteur_flyout(etats: &[EtatEcran], lang: Lang) -> f32 {
 /// Action declenchee par un item du flyout, ou fermeture demandee.
 pub(crate) enum ResultatFlyout {
     Fermer,
-    Action {
-        ecran: usize,
-        action: ActionEcran,
-    },
+    Action { ecran: usize, action: ActionEcran },
 }
 
 /// Vrai si un clic a eu lieu dans ce viewport mais hors de sa zone outer
@@ -94,8 +86,7 @@ pub(crate) fn clic_exterieur(ctx: &egui::Context) -> bool {
 /// Vrai quand le flyout n'a plus le focus (clic sur le bureau ou une autre
 /// fenetre native). Ignore la premiere frame d'ouverture.
 pub(crate) fn perte_focus(ctx: &egui::Context, frames_ouvert: u8) -> bool {
-    frames_ouvert > 1
-        && ctx.input(|i| i.viewport().focused == Some(false))
+    frames_ouvert > 1 && ctx.input(|i| i.viewport().focused == Some(false))
 }
 
 /// Dessine le contenu du flyout. Renvoie `Some(action)` si l'utilisateur a
@@ -127,11 +118,7 @@ pub(crate) fn dessiner_contenu(
                 .auto_shrink([false; 2])
                 .show(ui, |ui| {
                     for (spec, etat) in specs.iter().zip(etats.iter()) {
-                        ui.label(
-                            egui::RichText::new(&spec.titre)
-                                .strong()
-                                .size(13.0),
-                        );
+                        ui.label(egui::RichText::new(&spec.titre).strong().size(13.0));
                         if etat.nom.is_empty() {
                             ui.label(
                                 egui::RichText::new("—")
@@ -173,10 +160,7 @@ pub(crate) fn viewport_builder(
     lang: Lang,
     ppp: f32,
 ) -> ViewportBuilder {
-    let taille = Vec2::new(
-        FLYOUT_LARGEUR,
-        hauteur_flyout(etats, lang),
-    );
+    let taille = Vec2::new(FLYOUT_LARGEUR, hauteur_flyout(etats, lang));
     let pos = position_flyout(x_physique, y_physique, taille, ppp);
     ViewportBuilder::default()
         .with_title(crate::APP_NAME)

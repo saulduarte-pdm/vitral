@@ -41,15 +41,13 @@ pub(in crate::app_update) fn executer(app: &mut App, ctx: &egui::Context) {
     // clamp). Sans outer_rect mesure (viewport pas encore rempli), on
     // retombe sur la zone de travail primaire.
     let ppp_courant = ctx.pixels_per_point();
-    let (centre_opt, zone_courante) = ctx
-        .input(|i| i.viewport().outer_rect)
-        .map_or_else(
-            || (None, work_area_rect()),
-            |outer| {
-                let (x, y) = centre_physique(outer, ppp_courant);
-                (Some((x, y)), work_area_rect_pour_point(x, y))
-            },
-        );
+    let (centre_opt, zone_courante) = ctx.input(|i| i.viewport().outer_rect).map_or_else(
+        || (None, work_area_rect()),
+        |outer| {
+            let (x, y) = centre_physique(outer, ppp_courant);
+            (Some((x, y)), work_area_rect_pour_point(x, y))
+        },
+    );
     if let Some((x, y)) = centre_opt {
         if centre_a_bouge(app.interface.dernier_centre_physique, (x, y), 8) {
             crate::diag::log(&format!(

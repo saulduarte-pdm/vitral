@@ -124,13 +124,7 @@ mod lignes_amorce_tests {
 
     #[test]
     fn video_ecartee_comme_lot_utilisable() {
-        let lot = lignes_amorce(
-            &[p("v.mp4"), p("a.jpg")],
-            &[0, 1],
-            &|_| true,
-            false,
-            false,
-        );
+        let lot = lignes_amorce(&[p("v.mp4"), p("a.jpg")], &[0, 1], &|_| true, false, false);
         assert_eq!(lot.len(), 1);
         assert_eq!(lot[0].nom, "a.jpg");
         assert_eq!(lot[0].ecran_affiche, 1);
