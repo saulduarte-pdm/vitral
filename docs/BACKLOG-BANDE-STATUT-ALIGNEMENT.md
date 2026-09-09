@@ -1,7 +1,8 @@
 # Backlog — Ligne statut collée en haut de la bande (vue étendue)
 
-**Statut :** **pas fait**, priorité basse, hors sprint.  
+**Statut :** **fait**, recette OK 2026-09-09.  
 **Date d'observation :** 2026-09-07.  
+**fix :** allocation RTL d'abord, cluster gauche left_to_right(Align::Center)  
 **Périmètre :** *ne pas coder tant que le chantier n'est pas ouvert.* Cette fiche reste le constat terrain.  
 **Vue :** **étendue uniquement.** La vue compacte n’est pas concernée.
 
