@@ -28,6 +28,7 @@ La hauteur du mode compact s'ajuste au nombre d'écrans actifs. Les modes
 - À l'arrêt, si une amorce posable existe : bloc « Prochain démarrage » (une ligne `Mn IMG fichier` par écran). Disparaît dès que la rotation tourne.
 - Écart connu (**vue étendue uniquement**) : la ligne statut est collée en haut de la case — [`BACKLOG-BANDE-STATUT-ALIGNEMENT.md`](BACKLOG-BANDE-STATUT-ALIGNEMENT.md).
 - Vue compacte : rythme `STATUT · N dossiers · vues/total` (si sources présentes) — [`BACKLOG-BANDE-STATUT-SEPARATEURS.md`](BACKLOG-BANDE-STATUT-SEPARATEURS.md).
+- Écart connu (**vue compacte**, profil **Favoris**) : le compteur `vues/total` ne bouge pas (ex. `560/569`) ; les profils réels sont OK — [`BACKLOG-COMPTEUR-VUES-FAVORIS-COMPACT.md`](BACKLOG-COMPTEUR-VUES-FAVORIS-COMPACT.md).
 - Ligne message : geste ou panne seulement (journal pour le reste) — [`BACKLOG-LIGNE-MESSAGE-SURSAUTS.md`](BACKLOG-LIGNE-MESSAGE-SURSAUTS.md) (fait, 2026-09-09).
 
 ### Ligne message (sous la bande, pas la bande)
