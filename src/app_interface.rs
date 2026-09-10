@@ -294,14 +294,13 @@ impl Statut {
     ) {
         let texte = texte.into();
         let evenement = detail.clone().unwrap_or_else(|| texte.clone());
-        if niveau != NiveauStatut::Erreur {
-            if self
+        if niveau != NiveauStatut::Erreur
+            && self
                 .hold_action_jusqua
                 .is_some_and(|limite| maintenant < limite)
-            {
-                self.journal.ajouter(&evenement);
-                return;
-            }
+        {
+            self.journal.ajouter(&evenement);
+            return;
         }
         self.texte = texte;
         self.niveau = niveau;
