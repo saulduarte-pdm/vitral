@@ -708,14 +708,6 @@ impl App {
             .clone()
     }
 
-    /// Réenregistre les raccourcis depuis la config et sauvegarde.
-    pub(crate) fn reapply_hotkeys(&mut self) {
-        if let Some(mgr) = self.interface.hotkeys.as_mut() {
-            self.interface.hotkey_conflicts = mgr.apply(&self.config.hotkeys);
-        }
-        self.persist();
-    }
-
     /// Index `IDesktopWallpaper` de l'écran qui contient le curseur, s'il est utilisable.
     pub(crate) fn ecran_sous_curseur(&self) -> Option<usize> {
         let (x, y) = crate::window::position_curseur()?;

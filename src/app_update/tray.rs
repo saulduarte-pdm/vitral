@@ -1,5 +1,6 @@
 //! Etapes de bookkeeping du tray : dispatch des raccourcis et actions du
-//! menu, et synchronisation des caches (langue, icone/tooltip, profils).
+//! menu, réenregistrement des raccourcis, et synchronisation des caches
+//! (langue, icone/tooltip, profils).
 
 use std::time::Instant;
 
@@ -22,6 +23,16 @@ pub(in crate::app_update) fn dispatcher_raccourcis(app: &mut App, ctx: &egui::Co
         app.handle_hotkey(action, ctx);
     }
     ctx.request_repaint();
+}
+
+impl App {
+    /// Réenregistre les raccourcis depuis la config et sauvegarde.
+    pub(crate) fn reapply_hotkeys(&mut self) {
+        if let Some(mgr) = self.interface.hotkeys.as_mut() {
+            self.interface.hotkey_conflicts = mgr.apply(&self.config.hotkeys);
+        }
+        self.persist();
+    }
 }
 
 pub(in crate::app_update) fn dispatcher_tray(app: &mut App, ctx: &egui::Context) {
