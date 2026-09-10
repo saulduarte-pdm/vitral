@@ -4,7 +4,12 @@
 //! sont recalcules a l'ouverture de la revue ou au rendu.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+
+use crate::rotation;
+use crate::scanner;
+use crate::shellops;
+use crate::wallpaper;
 
 /// Quel lot le panneau de revue affiche.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -47,5 +52,39 @@ impl crate::App {
         self.review_state.review_dims.clear();
         self.review_state.review_durations.clear();
         self.review_state.review_needed_w = None;
+    }
+
+    /// Calcule les dimensions de chaque ecran (appel COM), retourne un Vec<String>
+    /// de la forme "WxH" pour les n premiers ecrans. Appele une seule fois a
+    /// l'ouverture de la revue ; le resultat est cache dans review_dims.
+    pub(crate) fn compute_review_dims(&self, n: usize) -> Vec<String> {
+        (0..n)
+            .map(|i| {
+                wallpaper::monitor_rect(&self.media.dw, i as u32)
+                    .map(|r| format!("{}x{}", r.right - r.left, r.bottom - r.top))
+                    .unwrap_or_default()
+            })
+            .collect()
+    }
+
+    /// Duree formatee d'un media pour la revue, via le cache par chemin.
+    ///
+    /// Lit la propriete Shell System.Media.Duration au premier passage d'un
+    /// chemin (un seul appel COM par fichier, jamais par frame), puis sert le
+    /// cache. Chaine vide pour les images ou si la propriete est indisponible
+    /// (l'echec est aussi cache : pas de nouvel essai a chaque frame).
+    pub(crate) fn review_duration(&mut self, path: &Path) -> String {
+        if !scanner::is_video(path) {
+            return String::new();
+        }
+        self.review_state
+            .review_durations
+            .entry(path.to_path_buf())
+            .or_insert_with(|| {
+                shellops::media_duration_secs(path)
+                    .map(rotation::format_duration)
+                    .unwrap_or_default()
+            })
+            .clone()
     }
 }
