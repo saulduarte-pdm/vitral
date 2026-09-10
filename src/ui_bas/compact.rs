@@ -4,6 +4,7 @@
 //! aussi posée au pied de l'étendu. Hors compact : historique, langue, dossiers.
 
 use crate::ds::*;
+use crate::favoris;
 use crate::historique::{self, CleHistorique};
 use crate::i18n::{tr, TrKey};
 use crate::profil;
@@ -140,8 +141,11 @@ fn bande_statut(app: &mut App, ui: &mut egui::Ui) {
         (cle, led)
     };
     let n_dossiers = app.media.folder_infos.len();
-    let vues: usize = app.media.folder_infos.iter().map(|f| f.vues).sum();
-    let total: usize = app.media.folder_infos.iter().map(|f| f.total).sum();
+    let (vues, total) = favoris::compteur_vues_total(
+        app.config.favoris_actif,
+        &app.media.folder_infos,
+        app.media.playlist.as_ref(),
+    );
     let lang = app.interface.lang;
     let comptes = format!(
         "· {n_dossiers} {} · {vues}/{total}",

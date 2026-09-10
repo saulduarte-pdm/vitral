@@ -1,8 +1,9 @@
 # Backlog — Compacte : compteur `vues/total` figé en profil Favoris
 
-**Statut :** **pas fait**.  
+**Statut :** **fait**. Chantier clos.  
 **Date d'observation :** 2026-09-09.  
-**Périmètre :** *ne pas coder tant que le chantier n’est pas ouvert.*  
+**Date de clôture :** 2026-09-10.  
+**Périmètre (à l'ouverture) :** *ne pas coder tant que le chantier n’est pas ouvert.* Cette fiche conserve le constat.  
 **Vue :** **compacte**, slot **Favoris** (« Jouer les favoris » coché). Les **autres profils** (réels) sont OK.
 
 ## Observation utilisateur
@@ -39,6 +40,6 @@ Attendu : en Favoris, le numérateur avance au fil des poses, comme sur un profi
 - Étendu : même comportement que compacte pour ce compteur, ou documenté si volontairement différent.
 - Slot Profil « Favoris », séparateurs, rotation, `seen` pour l’épuisement des profils réels : sans régression.
 
-## Relance
+## Décision (2026-09-10)
 
-Quand ce backlog passe en chantier : `rebuild_folder_infos` + `bande_statut` compacte (et étendu si même gel). Relire `src/favoris.rs` / `refresh.rs` (ignore `seen`). Ne pas rouvrir le slot libellé Favoris.
+`seen` inchangé (`doit_marquer_vu` reste faux en Favoris). `folder_infos` inchangé (table dossiers / épuisés profil réel). Compteur bande = `favoris::compteur_vues_total` : profil réel = somme `folder_infos` ; Favoris = `playlist.vues_cycle()` / `playlist.len()` (compacte et étendu). Relance playlist en fin de cycle : le numérateur repart de 0.

@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use crate::app_interface::FiltreEtendu;
 use crate::app_media::EffetBan;
 use crate::ds::*;
+use crate::favoris;
 use crate::historique;
 use crate::historique::historique_session::{hauteur_corps_table, HistoriqueSession};
 use crate::i18n::{tr, TrKey};
@@ -225,8 +226,11 @@ fn bande_statut(app: &mut App, ui: &mut egui::Ui) {
         TemoinEtat::Lecture => TrKey::LabelEnLecture,
     };
     let n_dossiers = app.media.folder_infos.len();
-    let vues: usize = app.media.folder_infos.iter().map(|f| f.vues).sum();
-    let total: usize = app.media.folder_infos.iter().map(|f| f.total).sum();
+    let (vues, total) = favoris::compteur_vues_total(
+        app.config.favoris_actif,
+        &app.media.folder_infos,
+        app.media.playlist.as_ref(),
+    );
     let n_epuises = app
         .media
         .folder_infos

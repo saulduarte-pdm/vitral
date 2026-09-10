@@ -143,6 +143,26 @@ pub(crate) fn doit_marquer_vu(favoris_actif: bool) -> bool {
     !favoris_actif
 }
 
+/// Compteur bande statut `vues/total`.
+///
+/// Profil réel : somme de `folder_infos` (vues = `seen`). Mode Favoris : curseur
+/// / taille de la playlist du cycle — `seen` ne bouge pas (`doit_marquer_vu`).
+pub(crate) fn compteur_vues_total(
+    favoris_actif: bool,
+    folder_infos: &[crate::folders::FolderInfo],
+    playlist: Option<&crate::scanner::Playlist>,
+) -> (usize, usize) {
+    if favoris_actif {
+        return match playlist {
+            Some(pl) => (pl.vues_cycle(), pl.len()),
+            None => (0, 0),
+        };
+    }
+    let vues = folder_infos.iter().map(|f| f.vues).sum();
+    let total = folder_infos.iter().map(|f| f.total).sum();
+    (vues, total)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -406,5 +426,67 @@ mod tests {
         let action = basculer(&mut favoris, &chemin);
         assert_eq!(action, ActionFavori::Retirer);
         assert_eq!(favoris, vec![PathBuf::from("C:/a/b.jpg")]);
+    }
+
+    fn infos_figees() -> Vec<crate::folders::FolderInfo> {
+        vec![crate::folders::FolderInfo {
+            chemin: "C:/a".into(),
+            vues: 560,
+            total: 569,
+        }]
+    }
+
+    #[test]
+    fn compteur_profil_reel_somme_folder_infos() {
+        let (vues, total) = compteur_vues_total(false, &infos_figees(), None);
+        assert_eq!((vues, total), (560, 569));
+    }
+
+    #[test]
+    fn compteur_favoris_sans_playlist_zero() {
+        let (vues, total) = compteur_vues_total(true, &infos_figees(), None);
+        assert_eq!((vues, total), (0, 0));
+    }
+
+    #[test]
+    fn compteur_favoris_avance_avec_le_curseur() {
+        let mut pl = crate::scanner::Playlist::new_ordonnee(vec![
+            PathBuf::from("C:/fav/a.jpg"),
+            PathBuf::from("C:/fav/b.jpg"),
+            PathBuf::from("C:/fav/c.jpg"),
+        ]);
+        assert_eq!(
+            compteur_vues_total(true, &infos_figees(), Some(&pl)),
+            (0, 3)
+        );
+        let _ = pl.next_matching(&|_| true);
+        let _ = pl.next_matching(&|_| true);
+        assert_eq!(
+            compteur_vues_total(true, &infos_figees(), Some(&pl)),
+            (2, 3)
+        );
+    }
+
+    #[test]
+    fn compteur_favoris_ignore_folder_infos_figes() {
+        let pl = crate::scanner::Playlist::new_ordonnee(vec![PathBuf::from("C:/fav/a.jpg")]);
+        assert_eq!(
+            compteur_vues_total(true, &infos_figees(), Some(&pl)),
+            (0, 1)
+        );
+    }
+
+    #[test]
+    fn compteur_favoris_cycle_epuise_affiche_total() {
+        let mut pl = crate::scanner::Playlist::new_ordonnee(vec![
+            PathBuf::from("C:/fav/a.jpg"),
+            PathBuf::from("C:/fav/b.jpg"),
+        ]);
+        let _ = pl.next_matching(&|_| true);
+        let _ = pl.next_matching(&|_| true);
+        assert_eq!(
+            compteur_vues_total(true, &infos_figees(), Some(&pl)),
+            (2, 2)
+        );
     }
 }

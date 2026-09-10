@@ -96,13 +96,14 @@ impl Playlist {
         }
     }
 
-    /// Nombre total d'images dans la playlist.
-    ///
-    /// Conservée pour la cohérence de l'API (paire avec `is_empty`) et la
-    /// couverture de test ; non appelée par l'interface graphique.
-    #[allow(dead_code)]
+    /// Nombre total d'images dans la playlist (taille du cycle courant).
     pub fn len(&self) -> usize {
         self.order.len()
+    }
+
+    /// Entrées déjà tirées dans le cycle courant (curseur, borné à `len`).
+    pub fn vues_cycle(&self) -> usize {
+        self.cursor.min(self.order.len())
     }
 
     /// Indique si la playlist est vide.

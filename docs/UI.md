@@ -26,9 +26,9 @@ La hauteur du mode compact s'ajuste au nombre d'écrans actifs. Les modes
 - Droite : profil (compact) ou synthèse dossiers/épuisés (étendu) ; engrenage + bascule de vue (étendu)
 - Vue compacte : « Jouer les favoris » coché → slot Profil = **Favoris** (`TrKey::ProfilFavoris`) ; décoché → nom du profil réel. Étendu : synthèse au profil réel (inchangé) — [`BACKLOG-PROFIL-FAVORIS-COMPACT.md`](BACKLOG-PROFIL-FAVORIS-COMPACT.md) (fait, recette compacte + étendu 2026-09-09).
 - À l'arrêt, si une amorce posable existe : bloc « Prochain démarrage » (une ligne `Mn IMG fichier` par écran). Disparaît dès que la rotation tourne.
-- Écart connu (**vue étendue uniquement**) : la ligne statut est collée en haut de la case — [`BACKLOG-BANDE-STATUT-ALIGNEMENT.md`](BACKLOG-BANDE-STATUT-ALIGNEMENT.md).
+- Vue étendue : ligne statut centrée verticalement dans la bande (allocation RTL d'abord) — [`BACKLOG-BANDE-STATUT-ALIGNEMENT.md`](BACKLOG-BANDE-STATUT-ALIGNEMENT.md) (fait, recette 2026-09-09).
 - Vue compacte : rythme `STATUT · N dossiers · vues/total` (si sources présentes) — [`BACKLOG-BANDE-STATUT-SEPARATEURS.md`](BACKLOG-BANDE-STATUT-SEPARATEURS.md).
-- Écart connu (**vue compacte**, profil **Favoris**) : le compteur `vues/total` ne bouge pas (ex. `560/569`) ; les profils réels sont OK — [`BACKLOG-COMPTEUR-VUES-FAVORIS-COMPACT.md`](BACKLOG-COMPTEUR-VUES-FAVORIS-COMPACT.md).
+- Vue compacte + Favoris : `vues/total` = curseur / taille de la playlist du cycle (pas `seen`) ; profil réel : somme `folder_infos` — [`BACKLOG-COMPTEUR-VUES-FAVORIS-COMPACT.md`](BACKLOG-COMPTEUR-VUES-FAVORIS-COMPACT.md) (fait, 2026-09-10).
 - Ligne message : geste ou panne seulement (journal pour le reste) — [`BACKLOG-LIGNE-MESSAGE-SURSAUTS.md`](BACKLOG-LIGNE-MESSAGE-SURSAUTS.md) (fait, 2026-09-09).
 
 ### Ligne message (sous la bande, pas la bande)
