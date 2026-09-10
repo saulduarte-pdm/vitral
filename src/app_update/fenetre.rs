@@ -1,6 +1,7 @@
 //! Etapes de bookkeeping fenetre : resolution du HWND, autoplay, handlers,
 //! reveil d'instance, fermeture/minimisation, capture de touche.
 
+use crate::app_interface::ModeFenetre;
 use crate::diag;
 use crate::hotkeys;
 use crate::App;
@@ -129,5 +130,41 @@ pub(in crate::app_update) fn capture_touche(app: &mut App, ctx: &egui::Context) 
             }
         }
         app.reapply_hotkeys();
+    }
+}
+
+impl crate::App {
+    /// Surface actuellement affichee, pour la memoriser au masquage.
+    pub(crate) fn mode_fenetre_courant(&self) -> ModeFenetre {
+        ModeFenetre {
+            compact: self.config.compact,
+            parametres: self
+                .interface
+                .show_settings
+                .then_some(self.interface.onglet_parametres),
+        }
+    }
+
+    /// Repose la fenetre sur `mode`. Ne persiste rien : le masquage et le
+    /// reveil ne sont pas des actions de configuration (disque silencieux).
+    pub(crate) fn appliquer_mode_fenetre(&mut self, mode: ModeFenetre) {
+        self.config.compact = mode.compact;
+        match mode.parametres {
+            Some(onglet) => {
+                self.interface.show_settings = true;
+                self.interface.onglet_parametres = onglet;
+            }
+            None => self.interface.show_settings = false,
+        }
+    }
+
+    /// Ouvre la page Parametres (remplace les panneaux habituels).
+    pub(crate) fn action_ouvrir_parametres(&mut self) {
+        self.interface.ouvrir_parametres();
+    }
+
+    /// Ferme Parametres et retourne a la console.
+    pub(crate) fn action_fermer_parametres(&mut self) {
+        self.interface.show_settings = false;
     }
 }

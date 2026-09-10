@@ -305,30 +305,6 @@ impl App {
 
     /// Masque la fenetre en la deplacant hors ecran (la boucle continue de tourner,
     /// contrairement a un vrai masquage qui figerait rotation et menu tray).
-    /// Surface actuellement affichee, pour la memoriser au masquage.
-    fn mode_fenetre_courant(&self) -> ModeFenetre {
-        ModeFenetre {
-            compact: self.config.compact,
-            parametres: self
-                .interface
-                .show_settings
-                .then_some(self.interface.onglet_parametres),
-        }
-    }
-
-    /// Repose la fenetre sur `mode`. Ne persiste rien : le masquage et le
-    /// reveil ne sont pas des actions de configuration (disque silencieux).
-    fn appliquer_mode_fenetre(&mut self, mode: ModeFenetre) {
-        self.config.compact = mode.compact;
-        match mode.parametres {
-            Some(onglet) => {
-                self.interface.show_settings = true;
-                self.interface.onglet_parametres = onglet;
-            }
-            None => self.interface.show_settings = false,
-        }
-    }
-
     pub(crate) fn hide_to_tray(&mut self, ctx: &egui::Context) {
         // Memorise la surface avant de la quitter : c'est elle que le tray
         // retrouvera. Capture AVANT la fermeture de la revue ci-dessous, qui
@@ -400,16 +376,6 @@ impl App {
         self.persist();
         self.interface.last_auto_size = None;
         self.interface.wants_tray_anchor = true;
-    }
-
-    /// Ouvre la page Parametres (remplace les panneaux habituels).
-    pub(crate) fn action_ouvrir_parametres(&mut self) {
-        self.interface.ouvrir_parametres();
-    }
-
-    /// Ferme Parametres et retourne a la console.
-    pub(crate) fn action_fermer_parametres(&mut self) {
-        self.interface.show_settings = false;
     }
 
     /// Logique commune de fermeture demandee par l'utilisateur (bouton Quitter
