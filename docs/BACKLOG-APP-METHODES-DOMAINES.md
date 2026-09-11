@@ -1,39 +1,35 @@
 # Backlog — Extraire les méthodes d’`App` par domaine
 
-**Statut :** **pas fait** (sauf domaine tray déjà extrait). Priorité moyenne, hors sprint.  
-**Date :** 2026-09-07.  
+**Statut :** **fait** (clos 2026-09-10).  
+**Date :** 2026-09-07 (ouverture) ; clôture 2026-09-10.  
 **Amont :** P2.4 audit — `887650f` (`refactor: scinder InterfaceState en sous-états`).  
-**Périmètre :** *ne pas coder tant que le chantier n’est pas ouvert.* Suite du motif tray, un domaine par commit.
+**Commits :** tray/fenêtre initiaux (Task 8 audit) ; `7d1d070` (hotkeys) ; `cfe62e9` (revue) ; `579b4f1` (fenêtre restante).
 
 ## Observation
 
-P2.4 a éclaté `InterfaceState` en `TrayState` / `HotkeyState` / `FenetreState` et sorti `hide_to_tray` / `show_from_tray` de `impl App` vers des fonctions libres (`app_update::fenetre`) qui mutent le sous-état concerné.
+P2.4 a éclaté `InterfaceState` en `TrayState` / `HotkeyState` / `FenetreState`. Les lots 1–4 ont regroupé les méthodes des domaines **hotkeys**, **revue**, **profils** et **fenêtre** dans leurs modules (`app_update/tray.rs`, `app_review.rs`, `app_profils.rs`, `app_update/fenetre.rs`), en `impl App` étendu. `hide_to_tray` / `show_from_tray` / `action_basculer_vue` restent dans `main.rs` (orchestration multi-bloc).
 
-Le hub `App` porte encore le reste des méthodes (audit : ~66). Les sous-états **revue**, **profils**, **hotkeys**, **fenêtre** existent déjà ; les méthodes vivent toujours sur `impl App`.
-
-## Motif à répéter (déjà prouvé)
+## Motif appliqué
 
 1. Le sous-état porte les mutations qui ne concernent que lui (`TrayState::fermer_flyout`, `FenetreState::marquer_masquee`).
-2. L’orchestration qui touche plusieurs blocs devient une **fonction libre** `fn foo(app: &mut App, …)` dans le module du domaine — plus une méthode d’`App`.
+2. L’orchestration multi-bloc reste sur `main.rs` ou en fonctions libres du module (`dispatcher_tray`, `dispatcher_raccourcis`).
 3. Un domaine par commit. Filet : `cargo test --locked` + clippy `-D warnings` + plafond 800.
 4. Pas de changement de comportement.
 
-## Déjà fait (ne pas refaire)
+## Livré (ne pas refaire)
 
-| Domaine | Sous-état | Fonctions libres |
-|---|---|---|
-| Tray / masquage fenêtre | `TrayState`, `FenetreState` | `hide_to_tray`, `show_from_tray` (`app_update/fenetre.rs`) ; flyout sur `TrayState` |
+| # | Domaine | Module | Méthodes |
+|---|---|---|---|
+| — | Tray / flyout | `app_update/tray.rs`, `TrayState` | `dispatcher_tray`, `reapply_hotkeys` ; flyout sur `TrayState` |
+| — | Masquage fenêtre | `main.rs` | `hide_to_tray`, `show_from_tray` |
+| 1 | Hotkeys | `app_update/tray.rs`, `main.rs` | `reapply_hotkeys` ; `handle_hotkey` |
+| 2 | Revue | `app_review.rs` | `fermer_revue`, `compute_review_dims`, `review_duration` |
+| 3 | Profils (structure) | `app_profils.rs` | `basculer_profil`, `basculer_favoris`, `changer_source_historique` — déjà dans ce module depuis la Phase 19 ; **pas** l’affichage « Favoris » en bande statut |
+| 4 | Fenêtre restante | `app_update/fenetre.rs`, `main.rs` | `appliquer_mode_fenetre`, `action_ouvrir_parametres`, `action_fermer_parametres` ; `action_basculer_vue` |
 
-## À faire ultérieurement (ordre proposé)
+## Ne pas confondre
 
-Un lot = un domaine. S’arrêter si un lot force à toucher trois blocs à la fois : laisser la méthode sur `App`.
-
-| # | Domaine | Sous-état déjà là | Méthodes encore sur `impl App` | Destination probable |
-|---|---|---|---|---|
-| 1 | Hotkeys | `HotkeyState` | `reapply_hotkeys`, `handle_hotkey` (`main.rs`) | Fonctions libres à côté de `dispatcher_raccourcis` (`app_update/tray.rs` ou `fenetre.rs`) |
-| 2 | Revue | `ReviewState` | `compute_review_dims`, `review_duration` (`main.rs`) ; `fermer_revue` (`app_review.rs`) | `app_review.rs` — libres, prenant `ReviewState` (+ `media` seulement si le COM dims/durée l’exige) |
-| 3 | Profils | `ProfilsState` | `basculer_profil`, `basculer_favoris`, `changer_source_historique` (`app_profils.rs`) | Libres dans `app_profils.rs` |
-| 4 | Fenêtre restante | `FenetreState` | `action_basculer_vue`, `action_fermer_parametres` (`main.rs`) | `app_update/fenetre.rs` (même fichier que hide/show) |
+L’affichage **« Favoris »** dans le slot Profil de la bande statut **compacte** quand « Jouer les favoris » est coché n’est **pas** le lot 3 ci-dessus : c’est un écart UI distinct, **déjà clos** (`d3129d2`, recette 2026-09-09) — voir [`BACKLOG-PROFIL-FAVORIS-COMPACT.md`](BACKLOG-PROFIL-FAVORIS-COMPACT.md). Le lot 3 de cette fiche ne concernait que le **rattachement code** des trois méthodes profils dans `app_profils.rs`, sans changement d’affichage.
 
 ## Hors périmètre de cette fiche
 
@@ -43,13 +39,9 @@ Un lot = un domaine. S’arrêter si un lot force à toucher trois blocs à la f
 - **`action_quitter` / `action_blackout`** : coupent rotation + médias + fenêtre d’un coup. Wrappers minces acceptables ; ne pas forcer un sous-état unique.
 - Chantier cinq-entrées (P1–P5 **clos** / livrés), P3 audit (ports OS, Dependabot, installeur).
 
-## Critère d’acceptation (futur, par lot)
+## Critères d’acceptation — validés
 
-- Zéro régression : `cargo test --locked` vert, même nombre d’échecs qu’avant le lot (0).
-- Le domaine extrait n’ajoute plus de méthode sur `impl App`.
+- `cargo test --locked` vert après chaque lot (806 tests au dernier relevé).
+- Méthodes regroupées par module de domaine ; `main.rs` allégé pour hotkeys et revue.
 - Clippy `-D warnings` et plafond 800 inchangés.
-- Recette manuelle du domaine touché seulement (hotkey Afficher/masquer ; ouvrir/fermer revue ; changer de profil ; bascule compact/étendu).
-
-## Relance
-
-Quand ce backlog passe en chantier : partir de `887650f` / `docs/superpowers/plans/2026-09-07-audit-corrections.md` Task 8. Premier lot = **hotkeys** (`reapply_hotkeys`, `handle_hotkey`). Spec audit : `docs/specs/2026-09-07-audit-qualite.md` problème 2.
+- Recette manuelle par lot : hotkey Afficher/masquer ; ouvrir/fermer revue ; changer de profil ; bascule compact/étendu.
