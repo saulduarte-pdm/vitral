@@ -1233,9 +1233,8 @@ mod tests {
     };
     use crate::ds::{
         Palette, COLOR_ERROR, COMPACT_W, FONT_BUTTON, FONT_CHRONO, FONT_MONO_MICRO, FONT_REGIE_CTA,
-        MEDIA_IMG, MEDIA_VID,
-        PRIMARY_ACTIVE, PRIMARY_HOVER, PRIMARY_INERTE, SEEK_BACK_INK, SEEK_FWD_INK, SEEK_H,
-        SEEK_INK, SEEK_W_LARGE, SEEK_W_PETIT, TRANSPORT_CARRE_W,
+        MEDIA_IMG, MEDIA_VID, PRIMARY_ACTIVE, PRIMARY_HOVER, PRIMARY_INERTE, SEEK_BACK_INK,
+        SEEK_FWD_INK, SEEK_H, SEEK_INK, SEEK_W_LARGE, SEEK_W_PETIT, TRANSPORT_CARRE_W,
     };
     use crate::i18n::TrKey;
 
@@ -1490,7 +1489,7 @@ mod tests {
         assert_eq!(gap_bloc_actions(0.0), GAP_ACTIONS_MIN);
         assert_eq!(gap_bloc_actions(-500.0), GAP_ACTIONS_MIN);
         assert_eq!(gap_bloc_actions(100.0), GAP_ACTIONS_MIN);
-        assert!(GAP_ACTIONS_MIN > 0.0);
+        const { assert!(GAP_ACTIONS_MIN > 0.0) };
     }
 
     #[test]

@@ -11,6 +11,7 @@
 /// unique plutot que des litteraux disperses.
 pub(crate) const APP_NAME: &str = "Vitral";
 
+mod acp;
 mod amorce;
 mod app_historique;
 mod app_interface;
@@ -107,6 +108,8 @@ struct App {
     /// Bloc de domaine interface (fenetre, mise en page et panneaux), voir
     /// `app_interface::InterfaceState`.
     pub(crate) interface: InterfaceState,
+    /// Plan de controle local (named pipe). Absent ou inerte si le pipe echoue.
+    pub(crate) acp: crate::acp::AcpEtat,
 }
 
 impl From<ThemeMode> for egui::ThemePreference {
@@ -168,7 +171,8 @@ impl App {
         // et on efface ce qui etait deja sur disque.
         let signal_extinction = std::sync::Arc::new(extinction::SignalExtinction::new());
         signal_extinction.definir_option(config.fermer_avec_windows);
-        if config.hors_cloud {
+        let hors_cloud = config.hors_cloud;
+        if hors_cloud {
             crate::paths::appliquer_hors_cloud(&crate::paths::data_dir());
         }
         let n_ecrans = monitor_count as usize;
@@ -300,6 +304,7 @@ impl App {
                 cycle_epuise: false,
                 instance,
             },
+            acp: crate::acp::AcpEtat::demarrer(hors_cloud),
         }
     }
 
@@ -384,6 +389,7 @@ impl App {
     /// ferme la fenetre. `cause` alimente le log de diagnostic pour distinguer
     /// l'origine du clic.
     pub(crate) fn action_quitter(&mut self, ctx: &egui::Context, cause: &str) {
+        self.acp.arreter();
         self.rotation.running = false;
         diag::log(&format!("running=false cause={cause}"));
         // Noircir AVANT de tuer les videos (meme ordre que Blackout) : le noir

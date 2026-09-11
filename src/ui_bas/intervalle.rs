@@ -182,7 +182,7 @@ mod encombrement_tests {
     #[test]
     fn champ_intervalle_a_une_largeur_minimale_cliquable() {
         assert_eq!(largeur_valeur_intervalle(0.0), PASTILLE_INTERVALLE_W);
-        assert!(PASTILLE_INTERVALLE_W >= 38.0);
-        assert!(COMPACT_W >= 480.0);
+        const { assert!(PASTILLE_INTERVALLE_W >= 38.0) };
+        const { assert!(COMPACT_W >= 480.0) };
     }
 }

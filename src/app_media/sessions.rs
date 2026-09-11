@@ -38,26 +38,36 @@ impl App {
         self.rotation.next_tick = Instant::now() + Duration::from_secs(self.config.interval_secs);
     }
 
-    /// Bascule pause/reprise du menu tray et du raccourci clavier associe.
+    /// Pause/reprise idempotente du cycle de rotation (`paused: true|false`).
     ///
-    /// Une pause n'est pas un arret : `running` reste vrai (l'application est
-    /// toujours en rotation, simplement suspendue), c'est `pause_reste` qui
-    /// porte l'etat. Mettre en pause quand la rotation est deja arretee n'a
-    /// aucun sens : l'action est alors ignoree.
-    pub(crate) fn basculer_pause(&mut self) {
-        if !self.rotation.running {
-            diag::log("pause ignoree: rotation arretee");
-            return;
-        }
-        match self.rotation.pause_reste.take() {
-            Some(reste) => {
-                // Reprise : le minuteur repart pour le temps qui restait, pas
-                // pour un intervalle complet.
-                self.rotation.next_tick = Instant::now() + reste;
-                // Une session dont l'ecran est gele par la pause SELECTIVE
-                // plein ecran reste en pause : la degeler ici la ferait
-                // repartir le temps d'une frame, jusqu'a ce que la
-                // reconciliation d'`update` la regele (video qui sursaute).
+    /// Cas d'usage unique pour UI, tray, hotkeys, NOIR et ACP. `running` reste
+    /// vrai pendant une pause. Sans rotation : `RotationArretee`, aucun IPC.
+    /// Deja dans l'etat demande : aucun `set_pause` mpv.
+    pub(crate) fn set_pause(&mut self, paused: bool) -> crate::acp::StatutPause {
+        use crate::acp::StatutPause;
+        let deja = self.rotation.pause_reste.is_some();
+        match crate::acp::decider_set_paused(self.rotation.running, deja, paused) {
+            StatutPause::RotationArretee => {
+                diag::log("pause ignoree: rotation arretee");
+                StatutPause::RotationArretee
+            }
+            StatutPause::DejaDansLEtat => StatutPause::DejaDansLEtat,
+            StatutPause::Appliquer { paused: true } => {
+                self.rotation.pause_reste = Some(
+                    self.rotation
+                        .next_tick
+                        .saturating_duration_since(Instant::now()),
+                );
+                for v in &self.media.videos {
+                    v.set_pause(true);
+                }
+                diag::log("pause=true cause=set_pause");
+                StatutPause::Appliquer { paused: true }
+            }
+            StatutPause::Appliquer { paused: false } => {
+                if let Some(reste) = self.rotation.pause_reste.take() {
+                    self.rotation.next_tick = Instant::now() + reste;
+                }
                 for v in &self.media.videos {
                     if !plein_ecran::doit_pauser_ecran(
                         self.config.pause_plein_ecran,
@@ -67,20 +77,16 @@ impl App {
                         v.set_pause(false);
                     }
                 }
-                diag::log("pause=false cause=tray/hotkey pause");
-            }
-            None => {
-                self.rotation.pause_reste = Some(
-                    self.rotation
-                        .next_tick
-                        .saturating_duration_since(Instant::now()),
-                );
-                for v in &self.media.videos {
-                    v.set_pause(true);
-                }
-                diag::log("pause=true cause=tray/hotkey pause");
+                diag::log("pause=false cause=set_pause");
+                StatutPause::Appliquer { paused: false }
             }
         }
+    }
+
+    /// Bascule pause/reprise du menu tray et du raccourci clavier associe.
+    pub(crate) fn basculer_pause(&mut self) {
+        let vouloir_pause = self.rotation.pause_reste.is_none();
+        let _ = self.set_pause(vouloir_pause);
     }
 
     /// Annule une pause en cours sans toucher au minuteur (l'appelant le
@@ -110,5 +116,45 @@ impl App {
                 v.set_pause(false);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests_set_pause {
+    use crate::acp::DecisionPause;
+    use crate::app_update::tests_support::fixture_test;
+
+    #[test]
+    fn set_pause_refuse_si_arrete() {
+        let mut app = fixture_test();
+        assert_eq!(app.set_pause(true), DecisionPause::RotationArretee);
+        assert!(app.rotation.pause_reste.is_none());
+    }
+
+    #[test]
+    fn set_pause_idempotent() {
+        let mut app = fixture_test();
+        app.rotation.running = true;
+        assert_eq!(
+            app.set_pause(true),
+            DecisionPause::Appliquer { paused: true }
+        );
+        assert!(app.rotation.pause_reste.is_some());
+        assert_eq!(app.set_pause(true), DecisionPause::DejaDansLEtat);
+        assert_eq!(
+            app.set_pause(false),
+            DecisionPause::Appliquer { paused: false }
+        );
+        assert!(app.rotation.pause_reste.is_none());
+    }
+
+    #[test]
+    fn basculer_delegue_au_set() {
+        let mut app = fixture_test();
+        app.rotation.running = true;
+        app.basculer_pause();
+        assert!(app.rotation.pause_reste.is_some());
+        app.basculer_pause();
+        assert!(app.rotation.pause_reste.is_none());
     }
 }
