@@ -2,11 +2,9 @@
 
 mod audit;
 mod contract;
-mod identite;
-#[rustfmt::skip]
-mod pause;
-#[rustfmt::skip]
 mod enabled;
+mod identite;
+mod pause;
 mod pipe;
 mod projection;
 mod queue;
@@ -26,10 +24,9 @@ use pipe::{Serveur, NOM_PIPE};
 use projection::{projeter, reviser, CorpsProjection, EntreeProjection, Snapshot};
 use queue::Job;
 
+pub(crate) use enabled::{decider_set_enabled, DecisionBascule};
 pub(crate) use pause::DecisionPause as StatutPause;
 pub(crate) use pause::{decider_set_paused, DecisionPause};
-#[rustfmt::skip]
-pub(crate) use enabled::{decider_set_enabled, DecisionBascule};
 
 pub(crate) struct AcpEtat {
     pub(crate) instance_id: String,
