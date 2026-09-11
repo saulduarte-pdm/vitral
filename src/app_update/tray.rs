@@ -52,15 +52,8 @@ pub(in crate::app_update) fn dispatcher_tray(app: &mut App, ctx: &egui::Context)
                 app.action_previous();
             }
             tray::TrayAction::StartStop => {
-                app.rotation.running = !app.rotation.running;
-                diag::log(&format!(
-                    "running={} cause=tray startstop",
-                    app.rotation.running
-                ));
-                // Execution immediate : le menu tray est un menu Win32, il
-                // se ferme de lui-meme au clic et n'a donc pas le probleme
-                // d'absence de retour visuel du bouton de la fenetre.
-                super::bascule::executer_bascule(app, app.rotation.running);
+                let cible = !app.rotation.running;
+                let _ = app.set_rotation_enabled(cible);
             }
             tray::TrayAction::Pause => {
                 app.basculer_pause();
