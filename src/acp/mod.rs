@@ -152,6 +152,12 @@ fn executer_job(app: &mut App, job: &Job) -> String {
                 )
             }
         },
+        Commande::SetEnabled { .. } => encoder_erreur(
+            &job.request_id,
+            Some(&app.acp.instance_id),
+            Some(app.acp.state_revision),
+            CodeErreur::InternalError,
+        ),
     }
 }
 
