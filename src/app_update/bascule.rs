@@ -274,4 +274,13 @@ mod tests_bascule {
             DecisionBascule::DejaDansLEtat
         );
     }
+
+    #[test]
+    fn occupe_mappe_sur_busy_cote_contrat() {
+        use crate::acp::contract::{encoder_erreur, CodeErreur};
+        let s = encoder_erreur("e1", Some("i"), Some(1), CodeErreur::Busy);
+        assert!(s.contains("\"ok\":false"));
+        assert!(s.contains("\"code\":\"busy\""));
+        assert!(s.contains("\"retryable\":true"));
+    }
 }
