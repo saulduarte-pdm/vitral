@@ -1,6 +1,6 @@
 //! Panneau central de l'interface (`App::ui_panneau_central`).
 //!
-//! Affiche le titre, la synthese des dossiers (chips), la toolbar 2x2 et la
+//! Affiche le titre, la synthese des dossiers (chips), la toolbar et la
 //! liste scrollable des dossiers. Extrait de ui.rs sans changement de
 //! comportement.
 
@@ -8,6 +8,9 @@ use crate::config::FolderSort;
 use crate::ds::*;
 use crate::folders::ordre_dossiers;
 use crate::i18n::{tr, TrKey};
+use crate::ui_parametres::{
+    confirmation_reset_visible, confirmation_retrait_visible, tout_recommencer_actif,
+};
 use crate::App;
 
 impl App {
@@ -116,16 +119,35 @@ impl App {
 
         ui.add_space(SPACING_XS);
 
-        // Toolbar 2x2 : Ligne 2 (Filtrer / Tout supprimer) — reste en place
-        // pendant la confirmation (P1-8).
+        // Ligne 2 : Filtrer, pleine largeur. La confirmation n'est jamais un
+        // remplacement de cette ligne (même règle P1-8 que Tout supprimer).
+        {
+            let w = ui.available_width();
+            let label_filtrer = egui::RichText::new(tr(self.interface.lang, TrKey::BtnFiltrer))
+                .color(egui::Color32::WHITE);
+            if button_utility_sized(ui, label_filtrer, w).clicked() {
+                self.interface.show_filter = !self.interface.show_filter;
+            }
+        }
+
+        ui.add_space(SPACING_XS);
+
+        // Ligne 3 : Tout recommencer | Tout supprimer.
         {
             let w = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
             ui.horizontal(|ui| {
-                let label_filtrer = egui::RichText::new(tr(self.interface.lang, TrKey::BtnFiltrer))
-                    .color(egui::Color32::WHITE);
-                if button_utility_sized(ui, label_filtrer, w).clicked() {
-                    self.interface.show_filter = !self.interface.show_filter;
-                }
+                ui.add_enabled_ui(tout_recommencer_actif(n_dossiers, total_vues), |ui| {
+                    if button_neutral_sized(
+                        ui,
+                        tr(self.interface.lang, TrKey::BtnToutRecommencer),
+                        w,
+                        BTN_H_MD,
+                    )
+                    .clicked()
+                    {
+                        self.interface.armer_confirm_tout_recommencer();
+                    }
+                });
                 ui.add_enabled_ui(!self.config.folders.is_empty(), |ui| {
                     if button_neutral_sized(
                         ui,
@@ -136,13 +158,47 @@ impl App {
                     )
                     .clicked()
                     {
-                        self.interface.confirm_remove_all = true;
+                        self.interface.armer_confirm_tout_retirer();
                     }
                 });
             });
         }
 
-        if crate::ui_parametres::confirmation_retrait_visible(
+        if confirmation_reset_visible(
+            self.interface.confirm_reset_all,
+            self.config.folders.len(),
+            total_vues,
+        ) {
+            ui.add_space(SPACING_XS);
+            let w = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
+            ui.horizontal(|ui| {
+                if button_neutral_sized(
+                    ui,
+                    egui::RichText::new(tr(
+                        self.interface.lang,
+                        TrKey::BtnConfirmerToutRecommencer,
+                    ))
+                    .color(egui::Color32::LIGHT_RED),
+                    w,
+                    BTN_H_MD,
+                )
+                .clicked()
+                {
+                    self.action_reset_cycle();
+                }
+                if button_neutral_sized(
+                    ui,
+                    egui::RichText::new(tr(self.interface.lang, TrKey::BtnAnnuler))
+                        .color(COLOR_ERROR),
+                    w,
+                    BTN_H_MD,
+                )
+                .clicked()
+                {
+                    self.interface.confirm_reset_all = false;
+                }
+            });
+        } else if confirmation_retrait_visible(
             self.interface.confirm_remove_all,
             self.config.folders.len(),
         ) {
