@@ -91,6 +91,8 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::BtnAnnuler => "取消",
         TrKey::BtnFiltrer => "筛选",
         TrKey::BtnToutSupprimer => "全部移除",
+        TrKey::BtnToutRecommencer => "全部重新开始",
+        TrKey::BtnConfirmerToutRecommencer => "确认全部重新开始",
         TrKey::TriLabel => "排序",
         TrKey::TriOrdreAjout => "添加顺序",
         TrKey::TriNom => "名称",
