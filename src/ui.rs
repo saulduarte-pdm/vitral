@@ -68,6 +68,7 @@ impl App {
         // relance (P0-5) doit disparaitre des la frame suivante, pas
         // attendre le resultat du scan.
         self.interface.cycle_epuise = false;
+        self.interface.confirm_reset_all = false;
         self.refresh();
         self.interface.status.poser(
             tr(self.interface.lang, TrKey::StatutCycleReinitialise),
