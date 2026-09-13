@@ -9,7 +9,8 @@ use crate::ds::*;
 use crate::folders::ordre_dossiers;
 use crate::i18n::{tr, TrKey};
 use crate::ui_parametres::{
-    confirmation_reset_visible, confirmation_retrait_visible, tout_recommencer_actif,
+    confirmation_reset_visible, confirmation_retrait_visible, largeur_colonnes_egales,
+    tout_recommencer_actif,
 };
 use crate::App;
 
@@ -92,9 +93,10 @@ impl App {
 
         ui.add_space(SPACING_XS);
 
-        // Toolbar 2x2 : Ligne 1 (Ajouter / Rafraichir).
+        // Ligne 1 : Ajouter | Rafraîchir | Filtrer. La confirmation n'est
+        // jamais un remplacement de cette ligne (même règle P1-8).
         {
-            let w = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
+            let w = largeur_colonnes_egales(ui.available_width(), ui.spacing().item_spacing.x, 3);
             ui.horizontal(|ui| {
                 let label_ajouter = egui::RichText::new(icon_label(
                     Icon::FolderPlus,
@@ -114,27 +116,19 @@ impl App {
                 {
                     self.refresh();
                 }
+                let label_filtrer = egui::RichText::new(tr(self.interface.lang, TrKey::BtnFiltrer))
+                    .color(egui::Color32::WHITE);
+                if button_utility_sized(ui, label_filtrer, w).clicked() {
+                    self.interface.show_filter = !self.interface.show_filter;
+                }
             });
         }
 
         ui.add_space(SPACING_XS);
 
-        // Ligne 2 : Filtrer, pleine largeur. La confirmation n'est jamais un
-        // remplacement de cette ligne (même règle P1-8 que Tout supprimer).
+        // Ligne 2 : Tout recommencer | Tout supprimer.
         {
-            let w = ui.available_width();
-            let label_filtrer = egui::RichText::new(tr(self.interface.lang, TrKey::BtnFiltrer))
-                .color(egui::Color32::WHITE);
-            if button_utility_sized(ui, label_filtrer, w).clicked() {
-                self.interface.show_filter = !self.interface.show_filter;
-            }
-        }
-
-        ui.add_space(SPACING_XS);
-
-        // Ligne 3 : Tout recommencer | Tout supprimer.
-        {
-            let w = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
+            let w = largeur_colonnes_egales(ui.available_width(), ui.spacing().item_spacing.x, 2);
             ui.horizontal(|ui| {
                 ui.add_enabled_ui(tout_recommencer_actif(n_dossiers, total_vues), |ui| {
                     if button_neutral_sized(
@@ -170,7 +164,7 @@ impl App {
             total_vues,
         ) {
             ui.add_space(SPACING_XS);
-            let w = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
+            let w = largeur_colonnes_egales(ui.available_width(), ui.spacing().item_spacing.x, 2);
             ui.horizontal(|ui| {
                 if button_neutral_sized(
                     ui,
@@ -203,7 +197,7 @@ impl App {
             self.config.folders.len(),
         ) {
             ui.add_space(SPACING_XS);
-            let w = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
+            let w = largeur_colonnes_egales(ui.available_width(), ui.spacing().item_spacing.x, 2);
             ui.horizontal(|ui| {
                 if button_neutral_sized(
                     ui,

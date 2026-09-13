@@ -14,7 +14,7 @@ Depuis l’onglet Dossiers (Paramètres), relancer **toute** la bibliothèque d�
 |---|---|
 | Sens de « tout » | **A** — Même effet que **Réinitialiser le cycle** : toutes les vues, filtre ignoré. |
 | Confirmation | **A** — 2ᵉ rangée Confirmer / Annuler, même schéma que Tout supprimer. |
-| Placement | **B** — 3ᵉ ligne : Tout recommencer \| Tout supprimer. Filtrer en 2ᵉ ligne, **pleine largeur**. Ligne 1 inchangée (Ajouter / Rafraîchir). |
+| Placement | Recette 2026-09-13 : ligne 1 Ajouter \| Rafraîchir \| Filtrer (trois égaux). Ligne 2 : Tout recommencer \| Tout supprimer. (Le Filtrer pleine largeur du cadrage initial était trop isolé.) |
 | Disponibilité | **A** — Grisé s’il n’y a aucune image vue, ou aucun dossier. |
 | Surfaces | **A** — Onglet Dossiers seulement. Pied, tray, agent inchangés. |
 | Branchement | **A** — Réutiliser `action_reset_cycle`. Pas de boucle par dossier. Pas de troisième action métier. |
@@ -25,10 +25,9 @@ Toolbar actuelle : 2×2 (Ajouter / Rafraîchir, Filtrer / Tout supprimer), puis 
 
 Toolbar cible :
 
-1. Ajouter \| Rafraîchir (inchangé).
-2. Filtrer, **pleine largeur**.
-3. Tout recommencer \| Tout supprimer (moitié / moitié).
-4. Si une confirmation est armée : Confirmer … \| Annuler (moitié / moitié), **sous** la ligne 3, sans remplacer Filtrer ni les deux « tout ».
+1. Ajouter \| Rafraîchir \| Filtrer (trois égaux).
+2. Tout recommencer \| Tout supprimer (moitié / moitié).
+3. Si une confirmation est armée : Confirmer … \| Annuler (moitié / moitié), **sous** la ligne 2, sans remplacer Filtrer ni les deux « tout ».
 
 **Tout recommencer** est actif seulement s’il y a au moins un dossier **et** au moins une image dans les vues. Sinon grisé ; pas de rangée de confirmation fantôme.
 
@@ -66,7 +65,7 @@ Mêmes clés dans toutes les langues déjà servies. Pas d’icône nouvelle.
 - Confirmation au pied ou en vue compacte (D5 inchangée : pas de CTA d’épuisement en compact).
 - Reset limité au filtre / aux dossiers épuisés / aux dossiers affichés.
 - Changer le comportement de `action_reset_cycle` (illisibles, persistance, scan).
-- Refonte générale de la toolbar au-delà des trois lignes décrites.
+- Refonte générale de la toolbar au-delà des deux lignes d'actions décrites.
 
 ## Tests
 

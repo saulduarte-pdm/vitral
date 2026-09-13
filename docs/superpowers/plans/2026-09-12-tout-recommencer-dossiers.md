@@ -4,7 +4,7 @@
 
 **Goal:** Dans l’onglet Dossiers, relancer toute la bibliothèque en un clic confirmé, même effet que **Réinitialiser le cycle**, sans tray ni agent.
 
-**Architecture:** Helpers purs pour visibilité / activation. Drapeau `confirm_reset_all` exclusif de `confirm_remove_all`. Le bouton confirme via `App::action_reset_cycle` existant. Toolbar Dossiers : Filtrer pleine largeur, puis Tout recommencer | Tout supprimer.
+**Architecture:** Helpers purs pour visibilité / activation. Drapeau `confirm_reset_all` exclusif de `confirm_remove_all`. Le bouton confirme via `App::action_reset_cycle` existant. Toolbar Dossiers : Ajouter | Rafraîchir | Filtrer, puis Tout recommencer | Tout supprimer.
 
 **Tech Stack:** Rust, egui, i18n `TrKey` (fr, en, es, pt, zh, hi). Pas de nouvelle crate.
 

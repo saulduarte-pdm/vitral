@@ -17,11 +17,7 @@ pub(crate) fn confirmation_retrait_visible(confirm: bool, n_dossiers: usize) -> 
 /// Rangée Confirmer tout recommencer / Annuler : sous la toolbar, seulement
 /// s'il reste des dossiers, au moins une image vue, et que l'utilisateur a
 /// armé « Tout recommencer ».
-pub(crate) fn confirmation_reset_visible(
-    confirm: bool,
-    n_dossiers: usize,
-    n_vues: usize,
-) -> bool {
+pub(crate) fn confirmation_reset_visible(confirm: bool, n_dossiers: usize, n_vues: usize) -> bool {
     confirm && n_dossiers > 0 && n_vues > 0
 }
 
@@ -32,10 +28,20 @@ pub(crate) fn tout_recommencer_actif(n_dossiers: usize, n_vues: usize) -> bool {
     n_dossiers > 0 && n_vues > 0
 }
 
+/// Largeur d'une colonne dans une rangée de `n` boutons égaux, `spacing`
+/// entre chacun. `n == 0` → 0.
+pub(crate) fn largeur_colonnes_egales(avail: f32, spacing: f32, n: usize) -> f32 {
+    if n == 0 {
+        return 0.0;
+    }
+    (avail - spacing * (n - 1) as f32) / n as f32
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
-        confirmation_reset_visible, confirmation_retrait_visible, tout_recommencer_actif,
+        confirmation_reset_visible, confirmation_retrait_visible, largeur_colonnes_egales,
+        tout_recommencer_actif,
     };
 
     #[test]
@@ -51,9 +57,17 @@ mod tests {
 
     #[test]
     fn filtrer_reste_quand_confirmation_armee() {
-        // Filtrer / Tout supprimer restent posés : la confirmation n'est
-        // jamais un remplacement de la ligne 2, seulement une rangée en plus.
+        // Filtrer reste posé (ligne 1 à trois) : la confirmation n'est
+        // jamais un remplacement de la toolbar, seulement une rangée en plus.
         assert!(confirmation_retrait_visible(true, 1));
+    }
+
+    #[test]
+    fn ligne1_trois_colonnes_egales_deux_gouttieres() {
+        assert_eq!(largeur_colonnes_egales(302.0, 8.0, 3), (302.0 - 16.0) / 3.0);
+        assert_eq!(largeur_colonnes_egales(100.0, 8.0, 2), 46.0);
+        assert_eq!(largeur_colonnes_egales(90.0, 0.0, 3), 30.0);
+        assert_eq!(largeur_colonnes_egales(50.0, 8.0, 0), 0.0);
     }
 
     #[test]
