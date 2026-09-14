@@ -315,6 +315,7 @@ fn gerer_connexion(
     let cap = match requete.commande {
         Commande::StateGet => "vitral.state.get",
         Commande::SetPaused { .. } => "rotation.set_paused",
+        Commande::SetEnabled { .. } => "rotation.set_enabled",
     };
     let job = Job {
         request_id: requete.request_id.clone(),

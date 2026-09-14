@@ -78,6 +78,7 @@ Preuves principales à la ref :
 |---|---|---|
 | `vitral.state.get` | Lecture de la projection | Idempotente ; snapshot sur le thread UI |
 | `rotation.set_paused` | `paused: true \| false` | Cycle de rotation, pas mpv brut |
+| `rotation.set_enabled` | `enabled: true \| false` | Même effet que Demarrer/Arrêter : arme `pending_bascule` ; no-op / `busy` selon spec 2026-09-11. COM/mpv via `executer_bascule` sur le thread UI, jamais depuis l’ACP |
 
 ## 4.2 `rotation.set_paused`
 
@@ -96,7 +97,7 @@ Extraire un cas d’usage unique `App::set_pause(paused: bool)`. UI, tray, hotke
 
 ## 4.3 Interdites au POC
 
-`rotation.set_enabled` (le Demarrer actuel n’est pas un no-op : `executer_bascule(true)` peut `apply_next`), `rotation.advance` / précédent, NOIR, profils, favoris membership (chemins), mode Favoris (MVP possible), ban, seek mpv, shell (`shellops`), dossiers, config brute, startup Run, update, foreground fenêtre (focus DAW).
+`rotation.advance` / précédent, NOIR, profils, favoris membership (chemins), mode Favoris (MVP possible), ban, seek mpv, shell (`shellops`), dossiers, config brute, startup Run, update, foreground fenêtre (focus DAW).
 
 ---
 
@@ -209,15 +210,15 @@ Plafond extinction Windows existant : 3 s (`src/extinction.rs`). L’ACP ne doit
 |---|---|
 | `protocol_version` | Entier `1` |
 | `request_id` | Chaîne 1–64, `[A-Za-z0-9._-]` uniquement |
-| `capability` | `vitral.state.get` ou `rotation.set_paused` |
-| `params` | Objet ; `get` : `{}` ; `set_paused` : `{ "paused": bool }` |
+| `capability` | `vitral.state.get`, `rotation.set_paused` ou `rotation.set_enabled` |
+| `params` | Objet ; `get` : `{}` ; `set_paused` : `{ "paused": bool }` ; `set_enabled` : `{ "enabled": bool }` |
 | Extra | Tout champ inconnu → `invalid_request` / `invalid_parameters` |
 
 | Champ réponse | Règle |
 |---|---|
 | Toujours | `ok`, `request_id` ; si connu `instance_id` + `state_revision` |
 | Succès `get` | `result` = snapshot projeté |
-| Succès pause | `{ "status": "applied" \| "already_in_desired_state" }` |
+| Succès pause / enabled | `{ "status": "applied" \| "already_in_desired_state" }` |
 | Erreur | `error.code`, `error.retryable` ; pas de message interne |
 
 Codes : `invalid_request`, `unsupported_protocol_version`, `unknown_capability`, `invalid_parameters`, `unauthenticated`, `forbidden`, `precondition_failed`, `unavailable`, `busy`, `timeout`, `internal_error`.
@@ -327,7 +328,7 @@ CI de référence : `.github/workflows/ci.yml`.
 | Phase | Inclus | Exclus |
 |---|---|---|
 | POC | Pipe, DACL+session, `get`, `set_paused`, audit fail-open, une requête/connexion | LAN, token, confirmation, jobs, next, profils, HTTP, connexions persistantes |
-| MVP | Capabilities supplémentaires **après preuve** (`source.set_favorites_mode`, `profile.set_active` si no-op, `rotation.set_enabled` si no-op + I/O hors UI) | Shell, paths, mpv brut, update, admin |
+| MVP | Capabilities supplémentaires **après preuve** (`source.set_favorites_mode`, `profile.set_active` si no-op, `rotation.set_enabled` (armement UI, COM/mpv toujours sur le thread UI)) | Shell, paths, mpv brut, update, admin |
 | Après-MVP | Adaptateurs MCP/HA/MQTT/voix **clients** du contrat | Intégration au core, bind LAN |
 
 ---
@@ -352,6 +353,6 @@ CI de référence : `.github/workflows/ci.yml`.
 | Token en plus de DACL | Révocation d’un client same-user sans redémarrer Vitral |
 | Inter-session | Cas RDP/service écrit et accepté |
 | ACE SYSTEM | Outil de support démontré bloqué |
-| `rotation.set_enabled` | No-op prouvé + travail non bloquant |
+| `rotation.set_enabled` | Rouvert 2026-09-11 : no-op = déjà dans l’état ; non bloquant pipe = pas d’`executer_bascule` depuis l’ACP |
 | Connexions persistantes | Usage mesuré au-delà du POC |
 | Chemins médias | Identifiants opaques stables autres que `PathBuf` |

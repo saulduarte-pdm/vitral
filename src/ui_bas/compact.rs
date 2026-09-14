@@ -361,13 +361,8 @@ pub(in crate::ui_bas) fn bande_transport(app: &mut App, ui: &mut egui::Ui, ctx: 
                     resp
                 };
                 if resp.clicked() && bascule_active {
-                    app.rotation.running = !app.rotation.running;
-                    crate::diag::log(&format!(
-                        "running={} cause=bouton demarrer/arreter",
-                        app.rotation.running
-                    ));
-                    app.rotation.pending_bascule = Some(app.rotation.running);
-                    app.rotation.pending_frames = 0;
+                    let cible = !app.rotation.running;
+                    let _ = app.set_rotation_enabled(cible);
                     ctx.request_repaint();
                 }
             });

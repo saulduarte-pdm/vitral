@@ -35,6 +35,25 @@ impl App {
                 .bascule_inerte_jusqu_a
                 .is_none_or(|fin| Instant::now() >= fin)
     }
+
+    pub(crate) fn set_rotation_enabled(&mut self, enabled: bool) -> crate::acp::DecisionBascule {
+        use crate::acp::DecisionBascule;
+        match crate::acp::decider_set_enabled(
+            self.rotation.running,
+            self.bascule_disponible(),
+            enabled,
+        ) {
+            DecisionBascule::DejaDansLEtat => DecisionBascule::DejaDansLEtat,
+            DecisionBascule::Occupe => DecisionBascule::Occupe,
+            DecisionBascule::Appliquer { enabled } => {
+                self.rotation.running = enabled;
+                self.rotation.pending_bascule = Some(enabled);
+                self.rotation.pending_frames = 0;
+                diag::log(&format!("running={enabled} cause=set_rotation_enabled"));
+                DecisionBascule::Appliquer { enabled }
+            }
+        }
+    }
 }
 
 /// Execute le travail lourd d'une bascule. `demarrer` vrai = mise en
@@ -219,5 +238,49 @@ mod tests_bascule {
         // cette remise en file sans bloquer l'utilisateur longtemps.
         assert!(BASCULE_GRACE.as_millis() >= 300);
         assert!(BASCULE_GRACE.as_millis() <= 1000);
+    }
+
+    use crate::acp::DecisionBascule;
+    use crate::app_update::tests_support::fixture_test;
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn set_arme_pending_sans_executer() {
+        let mut app = fixture_test();
+        assert_eq!(
+            app.set_rotation_enabled(true),
+            DecisionBascule::Appliquer { enabled: true }
+        );
+        assert!(app.rotation.running);
+        assert_eq!(app.rotation.pending_bascule, Some(true));
+        assert_eq!(app.rotation.pending_frames, 0);
+        assert_eq!(
+            app.set_rotation_enabled(true),
+            DecisionBascule::DejaDansLEtat
+        );
+        assert_eq!(app.rotation.pending_bascule, Some(true));
+    }
+
+    #[test]
+    fn set_occupe_pendant_la_grace() {
+        let mut app = fixture_test();
+        app.rotation.running = true;
+        app.rotation.bascule_inerte_jusqu_a = Some(Instant::now() + Duration::from_secs(60));
+        assert_eq!(app.set_rotation_enabled(false), DecisionBascule::Occupe);
+        assert!(app.rotation.running);
+        assert!(app.rotation.pending_bascule.is_none());
+        assert_eq!(
+            app.set_rotation_enabled(true),
+            DecisionBascule::DejaDansLEtat
+        );
+    }
+
+    #[test]
+    fn occupe_mappe_sur_busy_cote_contrat() {
+        use crate::acp::contract::{encoder_erreur, CodeErreur};
+        let s = encoder_erreur("e1", Some("i"), Some(1), CodeErreur::Busy);
+        assert!(s.contains("\"ok\":false"));
+        assert!(s.contains("\"code\":\"busy\""));
+        assert!(s.contains("\"retryable\":true"));
     }
 }

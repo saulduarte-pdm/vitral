@@ -1,7 +1,8 @@
 //! Plan de controle applicatif local (POC named pipe JSON).
 
 mod audit;
-mod contract;
+pub(crate) mod contract;
+mod enabled;
 mod identite;
 mod pause;
 mod pipe;
@@ -23,6 +24,7 @@ use pipe::{Serveur, NOM_PIPE};
 use projection::{projeter, reviser, CorpsProjection, EntreeProjection, Snapshot};
 use queue::Job;
 
+pub(crate) use enabled::{decider_set_enabled, DecisionBascule};
 pub(crate) use pause::DecisionPause as StatutPause;
 pub(crate) use pause::{decider_set_paused, DecisionPause};
 
@@ -141,6 +143,29 @@ fn executer_job(app: &mut App, job: &Job) -> String {
                 true,
             ),
             DecisionPause::Appliquer { .. } => {
+                synchroniser_revision(app);
+                encoder_pause(
+                    &job.request_id,
+                    &app.acp.instance_id,
+                    app.acp.state_revision,
+                    false,
+                )
+            }
+        },
+        Commande::SetEnabled { enabled } => match app.set_rotation_enabled(enabled) {
+            DecisionBascule::Occupe => encoder_erreur(
+                &job.request_id,
+                Some(&app.acp.instance_id),
+                Some(app.acp.state_revision),
+                CodeErreur::Busy,
+            ),
+            DecisionBascule::DejaDansLEtat => encoder_pause(
+                &job.request_id,
+                &app.acp.instance_id,
+                app.acp.state_revision,
+                true,
+            ),
+            DecisionBascule::Appliquer { .. } => {
                 synchroniser_revision(app);
                 encoder_pause(
                     &job.request_id,
