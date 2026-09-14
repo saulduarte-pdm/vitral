@@ -177,12 +177,23 @@ fn executer_job(app: &mut App, job: &Job) -> String {
                 )
             }
         },
-        Commande::SetFavoritesMode { .. } => encoder_erreur(
-            &job.request_id,
-            Some(&app.acp.instance_id),
-            Some(app.acp.state_revision),
-            CodeErreur::InternalError,
-        ),
+        Commande::SetFavoritesMode { enabled } => match app.basculer_favoris(enabled) {
+            DecisionFavoris::DejaDansLEtat => encoder_pause(
+                &job.request_id,
+                &app.acp.instance_id,
+                app.acp.state_revision,
+                true,
+            ),
+            DecisionFavoris::Appliquer { .. } => {
+                synchroniser_revision(app);
+                encoder_pause(
+                    &job.request_id,
+                    &app.acp.instance_id,
+                    app.acp.state_revision,
+                    false,
+                )
+            }
+        },
     }
 }
 
