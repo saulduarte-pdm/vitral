@@ -7,6 +7,7 @@ mod favorites;
 mod identite;
 mod pause;
 mod pipe;
+mod profile;
 mod projection;
 mod queue;
 
@@ -29,6 +30,7 @@ pub(crate) use enabled::{decider_set_enabled, DecisionBascule};
 pub(crate) use favorites::{decider_set_favorites_mode, DecisionFavoris};
 pub(crate) use pause::DecisionPause as StatutPause;
 pub(crate) use pause::{decider_set_paused, DecisionPause};
+pub(crate) use profile::{decider_set_active, DecisionProfil};
 
 pub(crate) struct AcpEtat {
     pub(crate) instance_id: String,
@@ -185,6 +187,29 @@ fn executer_job(app: &mut App, job: &Job) -> String {
                 true,
             ),
             DecisionFavoris::Appliquer { .. } => {
+                synchroniser_revision(app);
+                encoder_pause(
+                    &job.request_id,
+                    &app.acp.instance_id,
+                    app.acp.state_revision,
+                    false,
+                )
+            }
+        },
+        Commande::SetActive { ref name } => match app.basculer_profil(name) {
+            DecisionProfil::DejaDansLEtat => encoder_pause(
+                &job.request_id,
+                &app.acp.instance_id,
+                app.acp.state_revision,
+                true,
+            ),
+            DecisionProfil::Inconnu => encoder_erreur(
+                &job.request_id,
+                Some(&app.acp.instance_id),
+                Some(app.acp.state_revision),
+                CodeErreur::InvalidParameters,
+            ),
+            DecisionProfil::Appliquer { .. } => {
                 synchroniser_revision(app);
                 encoder_pause(
                     &job.request_id,

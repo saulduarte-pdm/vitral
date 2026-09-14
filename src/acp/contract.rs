@@ -8,6 +8,7 @@ pub(crate) const CAP_STATE_GET: &str = "vitral.state.get";
 pub(crate) const CAP_SET_PAUSED: &str = "rotation.set_paused";
 pub(crate) const CAP_SET_ENABLED: &str = "rotation.set_enabled";
 pub(crate) const CAP_SET_FAVORITES_MODE: &str = "source.set_favorites_mode";
+pub(crate) const CAP_SET_ACTIVE: &str = "profile.set_active";
 pub(crate) const TAILLE_MAX: usize = 65_536;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -57,6 +58,7 @@ pub(crate) enum Commande {
     SetPaused { paused: bool },
     SetEnabled { enabled: bool },
     SetFavoritesMode { enabled: bool },
+    SetActive { name: String },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -224,6 +226,9 @@ fn parser_objet(obj: &Map<String, Value>) -> Result<Requete, CodeErreur> {
         CAP_SET_FAVORITES_MODE => Commande::SetFavoritesMode {
             enabled: extraire_bool(params, "enabled")?,
         },
+        CAP_SET_ACTIVE => Commande::SetActive {
+            name: extraire_chaine(params, "name")?,
+        },
         _ => return Err(CodeErreur::UnknownCapability),
     };
     Ok(Requete {
@@ -257,6 +262,19 @@ fn extraire_bool(params: &Value, cle: &str) -> Result<bool, CodeErreur> {
     }
     match m.get(cle) {
         Some(Value::Bool(v)) => Ok(*v),
+        _ => Err(CodeErreur::InvalidParameters),
+    }
+}
+
+fn extraire_chaine(params: &Value, cle: &str) -> Result<String, CodeErreur> {
+    let Value::Object(m) = params else {
+        return Err(CodeErreur::InvalidParameters);
+    };
+    if m.len() != 1 {
+        return Err(CodeErreur::InvalidParameters);
+    }
+    match m.get(cle) {
+        Some(Value::String(v)) => Ok(v.clone()),
         _ => Err(CodeErreur::InvalidParameters),
     }
 }
@@ -324,6 +342,30 @@ mod tests {
     #[test]
     fn favorites_enabled_entier_est_invalide() {
         let ligne = r#"{"protocol_version":1,"request_id":"r1","capability":"source.set_favorites_mode","params":{"enabled":1}}"#;
+        assert_eq!(parser_requete(ligne), Err(CodeErreur::InvalidParameters));
+    }
+
+    #[test]
+    fn set_active_nom_est_accepte() {
+        let ligne = r#"{"protocol_version":1,"request_id":"p1","capability":"profile.set_active","params":{"name":"Travail"}}"#;
+        let q = parser_requete(ligne).expect("profile");
+        assert_eq!(
+            q.commande,
+            Commande::SetActive {
+                name: "Travail".to_owned()
+            }
+        );
+    }
+
+    #[test]
+    fn set_active_name_entier_est_invalide() {
+        let ligne = r#"{"protocol_version":1,"request_id":"r1","capability":"profile.set_active","params":{"name":1}}"#;
+        assert_eq!(parser_requete(ligne), Err(CodeErreur::InvalidParameters));
+    }
+
+    #[test]
+    fn set_active_cle_extra_est_invalide() {
+        let ligne = r#"{"protocol_version":1,"request_id":"r1","capability":"profile.set_active","params":{"name":"Travail","x":1}}"#;
         assert_eq!(parser_requete(ligne), Err(CodeErreur::InvalidParameters));
     }
 

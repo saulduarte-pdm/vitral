@@ -79,7 +79,9 @@ pub(in crate::app_update) fn dispatcher_tray(app: &mut App, ctx: &egui::Context)
             }
             tray::TrayAction::Profil { cible } => {
                 match cible {
-                    tray::CibleProfil::Reel(nom) => app.basculer_profil(&nom),
+                    tray::CibleProfil::Reel(nom) => {
+                        app.basculer_profil(&nom);
+                    }
                     tray::CibleProfil::Favoris => {
                         app.basculer_favoris(!app.config.favoris_actif);
                     }
