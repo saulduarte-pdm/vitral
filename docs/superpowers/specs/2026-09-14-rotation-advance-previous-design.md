@@ -78,7 +78,7 @@ Le test contrat actuel `capacite_inconnue` utilise `rotation.advance` : le **dé
 
 | Situation | `ok` | Corps | Révision |
 |---|---|---|---|
-| `Appliquer` | true | `result.status`: `applied` | bump |
+| `Appliquer` | true | `result.status`: `applied` | bump (même si la projection n’a pas changé : le lot n’y figure pas) |
 | `RotationArretee` | false | `error.code`: `precondition_failed`, `retryable`: false | pas de bump |
 | File pleine | false | `error.code`: `busy`, `retryable`: true | pas de bump |
 | Extinction | false | `unavailable` | — |

@@ -254,11 +254,10 @@ fn executer_job(app: &mut App, job: &Job) -> String {
                 CodeErreur::PreconditionFailed,
             ),
             DecisionPas::Appliquer => {
-                synchroniser_revision(app);
                 encoder_pause(
                     &job.request_id,
                     &app.acp.instance_id,
-                    app.acp.state_revision,
+                    bumper_revision_apres_pas(app),
                     false,
                 )
             }
@@ -271,11 +270,10 @@ fn executer_job(app: &mut App, job: &Job) -> String {
                 CodeErreur::PreconditionFailed,
             ),
             DecisionPas::Appliquer => {
-                synchroniser_revision(app);
                 encoder_pause(
                     &job.request_id,
                     &app.acp.instance_id,
-                    app.acp.state_revision,
+                    bumper_revision_apres_pas(app),
                     false,
                 )
             }
@@ -290,6 +288,17 @@ pub(crate) fn synchroniser_revision(app: &mut App) {
         corps,
         &mut app.acp.state_revision,
     );
+}
+
+/// Un pas n'expose pas le lot dans la projection : `reviser` peut donc
+/// rester muet. On bump quand même, sinon un retry ressemble à un no-op.
+fn bumper_revision_apres_pas(app: &mut App) -> u64 {
+    let avant = app.acp.state_revision;
+    synchroniser_revision(app);
+    if app.acp.state_revision == avant {
+        app.acp.state_revision = avant.saturating_add(1);
+    }
+    app.acp.state_revision
 }
 
 fn corps_depuis_app(app: &App) -> CorpsProjection {
