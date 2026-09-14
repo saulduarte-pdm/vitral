@@ -37,4 +37,4 @@ Aujourd’hui : étoile et ban existent dans les **puits**, le **tray** (par éc
 
 ## Relance
 
-Chantier clos (branche mergée dans `main`). Ne pas ré-ouvrir cible / combos. Flash ~1 s : fiche [`BACKLOG-ROTATION-FLASH-APRES-BAN-FAV.md`](BACKLOG-ROTATION-FLASH-APRES-BAN-FAV.md).
+Chantier clos (branche mergée dans `main`). Ne pas ré-ouvrir cible / combos. Flash après ban qui remplace : livré PR #9. Favori : fiche [`BACKLOG-ROTATION-FLASH-APRES-BAN-FAV.md`](BACKLOG-ROTATION-FLASH-APRES-BAN-FAV.md).

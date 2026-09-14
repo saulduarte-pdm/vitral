@@ -115,6 +115,11 @@ pub(crate) struct SpecSousMenuEcran {
 /// traduits (prefixe + numero d'ecran 1-based), jamais par template a trous
 /// (voir docs/superpowers/specs/2026-07-18-i18n-design.md).
 ///
+/// Si le fond courant de l'ecran est un favori (`deja_favori`) et qu'il n'est
+/// pas un ecran noir (`nom` non vide), le titre est prefixe de l'etoile
+/// Unicode U+2605. Glyphe systeme : le menu Win32 n'embarque pas Lucide ;
+/// une `IconMenuItem` fuirait des GDI a chaque rotation (voir `set_ecrans`).
+///
 /// Items produits, dans cet ordre : Bannir/Debannir, Favori/Retirer favori,
 /// puis -- uniquement si `est_video` -- les quatre items de seek (-10, -1,
 /// +1, +10 minutes), puis Ouvrir. Un `EtatEcran` de `nom` vide produit quand
@@ -126,7 +131,14 @@ pub(crate) fn specs_sous_menus_ecrans(lang: Lang, etats: &[EtatEcran]) -> Vec<Sp
     etats
         .iter()
         .map(|etat| {
-            let titre = format!("{prefixe} {}", etat.ecran + 1);
+            let titre = {
+                let base = format!("{prefixe} {}", etat.ecran + 1);
+                if etat.deja_favori && !etat.nom.is_empty() {
+                    format!("\u{2605} {base}")
+                } else {
+                    base
+                }
+            };
             let nom_tronque = tronquer_nom(&etat.nom, 24);
 
             let suffixe_ban = if etat.deja_banni {
@@ -322,5 +334,48 @@ mod specs_sous_menus_ecrans_tests {
         let menus = specs_sous_menus_ecrans(Lang::Fr, &etats);
         assert_eq!(menus[0].ecran, 2);
         assert_eq!(menus[0].titre, "Écran 3");
+    }
+
+    #[test]
+    fn deux_ecrans_etoile_seulement_sur_le_favori() {
+        let etats = vec![
+            EtatEcran {
+                ecran: 0,
+                nom: "fav.jpg".to_owned(),
+                deja_banni: false,
+                deja_favori: true,
+                est_video: false,
+            },
+            etat_image(1, "autre.jpg"),
+        ];
+        let menus = specs_sous_menus_ecrans(Lang::Fr, &etats);
+        assert_eq!(menus[0].titre, "\u{2605} Écran 1");
+        assert_eq!(menus[1].titre, "Écran 2");
+    }
+
+    #[test]
+    fn ecran_noir_pas_detoile_meme_si_deja_favori() {
+        let etats = vec![EtatEcran {
+            ecran: 0,
+            nom: String::new(),
+            deja_banni: false,
+            deja_favori: true,
+            est_video: false,
+        }];
+        let menus = specs_sous_menus_ecrans(Lang::Fr, &etats);
+        assert_eq!(menus[0].titre, "Écran 1");
+    }
+
+    #[test]
+    fn favori_anglais_etoile_devant_screen() {
+        let etats = vec![EtatEcran {
+            ecran: 0,
+            nom: "photo.jpg".to_owned(),
+            deja_banni: false,
+            deja_favori: true,
+            est_video: false,
+        }];
+        let menus = specs_sous_menus_ecrans(Lang::En, &etats);
+        assert_eq!(menus[0].titre, "\u{2605} Screen 1");
     }
 }

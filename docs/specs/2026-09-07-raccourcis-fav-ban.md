@@ -25,7 +25,7 @@ Six raccourcis globaux (`HotkeyAction`). Ban et favori n’existent que dans les
 Curseur sur M2, fond B affiché
 Win+Maj+G → B favori (M1 inchangé)
 Win+Maj+G → B plus favori
-Win+Maj+X → B banni + remplacé (timer déjà réarmé par 8705333)
+Win+Maj+X → B banni + remplacé (timer réarmé, PR #9 / `ecc13b6`)
 Curseur hors écran utilisable → rien
 ```
 

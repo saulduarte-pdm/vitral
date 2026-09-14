@@ -354,18 +354,18 @@ fn bande_onglets(app: &mut App, ui: &mut egui::Ui) {
                     }
                 }
                 ui.label(
-                    egui::RichText::new(format!(
-                        "{n} {} · {}",
-                        tr(lang, TrKey::LabelEntrees),
-                        tr(lang, TrKey::LabelSessionEnCours)
-                    ))
-                    .size(FONT_MONO_SMALL)
-                    .color(ui.visuals().weak_text_color())
-                    .monospace(),
+                    egui::RichText::new(libelle_compteur_entrees(n, tr(lang, TrKey::LabelEntrees)))
+                        .size(FONT_MONO_SMALL)
+                        .color(ui.visuals().weak_text_color())
+                        .monospace(),
                 );
             });
         });
     });
+}
+
+fn libelle_compteur_entrees(n: usize, entrees: &str) -> String {
+    format!("{n} {entrees}")
 }
 
 /// Titre « HISTORIQUE » : même corps et même médiane que les puces TOUT / FAVORIS.
@@ -895,6 +895,18 @@ mod tests {
 
     fn doit_afficher_effacer_session(filtre: FiltreEtendu) -> bool {
         filtre == FiltreEtendu::Tout
+    }
+
+    #[test]
+    fn compteur_entrees_sans_suffixe_session() {
+        assert_eq!(libelle_compteur_entrees(1, "entrées"), "1 entrées");
+        assert_eq!(libelle_compteur_entrees(779, "entrées"), "779 entrées");
+        assert_eq!(libelle_compteur_entrees(12345, "entrées"), "12345 entrées");
+        for n in [1_usize, 779, 12345] {
+            let s = libelle_compteur_entrees(n, "entrées");
+            assert!(!s.contains("session"), "{s}");
+            assert!(!s.contains('·'), "{s}");
+        }
     }
 
     #[test]

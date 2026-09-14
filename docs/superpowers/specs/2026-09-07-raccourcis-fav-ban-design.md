@@ -18,7 +18,7 @@ Mettre en favori et bannir le fond de **l’écran sous le curseur**, au clavier
 | Approche | **A** — fil fin : deux `HotkeyAction` + hit-test → `basculer_favori_ecran` / `basculer_ban_ecran`. |
 | Miss | Curseur hors écran Vitral utilisable, `GetCursorPos` en échec, écran exclu / éteint : **no-op** + log diag. Pas de focus fenêtre (contrairement à la revue). |
 | Toggle | Inchangé : déjà favori → retirer ; déjà banni → débannir. |
-| Timer / flash | Hors chantier. Le ban qui remplace réarme déjà (`8705333`). |
+| Timer / flash | Hors chantier raccourcis. Le ban qui remplace réarme (`ecc13b6`, PR #9). Favori : pas de réarmement. |
 
 ## Ciblage
 
