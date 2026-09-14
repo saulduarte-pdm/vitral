@@ -7,11 +7,7 @@ pub(crate) enum DecisionNoir {
     RotationArretee,
 }
 
-pub(crate) fn decider_set_noir(
-    running: bool,
-    ecran_noir: bool,
-    enabled: bool,
-) -> DecisionNoir {
+pub(crate) fn decider_set_noir(running: bool, ecran_noir: bool, enabled: bool) -> DecisionNoir {
     if !running {
         return DecisionNoir::RotationArretee;
     }

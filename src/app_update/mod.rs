@@ -25,11 +25,8 @@ use crate::App;
 impl App {
     pub(crate) fn set_noir(&mut self, enabled: bool) -> crate::acp::DecisionNoir {
         use crate::acp::DecisionNoir;
-        match crate::acp::decider_set_noir(
-            self.rotation.running,
-            self.rotation.ecran_noir,
-            enabled,
-        ) {
+        match crate::acp::decider_set_noir(self.rotation.running, self.rotation.ecran_noir, enabled)
+        {
             DecisionNoir::RotationArretee => DecisionNoir::RotationArretee,
             DecisionNoir::DejaDansLEtat => DecisionNoir::DejaDansLEtat,
             DecisionNoir::Appliquer { enabled: true } => {
