@@ -173,6 +173,7 @@ fn bande_statut(app: &mut App, ui: &mut egui::Ui) {
     bande_surface(ui, |ui| {
         ui.horizontal(|ui| {
             ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+            ui.set_min_height(ui.spacing().interact_size.y);
             temoin(ui, led);
             match contenu {
                 super::ContenuBandeCompacte::Overlay { texte, niveau } => {
