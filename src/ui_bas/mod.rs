@@ -53,21 +53,20 @@ impl App {
     }
 }
 
-/// Ligne de message vivante, posee juste sous la bande statut (P0-1).
+/// Ligne de message vivante de la vue **étendue**, posée juste sous la bande
+/// statut (P0-1). La vue compacte n'appelle plus cette fonction : l'overlay
+/// vit dans `bande_statut` (D5 : pas de CTA Recommencer en compact).
 ///
-/// Lit `interface.status`, qui accumule depuis toujours des phrases que
-/// personne n'affichait (scan, cycle epuise, corbeille, erreurs de
-/// sauvegarde). Rien n'est dessine tant qu'aucun message n'est vivant : la
-/// console garde exactement sa hauteur d'avant.
+/// Lit `interface.status`. Rien n'est dessiné tant qu'aucun message n'est
+/// vivant : l'étendu garde exactement sa hauteur d'avant.
 ///
-/// Reveille la boucle egui a l'expiration : elle dort sinon jusqu'au prochain
-/// tick de rotation, et le message resterait affiche bien au-dela de son TTL.
+/// Réveille la boucle egui à l'expiration : elle dort sinon jusqu'au prochain
+/// tick de rotation, et le message resterait affiché bien au-delà de son TTL.
 ///
 /// Cas particulier P0-5 : quand `interface.cycle_epuise` est vrai, Info et
-/// Avertissement restent caches ; une Erreur TTL perce jusqu'a expiration,
-/// puis le message d'epuisement (ambre, sans TTL) reprend. Le bouton de
-/// relance n'accompagne le message cycle qu'en vue etendue (decision D5 :
-/// pas de CTA en compact).
+/// Avertissement restent cachés ; une Erreur TTL perce jusqu'à expiration,
+/// puis le message d'épuisement (ambre, sans TTL) reprend, avec le bouton
+/// de relance (étendu seulement).
 pub(in crate::ui_bas) fn ligne_message(app: &mut App, ui: &mut egui::Ui) {
     let maintenant = std::time::Instant::now();
     let visible = app.interface.status.visible_a(maintenant);
@@ -105,28 +104,17 @@ pub(in crate::ui_bas) fn ligne_message(app: &mut App, ui: &mut egui::Ui) {
     let texte = tr(app.interface.lang, TrKey::StatutToutesVues).to_owned();
     let nom_accessible = tr(app.interface.lang, TrKey::StatusLigne).to_owned();
     ui.add_space(SPACING_XS);
-    if app.config.compact {
-        // Decision D5 : pas de CTA en compact, le texte seul.
-        ligne_statut(
-            ui,
-            &texte,
-            AMBER,
-            ui.visuals().text_color(),
-            &nom_accessible,
-        );
-    } else {
-        let libelle_bouton = tr(app.interface.lang, TrKey::BtnRecommencerCycleInline).to_owned();
-        let relance = ligne_statut_action(
-            ui,
-            &texte,
-            AMBER,
-            ui.visuals().text_color(),
-            &nom_accessible,
-            &libelle_bouton,
-        );
-        if relance {
-            app.action_reset_cycle();
-        }
+    let libelle_bouton = tr(app.interface.lang, TrKey::BtnRecommencerCycleInline).to_owned();
+    let relance = ligne_statut_action(
+        ui,
+        &texte,
+        AMBER,
+        ui.visuals().text_color(),
+        &nom_accessible,
+        &libelle_bouton,
+    );
+    if relance {
+        app.action_reset_cycle();
     }
 }
 
