@@ -258,6 +258,7 @@ impl App {
                 launch_at_startup,
                 filter_input: String::new(),
                 confirm_remove_all: false,
+                confirm_reset_all: false,
                 confirm_historique_memoire: false,
                 confirm_effacer_session: false,
                 saisie_intervalle: false,

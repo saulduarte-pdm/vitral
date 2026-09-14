@@ -125,7 +125,7 @@ flowchart TD
 | Onglet | Contenu principal |
 |---|---|
 | Général | Thème, jetons, langue, profil, système, écrans |
-| Dossiers | Sources, filtre, tri, compteurs, Recommencer |
+| Dossiers | Sources, filtre, tri, compteurs, Recommencer, Tout recommencer |
 | Favoris | Liste globale |
 | Bannis | Liste + débannir / corbeille |
 | Raccourcis | Six combos globaux, capture clavier |

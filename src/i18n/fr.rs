@@ -91,6 +91,8 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::BtnAnnuler => "Annuler",
         TrKey::BtnFiltrer => "Filtrer",
         TrKey::BtnToutSupprimer => "Tout supprimer",
+        TrKey::BtnToutRecommencer => "Tout recommencer",
+        TrKey::BtnConfirmerToutRecommencer => "Confirmer tout recommencer",
         TrKey::TriLabel => "Tri",
         TrKey::TriOrdreAjout => "Ordre d'ajout",
         TrKey::TriNom => "Nom",

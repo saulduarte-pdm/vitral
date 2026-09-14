@@ -34,6 +34,9 @@ pub(crate) struct InterfaceState {
     pub(crate) filter_input: String,
     /// Confirmation en attente pour "Tout retirer" (les dossiers).
     pub(crate) confirm_remove_all: bool,
+    /// Confirmation en attente pour « Tout recommencer » (onglet Dossiers).
+    /// Non persisté. Exclusif de `confirm_remove_all`.
+    pub(crate) confirm_reset_all: bool,
     /// Confirmation en attente pour l'activation de "historique memoire
     /// seule" (bande HISTORIQUE de l'onglet Avance) : passer la case a vrai
     /// vide l'historique persiste, donc la confirmation se pose avant
@@ -188,6 +191,16 @@ impl InterfaceState {
     pub(crate) fn ouvrir_parametres_onglet_dossiers(&mut self) {
         self.show_settings = true;
         self.onglet_parametres = OngletParametres::Dossiers;
+    }
+
+    pub(crate) fn armer_confirm_tout_recommencer(&mut self) {
+        self.confirm_reset_all = true;
+        self.confirm_remove_all = false;
+    }
+
+    pub(crate) fn armer_confirm_tout_retirer(&mut self) {
+        self.confirm_remove_all = true;
+        self.confirm_reset_all = false;
     }
 }
 
@@ -572,6 +585,7 @@ mod tests {
             launch_at_startup: false,
             filter_input: String::new(),
             confirm_remove_all: false,
+            confirm_reset_all: false,
             confirm_historique_memoire: false,
             confirm_effacer_session: false,
             saisie_intervalle: false,
@@ -610,6 +624,24 @@ mod tests {
             cycle_epuise: false,
             instance: crate::instance::Primary::dummy_pour_tests(),
         }
+    }
+
+    #[test]
+    fn armer_tout_recommencer_desarme_le_retrait() {
+        let mut interface = interface_minimal();
+        interface.confirm_remove_all = true;
+        interface.armer_confirm_tout_recommencer();
+        assert!(interface.confirm_reset_all);
+        assert!(!interface.confirm_remove_all);
+    }
+
+    #[test]
+    fn armer_tout_retirer_desarme_le_reset() {
+        let mut interface = interface_minimal();
+        interface.confirm_reset_all = true;
+        interface.armer_confirm_tout_retirer();
+        assert!(interface.confirm_remove_all);
+        assert!(!interface.confirm_reset_all);
     }
 
     #[test]
