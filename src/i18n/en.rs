@@ -222,7 +222,6 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::ColVue => "SEEN",
         TrKey::ColActions => "ACTIONS",
         TrKey::LabelEntrees => "entries",
-        TrKey::LabelSessionEnCours => "current session",
         TrKey::LabelBanni => "banned",
         TrKey::LabelVueFaite => "seen",
         TrKey::LabelEnCours => "now",

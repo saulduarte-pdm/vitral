@@ -215,7 +215,6 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::ColVue => "已看",
         TrKey::ColActions => "操作",
         TrKey::LabelEntrees => "条",
-        TrKey::LabelSessionEnCours => "当前会话",
         TrKey::LabelBanni => "已禁",
         TrKey::LabelVueFaite => "已看",
         TrKey::LabelEnCours => "当前",
