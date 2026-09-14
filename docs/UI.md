@@ -59,7 +59,7 @@ Un puits par écran actif (M1, M2, …) :
 - Chrono `mm:ss` et durée totale (vidéo) ou tirets (image)
 - Badge **VID** (sable) ou **IMG** (cyan)
 - Seeks −10 / −1 / +1 / +10 minutes (vidéo en cours)
-- Ban et favori (glyphes teintés). Raccourcis globaux : Win+Maj+G (favori) et Win+Maj+X (bannir) sur l'écran sous le curseur — [`BACKLOG-RACCOURCIS-FAV-BAN.md`](BACKLOG-RACCOURCIS-FAV-BAN.md). Flash ~1 s après ban/fav : **clos** 2026-09-09 (plus observé, pas de patch) — [`BACKLOG-ROTATION-FLASH-APRES-BAN-FAV.md`](BACKLOG-ROTATION-FLASH-APRES-BAN-FAV.md).
+- Ban et favori (glyphes teintés). Raccourcis globaux : Win+Maj+G (favori) et Win+Maj+X (bannir) sur l'écran sous le curseur — [`BACKLOG-RACCOURCIS-FAV-BAN.md`](BACKLOG-RACCOURCIS-FAV-BAN.md). Flash ~1 s après ban qui remplace : **livré** 2026-09-14 (PR #9, `rearm_timer`) — [`BACKLOG-ROTATION-FLASH-APRES-BAN-FAV.md`](BACKLOG-ROTATION-FLASH-APRES-BAN-FAV.md). Favori : timer inchangé.
 - Vue compacte : libellés puits `M1`–`M9` en `FONT_CHRONO` ; `M10+` en `FONT_MONO_MICRO` afin de tenir dans le slot 22 px (sans élargissement ni troncature). Étendu inchangé. Recette visuelle runtime OK (2026-09-09) — [`BACKLOG-PUITS-LABEL-M-COMPACT.md`](BACKLOG-PUITS-LABEL-M-COMPACT.md).
 
 En vue étendue avec 2+ écrans : grille deux colonnes, chrono condensé.
