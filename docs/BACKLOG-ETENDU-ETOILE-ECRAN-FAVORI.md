@@ -1,46 +1,25 @@
-# Backlog — Étendu : étoile d’état devant Écran 1 / Écran 2
+# Backlog — Tray : étoile d’état devant Écran 1 / Écran 2
 
-**Statut :** ouvert (constat, pas de patch).  
-**Date d'observation :** 2026-09-12.  
-**Périmètre :** **vue étendue** uniquement. Compacte **ne change pas**. Pas de patch tant que le chantier n’est pas ouvert.
+**Statut :** en cours (`feat/etendu-etoile-ecran-favori`).  
+**Date d'observation :** 2026-09-12 ; **périmètre corrigé** 2026-09-14.
 
-## Observation utilisateur
+## Correction
 
-En **étendu**, pour savoir si le fond **actuellement posé** sur un écran est déjà un favori, il faut lire la rangée d’actions (Bannir, **Ajouter aux favoris** / **Retirer des favoris**, timers). Ça marche, mais c’est trop d’étapes pour une info qui est **devant les yeux**.
+La fiche d’origine visait la **vue étendue** de la fenêtre. C’était un malentendu : l’étoile d’action y est **déjà** allumée quand le fond courant est un favori (idem compacte `M1` / `M2`). Rien à ajouter dans la fenêtre.
 
-Attendu : un **indicateur**, pas un second bouton. Devant le libellé de **chaque** écran (Écran 1, Écran 2, …) :
+Le besoin réel est le **menu tray** : il faut ouvrir le sous-menu Écran N pour lire « Ajouter / Retirer des favoris ». Indicateur, pas un second bouton.
 
-- le fond courant **est** un favori → l’**étoile** (même glyphe que l’action favori) est visible ;
-- la rotation pose un non-favori → **plus d’étoile**.
+## Décision produit
 
-Rejeté par l’utilisateur : une seule étoile en haut, à l’opposé du titre Vitral — ça ne dit pas **quel** écran.
+- Devant **Écran 1** / **Écran 2** (titre du sous-menu Win32) : étoile Unicode `★` (U+2605) seulement si le fond courant de **cet** écran est un favori.
+- Source : `EtatEcran.deja_favori` (`favoris::est_favori`), pas `config.favoris_actif`.
+- Écran noir (`nom` vide) : pas d’étoile. Le titre n’est pas cliquable (sous-menu).
+- Rejeté : une seule étoile à côté du titre Vitral.
+- Hors périmètre : compacte, vue étendue fenêtre, revue, mode « Jouer les favoris », ACP, PR #13.
 
-Ce n’est **pas** le slot « Jouer les favoris » / profil virtuel Favoris ([`BACKLOG-PROFIL-FAVORIS-COMPACT.md`](BACKLOG-PROFIL-FAVORIS-COMPACT.md)). Ici : **ce fichier-là**, sur **cet écran-là**, est-il dans la liste favoris.
+## Critères d'acceptation
 
-## Décision produit (à appliquer plus tard)
-
-- Étoile **par écran**, collée au libellé (icône moniteur + numéro), **avant** le cluster Bannir / favori / seeks.
-- Présence = état. Absence = pas favori. Pas d’étoile « éteinte » en permanence si ça recopie le bouton d’action.
-- Le bouton d’action **Reste** (ajouter / retirer + tooltip). L’étoile du libellé **n’est pas cliquable** (sinon deux cibles pour la même bascule).
-- Écran noir / pas de fond : pas d’étoile.
-
-## Contexte code (ne pas patcher maintenant)
-
-- Rangée étendue (et aussi compacte, **hors chantier**) : `src/ui_bas/prolonger.rs`. Libellé actuel : `label_slot` avec `Monitor {n} :` (~L89–95) — **aucun** glyphe favori.
-- L’état existe déjà pour le bouton : `deja_favori` via `favoris::est_favori(&app.state.favoris, path)` du `current_batch` (~L161–163). Bouton Star doré si favori, contour sinon (~L177–204).
-- Source de vérité : `crate::favoris::est_favori`, pas `config.favoris_actif`.
-- Revue ouverte (`src/ui_bas/revue.rs`, `review_label` → « Écran N -- … ») : **hors de cette fiche** tant qu’on n’a pas le même constat sur la revue.
-
-## Classement
-
-- Priorité : **moyenne** / workflow « est-ce déjà un favori ? » sans décoder la rangée d’actions. L’utilisateur le classe comme information de session importante.
-- **Hors** campagne ACP. **Hors** compacte (`M1` / puits : étoile d’action déjà là).
-- Ne pas fusionner avec le libellé profil Favoris, le compteur vues Favoris, ni le tray.
-
-## Critères d'acceptation (quand on le fera)
-
-- Étendu, 2 écrans : favori posé sur l’écran 1 seulement → étoile devant **1**, pas devant **2**.
-- Rotation : le fond de l’écran 1 n’est plus un favori → l’étoile devant **1** disparaît **sans** clic.
-- Clic « Ajouter aux favoris » / « Retirer des favoris » : l’étoile du libellé suit au frame suivant.
-- Compacte, tray, revue, `favoris_actif`, liste Paramètres Favoris : inchangés.
-- Recette : `target\release\vitral.exe` recompilé de **ce** dépôt, pas un `vitral-nouveau.exe` ni un worktree `vitral-ui-*`.
+- 2 écrans, favori seulement sur 1 → `★ Écran 1`, `Écran 2`.
+- Rotation vers un non-favori → l’étoile disparaît sans clic (le menu se reconstruit via `set_ecrans`).
+- Ajouter / Retirer des favoris → l’étoile du titre suit au prochain rafraîchissement.
+- Écran noir : pas d’étoile.
