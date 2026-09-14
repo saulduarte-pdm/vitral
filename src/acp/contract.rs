@@ -9,6 +9,7 @@ pub(crate) const CAP_SET_PAUSED: &str = "rotation.set_paused";
 pub(crate) const CAP_SET_ENABLED: &str = "rotation.set_enabled";
 pub(crate) const CAP_SET_FAVORITES_MODE: &str = "source.set_favorites_mode";
 pub(crate) const CAP_SET_ACTIVE: &str = "profile.set_active";
+pub(crate) const CAP_SET_NOIR: &str = "rotation.set_noir";
 pub(crate) const TAILLE_MAX: usize = 65_536;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -59,6 +60,7 @@ pub(crate) enum Commande {
     SetEnabled { enabled: bool },
     SetFavoritesMode { enabled: bool },
     SetActive { name: String },
+    SetNoir { enabled: bool },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -229,6 +231,9 @@ fn parser_objet(obj: &Map<String, Value>) -> Result<Requete, CodeErreur> {
         CAP_SET_ACTIVE => Commande::SetActive {
             name: extraire_chaine(params, "name")?,
         },
+        CAP_SET_NOIR => Commande::SetNoir {
+            enabled: extraire_bool(params, "enabled")?,
+        },
         _ => return Err(CodeErreur::UnknownCapability),
     };
     Ok(Requete {
@@ -366,6 +371,25 @@ mod tests {
     #[test]
     fn set_active_cle_extra_est_invalide() {
         let ligne = r#"{"protocol_version":1,"request_id":"r1","capability":"profile.set_active","params":{"name":"Travail","x":1}}"#;
+        assert_eq!(parser_requete(ligne), Err(CodeErreur::InvalidParameters));
+    }
+
+    #[test]
+    fn set_noir_true_est_accepte() {
+        let ligne = r#"{"protocol_version":1,"request_id":"n1","capability":"rotation.set_noir","params":{"enabled":true}}"#;
+        let q = parser_requete(ligne).expect("noir");
+        assert_eq!(q.commande, Commande::SetNoir { enabled: true });
+    }
+
+    #[test]
+    fn set_noir_enabled_entier_est_invalide() {
+        let ligne = r#"{"protocol_version":1,"request_id":"r1","capability":"rotation.set_noir","params":{"enabled":1}}"#;
+        assert_eq!(parser_requete(ligne), Err(CodeErreur::InvalidParameters));
+    }
+
+    #[test]
+    fn set_noir_cle_extra_est_invalide() {
+        let ligne = r#"{"protocol_version":1,"request_id":"r1","capability":"rotation.set_noir","params":{"enabled":true,"x":1}}"#;
         assert_eq!(parser_requete(ligne), Err(CodeErreur::InvalidParameters));
     }
 
