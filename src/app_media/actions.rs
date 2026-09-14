@@ -52,6 +52,7 @@ impl App {
         }
         if effet == EffetBan::Remplacer {
             self.replace_on_screen(screen);
+            self.rearm_timer();
         } else {
             self.persist_state();
         }
@@ -217,5 +218,32 @@ impl App {
                 false
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{Duration, Instant};
+
+    use crate::app_update::tests_support::fixture_test;
+
+    #[test]
+    fn ban_remplacer_rearme_un_intervalle_complet() {
+        let mut app = fixture_test();
+        app.config.interval_secs = 10;
+        app.rotation.next_tick = Instant::now() + Duration::from_secs(1);
+
+        app.ban(PathBuf::from("image.jpg"), 0, EffetBan::Remplacer);
+
+        let restant = app
+            .rotation
+            .next_tick
+            .saturating_duration_since(Instant::now());
+        assert!(
+            restant >= Duration::from_secs(8),
+            "après ban+remplacer le tick restant doit être un intervalle plein, pas le reliquat; restant={restant:?}"
+        );
+        assert!(restant <= Duration::from_secs(10));
     }
 }
