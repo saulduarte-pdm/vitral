@@ -130,6 +130,37 @@ pub(in crate::ui_bas) fn ligne_message(app: &mut App, ui: &mut egui::Ui) {
     }
 }
 
+/// Ce que la bande statut compacte doit peindre, hors pastille rotation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::ui_bas) enum ContenuBandeCompacte<'a> {
+    Idle,
+    Overlay {
+        texte: &'a str,
+        niveau: NiveauStatut,
+    },
+}
+
+/// Décide Idle vs Overlay. `texte_epuisement` n'est lu que si `cycle_epuise`
+/// et qu'aucune Erreur TTL ne perce. L'épuisement se mappe en
+/// `NiveauStatut::Avertissement` (ambre, comme `ligne_message` aujourd'hui).
+pub(in crate::ui_bas) fn contenu_bande_compacte<'a>(
+    cycle_epuise: bool,
+    visible: Option<(&'a str, NiveauStatut)>,
+    texte_epuisement: &'a str,
+) -> ContenuBandeCompacte<'a> {
+    if afficher_statut_vivant(cycle_epuise, visible.map(|(_, n)| n)) {
+        let (texte, niveau) = visible.expect("afficher_statut_vivant exige un statut");
+        return ContenuBandeCompacte::Overlay { texte, niveau };
+    }
+    if cycle_epuise {
+        return ContenuBandeCompacte::Overlay {
+            texte: texte_epuisement,
+            niveau: NiveauStatut::Avertissement,
+        };
+    }
+    ContenuBandeCompacte::Idle
+}
+
 /// Sous `cycle_epuise`, seule une Erreur TTL perce ; Info et Avertissement
 /// restent caches. Hors epuisement, tout niveau encore vivant s'affiche.
 fn afficher_statut_vivant(cycle_epuise: bool, niveau: Option<NiveauStatut>) -> bool {
@@ -143,8 +174,103 @@ fn afficher_statut_vivant(cycle_epuise: bool, niveau: Option<NiveauStatut>) -> b
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::app_interface::Statut;
+    use crate::app_interface::{NiveauStatut, Statut, STATUT_TTL_ERREUR};
     use std::time::Instant;
+
+    const EPUISE: &str = "Toutes les images ont ete vues. Recommencer ?";
+
+    #[test]
+    fn bande_compacte_idle_sans_statut_ni_epuisement() {
+        assert_eq!(
+            contenu_bande_compacte(false, None, EPUISE),
+            ContenuBandeCompacte::Idle
+        );
+    }
+
+    #[test]
+    fn bande_compacte_overlay_info_hors_epuisement() {
+        let t0 = Instant::now();
+        let mut s = Statut::default();
+        s.poser_a("Cycle reinitialise", NiveauStatut::Info, t0);
+        assert_eq!(
+            contenu_bande_compacte(false, s.visible_a(t0), EPUISE),
+            ContenuBandeCompacte::Overlay {
+                texte: "Cycle reinitialise",
+                niveau: NiveauStatut::Info,
+            }
+        );
+    }
+
+    #[test]
+    fn bande_compacte_overlay_avertissement_hors_epuisement() {
+        let t0 = Instant::now();
+        let mut s = Statut::default();
+        s.poser_a("stock epuise", NiveauStatut::Avertissement, t0);
+        assert_eq!(
+            contenu_bande_compacte(false, s.visible_a(t0), EPUISE),
+            ContenuBandeCompacte::Overlay {
+                texte: "stock epuise",
+                niveau: NiveauStatut::Avertissement,
+            }
+        );
+    }
+
+    #[test]
+    fn bande_compacte_overlay_erreur_hors_epuisement() {
+        let t0 = Instant::now();
+        let mut s = Statut::default();
+        s.poser_a("video.mp4 illisible", NiveauStatut::Erreur, t0);
+        assert_eq!(
+            contenu_bande_compacte(false, s.visible_a(t0), EPUISE),
+            ContenuBandeCompacte::Overlay {
+                texte: "video.mp4 illisible",
+                niveau: NiveauStatut::Erreur,
+            }
+        );
+    }
+
+    #[test]
+    fn bande_compacte_info_masquee_sous_cycle_epuise() {
+        let t0 = Instant::now();
+        let mut s = Statut::default();
+        s.poser_a("Cycle reinitialise", NiveauStatut::Info, t0);
+        assert_eq!(
+            contenu_bande_compacte(true, s.visible_a(t0), EPUISE),
+            ContenuBandeCompacte::Overlay {
+                texte: EPUISE,
+                niveau: NiveauStatut::Avertissement,
+            }
+        );
+    }
+
+    #[test]
+    fn bande_compacte_erreur_perce_cycle_epuise() {
+        let t0 = Instant::now();
+        let mut s = Statut::default();
+        s.poser_a("mpv introuvable", NiveauStatut::Erreur, t0);
+        assert_eq!(
+            contenu_bande_compacte(true, s.visible_a(t0), EPUISE),
+            ContenuBandeCompacte::Overlay {
+                texte: "mpv introuvable",
+                niveau: NiveauStatut::Erreur,
+            }
+        );
+    }
+
+    #[test]
+    fn bande_compacte_epuisement_apres_ttl_erreur() {
+        let t0 = Instant::now();
+        let mut s = Statut::default();
+        s.poser_a("mpv introuvable", NiveauStatut::Erreur, t0);
+        let apres = t0 + STATUT_TTL_ERREUR;
+        assert_eq!(
+            contenu_bande_compacte(true, s.visible_a(apres), EPUISE),
+            ContenuBandeCompacte::Overlay {
+                texte: EPUISE,
+                niveau: NiveauStatut::Avertissement,
+            }
+        );
+    }
 
     #[test]
     fn une_erreur_est_visible_sous_cycle_epuise() {
