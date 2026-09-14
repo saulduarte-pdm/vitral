@@ -1,8 +1,10 @@
-# rotation.set_noir Implementation Plan
+# rotation.set_stop Implementation Plan
+
+> **Rename 2026-09-14 :** le bouton UI s'appelle STOP. Capability `rotation.set_stop` (plus `rotation.set_noir`). Cas d'usage `App::set_stop` / `action_stop`. Flag interne `ecran_noir` inchangé (couverture COM).
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Exposer `rotation.set_noir` avec le même effet que le bouton NOIR, via `App::set_noir` unique, sans I/O dans `src/acp/`.
+**Goal:** Exposer `rotation.set_stop` avec le même effet que le bouton STOP, via `App::set_stop` unique, sans I/O dans `src/acp/`.
 
 **Architecture:** Décision pure `decider_set_noir` (trois issues : `Appliquer`, `DejaDansLEtat`, `RotationArretee` ; pas d’`Occupe`). `set_noir` garde pause + COM (`couvrir_ecrans_noir_reversible` / `restaurer_apres_noir`) sur le thread UI. `action_noir` devient un toggle `set_noir(!ecran_noir)`. `executer_job` mappe succès vers `encoder_pause` et `RotationArretee` vers `precondition_failed`. Timeouts POC inchangés.
 

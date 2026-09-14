@@ -36,7 +36,7 @@
 | Modify `src/app_profils.rs` | `basculer_profil` retourne `DecisionProfil` + tests fixture |
 | Modify `docs/specs/2026-09-10-acp-poc-invariants.md` | Cap MVP admise au contrat |
 
-Ne pas toucher : UI profils / tray (appels `basculer_profil` inchangés ; résultat ignoré), `profil::basculer`, `refresh` / persist / COM / mpv, DACL, timeouts, projection (`source.profile_name` déjà là), plafond 800 CI, `rotation.set_noir`, advance/previous.
+Ne pas toucher : UI profils / tray (appels `basculer_profil` inchangés ; résultat ignoré), `profil::basculer`, `refresh` / persist / COM / mpv, DACL, timeouts, projection (`source.profile_name` déjà là), plafond 800 CI, `rotation.set_stop`, advance/previous.
 
 ---
 

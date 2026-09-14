@@ -23,40 +23,40 @@ pub(crate) mod tests_support;
 use crate::App;
 
 impl App {
-    pub(crate) fn set_noir(&mut self, enabled: bool) -> crate::acp::DecisionNoir {
-        use crate::acp::DecisionNoir;
-        match crate::acp::decider_set_noir(self.rotation.running, self.rotation.ecran_noir, enabled)
+    pub(crate) fn set_stop(&mut self, enabled: bool) -> crate::acp::DecisionStop {
+        use crate::acp::DecisionStop;
+        match crate::acp::decider_set_stop(self.rotation.running, self.rotation.ecran_noir, enabled)
         {
-            DecisionNoir::RotationArretee => DecisionNoir::RotationArretee,
-            DecisionNoir::DejaDansLEtat => DecisionNoir::DejaDansLEtat,
-            DecisionNoir::Appliquer { enabled: true } => {
+            DecisionStop::RotationArretee => DecisionStop::RotationArretee,
+            DecisionStop::DejaDansLEtat => DecisionStop::DejaDansLEtat,
+            DecisionStop::Appliquer { enabled: true } => {
                 self.rotation.ecran_noir = true;
                 if self.rotation.pause_reste.is_none() {
                     self.basculer_pause();
                 }
                 self.couvrir_ecrans_noir_reversible();
-                crate::diag::log("noir=true");
-                DecisionNoir::Appliquer { enabled: true }
+                crate::diag::log("stop=true");
+                DecisionStop::Appliquer { enabled: true }
             }
-            DecisionNoir::Appliquer { enabled: false } => {
+            DecisionStop::Appliquer { enabled: false } => {
                 self.rotation.ecran_noir = false;
                 self.restaurer_apres_noir();
                 if self.rotation.pause_reste.is_some() {
                     self.basculer_pause();
                 }
-                crate::diag::log("noir=false");
-                DecisionNoir::Appliquer { enabled: false }
+                crate::diag::log("stop=false");
+                DecisionStop::Appliquer { enabled: false }
             }
         }
     }
 }
 
-/// Bascule NOIR : écran noir sans quitter. `running` reste vrai.
+/// Bascule STOP : écran noir sans quitter. `running` reste vrai.
 /// Premier clic : fond noir + videos coupees, lot courant conserve pour
 /// la reprise. Second clic : repose le lot et relance le minuteur.
 /// Sans effet si la rotation est déjà arrêtée.
-pub(crate) fn action_noir(app: &mut App) {
-    let _ = app.set_noir(!app.rotation.ecran_noir);
+pub(crate) fn action_stop(app: &mut App) {
+    let _ = app.set_stop(!app.rotation.ecran_noir);
 }
 
 fn executer_debut_de_frame(app: &mut App, ctx: &egui::Context) {
@@ -380,7 +380,7 @@ mod tests_vue_parametres {
 
 #[cfg(test)]
 mod tests_noir {
-    use super::action_noir;
+    use super::action_stop;
     use crate::app_update::tests_support;
 
     #[test]
@@ -418,7 +418,7 @@ mod tests_noir {
             fonds: fonds_avant,
         };
 
-        action_noir(&mut app);
+        action_stop(&mut app);
 
         assert!(app.rotation.running, "NOIR ne doit pas arreter la rotation");
         assert!(
@@ -430,7 +430,7 @@ mod tests_noir {
             "le lot courant doit rester pour pouvoir reprendre"
         );
 
-        action_noir(&mut app);
+        action_stop(&mut app);
         assert!(app.rotation.running);
         assert!(
             !app.rotation.ecran_noir,
@@ -444,11 +444,11 @@ mod tests_noir {
         app.rotation.running = true;
         assert!(app.rotation.pause_reste.is_none());
 
-        action_noir(&mut app);
+        action_stop(&mut app);
         assert!(app.rotation.running, "NOIR ne doit pas arreter la rotation");
         assert!(app.rotation.pause_reste.is_some());
 
-        action_noir(&mut app);
+        action_stop(&mut app);
         assert!(app.rotation.running);
         assert!(app.rotation.pause_reste.is_none());
     }
@@ -457,23 +457,23 @@ mod tests_noir {
     fn noir_ignore_si_rotation_arretee() {
         let mut app = tests_support::fixture_test();
         assert!(!app.rotation.running);
-        action_noir(&mut app);
+        action_stop(&mut app);
         assert!(!app.rotation.running);
         assert!(app.rotation.pause_reste.is_none());
     }
 }
 
 #[cfg(test)]
-mod tests_noir_acp {
-    use crate::acp::DecisionNoir;
+mod tests_stop_acp {
+    use crate::acp::DecisionStop;
     use crate::app_update::tests_support;
 
     #[test]
     fn arretee_ne_mute_pas() {
         let mut app = tests_support::fixture_test();
         assert!(!app.rotation.running);
-        assert_eq!(app.set_noir(true), DecisionNoir::RotationArretee);
-        assert_eq!(app.set_noir(false), DecisionNoir::RotationArretee);
+        assert_eq!(app.set_stop(true), DecisionStop::RotationArretee);
+        assert_eq!(app.set_stop(false), DecisionStop::RotationArretee);
         assert!(!app.rotation.ecran_noir);
         assert!(app.rotation.pause_reste.is_none());
     }
@@ -482,7 +482,7 @@ mod tests_noir_acp {
     fn deja_si_meme_etat() {
         let mut app = tests_support::fixture_test();
         app.rotation.running = true;
-        assert_eq!(app.set_noir(false), DecisionNoir::DejaDansLEtat);
+        assert_eq!(app.set_stop(false), DecisionStop::DejaDansLEtat);
         assert!(!app.rotation.ecran_noir);
     }
 
@@ -516,15 +516,15 @@ mod tests_noir_acp {
         };
 
         assert_eq!(
-            app.set_noir(true),
-            DecisionNoir::Appliquer { enabled: true }
+            app.set_stop(true),
+            DecisionStop::Appliquer { enabled: true }
         );
         assert!(app.rotation.ecran_noir);
         assert!(app.rotation.pause_reste.is_some());
-        assert_eq!(app.set_noir(true), DecisionNoir::DejaDansLEtat);
+        assert_eq!(app.set_stop(true), DecisionStop::DejaDansLEtat);
         assert_eq!(
-            app.set_noir(false),
-            DecisionNoir::Appliquer { enabled: false }
+            app.set_stop(false),
+            DecisionStop::Appliquer { enabled: false }
         );
         assert!(!app.rotation.ecran_noir);
         assert!(app.rotation.pause_reste.is_none());

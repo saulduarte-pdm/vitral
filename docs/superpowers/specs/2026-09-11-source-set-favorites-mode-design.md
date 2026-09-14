@@ -85,7 +85,7 @@ Admettre la capability dans le contrat enveloppe (`invariants.md` §4 / §7) **d
 ## Hors périmètre
 
 - `profile.set_active`, membership chemins Favoris.
-- `rotation.set_noir`, `rotation.advance` / précédent.
+- `rotation.set_stop`, `rotation.advance` / précédent.
 - Worker COM/mpv, extraire `refresh` / persist hors du thread UI.
 - HTTP, token, connexions persistantes.
 - Recette concurrence agent + clics humains.
