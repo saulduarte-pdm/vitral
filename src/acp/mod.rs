@@ -5,6 +5,7 @@ pub(crate) mod contract;
 mod enabled;
 mod favorites;
 mod identite;
+mod stop;
 mod pause;
 mod pipe;
 mod profile;
@@ -28,6 +29,7 @@ use queue::Job;
 
 pub(crate) use enabled::{decider_set_enabled, DecisionBascule};
 pub(crate) use favorites::{decider_set_favorites_mode, DecisionFavoris};
+pub(crate) use stop::{decider_set_stop, DecisionStop};
 pub(crate) use pause::DecisionPause as StatutPause;
 pub(crate) use pause::{decider_set_paused, DecisionPause};
 pub(crate) use profile::{decider_set_active, DecisionProfil};
@@ -210,6 +212,29 @@ fn executer_job(app: &mut App, job: &Job) -> String {
                 CodeErreur::InvalidParameters,
             ),
             DecisionProfil::Appliquer { .. } => {
+                synchroniser_revision(app);
+                encoder_pause(
+                    &job.request_id,
+                    &app.acp.instance_id,
+                    app.acp.state_revision,
+                    false,
+                )
+            }
+        },
+        Commande::SetStop { enabled } => match app.set_stop(enabled) {
+            DecisionStop::RotationArretee => encoder_erreur(
+                &job.request_id,
+                Some(&app.acp.instance_id),
+                Some(app.acp.state_revision),
+                CodeErreur::PreconditionFailed,
+            ),
+            DecisionStop::DejaDansLEtat => encoder_pause(
+                &job.request_id,
+                &app.acp.instance_id,
+                app.acp.state_revision,
+                true,
+            ),
+            DecisionStop::Appliquer { .. } => {
                 synchroniser_revision(app);
                 encoder_pause(
                     &job.request_id,

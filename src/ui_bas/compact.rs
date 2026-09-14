@@ -262,7 +262,7 @@ pub(in crate::ui_bas) fn bande_transport(app: &mut App, ui: &mut egui::Ui, ctx: 
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.add_enabled_ui(running, |ui| {
                     if bouton_noir(ui, lang, en_noir).clicked() {
-                        crate::app_update::action_noir(app);
+                        crate::app_update::action_stop(app);
                     }
                     if bouton_slot(
                         ui,
