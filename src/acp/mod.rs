@@ -3,6 +3,7 @@
 mod audit;
 pub(crate) mod contract;
 mod enabled;
+mod favorites;
 mod identite;
 mod pause;
 mod pipe;
@@ -25,6 +26,7 @@ use projection::{projeter, reviser, CorpsProjection, EntreeProjection, Snapshot}
 use queue::Job;
 
 pub(crate) use enabled::{decider_set_enabled, DecisionBascule};
+pub(crate) use favorites::{decider_set_favorites_mode, DecisionFavoris};
 pub(crate) use pause::DecisionPause as StatutPause;
 pub(crate) use pause::{decider_set_paused, DecisionPause};
 
@@ -166,6 +168,23 @@ fn executer_job(app: &mut App, job: &Job) -> String {
                 true,
             ),
             DecisionBascule::Appliquer { .. } => {
+                synchroniser_revision(app);
+                encoder_pause(
+                    &job.request_id,
+                    &app.acp.instance_id,
+                    app.acp.state_revision,
+                    false,
+                )
+            }
+        },
+        Commande::SetFavoritesMode { enabled } => match app.basculer_favoris(enabled) {
+            DecisionFavoris::DejaDansLEtat => encoder_pause(
+                &job.request_id,
+                &app.acp.instance_id,
+                app.acp.state_revision,
+                true,
+            ),
+            DecisionFavoris::Appliquer { .. } => {
                 synchroniser_revision(app);
                 encoder_pause(
                     &job.request_id,
