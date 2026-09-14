@@ -254,10 +254,11 @@ fn executer_job(app: &mut App, job: &Job) -> String {
                 CodeErreur::PreconditionFailed,
             ),
             DecisionPas::Appliquer => {
+                let rev = bumper_revision_apres_pas(app);
                 encoder_pause(
                     &job.request_id,
                     &app.acp.instance_id,
-                    bumper_revision_apres_pas(app),
+                    rev,
                     false,
                 )
             }
@@ -270,10 +271,11 @@ fn executer_job(app: &mut App, job: &Job) -> String {
                 CodeErreur::PreconditionFailed,
             ),
             DecisionPas::Appliquer => {
+                let rev = bumper_revision_apres_pas(app);
                 encoder_pause(
                     &job.request_id,
                     &app.acp.instance_id,
-                    bumper_revision_apres_pas(app),
+                    rev,
                     false,
                 )
             }
