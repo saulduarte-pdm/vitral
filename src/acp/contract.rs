@@ -7,6 +7,7 @@ pub(crate) const PROTOCOLE_V1: u64 = 1;
 pub(crate) const CAP_STATE_GET: &str = "vitral.state.get";
 pub(crate) const CAP_SET_PAUSED: &str = "rotation.set_paused";
 pub(crate) const CAP_SET_ENABLED: &str = "rotation.set_enabled";
+pub(crate) const CAP_SET_FAVORITES_MODE: &str = "source.set_favorites_mode";
 pub(crate) const TAILLE_MAX: usize = 65_536;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -55,6 +56,7 @@ pub(crate) enum Commande {
     StateGet,
     SetPaused { paused: bool },
     SetEnabled { enabled: bool },
+    SetFavoritesMode { enabled: bool },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -219,6 +221,9 @@ fn parser_objet(obj: &Map<String, Value>) -> Result<Requete, CodeErreur> {
         CAP_SET_ENABLED => Commande::SetEnabled {
             enabled: extraire_bool(params, "enabled")?,
         },
+        CAP_SET_FAVORITES_MODE => Commande::SetFavoritesMode {
+            enabled: extraire_bool(params, "enabled")?,
+        },
         _ => return Err(CodeErreur::UnknownCapability),
     };
     Ok(Requete {
@@ -306,6 +311,19 @@ mod tests {
     #[test]
     fn enabled_entier_est_invalide() {
         let ligne = r#"{"protocol_version":1,"request_id":"r1","capability":"rotation.set_enabled","params":{"enabled":1}}"#;
+        assert_eq!(parser_requete(ligne), Err(CodeErreur::InvalidParameters));
+    }
+
+    #[test]
+    fn set_favorites_mode_true_est_accepte() {
+        let ligne = r#"{"protocol_version":1,"request_id":"f1","capability":"source.set_favorites_mode","params":{"enabled":true}}"#;
+        let q = parser_requete(ligne).expect("favorites");
+        assert_eq!(q.commande, Commande::SetFavoritesMode { enabled: true });
+    }
+
+    #[test]
+    fn favorites_enabled_entier_est_invalide() {
+        let ligne = r#"{"protocol_version":1,"request_id":"r1","capability":"source.set_favorites_mode","params":{"enabled":1}}"#;
         assert_eq!(parser_requete(ligne), Err(CodeErreur::InvalidParameters));
     }
 

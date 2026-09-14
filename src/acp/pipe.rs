@@ -316,6 +316,7 @@ fn gerer_connexion(
         Commande::StateGet => "vitral.state.get",
         Commande::SetPaused { .. } => "rotation.set_paused",
         Commande::SetEnabled { .. } => "rotation.set_enabled",
+        Commande::SetFavoritesMode { .. } => "source.set_favorites_mode",
     };
     let job = Job {
         request_id: requete.request_id.clone(),
