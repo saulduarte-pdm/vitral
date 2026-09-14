@@ -196,12 +196,29 @@ fn executer_job(app: &mut App, job: &Job) -> String {
                 )
             }
         },
-        Commande::SetActive { .. } => encoder_erreur(
-            &job.request_id,
-            Some(&app.acp.instance_id),
-            Some(app.acp.state_revision),
-            CodeErreur::InternalError,
-        ),
+        Commande::SetActive { ref name } => match app.basculer_profil(name) {
+            DecisionProfil::DejaDansLEtat => encoder_pause(
+                &job.request_id,
+                &app.acp.instance_id,
+                app.acp.state_revision,
+                true,
+            ),
+            DecisionProfil::Inconnu => encoder_erreur(
+                &job.request_id,
+                Some(&app.acp.instance_id),
+                Some(app.acp.state_revision),
+                CodeErreur::InvalidParameters,
+            ),
+            DecisionProfil::Appliquer { .. } => {
+                synchroniser_revision(app);
+                encoder_pause(
+                    &job.request_id,
+                    &app.acp.instance_id,
+                    app.acp.state_revision,
+                    false,
+                )
+            }
+        },
     }
 }
 
