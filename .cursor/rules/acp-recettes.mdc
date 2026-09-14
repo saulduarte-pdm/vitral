@@ -1,0 +1,17 @@
+---
+description: Preuve ACP par l’agent ; recette concurrence humain+IA à planifier
+alwaysApply: true
+---
+
+# Recettes ACP
+
+La preuve qu’une IA pilote Vitral, c’est **l’agent** qui parle au pipe `\\.\pipe\vitral-acp-v1` (UTF-8 sans BOM, `TokenImpersonationLevel.Identification`). Ce n’est pas une checklist de clics pour l’humain.
+
+## Recette concurrence — pas encore faite
+
+À un moment, planifier une session où **en même temps** (même seconde / même grâce) :
+
+- l’agent envoie des capabilities ACP (même boutons : Demarrer/Arrêter, pause, plus tard suivant/précédent) ;
+- l’humain clique physiquement les **mêmes** commandes **et** d’autres.
+
+Observer : `busy`, no-op, last-writer, libellés, fonds. Ne pas improviser ça à la place d’une preuve pipe, et ne pas la considérer comme déjà validée.

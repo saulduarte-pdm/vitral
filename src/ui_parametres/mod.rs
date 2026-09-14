@@ -17,7 +17,10 @@ mod raccourcis;
 mod systeme;
 mod theme;
 
-pub(crate) use dossiers::confirmation_retrait_visible;
+pub(crate) use dossiers::{
+    confirmation_reset_visible, confirmation_retrait_visible, largeur_colonnes_egales,
+    tout_recommencer_actif,
+};
 
 use crate::app_interface::OngletParametres;
 use crate::ds::*;

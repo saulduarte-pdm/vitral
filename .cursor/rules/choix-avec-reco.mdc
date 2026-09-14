@@ -1,0 +1,12 @@
+---
+description: Tout choix proposé à l’utilisateur s’accompagne d’une recommandation
+alwaysApply: true
+---
+
+# Choix + reco
+
+Quand tu proposes des options (cadrage, merge, exécution, recette) :
+
+- Libellés **A / B / C / D**, pas 1 / 2 / 3.
+- Dans le **même** message : ta recommandation, une phrase de pourquoi, puis la question.
+- Ne pas poser un menu « neutre » et attendre que l’humain tranche tout seul.
