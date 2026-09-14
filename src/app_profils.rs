@@ -94,10 +94,8 @@ impl App {
         match crate::acp::decider_set_favorites_mode(self.config.favoris_actif, actif) {
             DecisionFavoris::DejaDansLEtat => DecisionFavoris::DejaDansLEtat,
             DecisionFavoris::Appliquer { enabled } => {
-                let cle_avant = historique::cle_courante(
-                    &self.config.profil_actif,
-                    self.config.favoris_actif,
-                );
+                let cle_avant =
+                    historique::cle_courante(&self.config.profil_actif, self.config.favoris_actif);
                 self.config.favoris_actif = enabled;
                 self.media.folder_images.clear();
                 self.persist();
@@ -172,10 +170,7 @@ mod tests_favoris_acp {
     #[test]
     fn deja_si_meme_valeur_ne_mute_pas() {
         let mut app = fixture_test();
-        assert_eq!(
-            app.basculer_favoris(false),
-            DecisionFavoris::DejaDansLEtat
-        );
+        assert_eq!(app.basculer_favoris(false), DecisionFavoris::DejaDansLEtat);
         assert!(!app.config.favoris_actif);
     }
 }
