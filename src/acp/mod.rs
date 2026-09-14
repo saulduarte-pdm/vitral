@@ -246,12 +246,40 @@ fn executer_job(app: &mut App, job: &Job) -> String {
                 )
             }
         },
-        Commande::Advance | Commande::Previous => encoder_erreur(
-            &job.request_id,
-            Some(&app.acp.instance_id),
-            Some(app.acp.state_revision),
-            CodeErreur::InternalError,
-        ),
+        Commande::Advance => match app.advance() {
+            DecisionPas::RotationArretee => encoder_erreur(
+                &job.request_id,
+                Some(&app.acp.instance_id),
+                Some(app.acp.state_revision),
+                CodeErreur::PreconditionFailed,
+            ),
+            DecisionPas::Appliquer => {
+                synchroniser_revision(app);
+                encoder_pause(
+                    &job.request_id,
+                    &app.acp.instance_id,
+                    app.acp.state_revision,
+                    false,
+                )
+            }
+        },
+        Commande::Previous => match app.previous() {
+            DecisionPas::RotationArretee => encoder_erreur(
+                &job.request_id,
+                Some(&app.acp.instance_id),
+                Some(app.acp.state_revision),
+                CodeErreur::PreconditionFailed,
+            ),
+            DecisionPas::Appliquer => {
+                synchroniser_revision(app);
+                encoder_pause(
+                    &job.request_id,
+                    &app.acp.instance_id,
+                    app.acp.state_revision,
+                    false,
+                )
+            }
+        },
     }
 }
 
