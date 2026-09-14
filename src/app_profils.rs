@@ -51,27 +51,43 @@ impl App {
     /// precedent. `persist` doit venir APRES la bascule (elle sauvegarde le
     /// nouveau `profil_actif`), et `refresh` relance le scan asynchrone des
     /// nouveaux dossiers.
-    pub(crate) fn basculer_profil(&mut self, nom: &str) {
-        // Cle de l'historique de la source AVANT toute mutation de `config` :
-        // `profil::basculer` change `config.profil_actif` juste apres. La
-        // calculer plus tard ecraserait l'historique de la nouvelle source
-        // avec celui de l'ancienne (voir `App::changer_source_historique`).
-        let cle_avant =
-            historique::cle_courante(&self.config.profil_actif, self.config.favoris_actif);
-        if profil::basculer(&mut self.config, nom).is_ok() {
-            // Choisir un profil REEL doit SORTIR du mode favoris : sans ce
-            // reset, l'utilisateur choisirait un profil dans l'interface et
-            // rien ne changerait a l'ecran (la rotation resterait sur les
-            // favoris), ce qui est le pire des defauts d'adoption. Doit
-            // precede le post-traitement commun pour que `refresh` reparte
-            // bien en mode normal.
-            self.config.favoris_actif = false;
-            self.media.folder_images.clear();
-            self.profils_state.profil_nom_input = self.config.profil_actif.clone();
-            self.persist();
-            self.changer_source_historique(cle_avant);
-            self.media.folder_infos_dirty = true;
-            self.refresh();
+    pub(crate) fn basculer_profil(&mut self, nom: &str) -> crate::acp::DecisionProfil {
+        use crate::acp::DecisionProfil;
+        let connu = self.config.profils.iter().any(|p| p.nom == nom);
+        match crate::acp::decider_set_active(
+            &self.config.profil_actif,
+            self.config.favoris_actif,
+            nom,
+            connu,
+        ) {
+            DecisionProfil::DejaDansLEtat => DecisionProfil::DejaDansLEtat,
+            DecisionProfil::Inconnu => DecisionProfil::Inconnu,
+            DecisionProfil::Appliquer { name } => {
+                // Cle de l'historique de la source AVANT toute mutation de `config` :
+                // `profil::basculer` change `config.profil_actif` juste apres. La
+                // calculer plus tard ecraserait l'historique de la nouvelle source
+                // avec celui de l'ancienne (voir `App::changer_source_historique`).
+                let cle_avant = historique::cle_courante(
+                    &self.config.profil_actif,
+                    self.config.favoris_actif,
+                );
+                if profil::basculer(&mut self.config, &name).is_ok() {
+                    // Choisir un profil REEL doit SORTIR du mode favoris : sans ce
+                    // reset, l'utilisateur choisirait un profil dans l'interface et
+                    // rien ne changerait a l'ecran (la rotation resterait sur les
+                    // favoris), ce qui est le pire des defauts d'adoption. Doit
+                    // precede le post-traitement commun pour que `refresh` reparte
+                    // bien en mode normal.
+                    self.config.favoris_actif = false;
+                    self.media.folder_images.clear();
+                    self.profils_state.profil_nom_input = self.config.profil_actif.clone();
+                    self.persist();
+                    self.changer_source_historique(cle_avant);
+                    self.media.folder_infos_dirty = true;
+                    self.refresh();
+                }
+                DecisionProfil::Appliquer { name }
+            }
         }
     }
 
@@ -171,6 +187,79 @@ mod tests_favoris_acp {
     fn deja_si_meme_valeur_ne_mute_pas() {
         let mut app = fixture_test();
         assert_eq!(app.basculer_favoris(false), DecisionFavoris::DejaDansLEtat);
+        assert!(!app.config.favoris_actif);
+    }
+}
+
+#[cfg(test)]
+mod tests_profil_acp {
+    use crate::acp::DecisionProfil;
+    use crate::app_update::tests_support::fixture_test;
+    use crate::profil::Profil;
+
+    fn installer_deux_profils(app: &mut crate::App) {
+        app.config.profils = vec![
+            Profil {
+                nom: "Travail".to_owned(),
+                folders: vec![],
+            },
+            Profil {
+                nom: "Detente".to_owned(),
+                folders: vec![],
+            },
+        ];
+        app.config.profil_actif = "Travail".to_owned();
+        app.config.favoris_actif = false;
+    }
+
+    #[test]
+    fn deja_si_meme_profil_hors_favoris() {
+        let mut app = fixture_test();
+        installer_deux_profils(&mut app);
+        assert_eq!(
+            app.basculer_profil("Travail"),
+            DecisionProfil::DejaDansLEtat
+        );
+        assert_eq!(app.config.profil_actif, "Travail");
+        assert!(!app.config.favoris_actif);
+    }
+
+    #[test]
+    fn appliquer_si_meme_nom_en_favoris() {
+        let mut app = fixture_test();
+        installer_deux_profils(&mut app);
+        let _ = app.basculer_favoris(true);
+        assert!(app.config.favoris_actif);
+        assert_eq!(
+            app.basculer_profil("Travail"),
+            DecisionProfil::Appliquer {
+                name: "Travail".to_owned()
+            }
+        );
+        assert_eq!(app.config.profil_actif, "Travail");
+        assert!(!app.config.favoris_actif);
+    }
+
+    #[test]
+    fn appliquer_change_profil() {
+        let mut app = fixture_test();
+        installer_deux_profils(&mut app);
+        assert_eq!(
+            app.basculer_profil("Detente"),
+            DecisionProfil::Appliquer {
+                name: "Detente".to_owned()
+            }
+        );
+        assert_eq!(app.config.profil_actif, "Detente");
+        assert!(!app.config.favoris_actif);
+    }
+
+    #[test]
+    fn inconnu_ne_mute_pas() {
+        let mut app = fixture_test();
+        installer_deux_profils(&mut app);
+        assert_eq!(app.basculer_profil("Inexistant"), DecisionProfil::Inconnu);
+        assert_eq!(app.config.profil_actif, "Travail");
         assert!(!app.config.favoris_actif);
     }
 }
