@@ -161,6 +161,7 @@ pub(crate) fn fixture_test() -> App {
             cycle_epuise: false,
             instance: instance::Primary::dummy_pour_tests(),
         },
+        acp: crate::acp::AcpEtat::inactif(),
     }
 }
 

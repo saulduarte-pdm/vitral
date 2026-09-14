@@ -1,0 +1,354 @@
+//! Enveloppe JSON ACP v1 : parse strict, reponses machine-readables.
+
+use serde::Serialize;
+use serde_json::{Map, Value};
+
+pub(crate) const PROTOCOLE_V1: u64 = 1;
+pub(crate) const CAP_STATE_GET: &str = "vitral.state.get";
+pub(crate) const CAP_SET_PAUSED: &str = "rotation.set_paused";
+pub(crate) const TAILLE_MAX: usize = 65_536;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum CodeErreur {
+    InvalidRequest,
+    UnsupportedProtocolVersion,
+    UnknownCapability,
+    InvalidParameters,
+    Unauthenticated,
+    #[allow(dead_code)]
+    Forbidden,
+    PreconditionFailed,
+    Unavailable,
+    Busy,
+    Timeout,
+    InternalError,
+}
+
+impl CodeErreur {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Self::InvalidRequest => "invalid_request",
+            Self::UnsupportedProtocolVersion => "unsupported_protocol_version",
+            Self::UnknownCapability => "unknown_capability",
+            Self::InvalidParameters => "invalid_parameters",
+            Self::Unauthenticated => "unauthenticated",
+            Self::Forbidden => "forbidden",
+            Self::PreconditionFailed => "precondition_failed",
+            Self::Unavailable => "unavailable",
+            Self::Busy => "busy",
+            Self::Timeout => "timeout",
+            Self::InternalError => "internal_error",
+        }
+    }
+
+    pub(crate) fn retryable(self) -> bool {
+        matches!(
+            self,
+            Self::Busy | Self::Timeout | Self::Unavailable | Self::InternalError
+        )
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Commande {
+    StateGet,
+    SetPaused { paused: bool },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Requete {
+    pub(crate) request_id: String,
+    pub(crate) commande: Commande,
+}
+
+#[derive(Serialize)]
+pub(crate) struct ReponseErreur<'a> {
+    pub(crate) ok: bool,
+    pub(crate) request_id: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) instance_id: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) state_revision: Option<u64>,
+    pub(crate) error: CorpsErreur,
+}
+
+#[derive(Serialize)]
+pub(crate) struct CorpsErreur {
+    pub(crate) code: &'static str,
+    pub(crate) retryable: bool,
+}
+
+#[derive(Serialize)]
+pub(crate) struct ReponseGet<'a> {
+    pub(crate) ok: bool,
+    pub(crate) request_id: &'a str,
+    pub(crate) instance_id: &'a str,
+    pub(crate) state_revision: u64,
+    pub(crate) result: Value,
+}
+
+#[derive(Serialize)]
+pub(crate) struct ReponsePause<'a> {
+    pub(crate) ok: bool,
+    pub(crate) request_id: &'a str,
+    pub(crate) instance_id: &'a str,
+    pub(crate) state_revision: u64,
+    pub(crate) result: StatutPause,
+}
+
+#[derive(Serialize)]
+pub(crate) struct StatutPause {
+    pub(crate) status: &'static str,
+}
+
+pub(crate) fn encoder_erreur(
+    request_id: &str,
+    instance_id: Option<&str>,
+    state_revision: Option<u64>,
+    code: CodeErreur,
+) -> String {
+    let corps = ReponseErreur {
+        ok: false,
+        request_id,
+        instance_id,
+        state_revision,
+        error: CorpsErreur {
+            code: code.as_str(),
+            retryable: code.retryable(),
+        },
+    };
+    ligne_json(&corps)
+}
+
+pub(crate) fn encoder_get(
+    request_id: &str,
+    instance_id: &str,
+    state_revision: u64,
+    result: Value,
+) -> String {
+    ligne_json(&ReponseGet {
+        ok: true,
+        request_id,
+        instance_id,
+        state_revision,
+        result,
+    })
+}
+
+pub(crate) fn encoder_pause(
+    request_id: &str,
+    instance_id: &str,
+    state_revision: u64,
+    deja: bool,
+) -> String {
+    ligne_json(&ReponsePause {
+        ok: true,
+        request_id,
+        instance_id,
+        state_revision,
+        result: StatutPause {
+            status: if deja {
+                "already_in_desired_state"
+            } else {
+                "applied"
+            },
+        },
+    })
+}
+
+fn ligne_json<T: Serialize>(valeur: &T) -> String {
+    match serde_json::to_string(valeur) {
+        Ok(mut s) => {
+            s.push('\n');
+            s
+        }
+        Err(_) => encoder_erreur("", None, None, CodeErreur::InternalError),
+    }
+}
+
+/// Decode une ligne UTF-8 (LF deja retire, CR optionnel ignore).
+pub(crate) fn parser_requete(ligne: &str) -> Result<Requete, CodeErreur> {
+    let ligne = ligne.strip_suffix('\r').unwrap_or(ligne);
+    if ligne.is_empty() {
+        return Err(CodeErreur::InvalidRequest);
+    }
+    let valeur: Value = serde_json::from_str(ligne).map_err(|_| CodeErreur::InvalidRequest)?;
+    let Value::Object(obj) = valeur else {
+        return Err(CodeErreur::InvalidRequest);
+    };
+    parser_objet(&obj)
+}
+
+fn parser_objet(obj: &Map<String, Value>) -> Result<Requete, CodeErreur> {
+    const CLEFS: [&str; 4] = ["protocol_version", "request_id", "capability", "params"];
+    for cle in obj.keys() {
+        if !CLEFS.contains(&cle.as_str()) {
+            return Err(CodeErreur::InvalidRequest);
+        }
+    }
+    let version = obj
+        .get("protocol_version")
+        .ok_or(CodeErreur::InvalidRequest)?;
+    match version.as_u64() {
+        Some(PROTOCOLE_V1) => {}
+        Some(_) => return Err(CodeErreur::UnsupportedProtocolVersion),
+        None => return Err(CodeErreur::InvalidRequest),
+    }
+    let request_id = obj
+        .get("request_id")
+        .and_then(Value::as_str)
+        .ok_or(CodeErreur::InvalidRequest)?;
+    if !request_id_valide(request_id) {
+        return Err(CodeErreur::InvalidRequest);
+    }
+    let capability = obj
+        .get("capability")
+        .and_then(Value::as_str)
+        .ok_or(CodeErreur::InvalidRequest)?;
+    let params = obj.get("params").ok_or(CodeErreur::InvalidRequest)?;
+    let commande = match capability {
+        CAP_STATE_GET => {
+            verifier_objet_vide(params)?;
+            Commande::StateGet
+        }
+        CAP_SET_PAUSED => Commande::SetPaused {
+            paused: extraire_paused(params)?,
+        },
+        _ => return Err(CodeErreur::UnknownCapability),
+    };
+    Ok(Requete {
+        request_id: request_id.to_owned(),
+        commande,
+    })
+}
+
+fn request_id_valide(id: &str) -> bool {
+    let n = id.len();
+    (1..=64).contains(&n)
+        && id
+            .bytes()
+            .all(|b| matches!(b, b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'.' | b'_' | b'-'))
+}
+
+fn verifier_objet_vide(params: &Value) -> Result<(), CodeErreur> {
+    match params {
+        Value::Object(m) if m.is_empty() => Ok(()),
+        Value::Object(_) => Err(CodeErreur::InvalidParameters),
+        _ => Err(CodeErreur::InvalidParameters),
+    }
+}
+
+fn extraire_paused(params: &Value) -> Result<bool, CodeErreur> {
+    let Value::Object(m) = params else {
+        return Err(CodeErreur::InvalidParameters);
+    };
+    if m.len() != 1 {
+        return Err(CodeErreur::InvalidParameters);
+    }
+    match m.get("paused") {
+        Some(Value::Bool(v)) => Ok(*v),
+        _ => Err(CodeErreur::InvalidParameters),
+    }
+}
+
+/// Lit un objet JSON borne par LF dans un tampon. Plusieurs objets : violation.
+pub(crate) fn extraire_ligne(tampon: &[u8]) -> Result<&[u8], CodeErreur> {
+    if tampon.len() > TAILLE_MAX {
+        return Err(CodeErreur::InvalidRequest);
+    }
+    let Some(pos) = tampon.iter().position(|b| *b == b'\n') else {
+        return Err(CodeErreur::InvalidRequest);
+    };
+    let ligne = &tampon[..pos];
+    let reste = &tampon[pos + 1..];
+    if reste.iter().any(|b| !b.is_ascii_whitespace()) {
+        return Err(CodeErreur::InvalidRequest);
+    }
+    std::str::from_utf8(ligne).map_err(|_| CodeErreur::InvalidRequest)?;
+    Ok(ligne)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn get_ok() -> String {
+        r#"{"protocol_version":1,"request_id":"r1","capability":"vitral.state.get","params":{}}"#
+            .to_owned()
+    }
+
+    #[test]
+    fn get_vide_est_accepte() {
+        let q = parser_requete(&get_ok()).expect("get");
+        assert_eq!(q.request_id, "r1");
+        assert_eq!(q.commande, Commande::StateGet);
+    }
+
+    #[test]
+    fn set_paused_true_est_accepte() {
+        let ligne = r#"{"protocol_version":1,"request_id":"a_b.1","capability":"rotation.set_paused","params":{"paused":true}}"#;
+        let q = parser_requete(ligne).expect("pause");
+        assert_eq!(q.commande, Commande::SetPaused { paused: true });
+    }
+
+    #[test]
+    fn champ_inconnu_est_invalide() {
+        let ligne = r#"{"protocol_version":1,"request_id":"r1","capability":"vitral.state.get","params":{},"extra":1}"#;
+        assert_eq!(parser_requete(ligne), Err(CodeErreur::InvalidRequest));
+    }
+
+    #[test]
+    fn version_2_est_rejetee() {
+        let ligne = r#"{"protocol_version":2,"request_id":"r1","capability":"vitral.state.get","params":{}}"#;
+        assert_eq!(
+            parser_requete(ligne),
+            Err(CodeErreur::UnsupportedProtocolVersion)
+        );
+    }
+
+    #[test]
+    fn capacite_inconnue() {
+        let ligne = r#"{"protocol_version":1,"request_id":"r1","capability":"rotation.advance","params":{}}"#;
+        assert_eq!(parser_requete(ligne), Err(CodeErreur::UnknownCapability));
+    }
+
+    #[test]
+    fn get_avec_parametre_est_invalide() {
+        let ligne = r#"{"protocol_version":1,"request_id":"r1","capability":"vitral.state.get","params":{"x":1}}"#;
+        assert_eq!(parser_requete(ligne), Err(CodeErreur::InvalidParameters));
+    }
+
+    #[test]
+    fn request_id_espace_est_invalide() {
+        let ligne = r#"{"protocol_version":1,"request_id":"r 1","capability":"vitral.state.get","params":{}}"#;
+        assert_eq!(parser_requete(ligne), Err(CodeErreur::InvalidRequest));
+    }
+
+    #[test]
+    fn paused_entier_est_invalide() {
+        let ligne = r#"{"protocol_version":1,"request_id":"r1","capability":"rotation.set_paused","params":{"paused":1}}"#;
+        assert_eq!(parser_requete(ligne), Err(CodeErreur::InvalidParameters));
+    }
+
+    #[test]
+    fn deux_objets_sur_une_ligne_sont_rejetes() {
+        let brut = b"{\"protocol_version\":1,\"request_id\":\"r1\",\"capability\":\"vitral.state.get\",\"params\":{}}\n{}\n";
+        assert_eq!(extraire_ligne(brut), Err(CodeErreur::InvalidRequest));
+    }
+
+    #[test]
+    fn extraire_ligne_utf8_invalide() {
+        assert_eq!(
+            extraire_ligne(&[0xff, b'\n']),
+            Err(CodeErreur::InvalidRequest)
+        );
+    }
+
+    #[test]
+    fn erreur_n_a_pas_de_message_interne() {
+        let s = encoder_erreur("r1", Some("i"), Some(3), CodeErreur::Busy);
+        assert!(s.contains("\"retryable\":true"));
+        assert!(!s.contains("message"));
+        assert!(s.ends_with('\n'));
+    }
+}

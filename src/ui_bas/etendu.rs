@@ -354,13 +354,10 @@ fn bande_onglets(app: &mut App, ui: &mut egui::Ui) {
                     }
                 }
                 ui.label(
-                    egui::RichText::new(libelle_compteur_entrees(
-                        n,
-                        tr(lang, TrKey::LabelEntrees),
-                    ))
-                    .size(FONT_MONO_SMALL)
-                    .color(ui.visuals().weak_text_color())
-                    .monospace(),
+                    egui::RichText::new(libelle_compteur_entrees(n, tr(lang, TrKey::LabelEntrees)))
+                        .size(FONT_MONO_SMALL)
+                        .color(ui.visuals().weak_text_color())
+                        .monospace(),
                 );
             });
         });
