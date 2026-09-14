@@ -67,10 +67,8 @@ impl App {
                 // `profil::basculer` change `config.profil_actif` juste apres. La
                 // calculer plus tard ecraserait l'historique de la nouvelle source
                 // avec celui de l'ancienne (voir `App::changer_source_historique`).
-                let cle_avant = historique::cle_courante(
-                    &self.config.profil_actif,
-                    self.config.favoris_actif,
-                );
+                let cle_avant =
+                    historique::cle_courante(&self.config.profil_actif, self.config.favoris_actif);
                 if profil::basculer(&mut self.config, &name).is_ok() {
                     // Choisir un profil REEL doit SORTIR du mode favoris : sans ce
                     // reset, l'utilisateur choisirait un profil dans l'interface et
