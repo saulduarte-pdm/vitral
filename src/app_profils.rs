@@ -89,20 +89,24 @@ impl App {
     /// - ne touche pas non plus a `profil_nom_input`, qui continue de
     ///   designer le profil reel (le mode favoris n'est pas un profil nomme,
     ///   il se superpose au profil reel sans le remplacer dans l'interface).
-    pub(crate) fn basculer_favoris(&mut self, actif: bool) {
-        if self.config.favoris_actif == actif {
-            return;
+    pub(crate) fn basculer_favoris(&mut self, actif: bool) -> crate::acp::DecisionFavoris {
+        use crate::acp::DecisionFavoris;
+        match crate::acp::decider_set_favorites_mode(self.config.favoris_actif, actif) {
+            DecisionFavoris::DejaDansLEtat => DecisionFavoris::DejaDansLEtat,
+            DecisionFavoris::Appliquer { enabled } => {
+                let cle_avant = historique::cle_courante(
+                    &self.config.profil_actif,
+                    self.config.favoris_actif,
+                );
+                self.config.favoris_actif = enabled;
+                self.media.folder_images.clear();
+                self.persist();
+                self.changer_source_historique(cle_avant);
+                self.media.folder_infos_dirty = true;
+                self.refresh();
+                DecisionFavoris::Appliquer { enabled }
+            }
         }
-        // Meme precaution que dans `basculer_profil` : cle AVANT mutation de
-        // `config.favoris_actif`.
-        let cle_avant =
-            historique::cle_courante(&self.config.profil_actif, self.config.favoris_actif);
-        self.config.favoris_actif = actif;
-        self.media.folder_images.clear();
-        self.persist();
-        self.changer_source_historique(cle_avant);
-        self.media.folder_infos_dirty = true;
-        self.refresh();
     }
 
     /// Change la source active de l'historique : sauve `self.historique`
@@ -144,5 +148,34 @@ impl App {
             app_media::HISTORIQUE_MAX,
         );
         self.persist_state();
+    }
+}
+
+#[cfg(test)]
+mod tests_favoris_acp {
+    use crate::acp::DecisionFavoris;
+    use crate::app_update::tests_support::fixture_test;
+
+    #[test]
+    fn appliquer_pose_favoris_actif() {
+        let mut app = fixture_test();
+        assert!(!app.config.favoris_actif);
+        assert_eq!(
+            app.basculer_favoris(true),
+            DecisionFavoris::Appliquer { enabled: true }
+        );
+        assert!(app.config.favoris_actif);
+        assert_eq!(app.basculer_favoris(true), DecisionFavoris::DejaDansLEtat);
+        assert!(app.config.favoris_actif);
+    }
+
+    #[test]
+    fn deja_si_meme_valeur_ne_mute_pas() {
+        let mut app = fixture_test();
+        assert_eq!(
+            app.basculer_favoris(false),
+            DecisionFavoris::DejaDansLEtat
+        );
+        assert!(!app.config.favoris_actif);
     }
 }
