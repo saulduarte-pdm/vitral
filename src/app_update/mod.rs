@@ -22,29 +22,44 @@ pub(crate) mod tests_support;
 
 use crate::App;
 
+impl App {
+    pub(crate) fn set_noir(&mut self, enabled: bool) -> crate::acp::DecisionNoir {
+        use crate::acp::DecisionNoir;
+        match crate::acp::decider_set_noir(
+            self.rotation.running,
+            self.rotation.ecran_noir,
+            enabled,
+        ) {
+            DecisionNoir::RotationArretee => DecisionNoir::RotationArretee,
+            DecisionNoir::DejaDansLEtat => DecisionNoir::DejaDansLEtat,
+            DecisionNoir::Appliquer { enabled: true } => {
+                self.rotation.ecran_noir = true;
+                if self.rotation.pause_reste.is_none() {
+                    self.basculer_pause();
+                }
+                self.couvrir_ecrans_noir_reversible();
+                crate::diag::log("noir=true");
+                DecisionNoir::Appliquer { enabled: true }
+            }
+            DecisionNoir::Appliquer { enabled: false } => {
+                self.rotation.ecran_noir = false;
+                self.restaurer_apres_noir();
+                if self.rotation.pause_reste.is_some() {
+                    self.basculer_pause();
+                }
+                crate::diag::log("noir=false");
+                DecisionNoir::Appliquer { enabled: false }
+            }
+        }
+    }
+}
+
 /// Bascule NOIR : écran noir sans quitter. `running` reste vrai.
 /// Premier clic : fond noir + videos coupees, lot courant conserve pour
 /// la reprise. Second clic : repose le lot et relance le minuteur.
 /// Sans effet si la rotation est déjà arrêtée.
 pub(crate) fn action_noir(app: &mut App) {
-    if !app.rotation.running {
-        return;
-    }
-    if app.rotation.ecran_noir {
-        app.rotation.ecran_noir = false;
-        app.restaurer_apres_noir();
-        if app.rotation.pause_reste.is_some() {
-            app.basculer_pause();
-        }
-        crate::diag::log("noir=false");
-    } else {
-        app.rotation.ecran_noir = true;
-        if app.rotation.pause_reste.is_none() {
-            app.basculer_pause();
-        }
-        app.couvrir_ecrans_noir_reversible();
-        crate::diag::log("noir=true");
-    }
+    let _ = app.set_noir(!app.rotation.ecran_noir);
 }
 
 fn executer_debut_de_frame(app: &mut App, ctx: &egui::Context) {
@@ -447,6 +462,74 @@ mod tests_noir {
         assert!(!app.rotation.running);
         action_noir(&mut app);
         assert!(!app.rotation.running);
+        assert!(app.rotation.pause_reste.is_none());
+    }
+}
+
+#[cfg(test)]
+mod tests_noir_acp {
+    use crate::acp::DecisionNoir;
+    use crate::app_update::tests_support;
+
+    #[test]
+    fn arretee_ne_mute_pas() {
+        let mut app = tests_support::fixture_test();
+        assert!(!app.rotation.running);
+        assert_eq!(app.set_noir(true), DecisionNoir::RotationArretee);
+        assert_eq!(app.set_noir(false), DecisionNoir::RotationArretee);
+        assert!(!app.rotation.ecran_noir);
+        assert!(app.rotation.pause_reste.is_none());
+    }
+
+    #[test]
+    fn deja_si_meme_etat() {
+        let mut app = tests_support::fixture_test();
+        app.rotation.running = true;
+        assert_eq!(app.set_noir(false), DecisionNoir::DejaDansLEtat);
+        assert!(!app.rotation.ecran_noir);
+    }
+
+    #[test]
+    fn appliquer_allume_et_no_op_ensuite() {
+        let mut app = tests_support::fixture_test();
+        app.rotation.running = true;
+        let dw = app.media.dw.clone();
+        let fonds_avant: Vec<(u32, String)> = (0..app.media.monitor_count)
+            .filter_map(|i| {
+                crate::wallpaper::get_wallpaper(&app.media.dw, i)
+                    .ok()
+                    .map(|p| (i, p))
+            })
+            .collect();
+        struct RestaureFonds {
+            dw: windows::Win32::UI::Shell::IDesktopWallpaper,
+            fonds: Vec<(u32, String)>,
+        }
+        impl Drop for RestaureFonds {
+            fn drop(&mut self) {
+                for (i, chemin) in &self.fonds {
+                    let _ =
+                        crate::wallpaper::set_wallpaper(&self.dw, *i, std::path::Path::new(chemin));
+                }
+            }
+        }
+        let _restaure = RestaureFonds {
+            dw,
+            fonds: fonds_avant,
+        };
+
+        assert_eq!(
+            app.set_noir(true),
+            DecisionNoir::Appliquer { enabled: true }
+        );
+        assert!(app.rotation.ecran_noir);
+        assert!(app.rotation.pause_reste.is_some());
+        assert_eq!(app.set_noir(true), DecisionNoir::DejaDansLEtat);
+        assert_eq!(
+            app.set_noir(false),
+            DecisionNoir::Appliquer { enabled: false }
+        );
+        assert!(!app.rotation.ecran_noir);
         assert!(app.rotation.pause_reste.is_none());
     }
 }
