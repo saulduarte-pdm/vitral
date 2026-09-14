@@ -222,7 +222,6 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::ColVue => "देखा",
         TrKey::ColActions => "क्रियाएँ",
         TrKey::LabelEntrees => "प्रविष्टियाँ",
-        TrKey::LabelSessionEnCours => "चालू सत्र",
         TrKey::LabelBanni => "प्रतिबंधित",
         TrKey::LabelVueFaite => "देखा",
         TrKey::LabelEnCours => "चल रहा",
