@@ -221,12 +221,29 @@ fn executer_job(app: &mut App, job: &Job) -> String {
                 )
             }
         },
-        Commande::SetNoir { .. } => encoder_erreur(
-            &job.request_id,
-            Some(&app.acp.instance_id),
-            Some(app.acp.state_revision),
-            CodeErreur::InternalError,
-        ),
+        Commande::SetNoir { enabled } => match app.set_noir(enabled) {
+            DecisionNoir::RotationArretee => encoder_erreur(
+                &job.request_id,
+                Some(&app.acp.instance_id),
+                Some(app.acp.state_revision),
+                CodeErreur::PreconditionFailed,
+            ),
+            DecisionNoir::DejaDansLEtat => encoder_pause(
+                &job.request_id,
+                &app.acp.instance_id,
+                app.acp.state_revision,
+                true,
+            ),
+            DecisionNoir::Appliquer { .. } => {
+                synchroniser_revision(app);
+                encoder_pause(
+                    &job.request_id,
+                    &app.acp.instance_id,
+                    app.acp.state_revision,
+                    false,
+                )
+            }
+        },
     }
 }
 
