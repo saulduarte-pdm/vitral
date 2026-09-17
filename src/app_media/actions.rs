@@ -40,6 +40,28 @@ impl App {
         self.rearm_timer();
     }
 
+    pub(crate) fn advance(&mut self) -> crate::acp::DecisionPas {
+        use crate::acp::DecisionPas;
+        match crate::acp::decider_pas(self.rotation.running, self.rotation.ecran_noir) {
+            DecisionPas::RotationArretee => DecisionPas::RotationArretee,
+            DecisionPas::Appliquer => {
+                self.action_next();
+                DecisionPas::Appliquer
+            }
+        }
+    }
+
+    pub(crate) fn previous(&mut self) -> crate::acp::DecisionPas {
+        use crate::acp::DecisionPas;
+        match crate::acp::decider_pas(self.rotation.running, self.rotation.ecran_noir) {
+            DecisionPas::RotationArretee => DecisionPas::RotationArretee,
+            DecisionPas::Appliquer => {
+                self.action_previous();
+                DecisionPas::Appliquer
+            }
+        }
+    }
+
     /// Bannit `path` (exclu durablement, fichier intact).
     pub(crate) fn ban(&mut self, path: PathBuf, screen: usize, effet: EffetBan) {
         if self.rotation.ecran_noir {

@@ -82,6 +82,8 @@ Preuves principales à la ref :
 | `source.set_favorites_mode` | `enabled: true \| false` | Même effet que Favoris UI/tray : `App::basculer_favoris` ; no-op `already_in_desired_state` ; persist/`refresh` dans le cas d’usage, jamais depuis `acp/` |
 | `profile.set_active` | `name: string` | Même effet que le sélecteur profil UI/tray : `App::basculer_profil` ; no-op `already_in_desired_state` seulement hors Favoris ; nom inconnu `invalid_parameters` ; persist/`refresh` dans le cas d’usage, jamais depuis `acp/` |
 | `rotation.set_stop` | `enabled: true \| false` | Même effet que le bouton STOP : `App::set_stop` ; `!running` → `precondition_failed` ; no-op `already_in_desired_state` ; COM/pause dans le cas d’usage, jamais depuis `acp/` |
+| `rotation.advance` | params `{}` | Même effet que ▶▶ : `App::advance` → `action_next` ; `!running` → `precondition_failed` ; pas de no-op ; `apply_*` / mpv dans le cas d’usage, jamais depuis `acp/` |
+| `rotation.previous` | params `{}` | Même spec que `advance` via `App::previous` → `action_previous` |
 
 ## 4.2 `rotation.set_paused`
 
@@ -100,7 +102,7 @@ Extraire un cas d’usage unique `App::set_pause(paused: bool)`. UI, tray, hotke
 
 ## 4.3 Interdites au POC
 
-`rotation.advance` / précédent, favoris membership (chemins), ban, seek mpv, shell (`shellops`), dossiers, config brute, startup Run, update, foreground fenêtre (focus DAW).
+favoris membership (chemins), ban, seek mpv, shell (`shellops`), dossiers, config brute, startup Run, update, foreground fenêtre (focus DAW).
 
 ---
 
@@ -213,8 +215,8 @@ Plafond extinction Windows existant : 3 s (`src/extinction.rs`). L’ACP ne doit
 |---|---|
 | `protocol_version` | Entier `1` |
 | `request_id` | Chaîne 1–64, `[A-Za-z0-9._-]` uniquement |
-| `capability` | `vitral.state.get`, `rotation.set_paused`, `rotation.set_enabled`, `rotation.set_stop`, `source.set_favorites_mode` ou `profile.set_active` |
-| `params` | Objet ; `get` : `{}` ; `set_paused` : `{ "paused": bool }` ; `set_enabled` / `set_favorites_mode` / `set_stop` : `{ "enabled": bool }` ; `set_active` : `{ "name": string }` |
+| `capability` | `vitral.state.get`, `rotation.set_paused`, `rotation.set_enabled`, `rotation.set_stop`, `rotation.advance`, `rotation.previous`, `source.set_favorites_mode` ou `profile.set_active` |
+| `params` | Objet ; `get` : `{}` ; `set_paused` : `{ "paused": bool }` ; `set_enabled` / `set_favorites_mode` / `set_stop` : `{ "enabled": bool }` ; `set_active` : `{ "name": string }` ; advance / previous : `{}` |
 | Extra | Tout champ inconnu → `invalid_request` / `invalid_parameters` |
 
 | Champ réponse | Règle |
@@ -222,6 +224,7 @@ Plafond extinction Windows existant : 3 s (`src/extinction.rs`). L’ACP ne doit
 | Toujours | `ok`, `request_id` ; si connu `instance_id` + `state_revision` |
 | Succès `get` | `result` = snapshot projeté |
 | Succès pause / enabled / favorites / set_active / set_stop | `{ "status": "applied" \| "already_in_desired_state" }` |
+| Succès advance / previous | `{ "status": "applied" }` uniquement (pas de `already_in_desired_state`) |
 | Erreur | `error.code`, `error.retryable` ; pas de message interne |
 
 Codes : `invalid_request`, `unsupported_protocol_version`, `unknown_capability`, `invalid_parameters`, `unauthenticated`, `forbidden`, `precondition_failed`, `unavailable`, `busy`, `timeout`, `internal_error`.
@@ -331,7 +334,7 @@ CI de référence : `.github/workflows/ci.yml`.
 | Phase | Inclus | Exclus |
 |---|---|---|
 | POC | Pipe, DACL+session, `get`, `set_paused`, audit fail-open, une requête/connexion | LAN, token, confirmation, jobs, next, profils, HTTP, connexions persistantes |
-| MVP | Capabilities supplémentaires **après preuve** (`source.set_favorites_mode` livré : cas d’usage unique `basculer_favoris`, I/O hors `acp/` ; `profile.set_active` livré (cas d’usage unique `basculer_profil`, no-op hors Favoris, I/O hors `acp/`) ; `rotation.set_stop` livré (cas d’usage unique `set_stop`, gate `!running` = `precondition_failed`, I/O hors `acp/`) ; `rotation.set_enabled` (armement UI, COM/mpv toujours sur le thread UI)) | Shell, paths, mpv brut, update, admin |
+| MVP | Capabilities supplémentaires **après preuve** (`source.set_favorites_mode` livré : cas d’usage unique `basculer_favoris`, I/O hors `acp/` ; `profile.set_active` livré (cas d’usage unique `basculer_profil`, no-op hors Favoris, I/O hors `acp/`) ; `rotation.set_stop` livré (cas d’usage unique `set_stop`, gate `!running` = `precondition_failed`, I/O hors `acp/`) ; `rotation.set_enabled` (armement UI, COM/mpv toujours sur le thread UI) ; `rotation.advance` / `rotation.previous` livrés (cas d’usage unique, gate `!running`, I/O hors `acp/`)) | Shell, paths, mpv brut, update, admin |
 | Après-MVP | Adaptateurs MCP/HA/MQTT/voix **clients** du contrat | Intégration au core, bind LAN |
 
 ---
@@ -360,5 +363,6 @@ CI de référence : `.github/workflows/ci.yml`.
 | `source.set_favorites_mode` | Rouvert 2026-09-11 : no-op = déjà dans l’état ; pas de `busy` métier ; persist/`refresh` dans `basculer_favoris`. Recette concurrence toujours à faire |
 | `profile.set_active` | Rouvert 2026-09-14 : no-op = même nom **et** pas Favoris ; nom inconnu = `invalid_parameters` ; pas de `busy` métier ; persist/`refresh` dans `basculer_profil`. Recette concurrence toujours à faire |
 | `rotation.set_stop` | Rouvert 2026-09-14 : `!running` = `precondition_failed` (true et false) ; no-op = déjà `ecran_noir` ; pas de `busy` métier ; COM/pause dans `set_stop`. Recette concurrence toujours à faire. Ne pas exposer `ecran_noir` dans la projection |
+| `rotation.advance` / `previous` | Rouvert 2026-09-14 : `!running` = `precondition_failed` ; pas de `already_in_desired_state` ; pas d’`expected_state_revision` ; pending/grâce = appliquer ; recette concurrence toujours à faire |
 | Connexions persistantes | Usage mesuré au-delà du POC |
 | Chemins médias | Identifiants opaques stables autres que `PathBuf` |

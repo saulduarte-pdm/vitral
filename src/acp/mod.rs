@@ -5,12 +5,13 @@ pub(crate) mod contract;
 mod enabled;
 mod favorites;
 mod identite;
-mod stop;
+mod pas;
 mod pause;
 mod pipe;
 mod profile;
 mod projection;
 mod queue;
+mod stop;
 
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::Receiver;
@@ -29,10 +30,11 @@ use queue::Job;
 
 pub(crate) use enabled::{decider_set_enabled, DecisionBascule};
 pub(crate) use favorites::{decider_set_favorites_mode, DecisionFavoris};
-pub(crate) use stop::{decider_set_stop, DecisionStop};
+pub(crate) use pas::{decider_pas, DecisionPas};
 pub(crate) use pause::DecisionPause as StatutPause;
 pub(crate) use pause::{decider_set_paused, DecisionPause};
 pub(crate) use profile::{decider_set_active, DecisionProfil};
+pub(crate) use stop::{decider_set_stop, DecisionStop};
 
 pub(crate) struct AcpEtat {
     pub(crate) instance_id: String,
@@ -244,6 +246,30 @@ fn executer_job(app: &mut App, job: &Job) -> String {
                 )
             }
         },
+        Commande::Advance => match app.advance() {
+            DecisionPas::RotationArretee => encoder_erreur(
+                &job.request_id,
+                Some(&app.acp.instance_id),
+                Some(app.acp.state_revision),
+                CodeErreur::PreconditionFailed,
+            ),
+            DecisionPas::Appliquer => {
+                let rev = bumper_revision_apres_pas(app);
+                encoder_pause(&job.request_id, &app.acp.instance_id, rev, false)
+            }
+        },
+        Commande::Previous => match app.previous() {
+            DecisionPas::RotationArretee => encoder_erreur(
+                &job.request_id,
+                Some(&app.acp.instance_id),
+                Some(app.acp.state_revision),
+                CodeErreur::PreconditionFailed,
+            ),
+            DecisionPas::Appliquer => {
+                let rev = bumper_revision_apres_pas(app);
+                encoder_pause(&job.request_id, &app.acp.instance_id, rev, false)
+            }
+        },
     }
 }
 
@@ -254,6 +280,17 @@ pub(crate) fn synchroniser_revision(app: &mut App) {
         corps,
         &mut app.acp.state_revision,
     );
+}
+
+/// Un pas n'expose pas le lot dans la projection : `reviser` peut donc
+/// rester muet. On bump quand même, sinon un retry ressemble à un no-op.
+fn bumper_revision_apres_pas(app: &mut App) -> u64 {
+    let avant = app.acp.state_revision;
+    synchroniser_revision(app);
+    if app.acp.state_revision == avant {
+        app.acp.state_revision = avant.saturating_add(1);
+    }
+    app.acp.state_revision
 }
 
 fn corps_depuis_app(app: &App) -> CorpsProjection {

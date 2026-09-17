@@ -10,6 +10,8 @@ pub(crate) const CAP_SET_ENABLED: &str = "rotation.set_enabled";
 pub(crate) const CAP_SET_FAVORITES_MODE: &str = "source.set_favorites_mode";
 pub(crate) const CAP_SET_ACTIVE: &str = "profile.set_active";
 pub(crate) const CAP_SET_STOP: &str = "rotation.set_stop";
+pub(crate) const CAP_ADVANCE: &str = "rotation.advance";
+pub(crate) const CAP_PREVIOUS: &str = "rotation.previous";
 pub(crate) const TAILLE_MAX: usize = 65_536;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,6 +63,8 @@ pub(crate) enum Commande {
     SetFavoritesMode { enabled: bool },
     SetActive { name: String },
     SetStop { enabled: bool },
+    Advance,
+    Previous,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -234,6 +238,14 @@ fn parser_objet(obj: &Map<String, Value>) -> Result<Requete, CodeErreur> {
         CAP_SET_STOP => Commande::SetStop {
             enabled: extraire_bool(params, "enabled")?,
         },
+        CAP_ADVANCE => {
+            verifier_objet_vide(params)?;
+            Commande::Advance
+        }
+        CAP_PREVIOUS => {
+            verifier_objet_vide(params)?;
+            Commande::Previous
+        }
         _ => return Err(CodeErreur::UnknownCapability),
     };
     Ok(Requete {
@@ -410,8 +422,35 @@ mod tests {
 
     #[test]
     fn capacite_inconnue() {
-        let ligne = r#"{"protocol_version":1,"request_id":"r1","capability":"rotation.advance","params":{}}"#;
+        let ligne =
+            r#"{"protocol_version":1,"request_id":"r1","capability":"rotation.ban","params":{}}"#;
         assert_eq!(parser_requete(ligne), Err(CodeErreur::UnknownCapability));
+    }
+
+    #[test]
+    fn advance_params_vides_est_accepte() {
+        let ligne = r#"{"protocol_version":1,"request_id":"a1","capability":"rotation.advance","params":{}}"#;
+        let q = parser_requete(ligne).expect("advance");
+        assert_eq!(q.commande, Commande::Advance);
+    }
+
+    #[test]
+    fn previous_params_vides_est_accepte() {
+        let ligne = r#"{"protocol_version":1,"request_id":"p1","capability":"rotation.previous","params":{}}"#;
+        let q = parser_requete(ligne).expect("previous");
+        assert_eq!(q.commande, Commande::Previous);
+    }
+
+    #[test]
+    fn advance_cle_extra_est_invalide() {
+        let ligne = r#"{"protocol_version":1,"request_id":"r1","capability":"rotation.advance","params":{"x":1}}"#;
+        assert_eq!(parser_requete(ligne), Err(CodeErreur::InvalidParameters));
+    }
+
+    #[test]
+    fn previous_cle_extra_est_invalide() {
+        let ligne = r#"{"protocol_version":1,"request_id":"r1","capability":"rotation.previous","params":{"x":1}}"#;
+        assert_eq!(parser_requete(ligne), Err(CodeErreur::InvalidParameters));
     }
 
     #[test]
