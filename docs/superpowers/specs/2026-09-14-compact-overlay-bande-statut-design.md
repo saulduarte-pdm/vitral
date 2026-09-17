@@ -20,7 +20,7 @@ Les compteurs (EN LECTURE, N dossiers, vues/total, profil) bougent peu : les mas
 | Masqué | Libellé EN LECTURE / À L'ARRÊT / AUCUNE SOURCE, comptes dossiers · vues/total, slot Profil. |
 | Lignes | **Une** ligne. Wrap interdit (ce serait un saut). Chemins coupés en fin ; infobulle = texte entier. Détail fichier : JOURNAL / `diagnostic.log`. |
 | Qui AFFICHER | Inchangé (geste ou panne ; le reste journalise). Ce chantier ne rouvre pas l’inventaire `poser` vs `journaliser`. |
-| TTL | Inchangés : Info 6 s, avertissement 10 s, erreur 15 s. Épuisement : canal `cycle_epuise`, sans TTL, D5 (pas de bouton Recommencer en compact). |
+| TTL | Info **3 s**, avertissement **5 s**, erreur **8 s** (recette overlay : 6 / 10 / 15 trop longs). Épuisement : canal `cycle_epuise`, sans TTL, D5 (pas de bouton Recommencer en compact). |
 | Percée | Inchangée : sous `cycle_epuise`, seule une `Erreur` TTL perce ; à expiration, le texte d’épuisement reprend dans la **même** bande. |
 
 ## Comportement
@@ -80,4 +80,4 @@ Preuve manuelle compacte : rotation qui tourne, pas de saut quand une vidéo ill
 
 Le contrat 2026-09-09 « ne pas réserver de hauteur morte sous la bande » est **conservé** : on n’ajoute pas de bandeau fantôme. On réutilise la bande déjà permanente.
 
-Risque : pendant 6–15 s on ne lit plus le nombre de vues. Accepté (compteurs quasi stables ; le JOURNAL a l’historique).
+Risque : pendant 3–8 s on ne lit plus le nombre de vues. Accepté (compteurs quasi stables ; le JOURNAL a l’historique).

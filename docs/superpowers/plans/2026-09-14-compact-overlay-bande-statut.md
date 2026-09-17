@@ -399,7 +399,7 @@ Dans `docs/UI.md` :
 
 **Étendu :** `ligne_message` sous la bande, hauteur 0 si rien de vivant ; CTA Recommencer si cycle épuisé (D5 : pas de CTA en compact).
 
-- **AFFICHER** : résultat d’un geste (ban, favori, débannir, corbeille, dossiers retirés, cycle réinitialisé, précédent vide, profil, démarrage auto, historique effacé) **ou** panne (`Erreur` : pose, sauvegarde, corbeille, mpv ; avertissements d’échec réel : stock épuisé, aucun favori, aucune image). TTL : Info 6 s, avertissement 10 s, erreur 15 s. Un AFFICHER non-Erreur **tient** jusqu’à la fin de son TTL (un scan ne l’écrase pas).
+- **AFFICHER** : résultat d’un geste (ban, favori, débannir, corbeille, dossiers retirés, cycle réinitialisé, précédent vide, profil, démarrage auto, historique effacé) **ou** panne (`Erreur` : pose, sauvegarde, corbeille, mpv ; avertissements d’échec réel : stock épuisé, aucun favori, aucune image). TTL : Info 3 s, avertissement 5 s, erreur 8 s. Un AFFICHER non-Erreur **tient** jusqu’à la fin de son TTL (un scan ne l’écrase pas).
 - **JOURNAL session** (onglet HISTORIQUE) : scan, « N images à voir », « N écrans détectés », recyclage, « seules des vidéos restent », « dernières images », « fond appliqué », intégrité mpv. Pas d’overlay compact, pas de rangée étendue.
 - **`diagnostic.log`** : toute `Erreur` affichée (et les traces techniques déjà journalisées à part). Distinct du JOURNAL de session.
 - Épuisement du cycle : canal dédié `cycle_epuise` (texte ambre, sans TTL ; bouton Recommencer en étendu seulement), pas un `poser`. Sous épuisement, une `Erreur` TTL perce puis le texte d’épuisement reprend dans la **même** surface (bande compacte / rangée étendue).

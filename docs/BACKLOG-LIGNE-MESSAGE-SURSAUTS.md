@@ -32,7 +32,7 @@ Attendu :
 ## Contexte code (lecture seule)
 
 - Widget : `src/ui_bas/mod.rs` — `ligne_message`. Hauteur **0** si rien de vivant ; sinon `SPACING_XS` + `ligne_statut`. Compact : `src/ui_bas/compact.rs` `poser` (juste sous `bande_statut`). Étendu : `etendu.rs` `poser_central`.
-- TTL : `src/app_interface.rs` — Info 6 s, avertissement 10 s, erreur 15 s. Un message **remplace** le précédent. `visible_a` → `None` = plus de ligne.
+- TTL : `src/app_interface.rs` — Info 3 s, avertissement 5 s, erreur 8 s. Un message **remplace** le précédent. `visible_a` → `None` = plus de ligne.
 - Compact **auto-size** : `src/app_update/mise_en_page.rs` — `compact_h` suit `central_used_h`. Une ligne qui apparaît / part redimensionne la fenêtre (sursaut). L’étendu a une hauteur de zone de travail, constante.
 - Déjà dans le bon sens : `statut_lot_applique` (`src/app_media/lot.rs`) **n’affiche plus** « Fonds appliqués » : `diag::log` + `None`. `Statut::journaliser` existe pour les événements **sans** ligne de statut (intégrité mpv).
 - Encore affichés en **Info** hors geste (exemples) : « N images à voir » à chaque `appliquer_refresh` (`src/main.rs`), « N écrans détectés » au constructeur, recyclage (`StatutImagesRecyclees`) pendant la rotation, scan / bootstrap.
