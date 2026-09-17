@@ -42,7 +42,7 @@ impl App {
 
     pub(crate) fn advance(&mut self) -> crate::acp::DecisionPas {
         use crate::acp::DecisionPas;
-        match crate::acp::decider_pas(self.rotation.running) {
+        match crate::acp::decider_pas(self.rotation.running, self.rotation.ecran_noir) {
             DecisionPas::RotationArretee => DecisionPas::RotationArretee,
             DecisionPas::Appliquer => {
                 self.action_next();
@@ -53,7 +53,7 @@ impl App {
 
     pub(crate) fn previous(&mut self) -> crate::acp::DecisionPas {
         use crate::acp::DecisionPas;
-        match crate::acp::decider_pas(self.rotation.running) {
+        match crate::acp::decider_pas(self.rotation.running, self.rotation.ecran_noir) {
             DecisionPas::RotationArretee => DecisionPas::RotationArretee,
             DecisionPas::Appliquer => {
                 self.action_previous();

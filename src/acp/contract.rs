@@ -422,7 +422,8 @@ mod tests {
 
     #[test]
     fn capacite_inconnue() {
-        let ligne = r#"{"protocol_version":1,"request_id":"r1","capability":"rotation.ban","params":{}}"#;
+        let ligne =
+            r#"{"protocol_version":1,"request_id":"r1","capability":"rotation.ban","params":{}}"#;
         assert_eq!(parser_requete(ligne), Err(CodeErreur::UnknownCapability));
     }
 

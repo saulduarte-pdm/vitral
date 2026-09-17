@@ -5,13 +5,13 @@ pub(crate) mod contract;
 mod enabled;
 mod favorites;
 mod identite;
-mod stop;
 mod pas;
 mod pause;
 mod pipe;
 mod profile;
 mod projection;
 mod queue;
+mod stop;
 
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::Receiver;
@@ -30,11 +30,11 @@ use queue::Job;
 
 pub(crate) use enabled::{decider_set_enabled, DecisionBascule};
 pub(crate) use favorites::{decider_set_favorites_mode, DecisionFavoris};
-pub(crate) use stop::{decider_set_stop, DecisionStop};
 pub(crate) use pas::{decider_pas, DecisionPas};
 pub(crate) use pause::DecisionPause as StatutPause;
 pub(crate) use pause::{decider_set_paused, DecisionPause};
 pub(crate) use profile::{decider_set_active, DecisionProfil};
+pub(crate) use stop::{decider_set_stop, DecisionStop};
 
 pub(crate) struct AcpEtat {
     pub(crate) instance_id: String,
@@ -255,12 +255,7 @@ fn executer_job(app: &mut App, job: &Job) -> String {
             ),
             DecisionPas::Appliquer => {
                 let rev = bumper_revision_apres_pas(app);
-                encoder_pause(
-                    &job.request_id,
-                    &app.acp.instance_id,
-                    rev,
-                    false,
-                )
+                encoder_pause(&job.request_id, &app.acp.instance_id, rev, false)
             }
         },
         Commande::Previous => match app.previous() {
@@ -272,12 +267,7 @@ fn executer_job(app: &mut App, job: &Job) -> String {
             ),
             DecisionPas::Appliquer => {
                 let rev = bumper_revision_apres_pas(app);
-                encoder_pause(
-                    &job.request_id,
-                    &app.acp.instance_id,
-                    rev,
-                    false,
-                )
+                encoder_pause(&job.request_id, &app.acp.instance_id, rev, false)
             }
         },
     }

@@ -45,19 +45,20 @@ Ne pas réouvrir le produit historique (livré `acb7420`).
 DecisionPas = Appliquer | RotationArretee
 ```
 
-Décision pure `decider_pas(running)` :
+Décision pure `decider_pas(running, ecran_noir)` :
 
-| `running` | Résultat |
-|---|---|
-| non | `RotationArretee` |
-| oui | `Appliquer` |
+| `running` | `ecran_noir` | Résultat |
+|---|---|---|
+| non | — | `RotationArretee` |
+| oui | oui | `RotationArretee` (STOP armé, `precondition_failed`) |
+| oui | non | `Appliquer` |
 
 Pas d’`Occupe`. Pas de `DejaDansLEtat`. Pending / grâce rotation ignorés.
 
 Conséquences :
 
-- Rotation arrêtée : **ne pas** appeler `action_next` / `action_previous`.
-- Rotation en cours : `Appliquer` (y compris pendant pending / grâce Demarrer-Arrêter).
+- Rotation arrêtée **ou STOP armé** : **ne pas** appeler `action_next` / `action_previous`.
+- Rotation en cours hors STOP : `Appliquer` (y compris pendant pending / grâce Demarrer-Arrêter).
 
 Sur `Appliquer` pour `advance` : `self.action_next()`.  
 Sur `Appliquer` pour `previous` : `self.action_previous()`.  

@@ -663,4 +663,40 @@ mod tests_pas_acp {
         assert_eq!(app.previous(), DecisionPas::Appliquer);
         assert!(app.rotation.pause_reste.is_none());
     }
+
+    #[test]
+    fn advance_sous_stop_est_precondition() {
+        let mut app = tests_support::fixture_test();
+        app.rotation.running = true;
+        app.rotation.ecran_noir = true;
+        app.rotation.pause_reste = Some(std::time::Duration::from_secs(5));
+        let lot = vec![
+            std::path::PathBuf::from("C:/vitral_test_pas_a.jpg"),
+            std::path::PathBuf::from("C:/vitral_test_pas_b.jpg"),
+        ];
+        app.media.current_batch = lot.clone();
+        let tick = app.rotation.next_tick;
+        assert_eq!(app.advance(), DecisionPas::RotationArretee);
+        assert!(app.rotation.ecran_noir);
+        assert_eq!(app.media.current_batch, lot);
+        assert!(app.rotation.pause_reste.is_some());
+        assert_eq!(app.rotation.next_tick, tick);
+    }
+
+    #[test]
+    fn previous_sous_stop_est_precondition() {
+        let mut app = tests_support::fixture_test();
+        app.rotation.running = true;
+        app.rotation.ecran_noir = true;
+        app.rotation.pause_reste = Some(std::time::Duration::from_secs(5));
+        let lot = vec![
+            std::path::PathBuf::from("C:/vitral_test_pas_a.jpg"),
+            std::path::PathBuf::from("C:/vitral_test_pas_b.jpg"),
+        ];
+        app.media.current_batch = lot.clone();
+        assert_eq!(app.previous(), DecisionPas::RotationArretee);
+        assert!(app.rotation.ecran_noir);
+        assert_eq!(app.media.current_batch, lot);
+        assert!(app.rotation.pause_reste.is_some());
+    }
 }
