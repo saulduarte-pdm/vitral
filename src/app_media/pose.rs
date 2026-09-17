@@ -72,7 +72,12 @@ impl App {
                 let banni =
                     courant.is_some_and(|p| self.config.banned.iter().any(|b| b.as_path() == p));
                 let favori = courant.is_some_and(|p| favoris::est_favori(&self.state.favoris, p));
-                etat_ecran_pour(ecran, courant, banni, favori)
+                let mut etat = etat_ecran_pour(ecran, courant, banni, favori);
+                if let Some(v) = self.media.videos.iter().find(|v| v.screen == ecran) {
+                    etat.plus10_possible =
+                        crate::video::seek_possible(v.position_secs(), 600, v.duration_secs());
+                }
+                etat
             })
             .collect()
     }
@@ -574,6 +579,7 @@ pub(crate) fn etat_ecran_pour(
         deja_banni: banni,
         deja_favori: favori,
         est_video,
+        plus10_possible: true,
     }
 }
 

@@ -1,6 +1,6 @@
 # Backlog — Tray : cacher +10 min si la vidéo est trop courte
 
-**Statut :** ouvert (constat, pas de patch).  
+**Statut :** **fait** (2026-09-17, recette OK : vidéo courte, plus de +10 min dans le tray).  
 **Date d'observation :** 2026-09-11.  
 **Périmètre :** menu de l’icône tray, sous-menu par écran, item **+10 min** uniquement pour l’instant. Compacte et étendu **ne changent pas**.
 

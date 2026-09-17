@@ -202,6 +202,7 @@ mod tests {
             deja_banni: false,
             deja_favori: false,
             est_video: true,
+            plus10_possible: true,
         }];
         assert!(hauteur_flyout(&etats, Lang::Fr) > FLYOUT_HAUTEUR_MIN);
     }

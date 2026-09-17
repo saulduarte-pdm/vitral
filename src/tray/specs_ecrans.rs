@@ -64,7 +64,11 @@ fn capitaliser(s: &str) -> String {
 ///
 /// `nom` est le nom de fichier seul (pas le chemin), chaine vide si l'ecran
 /// n'affiche rien actuellement. `est_video` indique si le fond courant est
-/// une video (conditionne l'apparition des quatre items de seek).
+/// une video (conditionne l'apparition des items de seek). `plus10_possible`
+/// omet **+10 min** quand `seek_possible(..., 600, ...)` est faux (le tray
+/// n'a pas de bouton grise). Les autres sauts restent hors fiche. Un bool
+/// plutot que pos/duree : le cache `tray_ecrans_envoye` ne doit pas
+/// reconstruire le menu natif a chaque tick.
 ///
 /// Derive `PartialEq` : le lot 2 comparera un `Vec<EtatEcran>` a un cache pour
 /// ne toucher au menu natif que sur un vrai changement (meme motif que
@@ -77,6 +81,7 @@ pub(crate) struct EtatEcran {
     pub deja_banni: bool,
     pub deja_favori: bool,
     pub est_video: bool,
+    pub plus10_possible: bool,
 }
 
 /// Action associee a un item du sous-menu tray d'un ecran.
@@ -121,11 +126,12 @@ pub(crate) struct SpecSousMenuEcran {
 /// une `IconMenuItem` fuirait des GDI a chaque rotation (voir `set_ecrans`).
 ///
 /// Items produits, dans cet ordre : Bannir/Debannir, Favori/Retirer favori,
-/// puis -- uniquement si `est_video` -- les quatre items de seek (-10, -1,
-/// +1, +10 minutes), puis Ouvrir. Un `EtatEcran` de `nom` vide produit quand
-/// meme son sous-menu, avec des libelles sans nom de fichier (`trim_end`
-/// evite tout espace parasite en fin de libelle) ; aucune decision
-/// d'activation/grisage n'est prise ici, c'est le role du lot 2.
+/// puis -- uniquement si `est_video` -- les items de seek (-10, -1, +1, et
+/// +10 minutes seulement si `seek_possible` pour +600 s), puis Ouvrir. Un
+/// `EtatEcran` de `nom` vide produit quand meme son sous-menu, avec des
+/// libelles sans nom de fichier (`trim_end` evite tout espace parasite en
+/// fin de libelle). Le tray n'a pas de bouton grise : +10 absent = saut
+/// impossible. +1 et reculs restent toujours listes (hors fiche).
 pub(crate) fn specs_sous_menus_ecrans(lang: Lang, etats: &[EtatEcran]) -> Vec<SpecSousMenuEcran> {
     let prefixe = tr(lang, TrKey::TraySeekEcranPrefixe);
     etats
@@ -182,6 +188,9 @@ pub(crate) fn specs_sous_menus_ecrans(lang: Lang, etats: &[EtatEcran]) -> Vec<Sp
                     (TrKey::TraySeekPlus10Suffixe, 600),
                 ];
                 for (cle, secondes) in seeks {
+                    if secondes == 600 && !etat.plus10_possible {
+                        continue;
+                    }
                     items.push(SpecItemEcran {
                         libelle: capitaliser(nettoyer_suffixe(tr(lang, cle))),
                         action: ActionEcran::Seek(secondes),
@@ -243,6 +252,7 @@ mod specs_sous_menus_ecrans_tests {
             deja_banni: false,
             deja_favori: false,
             est_video: false,
+            plus10_possible: true,
         }
     }
 
@@ -276,6 +286,7 @@ mod specs_sous_menus_ecrans_tests {
             deja_banni: false,
             deja_favori: false,
             est_video: true,
+            plus10_possible: true,
         }];
         let menus = specs_sous_menus_ecrans(Lang::Fr, &etats);
         let menu = &menus[0];
@@ -292,6 +303,44 @@ mod specs_sous_menus_ecrans_tests {
     }
 
     #[test]
+    fn ecran_video_courte_omette_plus10() {
+        let etats = vec![EtatEcran {
+            ecran: 0,
+            nom: "court.mp4".to_owned(),
+            deja_banni: false,
+            deja_favori: false,
+            est_video: true,
+            plus10_possible: false,
+        }];
+        let menus = specs_sous_menus_ecrans(Lang::Fr, &etats);
+        let actions: Vec<_> = menus[0].items.iter().map(|i| i.action.clone()).collect();
+        assert!(!actions.contains(&ActionEcran::Seek(600)));
+        assert!(actions.contains(&ActionEcran::Seek(60)));
+        assert_eq!(
+            menus[0].items.last().map(|i| &i.action),
+            Some(&ActionEcran::Ouvrir)
+        );
+    }
+
+    #[test]
+    fn ecran_video_assez_longue_garde_plus10() {
+        let etats = vec![EtatEcran {
+            ecran: 0,
+            nom: "long.mp4".to_owned(),
+            deja_banni: false,
+            deja_favori: false,
+            est_video: true,
+            plus10_possible: true,
+        }];
+        let actions: Vec<_> = specs_sous_menus_ecrans(Lang::Fr, &etats)[0]
+            .items
+            .iter()
+            .map(|i| i.action.clone())
+            .collect();
+        assert!(actions.contains(&ActionEcran::Seek(600)));
+    }
+
+    #[test]
     fn ecran_deja_banni_et_deja_favori_fr() {
         let etats = vec![EtatEcran {
             ecran: 0,
@@ -299,6 +348,7 @@ mod specs_sous_menus_ecrans_tests {
             deja_banni: true,
             deja_favori: true,
             est_video: false,
+            plus10_possible: true,
         }];
         let menus = specs_sous_menus_ecrans(Lang::Fr, &etats);
         let menu = &menus[0];
@@ -345,6 +395,7 @@ mod specs_sous_menus_ecrans_tests {
                 deja_banni: false,
                 deja_favori: true,
                 est_video: false,
+                plus10_possible: true,
             },
             etat_image(1, "autre.jpg"),
         ];
@@ -361,6 +412,7 @@ mod specs_sous_menus_ecrans_tests {
             deja_banni: false,
             deja_favori: true,
             est_video: false,
+            plus10_possible: true,
         }];
         let menus = specs_sous_menus_ecrans(Lang::Fr, &etats);
         assert_eq!(menus[0].titre, "Écran 1");
@@ -374,6 +426,7 @@ mod specs_sous_menus_ecrans_tests {
             deja_banni: false,
             deja_favori: true,
             est_video: false,
+            plus10_possible: true,
         }];
         let menus = specs_sous_menus_ecrans(Lang::En, &etats);
         assert_eq!(menus[0].titre, "\u{2605} Screen 1");
