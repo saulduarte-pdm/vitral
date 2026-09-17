@@ -30,10 +30,10 @@ impl App {
             DecisionStop::RotationArretee => DecisionStop::RotationArretee,
             DecisionStop::DejaDansLEtat => DecisionStop::DejaDansLEtat,
             DecisionStop::Appliquer { enabled: true } => {
-                self.rotation.ecran_noir = true;
                 if self.rotation.pause_reste.is_none() {
                     self.basculer_pause();
                 }
+                self.rotation.ecran_noir = true;
                 self.couvrir_ecrans_noir_reversible();
                 crate::diag::log("stop=true");
                 DecisionStop::Appliquer { enabled: true }
@@ -460,6 +460,99 @@ mod tests_noir {
         action_stop(&mut app);
         assert!(!app.rotation.running);
         assert!(app.rotation.pause_reste.is_none());
+    }
+
+    fn app_en_noir_avec_lot() -> (crate::App, Vec<std::path::PathBuf>) {
+        let mut app = tests_support::fixture_test();
+        app.rotation.running = true;
+        app.rotation.ecran_noir = true;
+        app.rotation.pause_reste = Some(std::time::Duration::from_secs(5));
+        let lot = vec![
+            std::path::PathBuf::from("C:/vitral_test_verrou_a.jpg"),
+            std::path::PathBuf::from("C:/vitral_test_verrou_b.jpg"),
+        ];
+        app.media.current_batch = lot.clone();
+        (app, lot)
+    }
+
+    #[test]
+    fn suivant_sous_noir_est_noop() {
+        let (mut app, lot) = app_en_noir_avec_lot();
+        let tick = app.rotation.next_tick;
+        app.action_next();
+        assert!(app.rotation.ecran_noir);
+        assert_eq!(app.media.current_batch, lot);
+        assert!(app.rotation.pause_reste.is_some());
+        assert_eq!(app.rotation.next_tick, tick);
+    }
+
+    #[test]
+    fn precedent_sous_noir_est_noop() {
+        let (mut app, lot) = app_en_noir_avec_lot();
+        let tick = app.rotation.next_tick;
+        app.action_previous();
+        assert!(app.rotation.ecran_noir);
+        assert_eq!(app.media.current_batch, lot);
+        assert!(app.rotation.pause_reste.is_some());
+        assert_eq!(app.rotation.next_tick, tick);
+    }
+
+    #[test]
+    fn pause_sous_noir_est_noop() {
+        let (mut app, _) = app_en_noir_avec_lot();
+        app.basculer_pause();
+        assert!(app.rotation.ecran_noir);
+        assert!(app.rotation.pause_reste.is_some());
+        app.set_pause(false);
+        assert!(app.rotation.pause_reste.is_some());
+        assert!(app.rotation.ecran_noir);
+    }
+
+    #[test]
+    fn tick_sous_noir_est_noop() {
+        let (mut app, lot) = app_en_noir_avec_lot();
+        app.rotation.pause_reste = None;
+        app.rotation.next_tick = std::time::Instant::now() - std::time::Duration::from_secs(1);
+        let tick = app.rotation.next_tick;
+        super::minuterie::executer_etape(&mut app);
+        assert!(app.rotation.ecran_noir);
+        assert_eq!(app.media.current_batch, lot);
+        assert_eq!(app.rotation.next_tick, tick);
+    }
+
+    #[test]
+    fn arreter_leve_le_noir() {
+        let mut app = tests_support::fixture_test();
+        app.rotation.running = true;
+        app.rotation.ecran_noir = true;
+        let dw = app.media.dw.clone();
+        let fonds_avant: Vec<(u32, String)> = (0..app.media.monitor_count)
+            .filter_map(|i| {
+                crate::wallpaper::get_wallpaper(&app.media.dw, i)
+                    .ok()
+                    .map(|p| (i, p))
+            })
+            .collect();
+        struct RestaureFonds {
+            dw: windows::Win32::UI::Shell::IDesktopWallpaper,
+            fonds: Vec<(u32, String)>,
+        }
+        impl Drop for RestaureFonds {
+            fn drop(&mut self) {
+                for (i, chemin) in &self.fonds {
+                    let _ =
+                        crate::wallpaper::set_wallpaper(&self.dw, *i, std::path::Path::new(chemin));
+                }
+            }
+        }
+        let _restaure = RestaureFonds {
+            dw,
+            fonds: fonds_avant,
+        };
+        let _ = app.set_rotation_enabled(false);
+        super::bascule::executer_bascule(&mut app, false);
+        assert!(!app.rotation.ecran_noir);
+        assert!(!app.rotation.running);
     }
 }
 

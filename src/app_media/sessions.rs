@@ -45,6 +45,9 @@ impl App {
     /// Deja dans l'etat demande : aucun `set_pause` mpv.
     pub(crate) fn set_pause(&mut self, paused: bool) -> crate::acp::StatutPause {
         use crate::acp::StatutPause;
+        if self.rotation.ecran_noir {
+            return StatutPause::RotationArretee;
+        }
         let deja = self.rotation.pause_reste.is_some();
         match crate::acp::decider_set_paused(self.rotation.running, deja, paused) {
             StatutPause::RotationArretee => {
@@ -156,5 +159,16 @@ mod tests_set_pause {
         assert!(app.rotation.pause_reste.is_some());
         app.basculer_pause();
         assert!(app.rotation.pause_reste.is_none());
+    }
+
+    #[test]
+    fn set_pause_refuse_si_stop_arme() {
+        let mut app = fixture_test();
+        app.rotation.running = true;
+        app.rotation.ecran_noir = true;
+        app.rotation.pause_reste = Some(std::time::Duration::from_secs(3));
+        assert_eq!(app.set_pause(false), DecisionPause::RotationArretee);
+        assert!(app.rotation.pause_reste.is_some());
+        assert!(app.rotation.ecran_noir);
     }
 }

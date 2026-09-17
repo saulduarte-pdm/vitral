@@ -19,6 +19,9 @@ impl App {
     /// Fond suivant : zappe aussi la video en cours (tuer mpv rend
     /// l'ecran video disponible pour le lot qui suit), puis rearme le timer.
     pub(crate) fn action_next(&mut self) {
+        if self.rotation.ecran_noir {
+            return;
+        }
         diag::log("action: fond suivant");
         self.sortir_de_pause();
         self.kill_all_videos();
@@ -28,6 +31,9 @@ impl App {
 
     /// Fond precedent : re-applique le lot precedent puis rearme le timer.
     pub(crate) fn action_previous(&mut self) {
+        if self.rotation.ecran_noir {
+            return;
+        }
         diag::log("action: fond precedent");
         self.sortir_de_pause();
         self.apply_previous();
@@ -36,6 +42,9 @@ impl App {
 
     /// Bannit `path` (exclu durablement, fichier intact).
     pub(crate) fn ban(&mut self, path: PathBuf, screen: usize, effet: EffetBan) {
+        if self.rotation.ecran_noir {
+            return;
+        }
         // Si la video en cours de lecture est celle qu'on bannit, la tuer d'abord.
         if let Some(pos) = self.media.videos.iter().position(|v| v.path == path) {
             let ecran = self.media.videos[pos].screen;
@@ -94,6 +103,9 @@ impl App {
     /// l'action dans tous les cas : `target/release/diagnostic.log` est la
     /// source de preuve du projet pour tout bug de comportement.
     pub(crate) fn basculer_ban_ecran(&mut self, screen: usize) {
+        if self.rotation.ecran_noir {
+            return;
+        }
         let courant = self.media.current_batch.get(screen).cloned();
         let deja_banni = courant
             .as_ref()
@@ -131,6 +143,9 @@ impl App {
     /// Journalise l'action dans tous les cas, meme style que
     /// `basculer_ban_ecran`. Ne persiste que si l'action n'est pas `Rien`.
     pub(crate) fn basculer_favori_ecran(&mut self, screen: usize) {
+        if self.rotation.ecran_noir {
+            return;
+        }
         // Ecran hors borne et chemin vide (convention d'ecran noir) sont le
         // meme cas : `basculer` rend `Rien` sur un chemin vide.
         let courant = self
@@ -245,5 +260,17 @@ mod tests {
             "après ban+remplacer le tick restant doit être un intervalle plein, pas le reliquat; restant={restant:?}"
         );
         assert!(restant <= Duration::from_secs(10));
+    }
+
+    #[test]
+    fn ban_sous_noir_est_noop() {
+        let mut app = fixture_test();
+        app.rotation.running = true;
+        app.rotation.ecran_noir = true;
+        let tick = app.rotation.next_tick;
+        app.ban(PathBuf::from("image.jpg"), 0, EffetBan::Remplacer);
+        assert!(app.config.banned.is_empty());
+        assert_eq!(app.rotation.next_tick, tick);
+        assert!(app.rotation.ecran_noir);
     }
 }

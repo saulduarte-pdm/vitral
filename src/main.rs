@@ -720,6 +720,9 @@ impl App {
     /// Avance la lecture de la video sur l'ecran `screen` de `secs` secondes
     /// (best effort, no-op si aucune session ne tourne sur cet ecran).
     pub(crate) fn seek_video_on(&self, screen: usize, secs: i64) {
+        if self.rotation.ecran_noir {
+            return;
+        }
         for v in &self.media.videos {
             if v.screen == screen {
                 v.seek(secs);
