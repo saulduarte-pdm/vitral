@@ -48,7 +48,7 @@ pub(in crate::ui_bas) fn poser(app: &mut App, ui: &mut egui::Ui, ecrans_actifs: 
                     .iter()
                     .find(|v| v.screen == i)
                     .map(|v| (v.position_secs(), v.duration_secs()));
-                etats_ligne_ecran(a_un_fond, video)
+                appliquer_verrou_stop(etats_ligne_ecran(a_un_fond, video), app.rotation.ecran_noir)
             })
             .collect();
         card(ui, |ui| {
@@ -280,9 +280,23 @@ pub(crate) fn etats_ligne_ecran(
     }
 }
 
+pub(crate) fn appliquer_verrou_stop(e: EtatsLigneEcran, en_noir: bool) -> EtatsLigneEcran {
+    if !en_noir {
+        return e;
+    }
+    EtatsLigneEcran {
+        favori: false,
+        ban: false,
+        moins10: false,
+        moins1: false,
+        plus1: false,
+        plus10: false,
+    }
+}
+
 #[cfg(test)]
 mod etats_ligne_ecran_tests {
-    use super::etats_ligne_ecran;
+    use super::{appliquer_verrou_stop, etats_ligne_ecran};
 
     #[test]
     fn sans_fond_tout_inactif() {
@@ -310,5 +324,13 @@ mod etats_ligne_ecran_tests {
         let fin = etats_ligne_ecran(true, Some((3590, Some(3600))));
         assert!(fin.moins1 && fin.moins10);
         assert!(!fin.plus1 && !fin.plus10);
+    }
+
+    #[test]
+    fn stop_arme_desactive_tout_le_puits() {
+        let e = appliquer_verrou_stop(etats_ligne_ecran(true, Some((1200, Some(3600)))), true);
+        assert!(!e.favori && !e.ban && !e.moins10 && !e.moins1 && !e.plus1 && !e.plus10);
+        let libre = appliquer_verrou_stop(etats_ligne_ecran(true, None), false);
+        assert!(libre.favori && libre.ban);
     }
 }

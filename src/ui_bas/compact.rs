@@ -12,7 +12,7 @@ use crate::scanner;
 use crate::{App, ReviewKind};
 
 use super::intervalle::{bump_interval, poser_valeur};
-use super::prolonger::{etats_ligne_ecran, EtatsLigneEcran};
+use super::prolonger::{appliquer_verrou_stop, etats_ligne_ecran, EtatsLigneEcran};
 
 /// Carres transport : 44 px (maquette). L'ancienne valeur, 36, serrait ◀◀.
 const CARRE_W: f32 = TRANSPORT_CARRE_W;
@@ -307,6 +307,10 @@ fn etat_vide(app: &mut App, ui: &mut egui::Ui) {
     ui.add_space(8.0);
 }
 
+pub(crate) fn zaps_transport_actifs(running: bool, en_noir: bool) -> bool {
+    running && !en_noir
+}
+
 pub(in crate::ui_bas) fn bande_transport(app: &mut App, ui: &mut egui::Ui, ctx: &egui::Context) {
     let running = app.rotation.running;
     let en_pause = app.rotation.pause_reste.is_some();
@@ -325,37 +329,39 @@ pub(in crate::ui_bas) fn bande_transport(app: &mut App, ui: &mut egui::Ui, ctx: 
                     if bouton_noir(ui, lang, en_noir).clicked() {
                         crate::app_update::action_stop(app);
                     }
-                    if bouton_slot(
-                        ui,
-                        CARRE_W,
-                        TRANSPORT_H,
-                        egui::Button::new("▶▶").min_size(egui::vec2(CARRE_W, TRANSPORT_H)),
-                    )
-                    .clicked()
-                    {
-                        app.action_next();
-                    }
-                    let pause_txt = if en_pause { "▶" } else { "❙❙" };
-                    if bouton_slot(
-                        ui,
-                        CARRE_W,
-                        TRANSPORT_H,
-                        egui::Button::new(pause_txt).min_size(egui::vec2(CARRE_W, TRANSPORT_H)),
-                    )
-                    .clicked()
-                    {
-                        app.basculer_pause();
-                    }
-                    if bouton_slot(
-                        ui,
-                        CARRE_W,
-                        TRANSPORT_H,
-                        egui::Button::new("◀◀").min_size(egui::vec2(CARRE_W, TRANSPORT_H)),
-                    )
-                    .clicked()
-                    {
-                        app.action_previous();
-                    }
+                    ui.add_enabled_ui(zaps_transport_actifs(running, en_noir), |ui| {
+                        if bouton_slot(
+                            ui,
+                            CARRE_W,
+                            TRANSPORT_H,
+                            egui::Button::new("▶▶").min_size(egui::vec2(CARRE_W, TRANSPORT_H)),
+                        )
+                        .clicked()
+                        {
+                            app.action_next();
+                        }
+                        let pause_txt = if en_pause { "▶" } else { "❙❙" };
+                        if bouton_slot(
+                            ui,
+                            CARRE_W,
+                            TRANSPORT_H,
+                            egui::Button::new(pause_txt).min_size(egui::vec2(CARRE_W, TRANSPORT_H)),
+                        )
+                        .clicked()
+                        {
+                            app.basculer_pause();
+                        }
+                        if bouton_slot(
+                            ui,
+                            CARRE_W,
+                            TRANSPORT_H,
+                            egui::Button::new("◀◀").min_size(egui::vec2(CARRE_W, TRANSPORT_H)),
+                        )
+                        .clicked()
+                        {
+                            app.action_previous();
+                        }
+                    });
                 });
 
                 let w_cta = ui.available_width().max(72.0);
@@ -482,7 +488,7 @@ fn puits_un_ecran(
         .iter()
         .find(|v| v.screen == i)
         .map(|v| (v.position_secs(), v.duration_secs()));
-    let e = etats_ligne_ecran(a_un_fond, video);
+    let e = appliquer_verrou_stop(etats_ligne_ecran(a_un_fond, video), app.rotation.ecran_noir);
     let running = app.rotation.running;
     let chrono = chrono_puits(est_vid, running, video.map(|(pos, _)| pos));
     let duree_totale = duree_totale_puits(est_vid, video.and_then(|(_, d)| d));
@@ -1284,8 +1290,8 @@ mod tests {
         encre_libelle_noir, encre_seek, est_console_vide, format_glyphe_cta, format_min_dixieme,
         format_mmss, gap_bloc_actions, largeur_bloc_actions, largeur_bloc_media,
         largeur_bloc_seeks, largeur_bouton_texte_pied, largeur_cluster_pied, largeur_groupe_seek,
-        puits_en_deux_colonnes, taille_libelle_puits_compacte, CARRE_W, GAP_ACTIONS_MIN, GUTTER,
-        NOIR_LED, NOIR_W, PIED_H, PLUSMOINS_S,
+        puits_en_deux_colonnes, taille_libelle_puits_compacte, zaps_transport_actifs, CARRE_W,
+        GAP_ACTIONS_MIN, GUTTER, NOIR_LED, NOIR_W, PIED_H, PLUSMOINS_S,
     };
     use crate::ds::{
         Palette, COLOR_ERROR, COMPACT_W, FONT_BUTTON, FONT_CHRONO, FONT_MONO_MICRO, FONT_REGIE_CTA,
@@ -1353,6 +1359,13 @@ mod tests {
         let repos = egui::Color32::from_rgb(1, 2, 3);
         assert_eq!(encre_libelle_noir(true, &pal, repos), pal.oxide);
         assert_eq!(encre_libelle_noir(false, &pal, repos), repos);
+    }
+
+    #[test]
+    fn zaps_grises_quand_stop_arme() {
+        assert!(zaps_transport_actifs(true, false));
+        assert!(!zaps_transport_actifs(true, true));
+        assert!(!zaps_transport_actifs(false, false));
     }
 
     #[test]

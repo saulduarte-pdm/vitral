@@ -319,6 +319,8 @@ fn gerer_connexion(
         Commande::SetFavoritesMode { .. } => "source.set_favorites_mode",
         Commande::SetActive { .. } => "profile.set_active",
         Commande::SetStop { .. } => "rotation.set_stop",
+        Commande::Advance => "rotation.advance",
+        Commande::Previous => "rotation.previous",
     };
     let job = Job {
         request_id: requete.request_id.clone(),

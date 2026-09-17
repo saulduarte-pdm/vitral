@@ -13,8 +13,14 @@ use crate::App;
 /// Fonction pure (testable) qui porte les quatre gardes : la rotation doit
 /// etre active, ne pas etre en pause, l'application ne doit pas etre en train
 /// de se fermer, et l'instant prevu doit etre depasse.
-pub(crate) fn timer_doit_tirer(running: bool, en_pause: bool, quitting: bool, echu: bool) -> bool {
-    running && !en_pause && !quitting && echu
+pub(crate) fn timer_doit_tirer(
+    running: bool,
+    en_pause: bool,
+    quitting: bool,
+    echu: bool,
+    ecran_noir: bool,
+) -> bool {
+    running && !en_pause && !quitting && echu && !ecran_noir
 }
 
 pub(in crate::app_update) fn sonde_plein_ecran(app: &mut App) {
@@ -99,6 +105,7 @@ pub(in crate::app_update) fn executer_etape(app: &mut App) {
         app.rotation.pause_reste.is_some(),
         app.interface.quitting,
         Instant::now() >= app.rotation.next_tick,
+        app.rotation.ecran_noir,
     ) {
         app.apply_next();
         app.rearm_timer();
@@ -112,7 +119,7 @@ pub(in crate::app_update) fn reveil_programme(app: &mut App, ctx: &egui::Context
     // Les raccourcis et le menu tray réveillent la boucle en cross-thread,
     // donc la réactivité reste intacte malgré l'absence de réveil périodique.
     // Pendant une pause, le minuteur est gele : aucun reveil a programmer.
-    if app.rotation.running && app.rotation.pause_reste.is_none() {
+    if app.rotation.running && app.rotation.pause_reste.is_none() && !app.rotation.ecran_noir {
         let remaining = app
             .rotation
             .next_tick
@@ -127,26 +134,31 @@ mod tests_timer_doit_tirer {
 
     #[test]
     fn cas_nominal_vrai() {
-        assert!(timer_doit_tirer(true, false, false, true));
+        assert!(timer_doit_tirer(true, false, false, true, false));
     }
 
     #[test]
     fn faux_car_en_pause() {
-        assert!(!timer_doit_tirer(true, true, false, true));
+        assert!(!timer_doit_tirer(true, true, false, true, false));
     }
 
     #[test]
     fn faux_car_arrete() {
-        assert!(!timer_doit_tirer(false, false, false, true));
+        assert!(!timer_doit_tirer(false, false, false, true, false));
     }
 
     #[test]
     fn faux_car_en_fermeture() {
-        assert!(!timer_doit_tirer(true, false, true, true));
+        assert!(!timer_doit_tirer(true, false, true, true, false));
     }
 
     #[test]
     fn faux_car_pas_encore_echu() {
-        assert!(!timer_doit_tirer(true, false, false, false));
+        assert!(!timer_doit_tirer(true, false, false, false, false));
+    }
+
+    #[test]
+    fn faux_car_ecran_noir() {
+        assert!(!timer_doit_tirer(true, false, false, true, true));
     }
 }
