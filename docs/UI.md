@@ -8,7 +8,7 @@ Guide de la console Vitral après la refonte Claude Design (commit `f70f755`).
 
 | Mode | Largeur | Contenu |
 |---|---|---|
-| **Compact** | 480 px | bande statut → ligne message (si vivante) → amorce → transport → puits → pied |
+| **Compact** | 480 px | bande statut (overlay message si vivant) → amorce → transport → puits → pied |
 | **Étendu** | 760 px | bande statut → ligne message → amorce → table session → puits (2 col.) → pied |
 | **Paramètres** | 760 px | Retour, onglets, contenu (sans transport) |
 
@@ -29,16 +29,18 @@ La hauteur du mode compact s'ajuste au nombre d'écrans actifs. Les modes
 - Vue étendue : ligne statut centrée verticalement dans la bande (allocation RTL d'abord) — [`BACKLOG-BANDE-STATUT-ALIGNEMENT.md`](BACKLOG-BANDE-STATUT-ALIGNEMENT.md) (fait, recette 2026-09-09).
 - Vue compacte : rythme `STATUT · N dossiers · vues/total` (si sources présentes) — [`BACKLOG-BANDE-STATUT-SEPARATEURS.md`](BACKLOG-BANDE-STATUT-SEPARATEURS.md).
 - Vue compacte + Favoris : `vues/total` = curseur / taille de la playlist du cycle (pas `seen`) ; profil réel : somme `folder_infos` — [`BACKLOG-COMPTEUR-VUES-FAVORIS-COMPACT.md`](BACKLOG-COMPTEUR-VUES-FAVORIS-COMPACT.md) (fait, 2026-09-10).
-- Ligne message : geste ou panne seulement (journal pour le reste) — [`BACKLOG-LIGNE-MESSAGE-SURSAUTS.md`](BACKLOG-LIGNE-MESSAGE-SURSAUTS.md) (fait, 2026-09-09).
+- Ligne message : compact = overlay dans la bande statut ; étendu = rangée sous la bande — geste ou panne seulement (journal pour le reste) — [`BACKLOG-LIGNE-MESSAGE-SURSAUTS.md`](BACKLOG-LIGNE-MESSAGE-SURSAUTS.md) (fait, 2026-09-09).
 
-### Ligne message (sous la bande, pas la bande)
+### Ligne message
 
-La **bande statut** (pastille, EN LECTURE / À L'ARRÊT, compteurs) est permanente. La **ligne message** (`ligne_message`) n’existe que si un texte est vivant : hauteur 0 sinon. En compact, son apparition / disparition redimensionne la fenêtre (auto-size au contenu).
+**Compact :** pas de rangée sous la bande. Un AFFICHER vivant (ou le texte `cycle_epuise`) **remplace** le libellé EN LECTURE / comptes / profil dans la bande statut. La pastille play/pause/arrêt reste. Une ligne, élision en fin, infobulle = texte entier. TTL inchangés. La fenêtre compacte ne change pas de hauteur pour un commentaire.
 
-- **AFFICHER** : résultat d’un geste (ban, favori, débannir, corbeille, dossiers retirés, cycle réinitialisé, précédent vide, profil, démarrage auto, historique effacé) **ou** panne (`Erreur` : pose, sauvegarde, corbeille, mpv ; avertissements d’échec réel : stock épuisé, aucun favori, aucune image). TTL : Info 6 s, avertissement 10 s, erreur 15 s. Un AFFICHER non-Erreur **tient** jusqu’à la fin de son TTL (un scan ne l’écrase pas).
-- **JOURNAL session** (onglet HISTORIQUE) : scan, « N images à voir », « N écrans détectés », recyclage, « seules des vidéos restent », « dernières images », « fond appliqué », intégrité mpv. Pas de ligne sous la bande.
+**Étendu :** `ligne_message` sous la bande, hauteur 0 si rien de vivant ; CTA Recommencer si cycle épuisé (D5 : pas de CTA en compact).
+
+- **AFFICHER** : résultat d'un geste (ban, favori, débannir, corbeille, dossiers retirés, cycle réinitialisé, précédent vide, profil, démarrage auto, historique effacé) **ou** panne (`Erreur` : pose, sauvegarde, corbeille, mpv ; avertissements d'échec réel : stock épuisé, aucun favori, aucune image). TTL : Info 3 s, avertissement 5 s, erreur 8 s. Un AFFICHER non-Erreur **tient** jusqu'à la fin de son TTL (un scan ne l'écrase pas).
+- **JOURNAL session** (onglet HISTORIQUE) : scan, « N images à voir », « N écrans détectés », recyclage, « seules des vidéos restent », « dernières images », « fond appliqué », intégrité mpv. Pas d'overlay compact, pas de rangée étendue.
 - **`diagnostic.log`** : toute `Erreur` affichée (et les traces techniques déjà journalisées à part). Distinct du JOURNAL de session.
-- Épuisement du cycle : canal dédié `cycle_epuise` (texte ambre, sans TTL ; bouton Recommencer en étendu seulement), pas un `poser`.
+- Épuisement du cycle : canal dédié `cycle_epuise` (texte ambre, sans TTL ; bouton Recommencer en étendu seulement), pas un `poser`. Sous épuisement, une `Erreur` TTL perce puis le texte d'épuisement reprend dans la **même** surface (bande compacte / rangée étendue).
 
 Ne pas réserver de hauteur morte sous la bande.
 

@@ -67,7 +67,6 @@ pub(in crate::ui_bas) fn poser(
     ui.spacing_mut().button_padding = egui::vec2(4.0, 4.0);
     ui.spacing_mut().item_spacing.x = GUTTER;
     bande_statut(app, ui);
-    super::ligne_message(app, ui);
     super::amorce_ui::poser(app, ui, ecrans_actifs);
     ui.add_space(SPACING_XS);
     if est_console_vide(app.config.folders.is_empty()) {
@@ -140,13 +139,21 @@ fn bande_statut(app: &mut App, ui: &mut egui::Ui) {
         };
         (cle, led)
     };
+    let lang = app.interface.lang;
+    let maintenant = std::time::Instant::now();
+    let visible = app.interface.status.visible_a(maintenant);
+    let texte_epuisement = tr(lang, TrKey::StatutToutesVues);
+    let contenu = super::contenu_bande_compacte(
+        app.interface.cycle_epuise,
+        visible,
+        texte_epuisement,
+    );
     let n_dossiers = app.media.folder_infos.len();
     let (vues, total) = favoris::compteur_vues_total(
         app.config.favoris_actif,
         &app.media.folder_infos,
         app.media.playlist.as_ref(),
     );
-    let lang = app.interface.lang;
     let comptes = format!(
         "· {n_dossiers} {} · {vues}/{total}",
         tr(lang, TrKey::LabelDossiers)
@@ -166,33 +173,87 @@ fn bande_statut(app: &mut App, ui: &mut egui::Ui) {
     bande_surface(ui, |ui| {
         ui.horizontal(|ui| {
             ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+            ui.set_min_height(ui.spacing().interact_size.y);
             temoin(ui, led);
-            let encre = if matches!(led, TemoinEtat::Eteint) {
-                ui.visuals().weak_text_color()
-            } else {
-                ui.visuals().text_color()
-            };
-            libelle_capitale(ui, tr(lang, cle_statut), encre);
-            if !vide {
-                ui.label(
-                    egui::RichText::new(comptes)
-                        .size(FONT_MONO_SMALL)
-                        .color(ui.visuals().weak_text_color())
-                        .monospace(),
-                );
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.allocate_ui(egui::vec2(96.0, ui.spacing().interact_size.y), |ui| {
-                        label_elide_px(ui, &profil_libelle, &profil_libelle);
+            match contenu {
+                super::ContenuBandeCompacte::Overlay { texte, niveau } => {
+                    let pal = palette_ui(ui);
+                    let encre = match niveau {
+                        crate::app_interface::NiveauStatut::Info => {
+                            ui.visuals().weak_text_color()
+                        }
+                        crate::app_interface::NiveauStatut::Avertissement => {
+                            ui.visuals().text_color()
+                        }
+                        crate::app_interface::NiveauStatut::Erreur => pal.oxide_label(),
+                    };
+                    // FONT_MONO_MICRO : même médiane que libelle_capitale, pas
+                    // FONT_UI_SMALL (12.5) qui agrandirait la bande.
+                    let font_id = egui::FontId::monospace(FONT_MONO_MICRO);
+                    let dispo = ui.available_width().max(0.0);
+                    let affiche = elide_fin_px(texte, dispo, &|s: &str| {
+                        ui.fonts(|f| {
+                            f.layout_no_wrap(
+                                s.to_owned(),
+                                font_id.clone(),
+                                egui::Color32::PLACEHOLDER,
+                            )
+                            .size()
+                            .x
+                        })
                     });
-                    libelle_capitale(
-                        ui,
-                        tr(lang, TrKey::LabelProfil),
-                        ui.visuals().weak_text_color(),
-                    );
-                });
+                    let nom = tr(lang, TrKey::StatusLigne);
+                    let reponse = ui
+                        .label(
+                            egui::RichText::new(affiche)
+                                .size(FONT_MONO_MICRO)
+                                .monospace()
+                                .color(encre),
+                        )
+                        .on_hover_text(texte);
+                    reponse.widget_info(|| {
+                        egui::WidgetInfo::labeled(
+                            egui::WidgetType::Label,
+                            true,
+                            nom.to_owned(),
+                        )
+                    });
+                }
+                super::ContenuBandeCompacte::Idle => {
+                    let encre = if matches!(led, TemoinEtat::Eteint) {
+                        ui.visuals().weak_text_color()
+                    } else {
+                        ui.visuals().text_color()
+                    };
+                    libelle_capitale(ui, tr(lang, cle_statut), encre);
+                    if !vide {
+                        ui.label(
+                            egui::RichText::new(comptes)
+                                .size(FONT_MONO_SMALL)
+                                .color(ui.visuals().weak_text_color())
+                                .monospace(),
+                        );
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.allocate_ui(egui::vec2(96.0, ui.spacing().interact_size.y), |ui| {
+                                label_elide_px(ui, &profil_libelle, &profil_libelle);
+                            });
+                            libelle_capitale(
+                                ui,
+                                tr(lang, TrKey::LabelProfil),
+                                ui.visuals().weak_text_color(),
+                            );
+                        });
+                    }
+                }
             }
         });
     });
+
+    if matches!(contenu, super::ContenuBandeCompacte::Overlay { .. }) {
+        if let Some(reste) = app.interface.status.reste_a(maintenant) {
+            ui.ctx().request_repaint_after(reste);
+        }
+    }
 }
 
 fn etat_vide(app: &mut App, ui: &mut egui::Ui) {

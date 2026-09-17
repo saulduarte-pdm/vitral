@@ -3,12 +3,15 @@
 **Statut :** **fait**.  
 **Date d'observation :** 2026-09-07.  
 **Date de clôture :** 2026-09-09.  
+
+**Complément 2026-09-14 :** le saut de hauteur compacte restant (AFFICHER / épuisement = rangée sous la bande) est clos par overlay dans la bande statut. Spec : [`superpowers/specs/2026-09-14-compact-overlay-bande-statut-design.md`](superpowers/specs/2026-09-14-compact-overlay-bande-statut-design.md). Toujours pas de hauteur morte ni de `COMPACT_W` figé.
+
 **Périmètre (à l'ouverture) :** *ne pas coder tant que le chantier n'est pas ouvert.* Cette fiche conserve le constat et la règle produit.  
 **Vue :** **surtout compacte** (hauteur au contenu). L’étendu occupe la zone de travail : pas le même sursaut de fenêtre, mais la même ligne s’affiche encore.
 
 ## Résolution
 
-`ligne_message` n’affiche plus que le résultat d’un geste ou une panne. Scan, recyclage, « N images à voir », « N écrans détectés », « seules des vidéos », « dernières images » et « fond appliqué » passent par `Statut::journaliser`. Hold TTL : un AFFICHER non-Erreur n’est pas écrasé par un `poser` de routine (tout-retirer / reset cycle). Favori : `App::basculer_favori` (écran, tray, table étendue, Paramètres). Une `Erreur` perce `cycle_epuise` jusqu’à expiration du TTL. Pas de hauteur morte ni de `COMPACT_W` figé. Contrat dans [`UI.md`](UI.md) (bande ≠ ligne message).
+`ligne_message` n’affiche plus que le résultat d’un geste ou une panne. Scan, recyclage, « N images à voir », « N écrans détectés », « seules des vidéos », « dernières images » et « fond appliqué » passent par `Statut::journaliser`. Hold TTL : un AFFICHER non-Erreur n’est pas écrasé par un `poser` de routine (tout-retirer / reset cycle). Favori : `App::basculer_favori` (écran, tray, table étendue, Paramètres). Une `Erreur` perce `cycle_epuise` jusqu’à expiration du TTL. Pas de hauteur morte ni de `COMPACT_W` figé. Contrat dans [`UI.md`](UI.md) (compact : overlay dans la bande ; étendu : rangée sous la bande).
 
 ## Observation utilisateur
 
@@ -29,7 +32,7 @@ Attendu :
 ## Contexte code (lecture seule)
 
 - Widget : `src/ui_bas/mod.rs` — `ligne_message`. Hauteur **0** si rien de vivant ; sinon `SPACING_XS` + `ligne_statut`. Compact : `src/ui_bas/compact.rs` `poser` (juste sous `bande_statut`). Étendu : `etendu.rs` `poser_central`.
-- TTL : `src/app_interface.rs` — Info 6 s, avertissement 10 s, erreur 15 s. Un message **remplace** le précédent. `visible_a` → `None` = plus de ligne.
+- TTL : `src/app_interface.rs` — Info 3 s, avertissement 5 s, erreur 8 s. Un message **remplace** le précédent. `visible_a` → `None` = plus de ligne.
 - Compact **auto-size** : `src/app_update/mise_en_page.rs` — `compact_h` suit `central_used_h`. Une ligne qui apparaît / part redimensionne la fenêtre (sursaut). L’étendu a une hauteur de zone de travail, constante.
 - Déjà dans le bon sens : `statut_lot_applique` (`src/app_media/lot.rs`) **n’affiche plus** « Fonds appliqués » : `diag::log` + `None`. `Statut::journaliser` existe pour les événements **sans** ligne de statut (intégrité mpv).
 - Encore affichés en **Info** hors geste (exemples) : « N images à voir » à chaque `appliquer_refresh` (`src/main.rs`), « N écrans détectés » au constructeur, recyclage (`StatutImagesRecyclees`) pendant la rotation, scan / bootstrap.

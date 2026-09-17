@@ -156,7 +156,7 @@ pub(crate) struct InterfaceState {
     /// `action_reset_cycle` (avant meme la fin du `refresh` asynchrone).
     /// Pilote la persistance de la ligne message : tant qu'il est vrai, le
     /// message d'epuisement et son bouton de relance restent affiches sans
-    /// TTL, au lieu de s'effacer au bout de 10 s sans offrir d'action.
+    /// TTL, au lieu de s'effacer avec un AFFICHER sans offrir d'action.
     pub(crate) cycle_epuise: bool,
     // --- Garde mono-instance ---
     /// Garde mono-instance : conserve les handles vivants et reveille la fenetre
@@ -223,16 +223,18 @@ pub(crate) enum NiveauStatut {
     Erreur,
 }
 
-/// Duree de vie d'un message d'information.
-pub(crate) const STATUT_TTL_INFO: std::time::Duration = std::time::Duration::from_secs(6);
-/// Duree de vie d'un avertissement : plus long, l'utilisateur doit avoir le
-/// temps de lire une phrase qu'il n'attendait pas.
-pub(crate) const STATUT_TTL_AVERTISSEMENT: std::time::Duration = std::time::Duration::from_secs(10);
+/// Duree de vie d'un message d'information (geste). 3 s : assez pour lire
+/// une phrase courte dans la bande compacte, sans masquer les compteurs trop longtemps.
+pub(crate) const STATUT_TTL_INFO: std::time::Duration = std::time::Duration::from_secs(3);
+/// Duree de vie d'un avertissement : un cran au-dessus de l'info, assez
+/// pour lire une phrase inattendue sans coller 10 s sur la bande.
+pub(crate) const STATUT_TTL_AVERTISSEMENT: std::time::Duration =
+    std::time::Duration::from_secs(5);
 /// Duree de vie d'une erreur : la plus longue des trois, mais FINIE. Une
 /// erreur qui restait affichee jusqu'au message suivant figeait la ligne de
 /// statut de la vue compacte pour toute la session (un seul fichier illisible
 /// suffisait). Le journal de diagnostic en garde la trace.
-pub(crate) const STATUT_TTL_ERREUR: std::time::Duration = std::time::Duration::from_secs(15);
+pub(crate) const STATUT_TTL_ERREUR: std::time::Duration = std::time::Duration::from_secs(8);
 
 /// Message de la ligne de statut : texte, severite, instant de pose.
 ///
@@ -282,7 +284,7 @@ impl Statut {
     }
 
     /// Comme `poser`, mais la ligne portee au JOURNAL nomme l'objet concerne.
-    /// La ligne de statut vit 10 a 15 s et doit rester courte ; le journal se
+    /// La ligne de statut vit 3 a 8 s et doit rester courte ; le journal se
     /// relit a froid et gagne a preciser « Fond banni : photo.jpg ».
     pub(crate) fn poser_detaille(
         &mut self,
@@ -477,6 +479,15 @@ mod tests {
             Some("Analyse des dossiers...")
         );
         assert!(s.visible_a(t0 + STATUT_TTL_INFO).is_none());
+    }
+
+    #[test]
+    fn ttl_overlay_info_3s_avertissement_5s_erreur_8s() {
+        // Recette overlay compacte 2026-09-14 : 6 / 10 / 15 masquaient
+        // trop longtemps EN LECTURE / dossiers / vues.
+        assert_eq!(STATUT_TTL_INFO, Duration::from_secs(3));
+        assert_eq!(STATUT_TTL_AVERTISSEMENT, Duration::from_secs(5));
+        assert_eq!(STATUT_TTL_ERREUR, Duration::from_secs(8));
     }
 
     #[test]
