@@ -91,9 +91,9 @@ accessibles ; CTA Ajouter un dossier et Paramètres au centre.
 
 | Action | Où |
 |---|---|
-| Compact ↔ étendu | Pied : « Vue étendue » / bande statut : « Vue compacte » |
+| Compact ↔ étendu | Pied : « Vue étendue » / bande statut : « Vue compacte ». Depuis Paramètres compacte, « Vue étendue » ferme Paramètres et ouvre la console étendue. |
 | Paramètres | Engrenage (pied compact ou statut étendu) |
-| Retour | Haut de la page Paramètres |
+| Retour | Haut de la page Paramètres (revient à la vue d’où on a ouvert, compacte inchangée) |
 | Quitter | Pied étendu ou menu tray |
 | Masquer | Croix ou réduire (fenêtre hors écran, rotation continue) |
 

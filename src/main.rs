@@ -363,7 +363,9 @@ impl App {
     }
 
     /// Bascule entre vue compacte et vue etendue ; persiste le mode et
-    /// reinitialise le layout (auto-resize + ancrage tray).
+    /// reinitialise le layout (auto-resize + ancrage tray). Passer en etendu
+    /// ferme Parametres s'ils etaient ouverts (bandeau Vue etendue depuis
+    /// la compacte).
     pub(crate) fn action_basculer_vue(&mut self, compact: bool) {
         if let Ok(n) = wallpaper::monitor_count(&self.media.dw) {
             let n = n as usize;
@@ -379,6 +381,9 @@ impl App {
             }
         }
         self.config.compact = compact;
+        if !compact {
+            self.action_fermer_parametres();
+        }
         self.persist();
         self.interface.last_auto_size = None;
         self.interface.wants_tray_anchor = true;

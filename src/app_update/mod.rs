@@ -376,6 +376,36 @@ mod tests_vue_parametres {
         app.action_basculer_vue(false);
         assert!(!app.interface.wants_foreground_apres_tray);
     }
+
+    #[test]
+    fn vue_etendue_depuis_parametres_compacte_ferme_parametres() {
+        let mut app = tests_support::fixture_test();
+        app.config.compact = true;
+        app.interface.show_settings = true;
+        app.action_basculer_vue(false);
+        assert!(!app.config.compact);
+        assert!(!app.interface.show_settings);
+    }
+
+    #[test]
+    fn fermer_parametres_conserve_la_vue_compacte() {
+        let mut app = tests_support::fixture_test();
+        app.config.compact = true;
+        app.interface.show_settings = true;
+        app.action_fermer_parametres();
+        assert!(app.config.compact);
+        assert!(!app.interface.show_settings);
+    }
+
+    #[test]
+    fn bascule_vers_compact_ne_ferme_pas_parametres() {
+        let mut app = tests_support::fixture_test();
+        app.config.compact = false;
+        app.interface.show_settings = true;
+        app.action_basculer_vue(true);
+        assert!(app.config.compact);
+        assert!(app.interface.show_settings);
+    }
 }
 
 #[cfg(test)]
