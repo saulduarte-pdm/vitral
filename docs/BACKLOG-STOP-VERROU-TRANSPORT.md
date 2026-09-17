@@ -1,6 +1,6 @@
 # Backlog — STOP rouge : verrou de l’interface (suivant relance)
 
-**Statut :** en cours.  
+**Statut :** en cours (implémenté, filet tests vert ; recette compacte + étendu sur l'exe release).  
 **Date d'observation :** 2026-09-15.  
 **Périmètre :** vue **compacte** (reproduit). Vue **étendue** : **non vérifiée** à la main, **même** `bande_transport` (`src/ui_bas/etendu.rs` appelle celui de `compact.rs`) — traiter comme **même bug** jusqu’à preuve contraire.
 
