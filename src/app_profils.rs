@@ -57,6 +57,7 @@ impl App {
         match crate::acp::decider_set_active(
             &self.config.profil_actif,
             self.config.favoris_actif,
+            self.config.hors_favoris_actif,
             nom,
             connu,
         ) {
@@ -77,6 +78,7 @@ impl App {
                     // precede le post-traitement commun pour que `refresh` reparte
                     // bien en mode normal.
                     self.config.favoris_actif = false;
+                    self.config.hors_favoris_actif = false;
                     self.media.folder_images.clear();
                     self.profils_state.profil_nom_input = self.config.profil_actif.clone();
                     self.persist();
@@ -111,6 +113,33 @@ impl App {
                 let cle_avant =
                     historique::cle_courante(&self.config.profil_actif, self.config.favoris_actif);
                 self.config.favoris_actif = enabled;
+                if enabled {
+                    self.config.hors_favoris_actif = false;
+                }
+                self.media.folder_images.clear();
+                self.persist();
+                self.changer_source_historique(cle_avant);
+                self.media.folder_infos_dirty = true;
+                self.refresh();
+                DecisionFavoris::Appliquer { enabled }
+            }
+        }
+    }
+
+    /// Bascule le mode « Hors favoris » : scan du profil réel moins `State::favoris`.
+    /// Point d'entree UNIQUE (UI, tray, ACP). Mutex avec `favoris_actif`.
+    /// Meme post-traitement que `basculer_favoris` (dossiers du profil reel intacts).
+    pub(crate) fn basculer_hors_favoris(&mut self, actif: bool) -> crate::acp::DecisionFavoris {
+        use crate::acp::DecisionFavoris;
+        match crate::acp::decider_set_favorites_mode(self.config.hors_favoris_actif, actif) {
+            DecisionFavoris::DejaDansLEtat => DecisionFavoris::DejaDansLEtat,
+            DecisionFavoris::Appliquer { enabled } => {
+                let cle_avant =
+                    historique::cle_courante(&self.config.profil_actif, self.config.favoris_actif);
+                self.config.hors_favoris_actif = enabled;
+                if enabled {
+                    self.config.favoris_actif = false;
+                }
                 self.media.folder_images.clear();
                 self.persist();
                 self.changer_source_historique(cle_avant);
@@ -187,6 +216,32 @@ mod tests_favoris_acp {
         assert_eq!(app.basculer_favoris(false), DecisionFavoris::DejaDansLEtat);
         assert!(!app.config.favoris_actif);
     }
+
+    #[test]
+    fn appliquer_pose_hors_favoris_et_coupe_favoris() {
+        let mut app = fixture_test();
+        let _ = app.basculer_favoris(true);
+        assert!(app.config.favoris_actif);
+        assert_eq!(
+            app.basculer_hors_favoris(true),
+            DecisionFavoris::Appliquer { enabled: true }
+        );
+        assert!(app.config.hors_favoris_actif);
+        assert!(!app.config.favoris_actif);
+        assert_eq!(
+            app.basculer_hors_favoris(true),
+            DecisionFavoris::DejaDansLEtat
+        );
+    }
+
+    #[test]
+    fn basculer_favoris_coupe_hors_favoris() {
+        let mut app = fixture_test();
+        let _ = app.basculer_hors_favoris(true);
+        let _ = app.basculer_favoris(true);
+        assert!(app.config.favoris_actif);
+        assert!(!app.config.hors_favoris_actif);
+    }
 }
 
 #[cfg(test)]
@@ -208,6 +263,7 @@ mod tests_profil_acp {
         ];
         app.config.profil_actif = "Travail".to_owned();
         app.config.favoris_actif = false;
+        app.config.hors_favoris_actif = false;
     }
 
     #[test]
@@ -235,6 +291,23 @@ mod tests_profil_acp {
             }
         );
         assert_eq!(app.config.profil_actif, "Travail");
+        assert!(!app.config.favoris_actif);
+    }
+
+    #[test]
+    fn appliquer_si_meme_nom_en_hors_favoris() {
+        let mut app = fixture_test();
+        installer_deux_profils(&mut app);
+        let _ = app.basculer_hors_favoris(true);
+        assert!(app.config.hors_favoris_actif);
+        assert_eq!(
+            app.basculer_profil("Travail"),
+            DecisionProfil::Appliquer {
+                name: "Travail".to_owned()
+            }
+        );
+        assert_eq!(app.config.profil_actif, "Travail");
+        assert!(!app.config.hors_favoris_actif);
         assert!(!app.config.favoris_actif);
     }
 

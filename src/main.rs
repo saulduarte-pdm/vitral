@@ -557,7 +557,7 @@ impl App {
             unreadable: self.media.unreadable.clone(),
             favoris: self.state.favoris.clone(),
             favoris_actif: self.config.favoris_actif,
-            hors_favoris_actif: false,
+            hors_favoris_actif: self.config.hors_favoris_actif,
         };
         self.media.refresh_rx = Some(refresh::lancer(entrees, self.media.refresh_generation));
         self.interface
