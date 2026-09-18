@@ -15,6 +15,18 @@ use crate::video;
 use crate::wallpaper;
 use crate::App;
 
+/// En mode hors favoris, retire du lot les chemins deja dans `favoris`
+/// (historique partage avec le profil reel).
+fn ecarter_favoris_du_lot(
+    hors_favoris_actif: bool,
+    favoris: &[PathBuf],
+    lot: &mut Vec<(usize, PathBuf)>,
+) {
+    if hors_favoris_actif {
+        lot.retain(|(_, chemin)| !favoris::est_favori(favoris, chemin));
+    }
+}
+
 impl App {
     /// Sert les ecrans affames (aucun media tirable de la playlist ce tick, par
     /// exemple pendant une longue video qui a mis `slots_video` a zero) en
@@ -111,17 +123,33 @@ impl App {
             self.apply_batch_on(None);
             return;
         }
-        self.historique_state.recul_index -= 1;
-        let mut lot = if self.historique_state.recul_index == 0 {
-            lot_precedent(&self.historique_state.lot_avant_recul)
-        } else {
-            lot_depuis_historique(
-                &self.historique_state.historique,
-                self.historique_state.recul_index - 1,
-            )
-        };
-        lot.retain(|(ecran, _)| self.ecran_utilisable(*ecran));
-        if lot.is_empty() {
+        loop {
+            self.historique_state.recul_index -= 1;
+            let mut lot = if self.historique_state.recul_index == 0 {
+                lot_precedent(&self.historique_state.lot_avant_recul)
+            } else {
+                lot_depuis_historique(
+                    &self.historique_state.historique,
+                    self.historique_state.recul_index - 1,
+                )
+            };
+            lot.retain(|(ecran, _)| self.ecran_utilisable(*ecran));
+            ecarter_favoris_du_lot(
+                self.config.hors_favoris_actif,
+                &self.state.favoris,
+                &mut lot,
+            );
+            if !lot.is_empty() {
+                self.reposer_lot_historique(lot);
+                return;
+            }
+            if self.config.hors_favoris_actif {
+                if self.historique_state.recul_index == 0 {
+                    self.apply_batch_on(None);
+                    return;
+                }
+                continue;
+            }
             self.historique_state.recul_index += 1;
             self.interface.status.poser(
                 tr(self.interface.lang, TrKey::StatutAucunFondPrecedent),
@@ -129,7 +157,6 @@ impl App {
             );
             return;
         }
-        self.reposer_lot_historique(lot);
     }
 
     /// Applique un batch de media sur les ecrans libres, eventuellement
@@ -479,25 +506,42 @@ impl App {
     /// reprend le message existant « Aucun fond precedent ». Reculer ne
     /// pousse pas la pile (`poser_media(..., false)`).
     pub(super) fn apply_previous(&mut self) {
-        let mut lot = lot_depuis_historique(
-            &self.historique_state.historique,
-            self.historique_state.recul_index,
-        );
-        // Meme filtre que la rotation : un moniteur debranche/eteint ou un
-        // ecran exclu manuellement est saute sans message d'erreur.
-        lot.retain(|(ecran, _)| self.ecran_utilisable(*ecran));
-        if lot.is_empty() {
-            self.interface.status.poser(
-                tr(self.interface.lang, TrKey::StatutAucunFondPrecedent),
-                NiveauStatut::Avertissement,
+        let mut profondeur = self.historique_state.recul_index;
+        loop {
+            let mut lot = lot_depuis_historique(&self.historique_state.historique, profondeur);
+            if lot.is_empty() {
+                self.interface.status.poser(
+                    tr(self.interface.lang, TrKey::StatutAucunFondPrecedent),
+                    NiveauStatut::Avertissement,
+                );
+                return;
+            }
+            // Meme filtre que la rotation : un moniteur debranche/eteint ou un
+            // ecran exclu manuellement est saute sans message d'erreur.
+            lot.retain(|(ecran, _)| self.ecran_utilisable(*ecran));
+            if lot.is_empty() {
+                self.interface.status.poser(
+                    tr(self.interface.lang, TrKey::StatutAucunFondPrecedent),
+                    NiveauStatut::Avertissement,
+                );
+                return;
+            }
+            ecarter_favoris_du_lot(
+                self.config.hors_favoris_actif,
+                &self.state.favoris,
+                &mut lot,
             );
+            if lot.is_empty() {
+                profondeur += 1;
+                continue;
+            }
+            if self.historique_state.recul_index == 0 {
+                self.historique_state.lot_avant_recul = self.media.current_batch.clone();
+            }
+            self.reposer_lot_historique(lot);
+            self.historique_state.recul_index = profondeur + 1;
             return;
         }
-        if self.historique_state.recul_index == 0 {
-            self.historique_state.lot_avant_recul = self.media.current_batch.clone();
-        }
-        self.reposer_lot_historique(lot);
-        self.historique_state.recul_index += 1;
     }
 
     fn reposer_lot_historique(&mut self, lot: Vec<(usize, PathBuf)>) {
@@ -882,5 +926,65 @@ mod tests {
         app.apply_next();
         assert_eq!(app.historique_state.recul_index, 0);
         assert!(app.historique_state.lot_avant_recul.is_empty());
+    }
+
+    #[test]
+    fn ecarter_favoris_du_lot_sans_mode_ne_change_rien() {
+        let fav = p("fav.jpg");
+        let mut lot = vec![(0, fav.clone()), (1, p("ok.jpg"))];
+        ecarter_favoris_du_lot(false, &[fav], &mut lot);
+        assert_eq!(lot.len(), 2);
+    }
+
+    #[test]
+    fn ecarter_favoris_du_lot_en_hors_favoris_retire_les_etoiles() {
+        let fav = p("fav.jpg");
+        let ok = p("ok.jpg");
+        let mut lot = vec![(0, fav.clone()), (1, ok.clone())];
+        ecarter_favoris_du_lot(true, &[fav], &mut lot);
+        assert_eq!(lot, vec![(1, ok)]);
+    }
+
+    #[test]
+    fn apply_previous_hors_favoris_saute_un_cran_deja_favori() {
+        let mut app = fixture_test();
+        if app.media.monitor_count == 0 {
+            return;
+        }
+        app.config.hors_favoris_actif = true;
+        app.state.favoris = vec![p("fav.jpg")];
+        preparer_piles(&mut app, vec![vec![p("fav.jpg"), p("ok.jpg")]]);
+        app.media.current_batch[0] = p("present.jpg");
+
+        app.apply_previous();
+
+        assert_eq!(
+            app.historique_state.recul_index, 2,
+            "le cran favori est saute, recul sur ok.jpg"
+        );
+        assert_eq!(app.historique_state.lot_avant_recul[0], p("present.jpg"));
+    }
+
+    #[test]
+    fn apply_next_hors_favoris_ne_repose_pas_le_favori_du_present() {
+        let mut app = fixture_test();
+        if app.media.monitor_count == 0 {
+            return;
+        }
+        app.config.hors_favoris_actif = true;
+        app.state.favoris = vec![p("fav.mp4")];
+        preparer_piles(&mut app, vec![vec![p("ok.jpg")]]);
+        app.media.current_batch[0] = p("fav.mp4");
+
+        app.apply_previous();
+        assert_eq!(app.historique_state.recul_index, 1);
+        app.apply_next();
+
+        assert_eq!(app.historique_state.recul_index, 0);
+        assert!(
+            app.historique_state.lot_avant_recul.is_empty()
+                || app.media.current_batch.get(0) != Some(&p("fav.mp4")),
+            "retour au present sans reposer le mp4 devenu favori"
+        );
     }
 }
