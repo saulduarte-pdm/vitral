@@ -1,10 +1,8 @@
 # Backlog — STOP rouge : verrou de l’interface (suivant relance)
 
-**Statut :** en cours (implémenté, filet tests vert ; recette compacte + étendu sur l'exe release).  
+**Statut :** **fait** (2026-09-17, PR [#22](https://github.com/saulduarte-pdm/vitral/pull/22)). Recette compacte + étendu sur l’exe release.  
 **Date d'observation :** 2026-09-15.  
-**Périmètre :** vue **compacte** (reproduit). Vue **étendue** : **non vérifiée** à la main, **même** `bande_transport` (`src/ui_bas/etendu.rs` appelle celui de `compact.rs`) — traiter comme **même bug** jusqu’à preuve contraire.
-
-**Périmètre (à l'ouverture) :** *ne pas coder tant que le chantier n'est pas ouvert.* Cette fiche conserve le constat et la règle produit.
+**Périmètre :** vue compacte et vue étendue (même `bande_transport`).
 
 ## Observation utilisateur
 
@@ -43,9 +41,9 @@ Attendu : STOP rouge = **verrou**. Tant qu’il est armé, il n’a **pas de sen
 - Arrêter (`set_rotation_enabled(false)` / `executer_bascule`) remet déjà `ecran_noir = false` — pas le trou observé.
 - Tests `tests_noir` : STOP on/off conserve le lot ; **aucun** test « suivant sous noir ».
 
-## Décision produit (à trancher au chantier, pas maintenant)
+## Décision produit (retenue, PR #22)
 
-**A (recommandé) :** tant que STOP est armé (`ecran_noir`), **seul STOP** (désarmer) et **Arrêter** (déjà prévu) changent l’état. ◀◀, pause, ▶▶, tick de rotation, tray et raccourcis suivant/précédent : **no-op** (UI grisée). ACP `rotation.advance` / `previous` / `set_paused` : même verrou (`precondition_failed` ou équivalent déjà dans le contrat). Reprise des fonds = **uniquement** second clic STOP (repose le lot conservé) ou Arrêter.
+**A :** tant que STOP est armé (`ecran_noir`), **seul STOP** (désarmer) et **Arrêter** (déjà prévu) changent l’état. ◀◀, pause, ▶▶, tick de rotation, tray et raccourcis suivant/précédent : **no-op** (UI grisée). ACP `rotation.advance` / `previous` / `set_paused` : même verrou (`precondition_failed` ou équivalent déjà dans le contrat). Reprise des fonds = **uniquement** second clic STOP (repose le lot conservé) ou Arrêter.
 
 Pourquoi A : c’est le maître d’arrêt décrit à l’observation ; un bouton rouge réactif qui ne verrouille rien est une panne.
 
@@ -68,4 +66,4 @@ Ne pas coder B ou C « en attendant ». Recette vue étendue + tray + hotkeys da
 
 ## Relance
 
-Quand ce backlog passe en chantier : `action_next` / `action_previous` / tick (`minuterie`) / `bande_transport` / tray / raccourcis ; éventuellement `set_paused` et advance ACP. Relire `docs/UI.md` (Transport) et la spec STOP (`docs/superpowers/specs/2026-09-14-rotation-set-noir-design.md`). Ne pas toucher à `couvrir_ecrans_noir_reversible` sauf si un test montre que `apply_next` laisse un état COM incohérent après verrou.
+Ne pas rouvrir : le verrou est dans `main`. Recette concurrence humain + agent : toujours **à planifier** (règle ACP), pas une nouvelle fiche STOP.

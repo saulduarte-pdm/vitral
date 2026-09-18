@@ -1,6 +1,6 @@
 # Backlog — Paramètres depuis la compacte : « Vue étendue » laisse un Retour géant
 
-**Statut :** en cours.  
+**Statut :** **fait** (2026-09-17, PR [#23](https://github.com/saulduarte-pdm/vitral/pull/23)).  
 **Date d'observation :** 2026-09-14.  
 **Périmètre :** page Paramètres ouverte depuis la **vue compacte**, bouton **Vue étendue** du bandeau haut (à côté de Retour). Pas le pied compact, pas l’engrenage.
 
@@ -40,4 +40,4 @@ Attendu : quitter Paramètres et arriver en **vue étendue** (console), pas rest
 
 ## Relance
 
-`poser_retour`, `action_basculer_vue`, `action_fermer_parametres`. Relire `docs/UI.md` (Modes + Navigation). Ne pas toucher au pied compact (`ui_bas/pied.rs`) : le même `action_basculer_vue(false)` ferme Paramètres s’ils étaient ouverts (no-op sinon).
+Ne pas rouvrir : Vue étendue depuis Paramètres compacte quitte Paramètres (PR #23).
