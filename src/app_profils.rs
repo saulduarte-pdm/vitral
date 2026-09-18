@@ -242,6 +242,26 @@ mod tests_favoris_acp {
         assert!(app.config.favoris_actif);
         assert!(!app.config.hors_favoris_actif);
     }
+
+    #[test]
+    fn etoile_en_hors_favoris_arme_un_refresh() {
+        let mut app = fixture_test();
+        let _ = app.basculer_hors_favoris(true);
+        app.media.refresh_rx = None;
+        let path = std::path::PathBuf::from("C:/a/libre.jpg");
+        let _ = app.basculer_favori(&path);
+        assert!(app.media.refresh_rx.is_some());
+        assert!(app.state.favoris.contains(&path));
+    }
+
+    #[test]
+    fn etoile_hors_mode_n_arme_pas_un_refresh() {
+        let mut app = fixture_test();
+        app.media.refresh_rx = None;
+        let path = std::path::PathBuf::from("C:/a/libre.jpg");
+        let _ = app.basculer_favori(&path);
+        assert!(app.media.refresh_rx.is_none());
+    }
 }
 
 #[cfg(test)]
