@@ -18,6 +18,8 @@ pub(crate) enum CibleProfil {
     /// Profil virtuel "Favoris" : rotation sur `State::favoris`, dossiers du
     /// profil reel inchanges.
     Favoris,
+    /// Mode « Hors favoris » : scan du profil reel moins `State::favoris`.
+    HorsFavoris,
     /// Profil reel, identifie par son nom BRUT (pas son libelle traduit,
     /// voir `crate::profil::libelle`).
     Reel(String),
@@ -55,12 +57,13 @@ pub(crate) fn profil_specs(
     profils: &[Profil],
     actif: &str,
     favoris_actif: bool,
+    hors_favoris_actif: bool,
 ) -> Vec<SpecProfil> {
     let mut specs: Vec<SpecProfil> = profils
         .iter()
         .map(|p| SpecProfil {
             libelle: crate::profil::libelle(p, lang),
-            coche: !favoris_actif && p.nom == actif,
+            coche: !favoris_actif && !hors_favoris_actif && p.nom == actif,
             cible: CibleProfil::Reel(p.nom.clone()),
         })
         .collect();
@@ -68,6 +71,11 @@ pub(crate) fn profil_specs(
         libelle: tr(lang, TrKey::LibJouerFavoris).to_string(),
         coche: favoris_actif,
         cible: CibleProfil::Favoris,
+    });
+    specs.push(SpecProfil {
+        libelle: tr(lang, TrKey::LibHorsFavoris).to_string(),
+        coche: hors_favoris_actif,
+        cible: CibleProfil::HorsFavoris,
     });
     specs
 }
@@ -86,29 +94,32 @@ mod profil_specs_tests {
     }
 
     #[test]
-    fn liste_vide_donne_une_seule_entree_favoris() {
-        let specs = profil_specs(Lang::Fr, &[], "", false);
-        assert_eq!(specs.len(), 1);
+    fn liste_vide_donne_favoris_puis_hors_favoris() {
+        let specs = profil_specs(Lang::Fr, &[], "", false, false);
+        assert_eq!(specs.len(), 2);
         assert_eq!(specs[0].cible, CibleProfil::Favoris);
+        assert_eq!(specs[1].cible, CibleProfil::HorsFavoris);
         assert_eq!(specs[0].libelle, tr(Lang::Fr, TrKey::LibJouerFavoris));
         assert!(!specs[0].coche);
+        assert!(!specs[1].coche);
     }
 
     #[test]
     fn ordre_reels_dabord_puis_favoris_en_dernier() {
         let profils = vec![profil("Travail"), profil("Detente"), profil("Voyage")];
-        let specs = profil_specs(Lang::Fr, &profils, "Detente", false);
-        assert_eq!(specs.len(), 4);
+        let specs = profil_specs(Lang::Fr, &profils, "Detente", false, false);
+        assert_eq!(specs.len(), 5);
         assert_eq!(specs[0].cible, CibleProfil::Reel("Travail".to_owned()));
         assert_eq!(specs[1].cible, CibleProfil::Reel("Detente".to_owned()));
         assert_eq!(specs[2].cible, CibleProfil::Reel("Voyage".to_owned()));
         assert_eq!(specs[3].cible, CibleProfil::Favoris);
+        assert_eq!(specs[4].cible, CibleProfil::HorsFavoris);
     }
 
     #[test]
     fn profil_nom_vide_affiche_le_libelle_traduit_fr() {
         let profils = vec![profil("")];
-        let specs = profil_specs(Lang::Fr, &profils, "", false);
+        let specs = profil_specs(Lang::Fr, &profils, "", false, false);
         assert_eq!(specs[0].libelle, "Profil par défaut");
         assert!(specs[0].coche);
     }
@@ -116,7 +127,7 @@ mod profil_specs_tests {
     #[test]
     fn profil_nom_vide_affiche_le_libelle_traduit_en() {
         let profils = vec![profil("")];
-        let specs = profil_specs(Lang::En, &profils, "", false);
+        let specs = profil_specs(Lang::En, &profils, "", false, false);
         assert_eq!(specs[0].libelle, "Default profile");
         assert!(specs[0].coche);
     }
@@ -124,25 +135,38 @@ mod profil_specs_tests {
     #[test]
     fn actif_sans_correspondance_aucun_reel_coche() {
         let profils = vec![profil("Travail"), profil("Detente")];
-        let specs = profil_specs(Lang::Fr, &profils, "Inexistant", false);
+        let specs = profil_specs(Lang::Fr, &profils, "Inexistant", false, false);
         assert!(specs[..2].iter().all(|s| !s.coche));
         assert!(!specs[2].coche);
+        assert!(!specs[3].coche);
     }
 
     #[test]
     fn mode_favoris_actif_aucun_reel_coche_et_favoris_coche() {
         let profils = vec![profil("Travail"), profil("Detente")];
-        let specs = profil_specs(Lang::Fr, &profils, "Travail", true);
+        let specs = profil_specs(Lang::Fr, &profils, "Travail", true, false);
         assert!(specs[..2].iter().all(|s| !s.coche));
         assert!(specs[2].coche);
+        assert!(!specs[3].coche);
     }
 
     #[test]
     fn mode_favoris_inactif_le_reel_actif_est_coche_et_favoris_ne_lest_pas() {
         let profils = vec![profil("Travail"), profil("Detente")];
-        let specs = profil_specs(Lang::Fr, &profils, "Detente", false);
+        let specs = profil_specs(Lang::Fr, &profils, "Detente", false, false);
         assert!(!specs[0].coche);
         assert!(specs[1].coche);
         assert!(!specs[2].coche);
+        assert!(!specs[3].coche);
+    }
+
+    #[test]
+    fn mode_hors_favoris_coche_uniquement_hors() {
+        let profils = vec![profil("Travail")];
+        let specs = profil_specs(Lang::Fr, &profils, "Travail", false, true);
+        assert!(!specs[0].coche);
+        assert!(!specs[1].coche);
+        assert!(specs[2].coche);
+        assert_eq!(specs[2].cible, CibleProfil::HorsFavoris);
     }
 }

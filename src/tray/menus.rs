@@ -37,6 +37,7 @@ impl Tray {
         profils: &[Profil],
         actif: &str,
         favoris_actif: bool,
+        hors_favoris_actif: bool,
     ) {
         self.profils_submenu
             .set_text(tr(lang, TrKey::TrayProfilsSousMenu));
@@ -45,7 +46,7 @@ impl Tray {
                 .profils_submenu
                 .remove(&ancien as &dyn tray_icon::menu::IsMenuItem);
         }
-        let specs = profil_specs(lang, profils, actif, favoris_actif);
+        let specs = profil_specs(lang, profils, actif, favoris_actif, hors_favoris_actif);
         let mut nouveaux_enfants: Vec<CheckMenuItem> = Vec::new();
         let mut nouveaux_ids: Vec<(MenuId, CibleProfil)> = Vec::new();
         for spec in specs {
