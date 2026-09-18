@@ -53,6 +53,7 @@ pub(in crate::ui_parametres) fn poser(app: &mut App, ui: &mut egui::Ui) {
         // Meme motif d'emprunt que le reste de la carte :
         // action notee en locale, executee apres la closure.
         let mut action_favoris: Option<bool> = None;
+        let mut action_hors: Option<bool> = None;
         let mut action_nouveau = false;
         let mut action_renommer = false;
         let mut action_supprimer = false;
@@ -84,6 +85,16 @@ pub(in crate::ui_parametres) fn poser(app: &mut App, ui: &mut egui::Ui) {
                     tr(app.interface.lang, TrKey::LibJouerFavoris),
                 ) {
                     action_favoris = Some(favoris_actif);
+                }
+            }
+            {
+                let mut hors = app.config.hors_favoris_actif;
+                if setting_checkbox(
+                    ui,
+                    &mut hors,
+                    tr(app.interface.lang, TrKey::LibHorsFavoris),
+                ) {
+                    action_hors = Some(hors);
                 }
             }
             // Tout en left_to_right, avec la largeur du champ CALCULEE : un
@@ -120,6 +131,9 @@ pub(in crate::ui_parametres) fn poser(app: &mut App, ui: &mut egui::Ui) {
         }
         if let Some(actif) = action_favoris {
             app.basculer_favoris(actif);
+        }
+        if let Some(actif) = action_hors {
+            app.basculer_hors_favoris(actif);
         }
         if action_nouveau {
             let trimme = app.profils_state.profil_nom_input.trim().to_string();
