@@ -85,6 +85,9 @@ Vitral UI redesign mockups.zip
 # Outillage local des agents IA (voir aussi .agents/ et .claude/ plus haut).
 .superpowers/
 
+# Checkouts git worktree locaux (copies du dépôt + target/).
+.worktrees/
+
 # Fichiers de travail temporaires.
 *.bak
 *.tmp

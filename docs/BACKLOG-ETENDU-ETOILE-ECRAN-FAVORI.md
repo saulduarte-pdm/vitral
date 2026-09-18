@@ -1,6 +1,6 @@
 # Backlog — Tray : étoile d’état devant Écran 1 / Écran 2
 
-**Statut :** en cours (`feat/etendu-etoile-ecran-favori`).  
+**Statut :** **fait** (2026-09-14, PR [#14](https://github.com/saulduarte-pdm/vitral/pull/14), recette OK).  
 **Date d'observation :** 2026-09-12 ; **périmètre corrigé** 2026-09-14.
 
 ## Correction
@@ -23,3 +23,7 @@ Le besoin réel est le **menu tray** : il faut ouvrir le sous-menu Écran N pour
 - Rotation vers un non-favori → l’étoile disparaît sans clic (le menu se reconstruit via `set_ecrans`).
 - Ajouter / Retirer des favoris → l’étoile du titre suit au prochain rafraîchissement.
 - Écran noir : pas d’étoile.
+
+## Relance
+
+Ne pas rouvrir : l’étoile tray devant Écran N est dans `main`.
