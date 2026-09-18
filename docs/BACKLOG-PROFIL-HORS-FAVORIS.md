@@ -1,11 +1,18 @@
 # Backlog — Profil (ou mode) : ne jouer que les images / vidéos hors favoris
 
-**Statut :** code sur `feat/mode-hors-favoris` ; tests unitaires verts (`cargo test --locked --bin vitral` : 942). Recette ACP pipe **pas encore faite**.  
+**Statut :** **fait**. Chantier clos.  
 **Date d'observation :** 2026-09-18.  
-**Branche :** `feat/mode-hors-favoris`.  
+**Date de clôture :** 2026-09-18.  
+**Branche :** `feat/mode-hors-favoris` ([PR #26](https://github.com/saulduarte-pdm/vitral/pull/26)).  
 **Spec :** [`docs/superpowers/specs/2026-09-18-mode-hors-favoris-design.md`](superpowers/specs/2026-09-18-mode-hors-favoris-design.md).  
 **Plan :** [`docs/superpowers/plans/2026-09-18-mode-hors-favoris.md`](superpowers/plans/2026-09-18-mode-hors-favoris.md).  
-**Périmètre :** source de rotation. Demande produit : un **mode** analogue à « Jouer les favoris » qui passe **toutes** les images et vidéos **sauf** celles déjà en favoris.
+**Périmètre :** source de rotation. Mode analogue à « Jouer les favoris » qui passe **toutes** les images et vidéos **sauf** celles déjà en favoris.
+
+## Résolution
+
+`Config::hors_favoris_actif` (mutex avec `favoris_actif`). Playlist = scan du profil réel moins `State::favoris`. Compacte : `TrKey::ProfilHorsFavoris`. Tray : `CibleProfil::HorsFavoris`. ACP : `source.set_exclude_favorites_mode`. Historique : même `CleHistorique::Profil` que le profil réel. Étendu : nom du profil réel inchangé.
+
+**Recette 2026-09-18 :** validée (tout bon).
 
 ## Observation utilisateur
 
@@ -22,12 +29,11 @@ Attendu (ressenti) : un profil / une case du type « Hors favoris » / « Tout s
 - **Hors** rotation sans dossiers ([`BACKLOG-ROTATION-SANS-DOSSIERS.md`](BACKLOG-ROTATION-SANS-DOSSIERS.md)).
 - Ne pas fusionner avec « Jouer les favoris » : c’est un **autre** filtre (exclusion, pas inclusion). Les deux ne peuvent pas être actifs ensemble.
 
-## Contexte code (lecture seule)
+## Contexte code (lecture seule, constat d’ouverture)
 
-- Mode actuel : `favoris_actif` → `favoris::source_playlist` (liste globale, pas le scan des racines).
-- Playlist normale : scan des dossiers du profil réel, **sans** retirer les chemins déjà dans `State::favoris`.
-- Historique / bande statut : `historique::cle_courante(profil_actif, favoris_actif)` et `CleHistorique::Favoris`. Un troisième état (hors favoris) n’existe pas.
-- Tray : `profil_specs` coche Favoris et décoche les profils réels. ACP : `source.set_favorites_mode`.
+- Mode Favoris : `favoris_actif` → `favoris::source_playlist` (liste globale, pas le scan des racines).
+- Playlist normale (avant ce chantier) : scan des dossiers du profil réel, **sans** retirer les chemins déjà dans `State::favoris`.
+- Historique : `cle_courante` / `CleHistorique::Favoris` inchangés (vues partagées avec le profil réel).
 
 ## Décision produit (2026-09-18)
 
@@ -35,21 +41,15 @@ Attendu (ressenti) : un profil / une case du type « Hors favoris » / « Tout s
 
 **B écarté :** vrai profil persisté dans la liste des profils — trop lourd pour le même filtre. Pas un profil utilisateur nommé ; même mécanique que Favoris (mode).
 
-## Critères d'acceptation (quand on le fera)
+## Critères d'acceptation
 
-- Mode hors favoris : seuls les médias **non** favoris du profil réel défilent (img + vid).
-- Un média étoilé **pendant** ce mode sort de la suite (ne revient pas au cycle suivant).
-- Favoris et hors favoris : au plus **un** des deux.
-- Décoche hors favoris : playlist complète du profil réel, y compris les favoris.
-- Compacte / étendu / tray / ACP : libellé et état alignés (détail au chantier).
-- Recette : pool mixte (favoris + non-favoris) ; vérifier qu’aucun chemin de `favoris` n’apparaît.
+- Mode hors favoris : seuls les médias **non** favoris du profil réel défilent (img + vid). — **OK** (2026-09-18)
+- Un média étoilé **pendant** ce mode sort de la suite (ne revient pas au cycle suivant). — **OK** (2026-09-18)
+- Favoris et hors favoris : au plus **un** des deux. — **OK** (2026-09-18)
+- Décoche hors favoris : playlist complète du profil réel, y compris les favoris. — **OK** (2026-09-18)
+- Compacte / étendu / tray / ACP : état aligné (étendu = nom du profil réel). — **OK** (2026-09-18)
+- Recette : pool mixte ; aucun chemin de `favoris` dans la rotation. — **OK** (2026-09-18)
 
 ## Relance
 
-Code sur `feat/mode-hors-favoris`. Recette agent : Vitral lancé, pipe `\\.\pipe\vitral-acp-v1` :
-
-```json
-{"protocol_version":1,"request_id":"h1","capability":"source.set_exclude_favorites_mode","params":{"enabled":true}}
-```
-
-Attendu : `applied`, `source.kind` = `exclude_favorites`. Pool mixte : aucun chemin de `favoris` dans la rotation. `source.set_favorites_mode` true ensuite coupe Hors favoris. Ne pas toucher au chantier compacte Favoris clos. `cle_courante` / `CleHistorique` inchangés.
+Chantier clos. Ne pas rouvrir pour ce mode. Recette concurrence humain + ACP : toujours hors périmètre (règle `acp-recettes.mdc`).
