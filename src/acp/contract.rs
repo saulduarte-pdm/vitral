@@ -8,6 +8,7 @@ pub(crate) const CAP_STATE_GET: &str = "vitral.state.get";
 pub(crate) const CAP_SET_PAUSED: &str = "rotation.set_paused";
 pub(crate) const CAP_SET_ENABLED: &str = "rotation.set_enabled";
 pub(crate) const CAP_SET_FAVORITES_MODE: &str = "source.set_favorites_mode";
+pub(crate) const CAP_SET_EXCLUDE_FAVORITES_MODE: &str = "source.set_exclude_favorites_mode";
 pub(crate) const CAP_SET_ACTIVE: &str = "profile.set_active";
 pub(crate) const CAP_SET_STOP: &str = "rotation.set_stop";
 pub(crate) const CAP_ADVANCE: &str = "rotation.advance";
@@ -61,6 +62,7 @@ pub(crate) enum Commande {
     SetPaused { paused: bool },
     SetEnabled { enabled: bool },
     SetFavoritesMode { enabled: bool },
+    SetExcludeFavoritesMode { enabled: bool },
     SetActive { name: String },
     SetStop { enabled: bool },
     Advance,
@@ -232,6 +234,9 @@ fn parser_objet(obj: &Map<String, Value>) -> Result<Requete, CodeErreur> {
         CAP_SET_FAVORITES_MODE => Commande::SetFavoritesMode {
             enabled: extraire_bool(params, "enabled")?,
         },
+        CAP_SET_EXCLUDE_FAVORITES_MODE => Commande::SetExcludeFavoritesMode {
+            enabled: extraire_bool(params, "enabled")?,
+        },
         CAP_SET_ACTIVE => Commande::SetActive {
             name: extraire_chaine(params, "name")?,
         },
@@ -354,6 +359,22 @@ mod tests {
         let ligne = r#"{"protocol_version":1,"request_id":"f1","capability":"source.set_favorites_mode","params":{"enabled":true}}"#;
         let q = parser_requete(ligne).expect("favorites");
         assert_eq!(q.commande, Commande::SetFavoritesMode { enabled: true });
+    }
+
+    #[test]
+    fn set_exclude_favorites_mode_true_est_accepte() {
+        let ligne = r#"{"protocol_version":1,"request_id":"h1","capability":"source.set_exclude_favorites_mode","params":{"enabled":true}}"#;
+        let q = parser_requete(ligne).expect("exclude");
+        assert_eq!(
+            q.commande,
+            Commande::SetExcludeFavoritesMode { enabled: true }
+        );
+    }
+
+    #[test]
+    fn exclude_favorites_enabled_entier_est_invalide() {
+        let ligne = r#"{"protocol_version":1,"request_id":"r1","capability":"source.set_exclude_favorites_mode","params":{"enabled":1}}"#;
+        assert_eq!(parser_requete(ligne), Err(CodeErreur::InvalidParameters));
     }
 
     #[test]

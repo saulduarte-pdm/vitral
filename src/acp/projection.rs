@@ -14,6 +14,8 @@ pub(crate) enum Disponibilite {
 pub(crate) enum SourceKind {
     Profile,
     Favorites,
+    #[serde(rename = "exclude_favorites")]
+    ExcludeFavorites,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -87,6 +89,7 @@ pub(crate) struct EntreeProjection<'a> {
     pub(crate) paused: bool,
     pub(crate) cycle_exhausted: bool,
     pub(crate) favoris_actif: bool,
+    pub(crate) hors_favoris_actif: bool,
     pub(crate) profil_actif: &'a str,
     pub(crate) displays: u32,
     pub(crate) sessions: usize,
@@ -124,6 +127,8 @@ pub(crate) fn projeter(e: EntreeProjection<'_>) -> CorpsProjection {
         source: SourceProj {
             kind: if e.favoris_actif {
                 SourceKind::Favorites
+            } else if e.hors_favoris_actif {
+                SourceKind::ExcludeFavorites
             } else {
                 SourceKind::Profile
             },
@@ -166,6 +171,7 @@ mod tests {
             paused: false,
             cycle_exhausted: false,
             favoris_actif: false,
+            hors_favoris_actif: false,
             profil_actif: "Studio",
             displays: 2,
             sessions: 0,
@@ -222,5 +228,13 @@ mod tests {
         let c = projeter(e);
         assert_eq!(c.source.kind, SourceKind::Favorites);
         assert_eq!(c.mpv.present, MpvPresent::False);
+    }
+
+    #[test]
+    fn kind_exclude_favorites() {
+        let mut e = base();
+        e.hors_favoris_actif = true;
+        let json = serde_json::to_string(&projeter(e)).expect("json");
+        assert!(json.contains("\"kind\":\"exclude_favorites\""));
     }
 }

@@ -317,6 +317,7 @@ fn gerer_connexion(
         Commande::SetPaused { .. } => "rotation.set_paused",
         Commande::SetEnabled { .. } => "rotation.set_enabled",
         Commande::SetFavoritesMode { .. } => "source.set_favorites_mode",
+        Commande::SetExcludeFavoritesMode { .. } => "source.set_exclude_favorites_mode",
         Commande::SetActive { .. } => "profile.set_active",
         Commande::SetStop { .. } => "rotation.set_stop",
         Commande::Advance => "rotation.advance",

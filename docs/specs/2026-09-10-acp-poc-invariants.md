@@ -80,6 +80,7 @@ Preuves principales à la ref :
 | `rotation.set_paused` | `paused: true \| false` | Cycle de rotation, pas mpv brut |
 | `rotation.set_enabled` | `enabled: true \| false` | Même effet que Demarrer/Arrêter : arme `pending_bascule` ; no-op / `busy` selon spec 2026-09-11. COM/mpv via `executer_bascule` sur le thread UI, jamais depuis l’ACP |
 | `source.set_favorites_mode` | `enabled: true \| false` | Même effet que Favoris UI/tray : `App::basculer_favoris` ; no-op `already_in_desired_state` ; persist/`refresh` dans le cas d’usage, jamais depuis `acp/` |
+| `source.set_exclude_favorites_mode` | `enabled: true \| false` | Même effet que Hors favoris UI/tray : `App::basculer_hors_favoris` ; no-op `already_in_desired_state` ; persist/`refresh` dans le cas d’usage, jamais depuis `acp/` |
 | `profile.set_active` | `name: string` | Même effet que le sélecteur profil UI/tray : `App::basculer_profil` ; no-op `already_in_desired_state` seulement hors Favoris ; nom inconnu `invalid_parameters` ; persist/`refresh` dans le cas d’usage, jamais depuis `acp/` |
 | `rotation.set_stop` | `enabled: true \| false` | Même effet que le bouton STOP : `App::set_stop` ; `!running` → `precondition_failed` ; no-op `already_in_desired_state` ; COM/pause dans le cas d’usage, jamais depuis `acp/` |
 | `rotation.advance` | params `{}` | Même effet que ▶▶ : `App::advance` → `action_next` ; `!running` → `precondition_failed` ; pas de no-op ; `apply_*` / mpv dans le cas d’usage, jamais depuis `acp/` |
@@ -116,7 +117,7 @@ favoris membership (chemins), ban, seek mpv, shell (`shellops`), dossiers, confi
 | `rotation.enabled` | `running` | `pending_bascule`, `next_tick` |
 | `rotation.paused` | `pause_reste.is_some()` | Duration interne |
 | `rotation.cycle_exhausted` | `cycle_epuise` | Compteurs par dossier |
-| `source.kind` | `profile` \| `favorites` | `config.folders` |
+| `source.kind` | `profile` \| `favorites` \| `exclude_favorites` | `config.folders` |
 | `source.profile_name` | Nom métier (vide = défaut) | Dossiers du profil |
 | `displays.count` | `monitor_count` | Device paths, rects |
 | `video.active_sessions` | `videos.len()` | pipes, HWND, chemins |
@@ -215,8 +216,8 @@ Plafond extinction Windows existant : 3 s (`src/extinction.rs`). L’ACP ne doit
 |---|---|
 | `protocol_version` | Entier `1` |
 | `request_id` | Chaîne 1–64, `[A-Za-z0-9._-]` uniquement |
-| `capability` | `vitral.state.get`, `rotation.set_paused`, `rotation.set_enabled`, `rotation.set_stop`, `rotation.advance`, `rotation.previous`, `source.set_favorites_mode` ou `profile.set_active` |
-| `params` | Objet ; `get` : `{}` ; `set_paused` : `{ "paused": bool }` ; `set_enabled` / `set_favorites_mode` / `set_stop` : `{ "enabled": bool }` ; `set_active` : `{ "name": string }` ; advance / previous : `{}` |
+| `capability` | `vitral.state.get`, `rotation.set_paused`, `rotation.set_enabled`, `rotation.set_stop`, `rotation.advance`, `rotation.previous`, `source.set_favorites_mode`, `source.set_exclude_favorites_mode` ou `profile.set_active` |
+| `params` | Objet ; `get` : `{}` ; `set_paused` : `{ "paused": bool }` ; `set_enabled` / `set_favorites_mode` / `set_exclude_favorites_mode` / `set_stop` : `{ "enabled": bool }` ; `set_active` : `{ "name": string }` ; advance / previous : `{}` |
 | Extra | Tout champ inconnu → `invalid_request` / `invalid_parameters` |
 
 | Champ réponse | Règle |
@@ -361,6 +362,7 @@ CI de référence : `.github/workflows/ci.yml`.
 | ACE SYSTEM | Outil de support démontré bloqué |
 | `rotation.set_enabled` | Rouvert 2026-09-11 : no-op = déjà dans l’état ; non bloquant pipe = pas d’`executer_bascule` depuis l’ACP |
 | `source.set_favorites_mode` | Rouvert 2026-09-11 : no-op = déjà dans l’état ; pas de `busy` métier ; persist/`refresh` dans `basculer_favoris`. Recette concurrence toujours à faire |
+| `source.set_exclude_favorites_mode` | 2026-09-18 : no-op = déjà dans l’état ; pas de `busy` métier ; persist/`refresh` dans `basculer_hors_favoris`. Recette concurrence toujours à faire |
 | `profile.set_active` | Rouvert 2026-09-14 : no-op = même nom **et** pas Favoris ; nom inconnu = `invalid_parameters` ; pas de `busy` métier ; persist/`refresh` dans `basculer_profil`. Recette concurrence toujours à faire |
 | `rotation.set_stop` | Rouvert 2026-09-14 : `!running` = `precondition_failed` (true et false) ; no-op = déjà `ecran_noir` ; pas de `busy` métier ; COM/pause dans `set_stop`. Recette concurrence toujours à faire. Ne pas exposer `ecran_noir` dans la projection |
 | `rotation.advance` / `previous` | Rouvert 2026-09-14 : `!running` = `precondition_failed` ; pas de `already_in_desired_state` ; pas d’`expected_state_revision` ; pending/grâce = appliquer ; recette concurrence toujours à faire |
