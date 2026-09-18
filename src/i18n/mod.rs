@@ -285,6 +285,8 @@ pub enum TrKey {
     // --- Chantier profils (lot 4c-a) : profil virtuel "Favoris" ---
     ProfilFavoris,
     LibJouerFavoris,
+    ProfilHorsFavoris,
+    LibHorsFavoris,
     StatutAucunFavori,
     // --- Chantier actions rapides historique (lot 6a) : libelles courts
     // d'actions d'une entree d'historique (cles encore dans ALL ; le
@@ -583,6 +585,8 @@ impl TrKey {
         TrKey::TrayProfilsSousMenu,
         TrKey::ProfilFavoris,
         TrKey::LibJouerFavoris,
+        TrKey::ProfilHorsFavoris,
+        TrKey::LibHorsFavoris,
         TrKey::StatutAucunFavori,
         TrKey::TrayActionAfficher,
         TrKey::TrayActionFavoriAjouter,
@@ -802,6 +806,16 @@ mod tests {
         assert_eq!(tr(Lang::Fr, TrKey::OngletFavoris), "Favoris");
         assert_ne!(jouer, tr(Lang::Fr, TrKey::FiltreFavoris));
         assert_ne!(jouer, tr(Lang::Fr, TrKey::OngletFavoris));
+    }
+
+    #[test]
+    fn hors_favoris_distinct_de_jouer_les_favoris() {
+        assert_eq!(tr(Lang::Fr, TrKey::LibHorsFavoris), "Hors favoris");
+        assert_eq!(tr(Lang::Fr, TrKey::ProfilHorsFavoris), "Hors favoris");
+        assert_ne!(
+            tr(Lang::Fr, TrKey::LibHorsFavoris),
+            tr(Lang::Fr, TrKey::LibJouerFavoris)
+        );
     }
 
     #[test]

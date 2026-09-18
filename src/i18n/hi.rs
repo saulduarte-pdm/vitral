@@ -184,6 +184,8 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::StatutProfilDernier => "अंतिम प्रोफ़ाइल हटाई नहीं जा सकती",
         TrKey::ProfilFavoris => "पसंदीदा",
         TrKey::LibJouerFavoris => "पसंदीदा चलाएँ",
+        TrKey::ProfilHorsFavoris => "पसंदीदा छोड़कर",
+        TrKey::LibHorsFavoris => "पसंदीदा छोड़ें",
         TrKey::StatutAucunFavori => "कोई पसंदीदा नहीं",
         TrKey::TrayActionAfficher => "दिखाएँ",
         TrKey::TrayActionFavoriAjouter => "पसंदीदा में जोड़ें",

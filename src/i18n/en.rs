@@ -186,6 +186,8 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::StatutProfilDernier => "Cannot delete the last profile",
         TrKey::ProfilFavoris => "Favorites",
         TrKey::LibJouerFavoris => "Play favorites",
+        TrKey::ProfilHorsFavoris => "Not favorites",
+        TrKey::LibHorsFavoris => "Exclude favorites",
         TrKey::StatutAucunFavori => "No favorites",
         TrKey::TrayActionAfficher => "Show",
         TrKey::TrayActionFavoriAjouter => "Add to favorites",

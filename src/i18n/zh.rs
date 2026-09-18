@@ -179,6 +179,8 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::StatutProfilDernier => "无法删除最后一个配置",
         TrKey::ProfilFavoris => "收藏夹",
         TrKey::LibJouerFavoris => "播放收藏",
+        TrKey::ProfilHorsFavoris => "非收藏",
+        TrKey::LibHorsFavoris => "排除收藏",
         TrKey::StatutAucunFavori => "没有收藏",
         TrKey::TrayActionAfficher => "显示",
         TrKey::TrayActionFavoriAjouter => "加入收藏",
