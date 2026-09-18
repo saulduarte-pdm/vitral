@@ -12,7 +12,7 @@
 
 `Config::hors_favoris_actif` (mutex avec `favoris_actif`). Playlist = scan du profil réel moins `State::favoris`. Compacte : `TrKey::ProfilHorsFavoris`. Tray : `CibleProfil::HorsFavoris`. ACP : `source.set_exclude_favorites_mode`. Historique : même `CleHistorique::Profil` que le profil réel. Étendu : nom du profil réel inchangé.
 
-**Recette 2026-09-18 :** validée (tout bon).
+**Recette 2026-09-18 :** humaine **OK** ; ACP pipe **OK** (`source.set_exclude_favorites_mode` → `applied`, `source.kind` = `exclude_favorites` ; 2ᵉ appel `already_in_desired_state`). Recette concurrence humain + ACP : toujours hors périmètre.
 
 ## Observation utilisateur
 
@@ -47,7 +47,7 @@ Attendu (ressenti) : un profil / une case du type « Hors favoris » / « Tout s
 - Un média étoilé **pendant** ce mode sort de la suite (ne revient pas au cycle suivant). — **OK** (2026-09-18)
 - Favoris et hors favoris : au plus **un** des deux. — **OK** (2026-09-18)
 - Décoche hors favoris : playlist complète du profil réel, y compris les favoris. — **OK** (2026-09-18)
-- Compacte / étendu / tray / ACP : état aligné (étendu = nom du profil réel). — **OK** (2026-09-18)
+- Compacte / étendu / tray / ACP : état aligné (étendu = nom du profil réel). — **OK** (2026-09-18, clics + pipe)
 - Recette : pool mixte ; aucun chemin de `favoris` dans la rotation. — **OK** (2026-09-18)
 
 ## Relance
