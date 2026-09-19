@@ -85,6 +85,9 @@ pub(in crate::app_update) fn dispatcher_tray(app: &mut App, ctx: &egui::Context)
                     tray::CibleProfil::Favoris => {
                         app.basculer_favoris(!app.config.favoris_actif);
                     }
+                    tray::CibleProfil::HorsFavoris => {
+                        app.basculer_hors_favoris(!app.config.hors_favoris_actif);
+                    }
                 }
                 // Piege muda/Windows : un CheckMenuItem coche/decoche SA
                 // PROPRE case au clic, sans rien demander a l'appli. Si
@@ -199,6 +202,7 @@ pub(in crate::app_update) fn sync_profils(app: &mut App) {
         &app.config.profils,
         &app.config.profil_actif,
         app.config.favoris_actif,
+        app.config.hors_favoris_actif,
     );
     if app.profils_state.tray_profils_envoye.as_ref() != Some(&profils_specs) {
         if let Some(t) = app.interface.tray.as_mut() {
@@ -207,6 +211,7 @@ pub(in crate::app_update) fn sync_profils(app: &mut App) {
                 &app.config.profils,
                 &app.config.profil_actif,
                 app.config.favoris_actif,
+                app.config.hors_favoris_actif,
             );
         }
         app.profils_state.tray_profils_envoye = Some(profils_specs);

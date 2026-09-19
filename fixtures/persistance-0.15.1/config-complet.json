@@ -49,6 +49,7 @@
   ],
   "profil_actif": "Travail",
   "favoris_actif": false,
+  "hors_favoris_actif": false,
   "pause_plein_ecran": true,
   "fermer_avec_windows": true
 }

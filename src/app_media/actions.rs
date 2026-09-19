@@ -198,6 +198,9 @@ impl App {
             crate::favoris::ActionFavori::Ajouter | crate::favoris::ActionFavori::Retirer => {
                 self.persist_state();
                 self.poser_detaille_favori(action, path);
+                if self.config.hors_favoris_actif {
+                    self.refresh();
+                }
             }
         }
         action

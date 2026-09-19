@@ -247,6 +247,10 @@ pub struct Config {
     /// (`State::favoris`) au lieu du resultat du scan de `folders`, qui reste intact.
     #[serde(default)]
     pub favoris_actif: bool,
+    /// Mode « Hors favoris » : rotation = scan du profil réel moins `State::favoris`.
+    /// Mutex avec `favoris_actif` (voir `Config::load` et `App::basculer_hors_favoris`).
+    #[serde(default)]
+    pub hors_favoris_actif: bool,
     /// Met en pause la rotation sur le moniteur ou une application est en
     /// plein ecran (les autres moniteurs continuent normalement). Voir
     /// docs/specs/2026-07-25-pause-selective-plein-ecran.md.
@@ -327,6 +331,7 @@ impl Default for Config {
             profils: Vec::new(),
             profil_actif: String::new(),
             favoris_actif: false,
+            hors_favoris_actif: false,
             pause_plein_ecran: true,
             fermer_avec_windows: true,
             historique_memoire: false,
@@ -358,6 +363,9 @@ impl Config {
         config.interval_secs = config.interval_secs.max(MIN_INTERVAL_SECS);
         config.intervalles_session.normaliser();
         crate::profil::normaliser(&mut config);
+        if config.favoris_actif {
+            config.hors_favoris_actif = false;
+        }
         // Win+Maj+F : recherche visuelle Bing. Win+Maj+A : astuce Windows.
         // Anciens défauts inopérants — migrer uniquement ces deux valeurs.
         if config.hotkeys.favorite == "super+shift+KeyF"
@@ -476,6 +484,7 @@ mod tests_persistance_0_15_1 {
             ],
             profil_actif: "Travail".to_string(),
             favoris_actif: false,
+            hors_favoris_actif: false,
             pause_plein_ecran: true,
             fermer_avec_windows: true,
             historique_memoire: false,
@@ -721,6 +730,7 @@ mod tests_persistance_0_15_1 {
             "profils",
             "profil_actif",
             "favoris_actif",
+            "hors_favoris_actif",
             "pause_plein_ecran",
             "fermer_avec_windows",
         ];
@@ -855,6 +865,7 @@ mod tests {
             }],
             profil_actif: String::new(),
             favoris_actif: false,
+            hors_favoris_actif: false,
             pause_plein_ecran: false,
             fermer_avec_windows: false,
             historique_memoire: false,
@@ -1118,6 +1129,7 @@ mod tests {
             profils: Vec::new(),
             profil_actif: String::new(),
             favoris_actif: false,
+            hors_favoris_actif: false,
             pause_plein_ecran: true,
             fermer_avec_windows: true,
             historique_memoire: false,
@@ -1163,6 +1175,7 @@ mod tests {
             profils: Vec::new(),
             profil_actif: String::new(),
             favoris_actif: false,
+            hors_favoris_actif: false,
             pause_plein_ecran: true,
             fermer_avec_windows: true,
             historique_memoire: false,
@@ -1210,6 +1223,7 @@ mod tests {
             profils: Vec::new(),
             profil_actif: String::new(),
             favoris_actif: false,
+            hors_favoris_actif: false,
             pause_plein_ecran: true,
             fermer_avec_windows: true,
             historique_memoire: false,
@@ -1255,6 +1269,7 @@ mod tests {
             profils: Vec::new(),
             profil_actif: String::new(),
             favoris_actif: false,
+            hors_favoris_actif: false,
             pause_plein_ecran: true,
             fermer_avec_windows: true,
             historique_memoire: false,
@@ -1300,6 +1315,7 @@ mod tests {
             profils: Vec::new(),
             profil_actif: String::new(),
             favoris_actif: false,
+            hors_favoris_actif: false,
             pause_plein_ecran: true,
             fermer_avec_windows: true,
             historique_memoire: false,
@@ -1455,6 +1471,43 @@ mod tests {
         config.save(&path).unwrap();
         let loaded = Config::load(&path);
         assert!(loaded.favoris_actif);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn config_sans_hors_favoris_actif_migre_vers_false() {
+        let path = temp_path("hors_favoris_actif_migr");
+        std::fs::write(&path, r#"{"folders":[],"interval_secs":300}"#).unwrap();
+        let loaded = Config::load(&path);
+        assert!(!loaded.hors_favoris_actif);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn round_trip_preserve_hors_favoris_actif_true() {
+        let path = temp_path("hors_favoris_actif_rt");
+        let config = Config {
+            hors_favoris_actif: true,
+            ..Config::default()
+        };
+        config.save(&path).unwrap();
+        let loaded = Config::load(&path);
+        assert!(loaded.hors_favoris_actif);
+        assert!(!loaded.favoris_actif);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn load_deux_modes_garde_favoris_et_coupe_hors() {
+        let path = temp_path("deux_modes_mutex");
+        std::fs::write(
+            &path,
+            r#"{"folders":[],"interval_secs":300,"favoris_actif":true,"hors_favoris_actif":true}"#,
+        )
+        .unwrap();
+        let loaded = Config::load(&path);
+        assert!(loaded.favoris_actif);
+        assert!(!loaded.hors_favoris_actif);
         let _ = std::fs::remove_file(&path);
     }
 

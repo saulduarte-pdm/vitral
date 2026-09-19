@@ -30,6 +30,9 @@ pub(crate) struct EntreesRefresh {
     /// vrai, `calculer_avec` ignore le scan des dossiers et construit sa
     /// source depuis `favoris` au lieu de `folders`.
     pub(crate) favoris_actif: bool,
+    /// Mode « hors favoris » : scan du profil réel, chemins de `favoris` exclus.
+    /// Ignoré si `favoris_actif` (la branche Favoris gagne).
+    pub(crate) hors_favoris_actif: bool,
 }
 
 /// Resultat du calcul de refresh, a appliquer telle quelle sur `App`.
@@ -96,6 +99,7 @@ pub(crate) fn calculer_avec(
                     let imgs: Vec<PathBuf> = scan(folder, entrees.recursive)
                         .into_iter()
                         .filter(|p| !entrees.banned.contains(p) && !entrees.unreadable.contains(p))
+                        .filter(|p| !entrees.hors_favoris_actif || !entrees.favoris.contains(p))
                         .collect();
                     all.extend(imgs.iter().cloned());
                     imgs
@@ -277,6 +281,7 @@ mod tests {
             unreadable: unreadable.into_iter().map(PathBuf::from).collect(),
             favoris: Vec::new(),
             favoris_actif: false,
+            hors_favoris_actif: false,
         }
     }
 
@@ -294,6 +299,81 @@ mod tests {
             favoris_actif: true,
             ..entrees(folders, false, banned, seen, unreadable)
         }
+    }
+
+    fn entrees_hors_favoris(
+        folders: Vec<&str>,
+        banned: Vec<&str>,
+        seen: Vec<&str>,
+        unreadable: Vec<&str>,
+        favoris: Vec<&str>,
+    ) -> EntreesRefresh {
+        EntreesRefresh {
+            favoris: favoris.into_iter().map(PathBuf::from).collect(),
+            hors_favoris_actif: true,
+            ..entrees(folders, false, banned, seen, unreadable)
+        }
+    }
+
+    #[test]
+    fn mode_hors_favoris_ecarte_les_chemins_deja_favoris() {
+        let e = entrees_hors_favoris(
+            vec!["C:/a"],
+            vec![],
+            vec![],
+            vec![],
+            vec!["C:/a/fav.jpg"],
+        );
+        let scan = |_: &Path, _: bool| -> Vec<PathBuf> {
+            vec![
+                PathBuf::from("C:/a/fav.jpg"),
+                PathBuf::from("C:/a/libre.jpg"),
+            ]
+        };
+        let r = calculer_avec(&e, &scan, &|_| true, &|_| true);
+        assert_eq!(r.total, 1);
+        assert_eq!(r.unseen, vec![PathBuf::from("C:/a/libre.jpg")]);
+        assert_eq!(r.folder_images, vec![vec![PathBuf::from("C:/a/libre.jpg")]]);
+    }
+
+    #[test]
+    fn mode_hors_favoris_respecte_seen() {
+        let e = entrees_hors_favoris(
+            vec!["C:/a"],
+            vec![],
+            vec!["C:/a/vue.jpg"],
+            vec![],
+            vec![],
+        );
+        let scan = |_: &Path, _: bool| -> Vec<PathBuf> {
+            vec![
+                PathBuf::from("C:/a/vue.jpg"),
+                PathBuf::from("C:/a/nonvue.jpg"),
+            ]
+        };
+        let r = calculer_avec(&e, &scan, &|_| true, &|_| true);
+        assert_eq!(r.total, 2);
+        assert_eq!(r.unseen, vec![PathBuf::from("C:/a/nonvue.jpg")]);
+    }
+
+    #[test]
+    fn mode_favoris_gagne_si_les_deux_flags() {
+        let mut e = entrees_favoris(
+            vec!["C:/a"],
+            vec![],
+            vec![],
+            vec![],
+            vec!["C:/fav/x.jpg"],
+        );
+        e.hors_favoris_actif = true;
+        let appels = std::cell::Cell::new(0usize);
+        let scan = |_: &Path, _: bool| -> Vec<PathBuf> {
+            appels.set(appels.get() + 1);
+            vec![PathBuf::from("C:/a/sentinelle.jpg")]
+        };
+        let r = calculer_avec(&e, &scan, &|_| true, &|_| true);
+        assert_eq!(appels.get(), 0);
+        assert_eq!(r.unseen, vec![PathBuf::from("C:/fav/x.jpg")]);
     }
 
     #[test]

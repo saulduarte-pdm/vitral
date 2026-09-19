@@ -200,6 +200,23 @@ fn executer_job(app: &mut App, job: &Job) -> String {
                 )
             }
         },
+        Commande::SetExcludeFavoritesMode { enabled } => match app.basculer_hors_favoris(enabled) {
+            DecisionFavoris::DejaDansLEtat => encoder_pause(
+                &job.request_id,
+                &app.acp.instance_id,
+                app.acp.state_revision,
+                true,
+            ),
+            DecisionFavoris::Appliquer { .. } => {
+                synchroniser_revision(app);
+                encoder_pause(
+                    &job.request_id,
+                    &app.acp.instance_id,
+                    app.acp.state_revision,
+                    false,
+                )
+            }
+        },
         Commande::SetActive { ref name } => match app.basculer_profil(name) {
             DecisionProfil::DejaDansLEtat => encoder_pause(
                 &job.request_id,
@@ -308,6 +325,7 @@ fn corps_depuis_app(app: &App) -> CorpsProjection {
         paused: app.rotation.pause_reste.is_some(),
         cycle_exhausted: app.interface.cycle_epuise,
         favoris_actif: app.config.favoris_actif,
+        hors_favoris_actif: app.config.hors_favoris_actif,
         profil_actif: &app.config.profil_actif,
         displays: app.media.monitor_count,
         sessions,
