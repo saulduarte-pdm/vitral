@@ -228,8 +228,7 @@ pub(crate) enum NiveauStatut {
 pub(crate) const STATUT_TTL_INFO: std::time::Duration = std::time::Duration::from_secs(3);
 /// Duree de vie d'un avertissement : un cran au-dessus de l'info, assez
 /// pour lire une phrase inattendue sans coller 10 s sur la bande.
-pub(crate) const STATUT_TTL_AVERTISSEMENT: std::time::Duration =
-    std::time::Duration::from_secs(5);
+pub(crate) const STATUT_TTL_AVERTISSEMENT: std::time::Duration = std::time::Duration::from_secs(5);
 /// Duree de vie d'une erreur : la plus longue des trois, mais FINIE. Une
 /// erreur qui restait affichee jusqu'au message suivant figeait la ligne de
 /// statut de la vue compacte pour toute la session (un seul fichier illisible

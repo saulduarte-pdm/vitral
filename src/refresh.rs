@@ -317,13 +317,7 @@ mod tests {
 
     #[test]
     fn mode_hors_favoris_ecarte_les_chemins_deja_favoris() {
-        let e = entrees_hors_favoris(
-            vec!["C:/a"],
-            vec![],
-            vec![],
-            vec![],
-            vec!["C:/a/fav.jpg"],
-        );
+        let e = entrees_hors_favoris(vec!["C:/a"], vec![], vec![], vec![], vec!["C:/a/fav.jpg"]);
         let scan = |_: &Path, _: bool| -> Vec<PathBuf> {
             vec![
                 PathBuf::from("C:/a/fav.jpg"),
@@ -338,13 +332,7 @@ mod tests {
 
     #[test]
     fn mode_hors_favoris_respecte_seen() {
-        let e = entrees_hors_favoris(
-            vec!["C:/a"],
-            vec![],
-            vec!["C:/a/vue.jpg"],
-            vec![],
-            vec![],
-        );
+        let e = entrees_hors_favoris(vec!["C:/a"], vec![], vec!["C:/a/vue.jpg"], vec![], vec![]);
         let scan = |_: &Path, _: bool| -> Vec<PathBuf> {
             vec![
                 PathBuf::from("C:/a/vue.jpg"),
@@ -358,13 +346,7 @@ mod tests {
 
     #[test]
     fn mode_favoris_gagne_si_les_deux_flags() {
-        let mut e = entrees_favoris(
-            vec!["C:/a"],
-            vec![],
-            vec![],
-            vec![],
-            vec!["C:/fav/x.jpg"],
-        );
+        let mut e = entrees_favoris(vec!["C:/a"], vec![], vec![], vec![], vec!["C:/fav/x.jpg"]);
         e.hors_favoris_actif = true;
         let appels = std::cell::Cell::new(0usize);
         let scan = |_: &Path, _: bool| -> Vec<PathBuf> {
