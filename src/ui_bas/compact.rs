@@ -300,36 +300,41 @@ pub(in crate::ui_bas) fn bande_transport(app: &mut App, ui: &mut egui::Ui, ctx: 
                         crate::app_update::action_stop(app);
                     }
                     ui.add_enabled_ui(zaps_transport_actifs(running, en_noir), |ui| {
-                        if bouton_slot(
-                            ui,
-                            CARRE_W,
-                            TRANSPORT_H,
-                            egui::Button::new("▶▶").min_size(egui::vec2(CARRE_W, TRANSPORT_H)),
-                        )
-                        .clicked()
+                        let maintenant = std::time::Instant::now();
+                        let zap = app.rotation.zap_visuel;
+                        if bouton_zap(ui, "▶▶", zap_carre_allume(zap, true, maintenant)).clicked()
                         {
                             app.action_next();
                         }
-                        let pause_txt = if en_pause { "▶" } else { "❙❙" };
-                        if bouton_slot(
-                            ui,
-                            CARRE_W,
-                            TRANSPORT_H,
-                            egui::Button::new(pause_txt).min_size(egui::vec2(CARRE_W, TRANSPORT_H)),
-                        )
-                        .clicked()
+                        let pause_txt = glyphe_pause_transport(en_pause);
+                        let pause_btn = match marquage_transport_actif(en_pause, palette_ui(ui)) {
+                            Some((fill, fg)) => {
+                                egui::Button::new(egui::RichText::new(pause_txt).color(fg))
+                                    .min_size(egui::vec2(CARRE_W, TRANSPORT_H))
+                                    .fill(fill)
+                            }
+                            None => egui::Button::new(pause_txt)
+                                .min_size(egui::vec2(CARRE_W, TRANSPORT_H)),
+                        };
+                        if ui
+                            .push_id("transport_pause", |ui| {
+                                bouton_slot(ui, CARRE_W, TRANSPORT_H, pause_btn)
+                            })
+                            .inner
+                            .clicked()
                         {
                             app.basculer_pause();
                         }
-                        if bouton_slot(
-                            ui,
-                            CARRE_W,
-                            TRANSPORT_H,
-                            egui::Button::new("◀◀").min_size(egui::vec2(CARRE_W, TRANSPORT_H)),
-                        )
-                        .clicked()
+                        if bouton_zap(ui, "◀◀", zap_carre_allume(zap, false, maintenant)).clicked()
                         {
                             app.action_previous();
+                        }
+                        if let Some((_, jusqu_a)) = zap {
+                            if maintenant < jusqu_a {
+                                ctx.request_repaint_after(
+                                    jusqu_a.saturating_duration_since(maintenant),
+                                );
+                            }
                         }
                     });
                 });
@@ -651,6 +656,37 @@ fn peindre_fond_bouton(ui: &egui::Ui, rect: egui::Rect, resp: &egui::Response) {
     }
 }
 
+fn glyphe_pause_transport(en_pause: bool) -> &'static str {
+    if en_pause {
+        "▶"
+    } else {
+        "❙❙"
+    }
+}
+
+fn marquage_transport_actif(actif: bool, pal: Palette) -> Option<(egui::Color32, egui::Color32)> {
+    actif.then_some((pal.oxide_dim, pal.oxide_label()))
+}
+
+fn zap_carre_allume(
+    marque: Option<(bool, std::time::Instant)>,
+    suivant: bool,
+    maintenant: std::time::Instant,
+) -> bool {
+    matches!(marque, Some((sens, jusqu_a)) if sens == suivant && maintenant < jusqu_a)
+}
+
+fn bouton_zap(ui: &mut egui::Ui, glyphe: &str, allume: bool) -> egui::Response {
+    let pal = palette_ui(ui);
+    let bouton = match marquage_transport_actif(allume, pal) {
+        Some((fill, fg)) => egui::Button::new(egui::RichText::new(glyphe).color(fg))
+            .min_size(egui::vec2(CARRE_W, TRANSPORT_H))
+            .fill(fill),
+        None => egui::Button::new(glyphe).min_size(egui::vec2(CARRE_W, TRANSPORT_H)),
+    };
+    bouton_slot(ui, CARRE_W, TRANSPORT_H, bouton)
+}
+
 /// Slot a largeur EXACTE : le Button egui gonfle avec `button_padding` et
 /// deborde du parent, ce qui coupait NOIR et +10.
 fn bouton_slot(ui: &mut egui::Ui, w: f32, h: f32, bouton: egui::Button<'_>) -> egui::Response {
@@ -690,8 +726,18 @@ fn encre_libelle_noir(en_pause: bool, pal: &Palette, encre: egui::Color32) -> eg
 fn bouton_noir(ui: &mut egui::Ui, lang: crate::i18n::Lang, en_pause: bool) -> egui::Response {
     let (rect, resp) =
         ui.allocate_exact_size(egui::vec2(NOIR_W, TRANSPORT_H), egui::Sense::click());
-    peindre_fond_bouton(ui, rect, &resp);
     let pal = palette_ui(ui);
+    if let Some((fill, _)) = marquage_transport_actif(en_pause, pal) {
+        ui.painter()
+            .rect_filled(rect, egui::Rounding::same(RADIUS), fill);
+        ui.painter().rect_stroke(
+            rect,
+            egui::Rounding::same(RADIUS),
+            egui::Stroke::new(1.0, pal.oxide),
+        );
+    } else {
+        peindre_fond_bouton(ui, rect, &resp);
+    }
     let led = egui::pos2(rect.left() + 10.0, rect.center().y);
     ui.painter().circle_filled(
         led,
@@ -720,7 +766,8 @@ mod tests {
     use super::super::intervalle::intervalle_apres_delta;
     use super::{
         cle_libelle_noir, cta_transport, encre_libelle_noir, est_console_vide, format_glyphe_cta,
-        largeur_bouton_texte_pied, largeur_cluster_pied, zaps_transport_actifs, CARRE_W, GUTTER,
+        glyphe_pause_transport, largeur_bouton_texte_pied, largeur_cluster_pied,
+        marquage_transport_actif, zap_carre_allume, zaps_transport_actifs, CARRE_W, GUTTER,
         NOIR_LED, NOIR_W, PIED_H, PLUSMOINS_S,
     };
     use crate::ds::{
@@ -831,6 +878,34 @@ mod tests {
     fn carres_transport_a_la_mesure_maquette() {
         assert_eq!(CARRE_W, TRANSPORT_CARRE_W);
         assert_eq!(CARRE_W, 44.0);
+    }
+
+    #[test]
+    fn glyphe_pause_est_play_quand_le_cycle_est_en_pause() {
+        assert_eq!(glyphe_pause_transport(false), "❙❙");
+        assert_eq!(glyphe_pause_transport(true), "▶");
+    }
+
+    #[test]
+    fn carre_actif_passe_en_oxyde() {
+        let pal = Palette::graphite();
+        assert_eq!(marquage_transport_actif(false, pal), None);
+        assert_eq!(
+            marquage_transport_actif(true, pal),
+            Some((pal.oxide_dim, pal.oxide_label()))
+        );
+    }
+
+    #[test]
+    fn zap_allume_seulement_le_sens_et_avant_echeance() {
+        let now = std::time::Instant::now();
+        let plus = now + std::time::Duration::from_millis(400);
+        let moins = now - std::time::Duration::from_millis(1);
+        assert!(zap_carre_allume(Some((true, plus)), true, now));
+        assert!(!zap_carre_allume(Some((true, plus)), false, now));
+        assert!(zap_carre_allume(Some((false, plus)), false, now));
+        assert!(!zap_carre_allume(Some((true, moins)), true, now));
+        assert!(!zap_carre_allume(None, true, now));
     }
 
     #[test]

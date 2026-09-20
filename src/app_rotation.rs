@@ -21,6 +21,9 @@
 use crate::extinction;
 use std::time::{Duration, Instant};
 
+/// Duree pendant laquelle ◀◀ / ▶▶ restent marques oxyde apres un zap.
+pub(crate) const TRANSPORT_ZAP_MARQUE: Duration = Duration::from_millis(400);
+
 /// Etat en memoire du pilotage temporel et des transitions du cycle de
 /// rotation, regroupe hors de la racine plate de `App`.
 ///
@@ -47,6 +50,10 @@ pub(crate) struct RotationState {
     /// la pause fige le média à l'écran, NOIR pose le fond noir et permet
     /// de reprendre le même lot.
     pub(crate) ecran_noir: bool,
+    /// Flash visuel du carre suivant (`true`) / precedent (`false`) jusqu'a
+    /// cet instant. Pose par `action_next` / `action_previous` (clic, tray,
+    /// ACP). Jamais serialise.
+    pub(crate) zap_visuel: Option<(bool, Instant)>,
     /// Bascule demandee par le bouton Demarrer/Arreter et pas encore
     /// executee.
     ///

@@ -111,7 +111,7 @@ fn nouvel_instance_id() -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
-pub(crate) fn traiter_file(app: &mut App) {
+pub(crate) fn traiter_file(app: &mut App, ctx: &egui::Context) {
     let job = {
         let Some(rx) = app.acp.jobs.as_ref() else {
             return;
@@ -123,6 +123,10 @@ pub(crate) fn traiter_file(app: &mut App) {
     };
     let reponse = executer_job(app, &job);
     let _ = job.reponse.send(reponse);
+    // Peindre APRES la mutation : le reveil worker a lieu a l'enqueue,
+    // avant `set_pause`. Sans ce second request, egui peut rester sur
+    // la tessellation d'avant (carré pause / LED).
+    ctx.request_repaint();
 }
 
 fn executer_job(app: &mut App, job: &Job) -> String {
