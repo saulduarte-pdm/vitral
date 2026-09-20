@@ -7,6 +7,7 @@ mod amorce_ui;
 mod compact;
 mod compact_ligne;
 mod etendu;
+mod etendu_historique;
 mod intervalle;
 #[allow(dead_code)]
 mod pied;
