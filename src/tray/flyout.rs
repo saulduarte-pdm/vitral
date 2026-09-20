@@ -179,14 +179,33 @@ mod tests {
 
     use crate::i18n::Lang;
     use crate::tray::EtatEcran;
+    use crate::window::{clamp_pos_to_work_area, rect_en_logique, work_area_rect_pour_point};
 
     #[test]
     fn position_ancre_coin_bas_droit_puis_clamp_zone_travail() {
         let taille = egui::vec2(FLYOUT_LARGEUR, FLYOUT_HAUTEUR_MIN);
-        let pos = position_flyout(1920, 1080, taille, 1.0);
-        // Coin bas-droit du flyout sur le curseur (axe x), y clampe dans la zone de travail.
-        assert_eq!(pos.x, 1920.0 - FLYOUT_LARGEUR);
-        assert!(pos.y <= 1080.0 - FLYOUT_HAUTEUR_MIN);
+        let x_physique = 1920;
+        let y_physique = 1080;
+        let ppp = 1.0;
+        let pos = position_flyout(x_physique, y_physique, taille, ppp);
+        // Ne pas figer 1920 px de large : la CI Windows est souvent 1024
+        // (1620 vs 724 = 1024 - FLYOUT_LARGEUR).
+        let zone = work_area_rect_pour_point(x_physique, y_physique);
+        let (work_left, work_top, work_right, work_bottom) = rect_en_logique(zone, ppp);
+        let attendu = clamp_pos_to_work_area(
+            work_left,
+            work_top,
+            work_right,
+            work_bottom,
+            taille,
+            egui::pos2(
+                x_physique as f32 / ppp - taille.x,
+                y_physique as f32 / ppp - taille.y,
+            ),
+            0.0,
+        );
+        assert_eq!(pos, attendu);
+        assert!(pos.y <= work_bottom as f32 - FLYOUT_HAUTEUR_MIN);
     }
 
     #[test]

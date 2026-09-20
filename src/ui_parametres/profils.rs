@@ -89,11 +89,7 @@ pub(in crate::ui_parametres) fn poser(app: &mut App, ui: &mut egui::Ui) {
             }
             {
                 let mut hors = app.config.hors_favoris_actif;
-                if setting_checkbox(
-                    ui,
-                    &mut hors,
-                    tr(app.interface.lang, TrKey::LibHorsFavoris),
-                ) {
+                if setting_checkbox(ui, &mut hors, tr(app.interface.lang, TrKey::LibHorsFavoris)) {
                     action_hors = Some(hors);
                 }
             }

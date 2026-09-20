@@ -983,7 +983,7 @@ mod tests {
         assert_eq!(app.historique_state.recul_index, 0);
         assert!(
             app.historique_state.lot_avant_recul.is_empty()
-                || app.media.current_batch.get(0) != Some(&p("fav.mp4")),
+                || app.media.current_batch.first() != Some(&p("fav.mp4")),
             "retour au present sans reposer le mp4 devenu favori"
         );
     }
