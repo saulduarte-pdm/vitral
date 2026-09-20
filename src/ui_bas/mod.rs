@@ -5,12 +5,14 @@
 
 mod amorce_ui;
 mod compact;
+mod compact_ligne;
 mod etendu;
 mod intervalle;
 #[allow(dead_code)]
 mod pied;
 #[allow(dead_code)]
 mod prolonger;
+mod puits;
 mod revue;
 
 use crate::app_interface::NiveauStatut;
