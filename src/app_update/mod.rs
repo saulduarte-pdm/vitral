@@ -80,7 +80,7 @@ fn executer_apres_hwnd(app: &mut App, ctx: &egui::Context) {
     tray::dispatcher_raccourcis(app, ctx);
     tray::dispatcher_tray(app, ctx);
     crate::acp::synchroniser_revision(app);
-    crate::acp::traiter_file(app);
+    crate::acp::traiter_file(app, ctx);
     fenetre::reveil_instance(app, ctx);
     fenetre::fermeture_minimisation(app, ctx);
     fenetre::capture_touche(app, ctx);

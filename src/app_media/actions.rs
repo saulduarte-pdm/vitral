@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::time::Instant;
 
 use crate::app_interface::NiveauStatut;
 use crate::diag;
@@ -23,6 +24,10 @@ impl App {
             return;
         }
         diag::log("action: fond suivant");
+        self.rotation.zap_visuel = Some((
+            true,
+            Instant::now() + crate::app_rotation::TRANSPORT_ZAP_MARQUE,
+        ));
         self.sortir_de_pause();
         self.kill_all_videos();
         self.apply_next();
@@ -35,6 +40,10 @@ impl App {
             return;
         }
         diag::log("action: fond precedent");
+        self.rotation.zap_visuel = Some((
+            false,
+            Instant::now() + crate::app_rotation::TRANSPORT_ZAP_MARQUE,
+        ));
         self.sortir_de_pause();
         self.apply_previous();
         self.rearm_timer();

@@ -107,6 +107,7 @@ impl App {
                 interval_input,
                 pause_reste: None,
                 ecran_noir: false,
+                zap_visuel: None,
                 pending_bascule: None,
                 pending_frames: 0,
                 bascule_inerte_jusqu_a: None,
