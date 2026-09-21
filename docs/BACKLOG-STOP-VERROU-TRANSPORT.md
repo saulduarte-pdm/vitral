@@ -62,8 +62,8 @@ Ne pas coder B ou C « en attendant ». Recette vue étendue + tray + hotkeys da
 - Arrêter pendant STOP rouge : noir levé, rotation arrêtée (comportement actuel conservé).
 - Même recette en **étendu** (même bande). Tray + Win+Maj+N / P : no-op tant que rouge.
 - Recette ACP (quand les caps existent) : advance/previous sous stop armé = échec, pas de pose.
-- Recette concurrence humaine + agent : toujours **à planifier** (règle ACP), pas à improviser ici.
+- Recette concurrence humaine + agent : **close** 2026-09-21 (règle ACP).
 
 ## Relance
 
-Ne pas rouvrir : le verrou est dans `main`. Recette concurrence humain + agent : toujours **à planifier** (règle ACP), pas une nouvelle fiche STOP.
+Ne pas rouvrir : le verrou est dans `main`. Recette concurrence humain + agent : **close** 2026-09-21 (règle ACP), pas une nouvelle fiche STOP.

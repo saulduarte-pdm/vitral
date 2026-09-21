@@ -477,7 +477,7 @@ Section 7 : `capability` inclut `rotation.set_noir` ; `params` : `set_noir` : `{
 
 Section 12 MVP : noter `rotation.set_noir` comme livré (cas d’usage unique `set_noir`, gate `!running` = `precondition_failed`, I/O hors `acp/`).
 
-Section 14 : ajouter une ligne `rotation.set_noir` — rouvert 2026-09-14 : `!running` = `precondition_failed` (true et false) ; no-op = déjà `ecran_noir` ; pas de `busy` métier ; COM/pause dans `set_noir`. Recette concurrence toujours à faire. Ne pas exposer `ecran_noir` dans la projection.
+Section 14 : ajouter une ligne `rotation.set_noir` — rouvert 2026-09-14 : `!running` = `precondition_failed` (true et false) ; no-op = déjà `ecran_noir` ; pas de `busy` métier ; COM/pause dans `set_noir`. Recette concurrence close 2026-09-21. Ne pas exposer `ecran_noir` dans la projection.
 
 - [ ] **Step 2: Filet**
 

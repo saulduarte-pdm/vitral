@@ -384,7 +384,7 @@ Section 7 : `capability` inclut `source.set_favorites_mode` ; `params` : `{ "ena
 
 Section 12 MVP : noter `source.set_favorites_mode` comme livré (cas d’usage unique, I/O hors `acp/`).
 
-Section 14 : ajouter une ligne `source.set_favorites_mode` — rouvert 2026-09-11 : no-op = déjà dans l’état ; pas de `busy` métier ; persist/`refresh` dans `basculer_favoris`. Recette concurrence toujours à faire.
+Section 14 : ajouter une ligne `source.set_favorites_mode` — rouvert 2026-09-11 : no-op = déjà dans l’état ; pas de `busy` métier ; persist/`refresh` dans `basculer_favoris`. Recette concurrence close 2026-09-21.
 
 - [ ] **Step 2: Filet**
 

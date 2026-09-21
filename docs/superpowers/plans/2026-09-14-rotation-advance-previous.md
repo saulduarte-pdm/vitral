@@ -429,7 +429,7 @@ Tableau MVP §12 : ajouter `rotation.advance` / `rotation.previous` livrés (cas
 §14 nouvelle ligne :
 
 ```markdown
-| `rotation.advance` / `previous` | Rouvert 2026-09-14 : `!running` = `precondition_failed` ; pas de `already_in_desired_state` ; pas d’`expected_state_revision` ; pending/grâce = appliquer ; recette concurrence toujours à faire |
+| `rotation.advance` / `previous` | Rouvert 2026-09-14 : `!running` = `precondition_failed` ; pas de `already_in_desired_state` ; pas d’`expected_state_revision` ; pending/grâce = appliquer ; recette concurrence close 2026-09-21 |
 ```
 
 - [ ] **Step 2: Commit**

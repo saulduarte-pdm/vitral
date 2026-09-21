@@ -29,7 +29,7 @@ Un **mode de source** mutex avec « Jouer les favoris » : la rotation parcourt 
 
 - Chantier compacte Favoris clos (`BACKLOG-PROFIL-FAVORIS-COMPACT.md`).
 - Rotation sans dossiers.
-- Recette concurrence humain + ACP (règle `acp-recettes.mdc`).
+- Recette concurrence humain + ACP : close 2026-09-21 (règle `acp-recettes.mdc`).
 - Changer `cle_courante` / `CleHistorique`.
 
 ## Preuve dépôt (pourquoi ce n’est pas un 2ᵉ `source_playlist`)
