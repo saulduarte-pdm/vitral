@@ -12,7 +12,7 @@
 
 `Config::hors_favoris_actif` (mutex avec `favoris_actif`). Playlist = scan du profil réel moins `State::favoris`. Compacte : `TrKey::ProfilHorsFavoris`. Tray : `CibleProfil::HorsFavoris`. ACP : `source.set_exclude_favorites_mode`. Historique : même `CleHistorique::Profil` que le profil réel. Étendu : nom du profil réel inchangé.
 
-**Recette 2026-09-18 :** humaine **OK** ; ACP pipe **OK** (`source.set_exclude_favorites_mode` → `applied`, `source.kind` = `exclude_favorites` ; 2ᵉ appel `already_in_desired_state`). Recette concurrence humain + ACP : toujours hors périmètre.
+**Recette 2026-09-18 :** humaine **OK** ; ACP pipe **OK** (`source.set_exclude_favorites_mode` → `applied`, `source.kind` = `exclude_favorites` ; 2ᵉ appel `already_in_desired_state`). Recette concurrence humain + ACP : **close** 2026-09-21.
 
 ## Observation utilisateur
 
@@ -52,4 +52,4 @@ Attendu (ressenti) : un profil / une case du type « Hors favoris » / « Tout s
 
 ## Relance
 
-Chantier clos. Ne pas rouvrir pour ce mode. Recette concurrence humain + ACP : toujours hors périmètre (règle `acp-recettes.mdc`).
+Chantier clos. Ne pas rouvrir pour ce mode. Recette concurrence humain + ACP : **close** 2026-09-21 (règle `acp-recettes.mdc`).

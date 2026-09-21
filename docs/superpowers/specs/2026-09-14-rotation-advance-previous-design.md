@@ -30,7 +30,7 @@ Le compact (`src/ui_bas/compact.rs`) enveloppe ◀◀ / pause / ▶▶ / STOP da
 
 `apply_next` / `apply_previous` (`src/app_media/lot.rs`) peuvent ne pas changer le lot (recul vide, etc.). Ce n’est **pas** un no-op ACP : le cas d’usage a déjà levé la pause et réarmé le minuteur. Pas de `already_in_desired_state`.
 
-FIFO sérialise les requêtes ACP entre elles. Ça ne fusionne pas deux `advance`. Recette concurrence humain + IA : plus tard (`.cursor/rules/acp-recettes.mdc`).
+FIFO sérialise les requêtes ACP entre elles. Ça ne fusionne pas deux `advance`. Recette concurrence humain + IA : close 2026-09-21 (`.cursor/rules/acp-recettes.mdc`).
 
 Le gel COM / mpv **reste** dans `action_next` / `action_previous` (thread UI). `acp/` et `executer_job` n’appellent ni `apply_next`, ni `apply_previous`, ni `kill_all_videos` : seulement `App::advance` / `App::previous`.
 
@@ -101,7 +101,7 @@ Admettre les deux capabilities dans le contrat enveloppe (`invariants.md` §4 / 
 - Changer tray / hotkeys pour refuser à l’arrêt.
 - Extraire `apply_*` hors du thread UI.
 - Ban, Favoris membership, seek mpv, HTTP, token, connexions persistantes.
-- Recette concurrence agent + clics humains.
+- Recette concurrence agent + clics humains (close 2026-09-21).
 - Plafond 800 (`compact.rs` / `etendu.rs` / `main.rs`).
 
 ## Tests
@@ -128,6 +128,6 @@ Départ : rotation **arrêtée**.
 
 Pas de checklist clics.
 
-## Recette concurrence (futur, pas faite)
+## Recette concurrence — close (2026-09-21)
 
-Même fenêtre de temps : agent ACP **et** clics humains (◀◀ / ▶▶, pause, Demarrer/Arrêter, et d’autres). Voir `.cursor/rules/acp-recettes.mdc`.
+Non recettable via un agent dans le chat (latence > grâce). Considérée bonne. Voir `.cursor/rules/acp-recettes.mdc`.

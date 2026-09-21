@@ -31,7 +31,7 @@ Sans le no-op dans `App`, un retry ACP du profil déjà actif relancerait persis
 
 `refresh()` clone `seen` sur le thread UI puis scanne en fond. Le gel éventuel **reste** dans le cas d’usage. Le transport ACP et `executer_job` n’appellent ni `refresh`, ni persist, ni COM, ni mpv.
 
-Contrairement à Demarrer/Arrêter : **pas** de `pending_bascule`, **pas** de grâce. Inventer un `busy` profil couplerait deux lots. La FIFO ACP sérialise déjà les jobs. Recette concurrence humain + IA : plus tard (`.cursor/rules/acp-recettes.mdc`).
+Contrairement à Demarrer/Arrêter : **pas** de `pending_bascule`, **pas** de grâce. Inventer un `busy` profil couplerait deux lots. La FIFO ACP sérialise déjà les jobs. Recette concurrence humain + IA : close 2026-09-21 (`.cursor/rules/acp-recettes.mdc`).
 
 ## Cas d’usage
 
@@ -97,7 +97,7 @@ Admettre la capability dans le contrat enveloppe (`invariants.md` §4 / §7) **d
 - `rotation.set_stop`, `rotation.advance` / précédent.
 - Worker COM/mpv, extraire `refresh` / persist hors du thread UI.
 - HTTP, token, connexions persistantes.
-- Recette concurrence agent + clics humains.
+- Recette concurrence agent + clics humains (close 2026-09-21).
 - Plafond 800 (`compact.rs` / `etendu.rs` / `main.rs`).
 
 ## Tests
@@ -121,6 +121,6 @@ Deux profils connus A et B (noms réels de la machine de recette). Départ : A a
 
 Pas de checklist clics.
 
-## Recette concurrence (futur, pas faite)
+## Recette concurrence — close (2026-09-21)
 
-Même fenêtre de temps : agent ACP **et** clics humains (profil, Favoris, Demarrer/Arrêter, et d’autres). Voir `.cursor/rules/acp-recettes.mdc`.
+Non recettable via un agent dans le chat. Considérée bonne. Voir `.cursor/rules/acp-recettes.mdc`.

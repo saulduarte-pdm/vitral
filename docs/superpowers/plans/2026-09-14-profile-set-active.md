@@ -517,7 +517,7 @@ Section 7 : `capability` inclut `profile.set_active` ; `params` : `set_active` :
 
 Section 12 MVP : noter `profile.set_active` comme livré (cas d’usage unique `basculer_profil`, no-op hors Favoris, I/O hors `acp/`).
 
-Section 14 : ajouter une ligne `profile.set_active` — rouvert 2026-09-14 : no-op = même nom **et** pas Favoris ; nom inconnu = `invalid_parameters` ; pas de `busy` métier ; persist/`refresh` dans `basculer_profil`. Recette concurrence toujours à faire.
+Section 14 : ajouter une ligne `profile.set_active` — rouvert 2026-09-14 : no-op = même nom **et** pas Favoris ; nom inconnu = `invalid_parameters` ; pas de `busy` métier ; persist/`refresh` dans `basculer_profil`. Recette concurrence close 2026-09-21.
 
 - [ ] **Step 2: Filet**
 

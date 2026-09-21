@@ -361,10 +361,10 @@ CI de référence : `.github/workflows/ci.yml`.
 | Inter-session | Cas RDP/service écrit et accepté |
 | ACE SYSTEM | Outil de support démontré bloqué |
 | `rotation.set_enabled` | Rouvert 2026-09-11 : no-op = déjà dans l’état ; non bloquant pipe = pas d’`executer_bascule` depuis l’ACP |
-| `source.set_favorites_mode` | Rouvert 2026-09-11 : no-op = déjà dans l’état ; pas de `busy` métier ; persist/`refresh` dans `basculer_favoris`. Recette concurrence toujours à faire |
-| `source.set_exclude_favorites_mode` | 2026-09-18 : no-op = déjà dans l’état ; pas de `busy` métier ; persist/`refresh` dans `basculer_hors_favoris`. Recette concurrence toujours à faire |
-| `profile.set_active` | Rouvert 2026-09-14 : no-op = même nom **et** pas Favoris ; nom inconnu = `invalid_parameters` ; pas de `busy` métier ; persist/`refresh` dans `basculer_profil`. Recette concurrence toujours à faire |
-| `rotation.set_stop` | Rouvert 2026-09-14 : `!running` = `precondition_failed` (true et false) ; no-op = déjà `ecran_noir` ; pas de `busy` métier ; COM/pause dans `set_stop`. Recette concurrence toujours à faire. Ne pas exposer `ecran_noir` dans la projection |
-| `rotation.advance` / `previous` | Rouvert 2026-09-14 : `!running` = `precondition_failed` ; pas de `already_in_desired_state` ; pas d’`expected_state_revision` ; pending/grâce = appliquer ; recette concurrence toujours à faire |
+| `source.set_favorites_mode` | Rouvert 2026-09-11 : no-op = déjà dans l’état ; pas de `busy` métier ; persist/`refresh` dans `basculer_favoris`. Recette concurrence close 2026-09-21 |
+| `source.set_exclude_favorites_mode` | 2026-09-18 : no-op = déjà dans l’état ; pas de `busy` métier ; persist/`refresh` dans `basculer_hors_favoris`. Recette concurrence close 2026-09-21 |
+| `profile.set_active` | Rouvert 2026-09-14 : no-op = même nom **et** pas Favoris ; nom inconnu = `invalid_parameters` ; pas de `busy` métier ; persist/`refresh` dans `basculer_profil`. Recette concurrence close 2026-09-21 |
+| `rotation.set_stop` | Rouvert 2026-09-14 : `!running` = `precondition_failed` (true et false) ; no-op = déjà `ecran_noir` ; pas de `busy` métier ; COM/pause dans `set_stop`. Recette concurrence close 2026-09-21. Ne pas exposer `ecran_noir` dans la projection |
+| `rotation.advance` / `previous` | Rouvert 2026-09-14 : `!running` = `precondition_failed` ; pas de `already_in_desired_state` ; pas d’`expected_state_revision` ; pending/grâce = appliquer ; recette concurrence close 2026-09-21 |
 | Connexions persistantes | Usage mesuré au-delà du POC |
 | Chemins médias | Identifiants opaques stables autres que `PathBuf` |

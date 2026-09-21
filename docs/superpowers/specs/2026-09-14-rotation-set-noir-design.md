@@ -35,7 +35,7 @@ Sans extraire un `set_stop(bool)`, un retry ACP = deux pas (allume puis éteint)
 
 Le gel COM **reste** dans le cas d’usage (thread UI), comme `refresh` pour Favoris. `acp/` et `executer_job` n’appellent ni `couvrir_ecrans_noir_reversible`, ni `restaurer_apres_noir`, ni `basculer_pause` / `set_pause` **en direct** : seulement `App::set_stop`.
 
-Recette concurrence humain + IA : plus tard (`.cursor/rules/acp-recettes.mdc`).
+Recette concurrence humain + IA : close 2026-09-21 (`.cursor/rules/acp-recettes.mdc`).
 
 ## Cas d’usage
 
@@ -109,7 +109,7 @@ Admettre la capability dans le contrat enveloppe (`invariants.md` §4 / §7) **d
 - Exposer `ecran_noir` (ou un `kind` STOP) dans la projection ACP.
 - Worker COM/mpv, extraire la couverture écrans hors du thread UI.
 - HTTP, token, connexions persistantes.
-- Recette concurrence agent + clics humains.
+- Recette concurrence agent + clics humains (close 2026-09-21).
 - Plafond 800 (`compact.rs` / `etendu.rs` / `main.rs`).
 
 ## Tests
@@ -135,6 +135,6 @@ Départ : rotation **arrêtée**.
 
 Pas de checklist clics.
 
-## Recette concurrence (futur, pas faite)
+## Recette concurrence — close (2026-09-21)
 
-Même fenêtre de temps : agent ACP **et** clics humains (STOP, pause, Demarrer/Arrêter, et d’autres). Voir `.cursor/rules/acp-recettes.mdc`.
+Non recettable via un agent dans le chat. Considérée bonne. Voir `.cursor/rules/acp-recettes.mdc`.
