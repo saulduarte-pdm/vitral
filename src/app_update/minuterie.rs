@@ -36,35 +36,41 @@ pub(in crate::app_update) fn sonde_plein_ecran(app: &mut App) {
         // Option desactivee : ne jamais sonder, et oublier tout etat
         // memorise -- sinon un ecran resterait fige indefiniment apres
         // que l'utilisateur a decoche l'option.
-        if app.rotation.ecran_plein_ecran.is_some() {
+        if !app.rotation.ecrans_plein_ecran.is_empty() {
             diag::log("plein ecran: option desactivee, sortie de pause selective");
         }
-        app.rotation.ecran_plein_ecran = None;
+        app.rotation.ecrans_plein_ecran.clear();
     } else {
         let ecoule = Instant::now().duration_since(app.rotation.derniere_sonde_plein_ecran);
         if plein_ecran::doit_sonder(app.config.pause_plein_ecran, ecoule) {
             app.rotation.derniere_sonde_plein_ecran = Instant::now();
             let n = app.media.monitor_count as usize;
-            let nouveau = sonde_plein_ecran::ecran_en_plein_ecran(&app.media.dw, n);
-            if nouveau != app.rotation.ecran_plein_ecran {
+            let nouveau = sonde_plein_ecran::ecrans_en_plein_ecran(&app.media.dw, n);
+            if nouveau != app.rotation.ecrans_plein_ecran {
                 // Journalise uniquement les TRANSITIONS (jamais l'etat a
                 // chaque sonde) : target/release/diagnostic.log est la
                 // principale source de preuve du projet et doit rester
                 // lisible.
-                match (app.rotation.ecran_plein_ecran, nouveau) {
-                    (None, Some(e)) => {
-                        diag::log(&format!("plein ecran: entree en pause selective ecran {e}"))
-                    }
-                    (Some(e), None) => {
-                        diag::log(&format!("plein ecran: sortie de pause selective ecran {e}"))
-                    }
-                    (Some(a), Some(b)) => diag::log(&format!(
-                        "plein ecran: pause selective bascule ecran {a} -> {b}"
-                    )),
-                    (None, None) => {}
-                }
-                app.rotation.ecran_plein_ecran = nouveau;
+                journaliser_transition_gel(&app.rotation.ecrans_plein_ecran, &nouveau);
+                app.rotation.ecrans_plein_ecran = nouveau;
             }
+        }
+    }
+}
+
+fn journaliser_transition_gel(avant: &[usize], apres: &[usize]) {
+    for ecran in apres {
+        if !avant.contains(ecran) {
+            diag::log(&format!(
+                "plein ecran: entree en pause selective ecran {ecran}"
+            ));
+        }
+    }
+    for ecran in avant {
+        if !apres.contains(ecran) {
+            diag::log(&format!(
+                "plein ecran: sortie de pause selective ecran {ecran}"
+            ));
         }
     }
 }
@@ -82,7 +88,7 @@ pub(in crate::app_update) fn pause_video_sync(app: &mut App) {
         let voulu = app.rotation.pause_reste.is_some()
             || plein_ecran::doit_pauser_ecran(
                 app.config.pause_plein_ecran,
-                app.rotation.ecran_plein_ecran,
+                &app.rotation.ecrans_plein_ecran,
                 v.screen,
             );
         if voulu != v.en_pause() {

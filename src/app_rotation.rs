@@ -15,7 +15,7 @@
 //!   cycle : minuterie (`running`, `next_tick`, `interval_input`,
 //!   `pause_reste`), bascule (`pending_bascule`, `pending_frames`,
 //!   `bascule_inerte_jusqu_a`, `demarrage_apres_refresh`, `refresh_lance_a`,
-//!   `wants_autoplay`), pause selective plein ecran (`ecran_plein_ecran`,
+//!   `wants_autoplay`), pause selective plein ecran (`ecrans_plein_ecran`,
 //!   `derniere_sonde_plein_ecran`) et extinction (`extinction`).
 
 use crate::extinction;
@@ -88,10 +88,10 @@ pub(crate) struct RotationState {
     /// Demarrer).
     pub(crate) wants_autoplay: bool,
     /// Dernier resultat de la sonde de pause selective plein ecran (voir
-    /// `sonde_plein_ecran::ecran_en_plein_ecran`) : indice de l'ecran couvert
-    /// par une fenetre en plein ecran, ou `None` si aucun ecran ne l'est, ou
-    /// si l'option `config.pause_plein_ecran` est desactivee.
-    pub(crate) ecran_plein_ecran: Option<usize>,
+    /// `sonde_plein_ecran::ecrans_en_plein_ecran`) : indices des ecrans
+    /// couverts, dans l'ordre des moniteurs. Vide si aucun ne l'est, ou si
+    /// l'option `config.pause_plein_ecran` est desactivee.
+    pub(crate) ecrans_plein_ecran: Vec<usize>,
     /// Horodatage de la derniere sonde de plein ecran, pour limiter sa
     /// cadence a `plein_ecran::CADENCE_SONDE` (machine de MAO : aucune
     /// activite inutile a chaque frame).

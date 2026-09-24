@@ -19,7 +19,7 @@ use std::time::Duration;
 
 /// Rectangle exprime en coordonnees ecran, memes conventions qu'un `RECT`
 /// Win32 : `(left, top, right, bottom)`.
-type Rect = (i32, i32, i32, i32);
+pub(crate) type Rect = (i32, i32, i32, i32);
 
 /// Vrai si le rectangle `fenetre` couvre entierement le rectangle
 /// `moniteur`.
@@ -55,7 +55,10 @@ pub fn couvre_moniteur(fenetre: Rect, moniteur: Rect) -> bool {
 /// - `"vitral_video_host"` : la classe des fenetres hotes de VIDEO que vitral
 ///   cree lui-meme (voir `HOST_CLASS` dans `src/workerw.rs`), rattachees au
 ///   bureau -- une video jouee par vitral ne doit jamais etre prise pour une
-///   application tierce en plein ecran.
+///   application tierce en plein ecran ;
+/// - `"Cua.AgentCursorOverlay"` : calque transparent de l'agent Cursor, de la
+///   taille du bureau virtuel. Il couvre tous les moniteurs sans etre une
+///   application en plein ecran.
 ///
 /// Comparaison sensible a la casse : ces noms de classe Win32 sont fixes par
 /// le systeme ou par vitral lui-meme, jamais variables.
@@ -67,23 +70,49 @@ pub fn classe_a_ignorer(classe: &str) -> bool {
             | "Shell_TrayWnd"
             | "Shell_SecondaryTrayWnd"
             | "vitral_video_host"
+            | "Cua.AgentCursorOverlay"
     )
+}
+
+/// Vrai si l'executable qui possede la fenetre est un hote du shell, pas une
+/// application que l'utilisateur a passee en plein ecran.
+///
+/// `TextInputHost.exe` garde une `Windows.UI.Core.CoreWindow` de la taille du
+/// moniteur principal meme quand le clavier tactile est ferme. Ce rectangle
+/// geleait l'ecran alors qu'aucune lecture n'etait en plein ecran.
+///
+/// `chemin` peut etre un chemin complet : seul le nom de fichier est compare,
+/// sans tenir compte de la casse.
+pub fn executable_a_ignorer(chemin: &str) -> bool {
+    let nom = chemin.rsplit(['\\', '/']).next().unwrap_or(chemin);
+    nom.eq_ignore_ascii_case("TextInputHost.exe")
+}
+
+/// Indices des moniteurs entierement couverts par au moins un rectangle de
+/// `fenetres`.
+///
+/// L'ordre est celui des moniteurs (0, 1, 2…), sans doublon. Une fenetre qui
+/// debord sur deux moniteurs gele les deux. Un moniteur sans rectangle
+/// couvrant reste absent : sa rotation continue.
+///
+/// Le filtre « fenetre visible, non reduite, classe a retenir » est fait par
+/// la sonde avant l'appel. Ici on ne voit que des rectangles deja eligibles.
+pub(crate) fn ecrans_couverts(fenetres: &[Rect], moniteurs: &[Rect]) -> Vec<usize> {
+    moniteurs
+        .iter()
+        .enumerate()
+        .filter(|(_, moniteur)| fenetres.iter().any(|f| couvre_moniteur(*f, **moniteur)))
+        .map(|(i, _)| i)
+        .collect()
 }
 
 /// Decide si la rotation doit etre en pause sur l'ecran `ecran`.
 ///
-/// Vrai seulement si l'option est active ET que `ecran_plein_ecran` designe
-/// precisement `ecran`. Point important : a un instant donne, une seule
-/// fenetre est au premier plan, donc `ecran_plein_ecran` designe au plus UN
-/// ecran -- cette fonction ne peut donc jamais mettre en pause plus d'un
-/// ecran a la fois, exactement comme le decrit la spec (les autres ecrans
-/// continuent leur rotation normalement).
-pub fn doit_pauser_ecran(
-    option_active: bool,
-    ecran_plein_ecran: Option<usize>,
-    ecran: usize,
-) -> bool {
-    option_active && ecran_plein_ecran == Some(ecran)
+/// Vrai seulement si l'option est active ET que `ecran` figure dans
+/// `ecrans_plein_ecran`. Plusieurs indices peuvent y figurer en meme temps :
+/// chaque moniteur couvert est gele, les autres continuent.
+pub fn doit_pauser_ecran(option_active: bool, ecrans_plein_ecran: &[usize], ecran: usize) -> bool {
+    option_active && ecrans_plein_ecran.contains(&ecran)
 }
 
 /// Cadence imposee a la sonde Win32 de plein ecran : au plus une fois par
@@ -91,7 +120,7 @@ pub fn doit_pauser_ecran(
 /// inutile pendant l'attente).
 pub const CADENCE_SONDE: Duration = Duration::from_secs(1);
 
-/// Decide si la sonde Win32 (`sonde_plein_ecran::ecran_en_plein_ecran`) doit
+/// Decide si la sonde Win32 (`sonde_plein_ecran::ecrans_en_plein_ecran`) doit
 /// etre appelee a cet instant.
 ///
 /// Faux si l'option est desactivee : inutile de sonder si le resultat ne
@@ -211,26 +240,86 @@ mod tests {
         assert!(!classe_a_ignorer("Chrome_WidgetWin_1"));
     }
 
+    #[test]
+    fn classe_a_ignorer_calque_curseur_agent() {
+        assert!(classe_a_ignorer("Cua.AgentCursorOverlay"));
+    }
+
+    #[test]
+    fn executable_a_ignorer_text_input_host() {
+        assert!(executable_a_ignorer(
+            r"C:\Windows\SystemApps\InputApp\TextInputHost.exe"
+        ));
+        assert!(!executable_a_ignorer(r"C:\Jeux\film.exe"));
+    }
+
     // --- doit_pauser_ecran ---
 
     #[test]
     fn doit_pauser_ecran_option_inactive_avec_un_ecran_en_plein_ecran() {
-        assert!(!doit_pauser_ecran(false, Some(0), 0));
+        assert!(!doit_pauser_ecran(false, &[0], 0));
     }
 
     #[test]
     fn doit_pauser_ecran_option_active_ecran_concerne() {
-        assert!(doit_pauser_ecran(true, Some(1), 1));
+        assert!(doit_pauser_ecran(true, &[1], 1));
     }
 
     #[test]
     fn doit_pauser_ecran_option_active_autre_ecran() {
-        assert!(!doit_pauser_ecran(true, Some(1), 0));
+        assert!(!doit_pauser_ecran(true, &[1], 0));
     }
 
     #[test]
     fn doit_pauser_ecran_option_active_aucun_plein_ecran() {
-        assert!(!doit_pauser_ecran(true, None, 0));
+        assert!(!doit_pauser_ecran(true, &[], 0));
+    }
+
+    #[test]
+    fn doit_pauser_ecran_plusieurs_ecrans_geles() {
+        assert!(doit_pauser_ecran(true, &[0, 2], 0));
+        assert!(!doit_pauser_ecran(true, &[0, 2], 1));
+        assert!(doit_pauser_ecran(true, &[0, 2], 2));
+    }
+
+    // --- ecrans_couverts ---
+
+    #[test]
+    fn ecrans_couverts_chaque_moniteur_couvert() {
+        let fenetres = [(0, 0, 1920, 1080), (1920, 0, 3840, 1080)];
+        let moniteurs = [(0, 0, 1920, 1080), (1920, 0, 3840, 1080)];
+        assert_eq!(ecrans_couverts(&fenetres, &moniteurs), vec![0, 1]);
+    }
+
+    #[test]
+    fn ecrans_couverts_fenetre_a_cheval_gele_les_deux() {
+        let fenetres = [(0, 0, 3840, 1080)];
+        let moniteurs = [(0, 0, 1920, 1080), (1920, 0, 3840, 1080)];
+        assert_eq!(ecrans_couverts(&fenetres, &moniteurs), vec![0, 1]);
+    }
+
+    #[test]
+    fn ecrans_couverts_laisse_libre_le_moniteur_decouvert() {
+        let fenetres = [(0, 0, 1920, 1080)];
+        let moniteurs = [(0, 0, 1920, 1080), (1920, 0, 3840, 1080)];
+        assert_eq!(ecrans_couverts(&fenetres, &moniteurs), vec![0]);
+    }
+
+    #[test]
+    fn ecrans_couverts_sans_fenetre() {
+        let moniteurs = [(0, 0, 1920, 1080)];
+        assert!(ecrans_couverts(&[], &moniteurs).is_empty());
+    }
+
+    #[test]
+    fn fenetre_maximisee_couvre_la_zone_de_travail_pas_le_moniteur() {
+        // Mesure du 2026-09-24 : Cursor maximise, barre des taches visible.
+        let fenetre = (-8, -8, 1928, 1040);
+        let moniteur = (0, 0, 1920, 1080);
+        let zone = (0, 0, 1920, 1032);
+        assert!(!couvre_moniteur(fenetre, moniteur));
+        assert!(couvre_moniteur(fenetre, zone));
+        assert_eq!(ecrans_couverts(&[fenetre], &[zone, (1920, 0, 3840, 1032)]), vec![0]);
     }
 
     // --- doit_sonder ---

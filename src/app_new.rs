@@ -114,7 +114,7 @@ impl App {
                 demarrage_apres_refresh: false,
                 refresh_lance_a: None,
                 wants_autoplay,
-                ecran_plein_ecran: None,
+                ecrans_plein_ecran: Vec::new(),
                 // Decale d'une cadence pleine dans le passe : la premiere frame
                 // sonde immediatement au lieu d'attendre une seconde apres le
                 // lancement.

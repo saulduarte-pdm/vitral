@@ -74,7 +74,7 @@ impl App {
                 for v in &self.media.videos {
                     if !plein_ecran::doit_pauser_ecran(
                         self.config.pause_plein_ecran,
-                        self.rotation.ecran_plein_ecran,
+                        &self.rotation.ecrans_plein_ecran,
                         v.screen,
                     ) {
                         v.set_pause(false);
@@ -108,13 +108,13 @@ impl App {
             // IPC inutile. Meme garde que `basculer_pause` pour la pause
             // SELECTIVE plein ecran : un ecran gele le reste.
             let option_pause = self.config.pause_plein_ecran;
-            let ecran_gele = self.rotation.ecran_plein_ecran;
+            let ecrans_geles = self.rotation.ecrans_plein_ecran.clone();
             for v in self
                 .media
                 .videos
                 .iter()
                 .filter(|v| v.en_pause())
-                .filter(|v| !plein_ecran::doit_pauser_ecran(option_pause, ecran_gele, v.screen))
+                .filter(|v| !plein_ecran::doit_pauser_ecran(option_pause, &ecrans_geles, v.screen))
             {
                 v.set_pause(false);
             }
