@@ -91,7 +91,7 @@ pub(crate) fn fixture_test() -> App {
             demarrage_apres_refresh: false,
             refresh_lance_a: None,
             wants_autoplay: false,
-            ecran_plein_ecran: None,
+            ecrans_plein_ecran: Vec::new(),
             derniere_sonde_plein_ecran: Instant::now() - plein_ecran::CADENCE_SONDE,
             extinction: std::sync::Arc::new(extinction::SignalExtinction::new()),
         },

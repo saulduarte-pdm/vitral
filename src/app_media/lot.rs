@@ -258,7 +258,7 @@ impl App {
         screens.retain(|&e| {
             !plein_ecran::doit_pauser_ecran(
                 self.config.pause_plein_ecran,
-                self.rotation.ecran_plein_ecran,
+                &self.rotation.ecrans_plein_ecran,
                 e,
             )
         });
