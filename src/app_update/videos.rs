@@ -106,6 +106,10 @@ pub(in crate::app_update) fn executer(app: &mut App, ctx: &egui::Context) {
         }
         if !liberes.is_empty() {
             app.apply_batch_on(Some(&liberes));
+            // Meme regle que ban+remplacer / corbeille du fond courant : l'image
+            // posee a la fin de la video tient un intervalle complet (pas le
+            // reliquat du tick deja arme pendant la lecture).
+            app.rearm_timer();
             // Course etroite mais reelle : une video peut se terminer
             // pendant une pause (elle etait deja en fin de lecture au
             // moment du clic). Le lot de remplacement peut alors lancer

@@ -1,7 +1,7 @@
 # Index du backlog Vitral
 
 Point d’entrée unique pour les fiches `docs/BACKLOG-*.md`.  
-Dernière mise à jour : **2026-09-26**.
+Dernière mise à jour : **2026-09-26** (clôture image après vidéo ; disque externe éteint confirmé).
 
 Spec historique priorisée (soldée) : [`specs/2026-07-02-backlog.md`](specs/2026-07-02-backlog.md).
 
@@ -13,7 +13,6 @@ Spec historique priorisée (soldée) : [`specs/2026-07-02-backlog.md`](specs/202
 
 | Priorité | Fiche | Sujet |
 |----------|--------|--------|
-| Basse — bug ressenti | [`BACKLOG-IMAGE-COURTE-APRES-VIDEO.md`](BACKLOG-IMAGE-COURTE-APRES-VIDEO.md) | Image très courte juste après une vidéo — à investiguer |
 | Basse — même produit | [`BACKLOG-VEILLE-ECRAN.md`](BACKLOG-VEILLE-ECRAN.md) | Veille d’écran : réaction + images d’amorce |
 | Basse — effort large | [`BACKLOG-SUIVANT-PAR-ECRAN.md`](BACKLOG-SUIVANT-PAR-ECRAN.md) | Suivant par écran (ne pas avancer les deux d’un coup) |
 
@@ -38,7 +37,7 @@ Spec historique priorisée (soldée) : [`specs/2026-07-02-backlog.md`](specs/202
 
 | Fiche | Sujet |
 |--------|--------|
-| [`BACKLOG-DISQUE-EXTERNE-ETEINT.md`](BACKLOG-DISQUE-EXTERNE-ETEINT.md) | Disque externe éteint : silence accepté (2026-09-25) |
+| [`BACKLOG-DISQUE-EXTERNE-ETEINT.md`](BACKLOG-DISQUE-EXTERNE-ETEINT.md) | Disque externe éteint : silence accepté, sans patch (recette 2026-09-25) |
 | [`BACKLOG-ROTATION-SANS-DOSSIERS.md`](BACKLOG-ROTATION-SANS-DOSSIERS.md) | Rotation après suppression de tous les dossiers — pas un bug |
 | [`BACKLOG-TRAY-ENTREES-WINDOWS.md`](BACKLOG-TRAY-ENTREES-WINDOWS.md) | Entrées tray dupliquées — une icône, pas de patch tray |
 | [`BACKLOG-HISTORIQUE-VUES-ENTRE-EN-COURS.md`](BACKLOG-HISTORIQUE-VUES-ENTRE-EN-COURS.md) | Trop de « vue » entre en-cours — clos avec « plus récent en haut » |
@@ -58,6 +57,7 @@ Spec historique priorisée (soldée) : [`specs/2026-07-02-backlog.md`](specs/202
 | [`BACKLOG-ETENDU-ETOILE-ECRAN-FAVORI.md`](BACKLOG-ETENDU-ETOILE-ECRAN-FAVORI.md) | Tray : étoile devant Écran 1 / 2 (PR #14) |
 | [`BACKLOG-RACCOURCIS-FAV-BAN.md`](BACKLOG-RACCOURCIS-FAV-BAN.md) | Raccourcis globaux favori / bannir |
 | [`BACKLOG-ROTATION-FLASH-APRES-BAN-FAV.md`](BACKLOG-ROTATION-FLASH-APRES-BAN-FAV.md) | Flash après ban (remplacement) |
+| [`BACKLOG-IMAGE-COURTE-APRES-VIDEO.md`](BACKLOG-IMAGE-COURTE-APRES-VIDEO.md) | Image courte après fin de vidéo (recette 2026-09-26) |
 | [`BACKLOG-ROTATION-PRECEDENT-SUIVANT.md`](BACKLOG-ROTATION-PRECEDENT-SUIVANT.md) | Suivant revient à l’image quittée |
 | [`BACKLOG-LISTES-PLUS-RECENT-EN-HAUT.md`](BACKLOG-LISTES-PLUS-RECENT-EN-HAUT.md) | Listes : plus récent en haut (sauf dossiers) |
 | [`BACKLOG-BANDE-STATUT-ALIGNEMENT.md`](BACKLOG-BANDE-STATUT-ALIGNEMENT.md) | Bande statut étendue : alignement vertical |
