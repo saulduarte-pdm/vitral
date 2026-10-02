@@ -15,7 +15,7 @@
 //! au prochain passage de la sonde.
 
 use windows::core::PWSTR;
-use windows::Win32::Foundation::{BOOL, CloseHandle, HWND, LPARAM, RECT};
+use windows::Win32::Foundation::{CloseHandle, BOOL, HWND, LPARAM, RECT};
 use windows::Win32::Graphics::Gdi::{
     GetMonitorInfoW, MonitorFromRect, MONITORINFO, MONITOR_DEFAULTTONULL,
 };
@@ -84,7 +84,10 @@ pub fn ecrans_en_plein_ecran(dw: &IDesktopWallpaper, nb_ecrans: usize) -> Vec<us
         if plein_ecran::ecrans_couverts(&[fenetre], &zones).is_empty() {
             continue;
         }
-        if plein_ecran::executable_a_ignorer(&nom_executable(hwnd)) {
+        let exe = nom_executable(hwnd);
+        if plein_ecran::executable_a_ignorer(&exe)
+            || plein_ecran::cadre_explorer_a_ignorer(&classe, &exe)
+        {
             continue;
         }
         fenetres.push(fenetre);

@@ -1,10 +1,10 @@
 //! Geometrie de fenetre et ancrage au tray.
 //!
 //! Regroupe les calculs purs (sans effet de bord, testables) de positionnement
-//! de la fenetre principale : ancrage au coin bas-droit de la zone de travail
-//! (comme une ouverture depuis le tray), clamp dans la zone de travail lors
-//! d'un auto-resize, et compensation de la bordure de redimensionnement
-//! invisible de Windows 10/11.
+//! de la fenetre principale : ancrage a la tranche de la barre des taches
+//! (coin bas-droit si l'accrochage est decoche), clamp dans la zone de
+//! travail lors d'un auto-resize, et compensation de la bordure de
+//! redimensionnement invisible de Windows 10/11.
 
 use crate::ds::TRAY_MARGIN;
 
@@ -49,6 +49,136 @@ pub(crate) fn tray_anchor_pos_from_rect(
         work_right as f32 - win_size.x + bordure,
         work_bottom as f32 - win_size.y + bordure,
     )
+}
+
+/// Bord de l'écran occupé par la barre des tâches.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum TrancheBarre {
+    Bas,
+    Haut,
+    Gauche,
+    Droite,
+}
+
+/// Déduit la tranche en comparant le rectangle de la barre à celui du
+/// moniteur qui la porte. Une barre plus large que haute est en haut ou en
+/// bas ; sinon à gauche ou à droite.
+pub(crate) fn tranche_depuis_rects(
+    barre: windows::Win32::Foundation::RECT,
+    ecran: windows::Win32::Foundation::RECT,
+) -> TrancheBarre {
+    let largeur = barre.right - barre.left;
+    let hauteur = barre.bottom - barre.top;
+    if largeur >= hauteur {
+        let milieu = barre.top + barre.bottom;
+        let milieu_ecran = ecran.top + ecran.bottom;
+        if milieu < milieu_ecran {
+            TrancheBarre::Haut
+        } else {
+            TrancheBarre::Bas
+        }
+    } else {
+        let milieu = barre.left + barre.right;
+        let milieu_ecran = ecran.left + ecran.right;
+        if milieu < milieu_ecran {
+            TrancheBarre::Gauche
+        } else {
+            TrancheBarre::Droite
+        }
+    }
+}
+
+/// Coin haut-gauche outer collé à la tranche. L'extrémité le long de la
+/// barre est celle de l'horloge : droite si la barre est horizontale, bas
+/// si elle est verticale. `compensation` est la même valeur que pour
+/// l'ancrage bas-droit (bordure invisible moins le retrait). Le haut de
+/// l'outer n'a pas de bordure invisible : il se pose sur `work_top`.
+pub(crate) fn ancre_selon_tranche(
+    work_left: i32,
+    work_top: i32,
+    work_right: i32,
+    work_bottom: i32,
+    tranche: TrancheBarre,
+    win_size: egui::Vec2,
+    compensation: f32,
+) -> egui::Pos2 {
+    let droite = work_right as f32 - win_size.x + compensation;
+    let bas = work_bottom as f32 - win_size.y + compensation;
+    match tranche {
+        TrancheBarre::Bas | TrancheBarre::Droite => egui::pos2(droite, bas),
+        TrancheBarre::Haut => egui::pos2(droite, work_top as f32),
+        TrancheBarre::Gauche => egui::pos2(work_left as f32 - compensation, bas),
+    }
+}
+
+/// Ancrage effectif : la tranche de la barre si l'utilisateur l'a demandé,
+/// sinon le coin bas-droit historique.
+pub(crate) fn position_ancrage(
+    accrocher: bool,
+    tranche: TrancheBarre,
+    work_left: i32,
+    work_top: i32,
+    work_right: i32,
+    work_bottom: i32,
+    win_size: egui::Vec2,
+    compensation: f32,
+) -> egui::Pos2 {
+    if accrocher {
+        ancre_selon_tranche(
+            work_left,
+            work_top,
+            work_right,
+            work_bottom,
+            tranche,
+            win_size,
+            compensation,
+        )
+    } else {
+        tray_anchor_pos_from_rect(work_right, work_bottom, win_size, compensation)
+    }
+}
+
+/// Coin qui reste en place quand la fenêtre change de taille. Sans
+/// accrochage, c'est le bas-droit. Avec, c'est le coin qui touche la barre
+/// du côté de l'horloge.
+pub(crate) fn coin_preserve(
+    outer: egui::Rect,
+    accrocher: bool,
+    tranche: TrancheBarre,
+) -> egui::Pos2 {
+    if accrocher && tranche == TrancheBarre::Haut {
+        egui::pos2(outer.max.x, outer.min.y)
+    } else if accrocher && tranche == TrancheBarre::Gauche {
+        egui::pos2(outer.min.x, outer.max.y)
+    } else {
+        outer.max
+    }
+}
+
+/// Coin haut-gauche qui restitue `coin` après un changement de taille.
+pub(crate) fn pos_depuis_coin(
+    size: egui::Vec2,
+    coin: egui::Pos2,
+    accrocher: bool,
+    tranche: TrancheBarre,
+) -> egui::Pos2 {
+    if accrocher && tranche == TrancheBarre::Haut {
+        egui::pos2(coin.x - size.x, coin.y)
+    } else if accrocher && tranche == TrancheBarre::Gauche {
+        egui::pos2(coin.x, coin.y - size.y)
+    } else {
+        egui::pos2(coin.x - size.x, coin.y - size.y)
+    }
+}
+
+pub(crate) fn pos_depuis_coin_opt(
+    origine: egui::Pos2,
+    size: egui::Vec2,
+    coin: Option<egui::Pos2>,
+    accrocher: bool,
+    tranche: TrancheBarre,
+) -> egui::Pos2 {
+    coin.map_or(origine, |c| pos_depuis_coin(size, c, accrocher, tranche))
 }
 
 /// Largeur (points logiques) de la bordure de redimensionnement invisible
@@ -104,6 +234,38 @@ pub(crate) fn clamp_pos_to_work_area(
     let max_y = work_bottom as f32 - win_size.y + bordure;
     egui::pos2(
         pos.x.min(max_x).max(work_left as f32 + TRAY_MARGIN),
+        pos.y.min(max_y).max(work_top as f32),
+    )
+}
+
+/// Comme `clamp_pos_to_work_area`, en laissant l'outer déborder de
+/// `bordure` sur la gauche quand la fenêtre est collée à une barre gauche.
+pub(crate) fn clamp_selon_accrochage(
+    accrocher: bool,
+    tranche: TrancheBarre,
+    work_left: i32,
+    work_top: i32,
+    work_right: i32,
+    work_bottom: i32,
+    win_size: egui::Vec2,
+    pos: egui::Pos2,
+    bordure: f32,
+) -> egui::Pos2 {
+    if !accrocher || tranche != TrancheBarre::Gauche {
+        return clamp_pos_to_work_area(
+            work_left,
+            work_top,
+            work_right,
+            work_bottom,
+            win_size,
+            pos,
+            bordure,
+        );
+    }
+    let max_x = work_right as f32 - win_size.x + bordure;
+    let max_y = work_bottom as f32 - win_size.y + bordure;
+    egui::pos2(
+        pos.x.min(max_x).max(work_left as f32 - bordure),
         pos.y.min(max_y).max(work_top as f32),
     )
 }
@@ -404,16 +566,6 @@ pub(crate) fn demander_foreground(hwnd_raw: isize) {
     }
 }
 
-pub(crate) fn tray_anchor_pos(ctx: &egui::Context) -> egui::Pos2 {
-    let work = work_area_rect_tray();
-    let ppp = ctx.pixels_per_point();
-    let win_size = ctx
-        .input(|i| i.viewport().outer_rect.map(|r| r.size()))
-        .unwrap_or(egui::vec2(crate::ds::WINDOW_MIN_W, crate::ds::WINDOW_MIN_H));
-    let (_, _, right, bottom) = rect_en_logique(work, ppp);
-    tray_anchor_pos_from_rect(right, bottom, win_size, compensation_ancrage(ppp))
-}
-
 /// Zone de travail utilisée pour clamp et ancrage : l'écran figé s'il est
 /// choisi, sinon celui du point courant (comportement historique).
 pub(crate) fn zone_travail_pour_placement(
@@ -470,7 +622,9 @@ pub(crate) fn pos_si_hors_zone_ancrer_bas_droite(
     if cx < work_left as f32 || cx > work_right as f32 {
         tray_anchor_pos_from_rect(work_right, work_bottom, win_size, bordure)
     } else {
-        clamp_pos_to_work_area(
+        clamp_selon_accrochage(
+            false,
+            TrancheBarre::Bas,
             work_left,
             work_top,
             work_right,
@@ -479,6 +633,78 @@ pub(crate) fn pos_si_hors_zone_ancrer_bas_droite(
             pos,
             bordure,
         )
+    }
+}
+
+/// Comme `pos_si_hors_zone_ancrer_bas_droite`. Hors zone, l'ancrage suit la
+/// tranche si l'utilisateur a coché l'accrochage.
+pub(crate) fn pos_si_hors_zone_selon_accrochage(
+    accrocher: bool,
+    tranche: TrancheBarre,
+    work_left: i32,
+    work_top: i32,
+    work_right: i32,
+    work_bottom: i32,
+    win_size: egui::Vec2,
+    pos: egui::Pos2,
+    bordure: f32,
+) -> egui::Pos2 {
+    let cx = pos.x + win_size.x / 2.0;
+    if cx < work_left as f32 || cx > work_right as f32 {
+        position_ancrage(
+            accrocher,
+            tranche,
+            work_left,
+            work_top,
+            work_right,
+            work_bottom,
+            win_size,
+            bordure,
+        )
+    } else {
+        clamp_selon_accrochage(
+            accrocher,
+            tranche,
+            work_left,
+            work_top,
+            work_right,
+            work_bottom,
+            win_size,
+            pos,
+            bordure,
+        )
+    }
+}
+
+/// Tranche de la barre système. `Bas` si la fenêtre du tray ou son moniteur
+/// est introuvable.
+pub(crate) fn tranche_systeme() -> TrancheBarre {
+    use windows::core::PCWSTR;
+    use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITORINFO, MONITOR_DEFAULTTOPRIMARY};
+    use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, GetWindowRect};
+
+    unsafe {
+        let Ok(tray) = FindWindowW(windows::core::w!("Shell_TrayWnd"), PCWSTR::null()) else {
+            return TrancheBarre::Bas;
+        };
+        let mut barre = windows::Win32::Foundation::RECT::default();
+        if GetWindowRect(tray, &mut barre).is_err() {
+            return TrancheBarre::Bas;
+        }
+        let monitor =
+            windows::Win32::Graphics::Gdi::MonitorFromWindow(tray, MONITOR_DEFAULTTOPRIMARY);
+        if monitor.is_invalid() {
+            return TrancheBarre::Bas;
+        }
+        let mut info = MONITORINFO {
+            cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+            ..Default::default()
+        };
+        if GetMonitorInfoW(monitor, &mut info as *mut _).as_bool() {
+            tranche_depuis_rects(barre, info.rcMonitor)
+        } else {
+            TrancheBarre::Bas
+        }
     }
 }
 
@@ -511,11 +737,13 @@ pub(crate) fn work_area_rect_pour_moniteur(
 #[cfg(test)]
 mod tray_tests {
     use super::{
-        ancrage_atteint, bascule_ecran_fenetre, centre_physique, clamp_pos_to_work_area,
+        ancrage_atteint, ancre_selon_tranche, bascule_ecran_fenetre, centre_physique,
+        clamp_pos_to_work_area, clamp_selon_accrochage, coin_preserve,
         compensation_ancrage_from_bordure, consommer_demande_foreground_apres_tray,
         doit_activer_foreground_apres_ancrage, doit_proposer_pin, ex_style_pour_etat,
-        pos_preserving_bottom_right, pos_si_hors_zone_ancrer_bas_droite, predicted_outer_size,
-        rect_en_logique, tray_anchor_pos_from_rect, zone_travail_pour_placement,
+        pos_depuis_coin, pos_preserving_bottom_right, pos_si_hors_zone_ancrer_bas_droite,
+        position_ancrage, predicted_outer_size, rect_en_logique, tranche_depuis_rects,
+        tray_anchor_pos_from_rect, zone_travail_pour_placement, TrancheBarre,
     };
     use windows::Win32::Foundation::RECT;
 
@@ -903,6 +1131,181 @@ mod tray_tests {
         let mut flag = true;
         assert!(!consommer_demande_foreground_apres_tray(&mut flag, false));
         assert!(flag);
+    }
+
+    #[test]
+    fn ancre_barre_en_bas_reste_le_coin_bas_droit() {
+        let taille = egui::vec2(520.0, 300.0);
+        let pos = ancre_selon_tranche(0, 0, 1920, 1040, TrancheBarre::Bas, taille, 8.0);
+        assert_eq!(pos, tray_anchor_pos_from_rect(1920, 1040, taille, 8.0));
+    }
+
+    #[test]
+    fn ancre_barre_en_haut_colle_la_tranche_superieure_a_droite() {
+        // Zone sous une barre de 40 px. Le haut de l'outer touche le haut
+        // de la zone (pas de bordure invisible en haut). Le droit garde
+        // la compensation.
+        let pos = ancre_selon_tranche(
+            0,
+            40,
+            1920,
+            1080,
+            TrancheBarre::Haut,
+            egui::vec2(520.0, 300.0),
+            8.0,
+        );
+        assert_eq!(pos, egui::pos2(1408.0, 40.0));
+    }
+
+    #[test]
+    fn ancre_barre_a_gauche_colle_la_tranche_gauche_en_bas() {
+        // Zone à droite d'une barre de 48 px. x = 48 - 8, y = 1080 - 300 + 8.
+        let pos = ancre_selon_tranche(
+            48,
+            0,
+            1920,
+            1080,
+            TrancheBarre::Gauche,
+            egui::vec2(520.0, 300.0),
+            8.0,
+        );
+        assert_eq!(pos, egui::pos2(40.0, 788.0));
+    }
+
+    #[test]
+    fn ancre_barre_a_droite_colle_la_tranche_droite_en_bas() {
+        // Zone à gauche d'une barre : right = 1872. Même formule que le
+        // bas-droit, sur cette zone.
+        let pos = ancre_selon_tranche(
+            0,
+            0,
+            1872,
+            1080,
+            TrancheBarre::Droite,
+            egui::vec2(520.0, 300.0),
+            8.0,
+        );
+        assert_eq!(pos, egui::pos2(1360.0, 788.0));
+    }
+
+    #[test]
+    fn sans_accrochage_la_gauche_reste_au_coin_bas_droit() {
+        let pos = position_ancrage(
+            false,
+            TrancheBarre::Gauche,
+            48,
+            0,
+            1920,
+            1080,
+            egui::vec2(520.0, 300.0),
+            8.0,
+        );
+        assert_eq!(pos, egui::pos2(1408.0, 788.0));
+    }
+
+    #[test]
+    fn avec_accrochage_la_gauche_quitte_le_coin_bas_droit() {
+        let pos = position_ancrage(
+            true,
+            TrancheBarre::Gauche,
+            48,
+            0,
+            1920,
+            1080,
+            egui::vec2(520.0, 300.0),
+            8.0,
+        );
+        assert_eq!(pos, egui::pos2(40.0, 788.0));
+    }
+
+    #[test]
+    fn tranche_lue_sur_les_quatre_bords() {
+        let ecran = RECT {
+            left: 0,
+            top: 0,
+            right: 1920,
+            bottom: 1080,
+        };
+        assert_eq!(
+            tranche_depuis_rects(
+                RECT {
+                    left: 0,
+                    top: 1040,
+                    right: 1920,
+                    bottom: 1080,
+                },
+                ecran,
+            ),
+            TrancheBarre::Bas,
+        );
+        assert_eq!(
+            tranche_depuis_rects(
+                RECT {
+                    left: 0,
+                    top: 0,
+                    right: 1920,
+                    bottom: 40,
+                },
+                ecran,
+            ),
+            TrancheBarre::Haut,
+        );
+        assert_eq!(
+            tranche_depuis_rects(
+                RECT {
+                    left: 0,
+                    top: 0,
+                    right: 48,
+                    bottom: 1080,
+                },
+                ecran,
+            ),
+            TrancheBarre::Gauche,
+        );
+        assert_eq!(
+            tranche_depuis_rects(
+                RECT {
+                    left: 1872,
+                    top: 0,
+                    right: 1920,
+                    bottom: 1080,
+                },
+                ecran,
+            ),
+            TrancheBarre::Droite,
+        );
+    }
+
+    #[test]
+    fn elargissement_barre_en_haut_grandit_vers_le_bas() {
+        let outer = egui::Rect::from_min_size(egui::pos2(1408.0, 40.0), egui::vec2(520.0, 300.0));
+        let coin = coin_preserve(outer, true, TrancheBarre::Haut);
+        let pos = pos_depuis_coin(egui::vec2(520.0, 420.0), coin, true, TrancheBarre::Haut);
+        assert_eq!(pos, egui::pos2(1408.0, 40.0));
+    }
+
+    #[test]
+    fn elargissement_barre_a_gauche_grandit_vers_la_droite() {
+        let outer = egui::Rect::from_min_size(egui::pos2(40.0, 788.0), egui::vec2(520.0, 300.0));
+        let coin = coin_preserve(outer, true, TrancheBarre::Gauche);
+        let pos = pos_depuis_coin(egui::vec2(700.0, 300.0), coin, true, TrancheBarre::Gauche);
+        assert_eq!(pos, egui::pos2(40.0, 788.0));
+    }
+
+    #[test]
+    fn clamp_laisse_une_fenetre_collee_a_gauche() {
+        let pos = clamp_selon_accrochage(
+            true,
+            TrancheBarre::Gauche,
+            48,
+            0,
+            1920,
+            1080,
+            egui::vec2(520.0, 300.0),
+            egui::pos2(40.0, 788.0),
+            8.0,
+        );
+        assert_eq!(pos, egui::pos2(40.0, 788.0));
     }
 }
 

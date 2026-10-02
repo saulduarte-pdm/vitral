@@ -128,6 +128,18 @@ pub(in crate::app_update) fn executer_action_ecran(
             diag::log(&format!("tray ecran {ecran}: seek {secs}s"));
             app.seek_video_on(ecran, secs);
         }
+        tray::ActionEcran::Corbeille => {
+            let chemin = app.media.current_batch.get(ecran).cloned();
+            match chemin {
+                Some(chemin) if !chemin.as_os_str().is_empty() => {
+                    diag::log(&format!("tray ecran {ecran}: corbeille"));
+                    app.recycle(chemin, ecran, crate::ReviewKind::Current);
+                }
+                _ => {
+                    diag::log(&format!("tray ecran {ecran}: corbeille ignoree, sans fond"));
+                }
+            }
+        }
         tray::ActionEcran::Ouvrir => {
             let chemin = app.media.current_batch.get(ecran).cloned();
             match chemin {

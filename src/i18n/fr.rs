@@ -51,6 +51,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::TitreEcrans => "ÉCRANS",
         TrKey::ChkUtiliserEcranPrefixe => "Utiliser l'écran",
         TrKey::ChkFixerFenetreEcranPrefixe => "Fixer la fenêtre sur l'écran",
+        TrKey::ChkAccrocherBarre => "Accrocher la fenêtre à la barre",
         TrKey::OngletGeneral => "Général",
         TrKey::OngletDossiers => "Dossiers",
         TrKey::OngletFavoris => "Favoris",
