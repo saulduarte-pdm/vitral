@@ -199,7 +199,8 @@ pub fn pause_transition(
 /// Fonction pure separee pour permettre les tests unitaires sans fenetre reelle.
 /// Arguments : `--no-config`, `--loop-file=no`, `--player-operation-mode=cplayer`,
 /// `--wid=<hwnd_raw>`, `--no-audio`, `--no-osc`, `--keep-open=no`,
-/// `--input-ipc-server=<ipc_pipe>`, puis le chemin de la video.
+/// `--target-colorspace-hint=no`, `--input-ipc-server=<ipc_pipe>`,
+/// puis le chemin de la video.
 ///
 /// `--no-config` : isole l'application de toute configuration mpv utilisateur
 /// (fichier mpv.conf, scripts Lua, etc.) qui pourrait activer une boucle ou
@@ -226,6 +227,12 @@ pub fn pause_transition(
 /// rien ne s'affiche -- regression constatee le 2026-07-19). Le flip model est
 /// donc obligatoire, meme s'il est soumis au throttling d'occlusion de DWM
 /// (video figee sous des fenetres puis rattrapage accelere au focus).
+///
+/// `--target-colorspace-hint=no` : le defaut mpv (`auto`) demande a Windows de
+/// renegocier le HDR de la sortie a chaque ouverture et fermeture du processus.
+/// L'ecran flashe et le panneau HDR s'affiche, meme quand le HDR Windows est
+/// deja laisse allume. On garde le flip D3D11, on cesse seulement cette
+/// renegociation.
 pub fn build_args(hwnd_raw: isize, ipc_pipe: &str, video: &Path) -> Vec<OsString> {
     vec![
         OsString::from("--no-config"),
@@ -235,6 +242,7 @@ pub fn build_args(hwnd_raw: isize, ipc_pipe: &str, video: &Path) -> Vec<OsString
         OsString::from("--no-audio"),
         OsString::from("--no-osc"),
         OsString::from("--keep-open=no"),
+        OsString::from("--target-colorspace-hint=no"),
         OsString::from(format!("--input-ipc-server={ipc_pipe}")),
         video.as_os_str().to_owned(),
     ]
@@ -620,10 +628,10 @@ mod tests {
     use std::time::Duration;
 
     #[test]
-    fn build_args_contient_les_huit_flags_et_le_chemin() {
+    fn build_args_contient_les_neuf_flags_et_le_chemin() {
         let pipe = r"\\.\pipe\vitral-mpv-1234-0";
         let args = build_args(12345, pipe, Path::new("C:/fond/video.mp4"));
-        assert_eq!(args.len(), 9);
+        assert_eq!(args.len(), 10);
         assert_eq!(args[0], OsString::from("--no-config"));
         assert_eq!(args[1], OsString::from("--loop-file=no"));
         assert_eq!(args[2], OsString::from("--player-operation-mode=cplayer"));
@@ -631,11 +639,12 @@ mod tests {
         assert_eq!(args[4], OsString::from("--no-audio"));
         assert_eq!(args[5], OsString::from("--no-osc"));
         assert_eq!(args[6], OsString::from("--keep-open=no"));
+        assert_eq!(args[7], OsString::from("--target-colorspace-hint=no"));
         assert_eq!(
-            args[7],
+            args[8],
             OsString::from(format!("--input-ipc-server={pipe}"))
         );
-        assert_eq!(args[8], OsString::from("C:/fond/video.mp4"));
+        assert_eq!(args[9], OsString::from("C:/fond/video.mp4"));
     }
 
     #[test]
