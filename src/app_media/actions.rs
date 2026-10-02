@@ -307,10 +307,8 @@ mod tests {
         app.config.interval_secs = 10;
         app.rotation.next_tick = Instant::now() + Duration::from_secs(1);
 
-        let path = std::env::temp_dir().join(format!(
-            "vitral-recycle-test-{}.txt",
-            std::process::id()
-        ));
+        let path =
+            std::env::temp_dir().join(format!("vitral-recycle-test-{}.txt", std::process::id()));
         std::fs::write(&path, b"x").unwrap();
         assert!(app.recycle(path, 0, ReviewKind::Current));
 

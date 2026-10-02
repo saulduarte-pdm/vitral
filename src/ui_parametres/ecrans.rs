@@ -13,6 +13,16 @@ pub(in crate::ui_parametres) fn poser(app: &mut App, ui: &mut egui::Ui) {
         let mut a_persister = false;
         let mut ecran_desactive: Option<usize> = None;
         let mut pin_change = false;
+        let mut accrocher = app.config.accrocher_barre;
+        if setting_checkbox(
+            ui,
+            &mut accrocher,
+            tr(app.interface.lang, TrKey::ChkAccrocherBarre),
+        ) {
+            app.config.accrocher_barre = accrocher;
+            pin_change = true;
+            a_persister = true;
+        }
         ui.columns(2, |colonnes| {
             colonnes[0].vertical(|ui| {
                 for i in 0..n {

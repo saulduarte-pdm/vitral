@@ -5,7 +5,7 @@
 //! Chaque ecran actif aura, a terme (lot 2), un sous-menu contenant :
 //! Bannir/Debannir le fond courant, Ajouter/Retirer des favoris, les quatre
 //! items de seek video (uniquement si le fond courant est une video), puis
-//! Ouvrir. Ce module ne fait que calculer ce contenu ; le cablage natif
+//! Corbeille et Ouvrir. Ce module ne fait que calculer ce contenu ; le cablage natif
 //! (Submenu, MenuItem, handler) est un lot separe.
 
 use crate::i18n::{tr, Lang, TrKey};
@@ -95,6 +95,8 @@ pub(crate) enum ActionEcran {
     Favori,
     /// Saut video, en secondes signees (negatif = en arriere).
     Seek(i64),
+    /// Envoie le fond courant a la Corbeille.
+    Corbeille,
     Ouvrir,
 }
 
@@ -127,7 +129,8 @@ pub(crate) struct SpecSousMenuEcran {
 ///
 /// Items produits, dans cet ordre : Bannir/Debannir, Favori/Retirer favori,
 /// puis -- uniquement si `est_video` -- les items de seek (-10, -1, +1, et
-/// +10 minutes seulement si `seek_possible` pour +600 s), puis Ouvrir. Un
+/// +10 minutes seulement si `seek_possible` pour +600 s), puis Corbeille,
+/// puis Ouvrir. Un
 /// `EtatEcran` de `nom` vide produit quand meme son sous-menu, avec des
 /// libelles sans nom de fichier (`trim_end` evite tout espace parasite en
 /// fin de libelle). Le tray n'a pas de bouton grise : +10 absent = saut
@@ -198,6 +201,16 @@ pub(crate) fn specs_sous_menus_ecrans(lang: Lang, etats: &[EtatEcran]) -> Vec<Sp
                 }
             }
 
+            let libelle_corbeille = if nom_tronque.is_empty() {
+                tr(lang, TrKey::BtnCorbeille).to_owned()
+            } else {
+                format!("{} {nom_tronque}", tr(lang, TrKey::BtnCorbeille))
+            };
+            items.push(SpecItemEcran {
+                libelle: libelle_corbeille,
+                action: ActionEcran::Corbeille,
+            });
+
             items.push(SpecItemEcran {
                 libelle: tr(lang, TrKey::BtnOuvrir).to_owned(),
                 action: ActionEcran::Ouvrir,
@@ -262,24 +275,43 @@ mod specs_sous_menus_ecrans_tests {
     }
 
     #[test]
-    fn ecran_image_fr_trois_items() {
+    fn ecran_image_fr_quatre_items() {
         let etats = vec![etat_image(0, "photo.jpg")];
         let menus = specs_sous_menus_ecrans(Lang::Fr, &etats);
         assert_eq!(menus.len(), 1);
         let menu = &menus[0];
         assert_eq!(menu.ecran, 0);
         assert_eq!(menu.titre, "Écran 1");
-        assert_eq!(menu.items.len(), 3);
+        assert_eq!(menu.items.len(), 4);
         assert_eq!(menu.items[0].libelle, "Bannir photo.jpg");
         assert_eq!(menu.items[0].action, ActionEcran::Bannir);
         assert_eq!(menu.items[1].libelle, "Ajouter aux favoris photo.jpg");
         assert_eq!(menu.items[1].action, ActionEcran::Favori);
-        assert_eq!(menu.items[2].libelle, "Ouvrir");
-        assert_eq!(menu.items[2].action, ActionEcran::Ouvrir);
+        assert_eq!(menu.items[2].libelle, "Corbeille photo.jpg");
+        assert_eq!(menu.items[2].action, ActionEcran::Corbeille);
+        assert_eq!(menu.items[3].libelle, "Ouvrir");
+        assert_eq!(menu.items[3].action, ActionEcran::Ouvrir);
     }
 
     #[test]
-    fn ecran_video_fr_sept_items_ordre_des_seeks() {
+    fn ecran_image_fr_corbeille_juste_avant_ouvrir() {
+        let etats = vec![etat_image(0, "photo.jpg")];
+        let menus = specs_sous_menus_ecrans(Lang::Fr, &etats);
+        let items = &menus[0].items;
+        let corbeille = items
+            .iter()
+            .position(|i| i.action == ActionEcran::Corbeille)
+            .expect("corbeille");
+        let ouvrir = items
+            .iter()
+            .position(|i| i.action == ActionEcran::Ouvrir)
+            .expect("ouvrir");
+        assert_eq!(corbeille + 1, ouvrir);
+        assert_eq!(items[corbeille].libelle, "Corbeille photo.jpg");
+    }
+
+    #[test]
+    fn ecran_video_fr_huit_items_ordre_des_seeks() {
         let etats = vec![EtatEcran {
             ecran: 0,
             nom: "clip.mp4".to_owned(),
@@ -290,7 +322,7 @@ mod specs_sous_menus_ecrans_tests {
         }];
         let menus = specs_sous_menus_ecrans(Lang::Fr, &etats);
         let menu = &menus[0];
-        assert_eq!(menu.items.len(), 7);
+        assert_eq!(menu.items.len(), 8);
         assert_eq!(menu.items[2].action, ActionEcran::Seek(-600));
         assert_eq!(menu.items[2].libelle, "-10 min");
         assert_eq!(menu.items[3].action, ActionEcran::Seek(-60));
@@ -299,7 +331,9 @@ mod specs_sous_menus_ecrans_tests {
         assert_eq!(menu.items[4].libelle, "+1 min");
         assert_eq!(menu.items[5].action, ActionEcran::Seek(600));
         assert_eq!(menu.items[5].libelle, "+10 min");
-        assert_eq!(menu.items[6].action, ActionEcran::Ouvrir);
+        assert_eq!(menu.items[6].action, ActionEcran::Corbeille);
+        assert_eq!(menu.items[6].libelle, "Corbeille clip.mp4");
+        assert_eq!(menu.items[7].action, ActionEcran::Ouvrir);
     }
 
     #[test]
@@ -375,7 +409,8 @@ mod specs_sous_menus_ecrans_tests {
         assert_eq!(menu.titre, "Screen 1");
         assert_eq!(menu.items[0].libelle, "Ban photo.jpg");
         assert_eq!(menu.items[1].libelle, "Add to favourites photo.jpg");
-        assert_eq!(menu.items[2].libelle, "Open");
+        assert_eq!(menu.items[2].libelle, "Recycle bin photo.jpg");
+        assert_eq!(menu.items[3].libelle, "Open");
     }
 
     #[test]

@@ -261,6 +261,15 @@ pub struct Config {
     /// docs/specs/2026-07-26-gestion-extinction-windows.md.
     #[serde(default = "default_fermer_avec_windows")]
     pub fermer_avec_windows: bool,
+    /// Colle la fenêtre à la tranche de la barre des tâches à l'ouverture,
+    /// à la bascule de vue et au pin d'écran. Décoché : coin bas-droit.
+    /// Vrai par défaut, y compris pour une config qui n'a pas encore le champ.
+    /// Omis du JSON tant qu'il reste vrai.
+    #[serde(
+        default = "default_accrocher_barre",
+        skip_serializing_if = "skip_si_vrai"
+    )]
+    pub accrocher_barre: bool,
     /// Ne pas écrire les lots d'historique dans `state.json` (mémoire seule).
     #[serde(default, skip_serializing_if = "skip_si_faux")]
     pub historique_memoire: bool,
@@ -294,6 +303,10 @@ fn default_pause_plein_ecran() -> bool {
 /// fermeture propre soit active par defaut, y compris pour les configs
 /// existantes.
 fn default_fermer_avec_windows() -> bool {
+    true
+}
+
+fn default_accrocher_barre() -> bool {
     true
 }
 
@@ -334,6 +347,7 @@ impl Default for Config {
             hors_favoris_actif: false,
             pause_plein_ecran: true,
             fermer_avec_windows: true,
+            accrocher_barre: true,
             historique_memoire: false,
             hors_cloud: true,
             couleurs_bandes: CouleursBandes::default(),
@@ -487,6 +501,7 @@ mod tests_persistance_0_15_1 {
             hors_favoris_actif: false,
             pause_plein_ecran: true,
             fermer_avec_windows: true,
+            accrocher_barre: true,
             historique_memoire: false,
             hors_cloud: true,
             couleurs_bandes: CouleursBandes::default(),
@@ -613,6 +628,7 @@ mod tests_persistance_0_15_1 {
         // `default_fermer_avec_windows` plutot que `#[serde(default)]`.
         assert!(loaded.pause_plein_ecran);
         assert!(loaded.fermer_avec_windows);
+        assert!(loaded.accrocher_barre, "accrocher_barre absent → true");
         assert_eq!(loaded.palette_perso, None);
         assert!(
             !loaded.historique_memoire,
@@ -868,6 +884,7 @@ mod tests {
             hors_favoris_actif: false,
             pause_plein_ecran: false,
             fermer_avec_windows: false,
+            accrocher_barre: true,
             historique_memoire: false,
             hors_cloud: true,
             couleurs_bandes: CouleursBandes::default(),
@@ -913,6 +930,7 @@ mod tests {
         let path = temp_path("fermer_avec_windows_roundtrip");
         let config = Config {
             fermer_avec_windows: false,
+            accrocher_barre: true,
             historique_memoire: false,
             hors_cloud: true,
             ..Config::default()
@@ -1132,6 +1150,7 @@ mod tests {
             hors_favoris_actif: false,
             pause_plein_ecran: true,
             fermer_avec_windows: true,
+            accrocher_barre: true,
             historique_memoire: false,
             hors_cloud: true,
             couleurs_bandes: CouleursBandes::default(),
@@ -1178,6 +1197,7 @@ mod tests {
             hors_favoris_actif: false,
             pause_plein_ecran: true,
             fermer_avec_windows: true,
+            accrocher_barre: true,
             historique_memoire: false,
             hors_cloud: true,
             couleurs_bandes: CouleursBandes::default(),
@@ -1226,6 +1246,7 @@ mod tests {
             hors_favoris_actif: false,
             pause_plein_ecran: true,
             fermer_avec_windows: true,
+            accrocher_barre: true,
             historique_memoire: false,
             hors_cloud: true,
             couleurs_bandes: CouleursBandes::default(),
@@ -1272,6 +1293,7 @@ mod tests {
             hors_favoris_actif: false,
             pause_plein_ecran: true,
             fermer_avec_windows: true,
+            accrocher_barre: true,
             historique_memoire: false,
             hors_cloud: true,
             couleurs_bandes: CouleursBandes::default(),
@@ -1318,6 +1340,7 @@ mod tests {
             hors_favoris_actif: false,
             pause_plein_ecran: true,
             fermer_avec_windows: true,
+            accrocher_barre: true,
             historique_memoire: false,
             hors_cloud: true,
             couleurs_bandes: CouleursBandes::default(),

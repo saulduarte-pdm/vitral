@@ -51,6 +51,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::TitreEcrans => "स्क्रीनें",
         TrKey::ChkUtiliserEcranPrefixe => "स्क्रीन उपयोग करें",
         TrKey::ChkFixerFenetreEcranPrefixe => "विंडो को स्क्रीन पर स्थिर करें",
+        TrKey::ChkAccrocherBarre => "विंडो को टास्कबार से जोड़ें",
         TrKey::OngletGeneral => "सामान्य",
         TrKey::OngletDossiers => "फ़ोल्डर",
         TrKey::OngletFavoris => "पसंदीदा",
