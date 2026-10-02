@@ -113,6 +113,7 @@ pub(crate) fn ancre_selon_tranche(
 
 /// Ancrage effectif : la tranche de la barre si l'utilisateur l'a demandé,
 /// sinon le coin bas-droit historique.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn position_ancrage(
     accrocher: bool,
     tranche: TrancheBarre,
@@ -240,6 +241,7 @@ pub(crate) fn clamp_pos_to_work_area(
 
 /// Comme `clamp_pos_to_work_area`, en laissant l'outer déborder de
 /// `bordure` sur la gauche quand la fenêtre est collée à une barre gauche.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn clamp_selon_accrochage(
     accrocher: bool,
     tranche: TrancheBarre,
@@ -293,6 +295,7 @@ pub(crate) fn predicted_outer_size(
 /// par le haut et par la gauche en restant posee au meme endroit (au-dessus de
 /// la barre des taches, pres du tray). Sans coin memorise, la position
 /// actuelle est conservee.
+#[cfg(test)]
 pub(crate) fn pos_preserving_bottom_right(
     outer: egui::Rect,
     anchor_br: Option<egui::Pos2>,
@@ -609,6 +612,7 @@ pub(crate) fn meme_ecran(
 
 /// Si `pos` n'est plus sur la zone cible (changement d'écran), ancre bas-droite
 /// au lieu de coller au bord gauche.
+#[cfg(test)]
 pub(crate) fn pos_si_hors_zone_ancrer_bas_droite(
     work_left: i32,
     work_top: i32,
@@ -638,6 +642,7 @@ pub(crate) fn pos_si_hors_zone_ancrer_bas_droite(
 
 /// Comme `pos_si_hors_zone_ancrer_bas_droite`. Hors zone, l'ancrage suit la
 /// tranche si l'utilisateur a coché l'accrochage.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn pos_si_hors_zone_selon_accrochage(
     accrocher: bool,
     tranche: TrancheBarre,
