@@ -6,12 +6,11 @@ use crate::ds::{
     WINDOW_MIN_H,
 };
 use crate::window::{
-    ancrage_atteint, centre_a_bouge, centre_physique, compensation_ancrage,
-    consommer_demande_foreground_apres_tray, demander_foreground, pos_preserving_bottom_right,
-    pos_si_hors_zone_ancrer_bas_droite, predicted_outer_size, rect_en_logique, tray_anchor_pos,
-    tray_anchor_pos_from_rect, work_area_rect, work_area_rect_pour_moniteur,
-    work_area_rect_pour_point, work_area_rect_tray, zone_travail_pour_placement,
-    TRAY_ANCHOR_MAX_FRAMES,
+    ancrage_atteint, centre_a_bouge, centre_physique, coin_preserve, compensation_ancrage,
+    consommer_demande_foreground_apres_tray, demander_foreground, pos_depuis_coin_opt,
+    pos_si_hors_zone_selon_accrochage, position_ancrage, predicted_outer_size, rect_en_logique,
+    tranche_systeme, work_area_rect, work_area_rect_pour_moniteur, work_area_rect_pour_point,
+    work_area_rect_tray, zone_travail_pour_placement, TrancheBarre, TRAY_ANCHOR_MAX_FRAMES,
 };
 use crate::App;
 
@@ -98,6 +97,12 @@ pub(in crate::app_update) fn executer(app: &mut App, ctx: &egui::Context) {
         let ppp = ctx.pixels_per_point();
         let bordure = compensation_ancrage(ppp);
         let (work_left, work_top, work_right, work_bottom) = rect_en_logique(work_area, ppp);
+        let accrocher = app.config.accrocher_barre;
+        let tranche = if accrocher {
+            tranche_systeme()
+        } else {
+            TrancheBarre::Bas
+        };
         let work_h = (work_bottom - work_top) as f32;
         // max_h = zone de travail - barre de titre - marges : garantit que la
         // fenetre (inner + title_bar) tient dans la zone et que l'ancrage tray
@@ -136,10 +141,9 @@ pub(in crate::app_update) fn executer(app: &mut App, ctx: &egui::Context) {
         if !size_stable {
             let (outer, inner) = ctx.input(|i| (i.viewport().outer_rect, i.viewport().inner_rect));
             if !app.interface.wants_clamp {
-                // Debut d'une sequence de resize : memorise le coin
-                // bas-droit actuel, il sera restitue une fois la taille
-                // stabilisee.
-                app.interface.clamp_anchor_br = outer.map(|r| r.max);
+                // Debut d'une sequence de resize : memorise le coin qui doit
+                // rester en place (bas-droit, ou la tranche de la barre).
+                app.interface.clamp_anchor_br = outer.map(|r| coin_preserve(r, accrocher, tranche));
                 app.interface.wants_clamp = true;
             }
             // Position PREDITE envoyee dans la MEME frame que le resize
@@ -152,30 +156,33 @@ pub(in crate::app_update) fn executer(app: &mut App, ctx: &egui::Context) {
             let predicted = predicted_outer_size(desired, outer, inner, title_bar_h);
             let pin_actif = app.config.ecran_fenetre.is_some();
             let pos = if app.interface.wants_tray_anchor || pin_actif {
-                // Pin : coin bas-droit de l'écran choisi. Sinon : écran du tray.
+                // Pin : écran choisi. Sinon : écran du tray. Le coin suit la
+                // barre si l'accrochage est coché.
                 let zone_ancrage = if pin_actif {
                     work_area
                 } else {
                     work_area_rect_tray()
                 };
-                let (_, _, tray_right, tray_bottom) = rect_en_logique(zone_ancrage, ppp);
-                Some(tray_anchor_pos_from_rect(
-                    tray_right,
-                    tray_bottom,
-                    predicted,
-                    bordure,
+                let (zl, zt, zr, zb) = rect_en_logique(zone_ancrage, ppp);
+                Some(position_ancrage(
+                    accrocher, tranche, zl, zt, zr, zb, predicted, bordure,
                 ))
             } else {
                 outer.map(|o| {
-                    pos_si_hors_zone_ancrer_bas_droite(
+                    pos_si_hors_zone_selon_accrochage(
+                        accrocher,
+                        tranche,
                         work_left,
                         work_top,
                         work_right,
                         work_bottom,
                         predicted,
-                        pos_preserving_bottom_right(
-                            egui::Rect::from_min_size(o.min, predicted),
+                        pos_depuis_coin_opt(
+                            o.min,
+                            predicted,
                             app.interface.clamp_anchor_br,
+                            accrocher,
+                            tranche,
                         ),
                         bordure,
                     )
@@ -203,9 +210,19 @@ pub(in crate::app_update) fn executer(app: &mut App, ctx: &egui::Context) {
                 .input(|i| i.viewport().outer_rect.map(|r| r.size()))
                 .unwrap_or(egui::vec2(crate::ds::WINDOW_MIN_W, crate::ds::WINDOW_MIN_H));
             let pos = if app.config.ecran_fenetre.is_some() {
-                tray_anchor_pos_from_rect(work_right, work_bottom, win_size, bordure)
+                position_ancrage(
+                    accrocher,
+                    tranche,
+                    work_left,
+                    work_top,
+                    work_right,
+                    work_bottom,
+                    win_size,
+                    bordure,
+                )
             } else {
-                tray_anchor_pos(ctx)
+                let (zl, zt, zr, zb) = rect_en_logique(work_area_rect_tray(), ppp);
+                position_ancrage(accrocher, tranche, zl, zt, zr, zb, win_size, bordure)
             };
             let outer_min = ctx.input(|i| i.viewport().outer_rect).map(|r| r.min);
             let ancrage_termine = ancrage_atteint(outer_min, pos)
@@ -238,15 +255,32 @@ pub(in crate::app_update) fn executer(app: &mut App, ctx: &egui::Context) {
             app.interface.wants_clamp = false;
             if let Some(outer) = ctx.input(|i| i.viewport().outer_rect) {
                 let pos = if app.config.ecran_fenetre.is_some() {
-                    tray_anchor_pos_from_rect(work_right, work_bottom, outer.size(), bordure)
-                } else {
-                    pos_si_hors_zone_ancrer_bas_droite(
+                    position_ancrage(
+                        accrocher,
+                        tranche,
                         work_left,
                         work_top,
                         work_right,
                         work_bottom,
                         outer.size(),
-                        pos_preserving_bottom_right(outer, app.interface.clamp_anchor_br),
+                        bordure,
+                    )
+                } else {
+                    pos_si_hors_zone_selon_accrochage(
+                        accrocher,
+                        tranche,
+                        work_left,
+                        work_top,
+                        work_right,
+                        work_bottom,
+                        outer.size(),
+                        pos_depuis_coin_opt(
+                            outer.min,
+                            outer.size(),
+                            app.interface.clamp_anchor_br,
+                            accrocher,
+                            tranche,
+                        ),
                         bordure,
                     )
                 };

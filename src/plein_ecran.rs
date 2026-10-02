@@ -88,6 +88,22 @@ pub fn executable_a_ignorer(chemin: &str) -> bool {
     nom.eq_ignore_ascii_case("TextInputHost.exe")
 }
 
+/// Vrai si la fenêtre est un cadre du shell Explorer, pas une application
+/// ouverte par l'utilisateur.
+///
+/// Avec la barre des tâches déplacée, Windows 11 laisse sur chaque moniteur
+/// une `ApplicationFrameWindow` possédée par `explorer.exe`, calée pile sur
+/// la zone de travail. Ce rectangle gelait les deux écrans alors qu'aucun
+/// programme n'était en plein écran. Une fenêtre Explorer maximisée
+/// (`CabinetWClass`) continue de geler son écran.
+pub fn cadre_explorer_a_ignorer(classe: &str, chemin: &str) -> bool {
+    if classe != "ApplicationFrameWindow" {
+        return false;
+    }
+    let nom = chemin.rsplit(['\\', '/']).next().unwrap_or(chemin);
+    nom.eq_ignore_ascii_case("explorer.exe")
+}
+
 /// Indices des moniteurs entierement couverts par au moins un rectangle de
 /// `fenetres`.
 ///
@@ -253,6 +269,22 @@ mod tests {
         assert!(!executable_a_ignorer(r"C:\Jeux\film.exe"));
     }
 
+    #[test]
+    fn cadre_explorer_ignore_le_cadre_de_la_zone_de_travail() {
+        assert!(cadre_explorer_a_ignorer(
+            "ApplicationFrameWindow",
+            r"C:\Windows\explorer.exe"
+        ));
+        assert!(!cadre_explorer_a_ignorer(
+            "ApplicationFrameWindow",
+            r"C:\Windows\System32\ApplicationFrameHost.exe"
+        ));
+        assert!(!cadre_explorer_a_ignorer(
+            "CabinetWClass",
+            r"C:\Windows\explorer.exe"
+        ));
+    }
+
     // --- doit_pauser_ecran ---
 
     #[test]
@@ -319,7 +351,10 @@ mod tests {
         let zone = (0, 0, 1920, 1032);
         assert!(!couvre_moniteur(fenetre, moniteur));
         assert!(couvre_moniteur(fenetre, zone));
-        assert_eq!(ecrans_couverts(&[fenetre], &[zone, (1920, 0, 3840, 1032)]), vec![0]);
+        assert_eq!(
+            ecrans_couverts(&[fenetre], &[zone, (1920, 0, 3840, 1032)]),
+            vec![0]
+        );
     }
 
     // --- doit_sonder ---

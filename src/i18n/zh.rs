@@ -51,6 +51,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::TitreEcrans => "屏幕",
         TrKey::ChkUtiliserEcranPrefixe => "使用屏幕",
         TrKey::ChkFixerFenetreEcranPrefixe => "将窗口固定到屏幕",
+        TrKey::ChkAccrocherBarre => "将窗口贴靠到任务栏",
         TrKey::OngletGeneral => "常规",
         TrKey::OngletDossiers => "文件夹",
         TrKey::OngletFavoris => "收藏夹",
