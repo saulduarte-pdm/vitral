@@ -7,15 +7,18 @@
 //! les fonctions pures de `plein_ecran`, quels moniteurs sont entierement
 //! couverts.
 //!
-//! Une fenetre compte si elle est visible, non minimisee, et que sa classe
-//! n'est pas ecartee (`plein_ecran::classe_a_ignorer`). La zone a couvrir est
-//! la zone de travail du moniteur (barre des taches exclue) : un vrai plein
-//! ecran la couvre, et une fenetre maximisee aussi. Des qu'elle ne la couvre
-//! plus (reduite) ou qu'elle est minimisee (rabaissee), l'ecran sort du gel
-//! au prochain passage de la sonde.
+//! Une fenetre compte si elle est visible, non minimisee, non cloakee
+//! (`DWMWA_CLOAKED` = 0), et que sa classe n'est pas ecartee
+//! (`plein_ecran::classe_a_ignorer`). Un vrai plein ecran (jeu, film, UWP
+//! affichee) n'est pas cloake : il gele toujours rotation et video. La zone
+//! a couvrir est la zone de travail du moniteur (barre des taches exclue) :
+//! un vrai plein ecran la couvre, et une fenetre maximisee aussi. Des qu'elle
+//! ne la couvre plus (reduite) ou qu'elle est minimisee (rabaissee), l'ecran
+//! sort du gel au prochain passage de la sonde.
 
 use windows::core::PWSTR;
 use windows::Win32::Foundation::{CloseHandle, BOOL, HWND, LPARAM, RECT};
+use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
 use windows::Win32::Graphics::Gdi::{
     GetMonitorInfoW, MonitorFromRect, MONITORINFO, MONITOR_DEFAULTTONULL,
 };
@@ -74,6 +77,14 @@ pub fn ecrans_en_plein_ecran(dw: &IDesktopWallpaper, nb_ecrans: usize) -> Vec<us
         }
         let classe = classe_fenetre(hwnd);
         if plein_ecran::classe_a_ignorer(&classe) {
+            continue;
+        }
+        // Filet : hote UWP / shell invisible (`ApplicationFrameWindow`
+        // cloake) que `IsWindowVisible` compte quand meme. Ne pas etendre
+        // a toute la classe : une appli UWP vraiment en plein ecran a
+        // cloaked=0 et doit geler. Echec DWM => cloaked=0 (on ne saute pas
+        // un vrai plein ecran).
+        if plein_ecran::attribut_cloake_a_ignorer(attribut_cloake(hwnd)) {
             continue;
         }
         let mut rect = RECT::default();
@@ -155,6 +166,23 @@ fn nom_executable(hwnd: HWND) -> String {
 
 /// Renvoie le nom de classe de `hwnd` (chaine vide en cas d'echec), meme
 /// motif que `workerw::classe_fenetre`.
+fn attribut_cloake(hwnd: HWND) -> u32 {
+    let mut cloaked: u32 = 0;
+    let hr = unsafe {
+        DwmGetWindowAttribute(
+            hwnd,
+            DWMWA_CLOAKED,
+            &mut cloaked as *mut u32 as *mut std::ffi::c_void,
+            std::mem::size_of::<u32>() as u32,
+        )
+    };
+    if hr.is_err() {
+        0
+    } else {
+        cloaked
+    }
+}
+
 fn classe_fenetre(hwnd: HWND) -> String {
     let mut buf = [0u16; 256];
     let len = unsafe { GetClassNameW(hwnd, &mut buf) };

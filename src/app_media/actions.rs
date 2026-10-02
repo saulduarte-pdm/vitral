@@ -246,6 +246,11 @@ impl App {
                 }
                 if kind == ReviewKind::Current {
                     self.replace_on_screen(screen);
+                    // Même règle que ban+remplacer : l'image posée à la place
+                    // du fond jeté tient un intervalle complet. Sans ça, elle
+                    // ne vit que le reliquat du tick déjà armé (souvent ~1 s
+                    // quand une vidéo occupait l'écran).
+                    self.rearm_timer();
                 } else {
                     self.persist_state();
                 }
@@ -292,6 +297,28 @@ mod tests {
         assert!(
             restant >= Duration::from_secs(8),
             "après ban+remplacer le tick restant doit être un intervalle plein, pas le reliquat; restant={restant:?}"
+        );
+        assert!(restant <= Duration::from_secs(10));
+    }
+
+    #[test]
+    fn corbeille_courante_rearme_un_intervalle_complet() {
+        let mut app = fixture_test();
+        app.config.interval_secs = 10;
+        app.rotation.next_tick = Instant::now() + Duration::from_secs(1);
+
+        let path =
+            std::env::temp_dir().join(format!("vitral-recycle-test-{}.txt", std::process::id()));
+        std::fs::write(&path, b"x").unwrap();
+        assert!(app.recycle(path, 0, ReviewKind::Current));
+
+        let restant = app
+            .rotation
+            .next_tick
+            .saturating_duration_since(Instant::now());
+        assert!(
+            restant >= Duration::from_secs(8),
+            "après corbeille du fond courant le tick restant doit être un intervalle plein, pas le reliquat; restant={restant:?}"
         );
         assert!(restant <= Duration::from_secs(10));
     }

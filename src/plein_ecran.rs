@@ -88,6 +88,20 @@ pub fn executable_a_ignorer(chemin: &str) -> bool {
     nom.eq_ignore_ascii_case("TextInputHost.exe")
 }
 
+/// Vrai si l'attribut DWM `DWMWA_CLOAKED` dit que la fenetre est masquee
+/// (invisible pour l'utilisateur) tout en restant `IsWindowVisible`.
+///
+/// Valeurs Win32 : 0 = visible (ne pas ignorer), 1 = cloaked par l'app,
+/// 2 = par le shell, 4 = herite ; les bits se combinent. Seul 0 laisse
+/// la fenetre eligible : un jeu, un film, une appli UWP vraiment affichee
+/// (Netflix, Xbox) a cloaked=0 et doit toujours geler rotation et video.
+///
+/// Une lecture DWM en echec est passee en 0 par l'appelant : on ne coupe
+/// pas un vrai plein ecran faute d'attribut.
+pub fn attribut_cloake_a_ignorer(cloaked: u32) -> bool {
+    cloaked != 0
+}
+
 /// Vrai si la fenêtre est un cadre du shell Explorer, pas une application
 /// ouverte par l'utilisateur.
 ///
@@ -267,6 +281,19 @@ mod tests {
             r"C:\Windows\SystemApps\InputApp\TextInputHost.exe"
         ));
         assert!(!executable_a_ignorer(r"C:\Jeux\film.exe"));
+    }
+
+    #[test]
+    fn attribut_cloake_zero_ne_doit_pas_ignorer_un_vrai_plein_ecran() {
+        assert!(!attribut_cloake_a_ignorer(0));
+    }
+
+    #[test]
+    fn attribut_cloake_app_shell_ou_herite_est_un_fantome() {
+        assert!(attribut_cloake_a_ignorer(1));
+        assert!(attribut_cloake_a_ignorer(2));
+        assert!(attribut_cloake_a_ignorer(4));
+        assert!(attribut_cloake_a_ignorer(1 | 2));
     }
 
     #[test]
