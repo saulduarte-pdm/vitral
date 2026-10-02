@@ -7,7 +7,8 @@
 //! autres blocs de domaine (revue, historique, profils, rotation, media).
 //! `InterfaceState` porte la langue effective (`lang`) ; la fenetre, la mise
 //! en page et les panneaux : statut (`status`), demarrage automatique
-//! (`launch_at_startup`), filtre et confirmation de la liste des dossiers
+//! (`launch_at_startup`), écran de veille Windows (`screen_saver_enabled`),
+//! filtre et confirmation de la liste des dossiers
 //! (`filter_input`, `confirm_remove_all`), visibilite des panneaux
 //! (`show_filter`, `show_settings`), fermeture (`quitting`), masquage
 //! (`hidden`) et surface a retrouver au reveil (`mode_avant_masquage`),
@@ -30,6 +31,9 @@ pub(crate) struct InterfaceState {
     pub(crate) lang: crate::i18n::Lang,
     pub(crate) status: Statut,
     pub(crate) launch_at_startup: bool,
+    /// Case « écran de veille », relue depuis Windows à l'ouverture des
+    /// paramètres. Non persistée dans `config.json`.
+    pub(crate) screen_saver_enabled: bool,
     /// Filtre textuel de la liste des dossiers (non persiste).
     pub(crate) filter_input: String,
     /// Confirmation en attente pour "Tout retirer" (les dossiers).
@@ -162,6 +166,8 @@ pub(crate) struct InterfaceState {
     /// Garde mono-instance : conserve les handles vivants et reveille la fenetre
     /// quand une seconde instance est lancee.
     pub(crate) instance: crate::instance::Primary,
+    /// Écoute du signal de veille. N'ouvre le pipe qu'après `install`.
+    pub(crate) veille: crate::screensaver::Host,
 }
 
 impl InterfaceState {
@@ -185,6 +191,7 @@ impl InterfaceState {
     /// Ouvre Paramètres sans changer l'onglet (engrenage, tray, hotkey).
     pub(crate) fn ouvrir_parametres(&mut self) {
         self.show_settings = true;
+        self.screen_saver_enabled = crate::screensaver::is_enabled();
     }
 
     /// CTA Paramètres de l'état vide (0 dossier) : atterrit sur Dossiers.
@@ -593,6 +600,7 @@ mod tests {
             lang: crate::i18n::Lang::Fr,
             status: Statut::default(),
             launch_at_startup: false,
+            screen_saver_enabled: false,
             filter_input: String::new(),
             confirm_remove_all: false,
             confirm_reset_all: false,
@@ -633,6 +641,7 @@ mod tests {
             capturing: None,
             cycle_epuise: false,
             instance: crate::instance::Primary::dummy_pour_tests(),
+            veille: crate::screensaver::Host::new(),
         }
     }
 

@@ -405,6 +405,12 @@ pub enum TrKey {
     EtatVideIntervalleHint,
     LabelCycleArrete,
     LabelTransportIndisponible,
+    /// Case de la bande système : désigner Vitral comme écran de veille.
+    ChkEcranDeVeille,
+    StatutVeilleActive,
+    StatutVeilleDesactive,
+    PrefixeErreurVeille,
+    ErreurVeilleScrAbsent,
 }
 
 impl TrKey {
@@ -685,6 +691,11 @@ impl TrKey {
         TrKey::EtatVideIntervalleHint,
         TrKey::LabelCycleArrete,
         TrKey::LabelTransportIndisponible,
+        TrKey::ChkEcranDeVeille,
+        TrKey::StatutVeilleActive,
+        TrKey::StatutVeilleDesactive,
+        TrKey::PrefixeErreurVeille,
+        TrKey::ErreurVeilleScrAbsent,
     ];
 }
 

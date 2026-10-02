@@ -40,6 +40,7 @@ mod profil;
 mod refresh;
 mod rotation;
 mod scanner;
+mod screensaver;
 mod shellops;
 mod sonde_plein_ecran;
 mod startup;
@@ -556,6 +557,13 @@ fn main() -> eframe::Result<()> {
     std::panic::set_hook(Box::new(|info| {
         diag::log(&format!("PANIQUE: {info}"));
     }));
+
+    // Veille Windows : /s, /p et /c sont traites avant la garde d'unicite.
+    // Une seconde instance de veille ne reveille pas la fenetre Vitral.
+    if let Some(mode) = screensaver::parse_mode(std::env::args()) {
+        screensaver::run(mode);
+        return Ok(());
+    }
 
     // Unicite : si une instance tourne deja, on la reveille et on sort sans rien
     // initialiser (ni COM, ni fenetre, ni tray).

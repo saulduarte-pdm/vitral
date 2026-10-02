@@ -121,6 +121,7 @@ pub(crate) fn fixture_test() -> App {
             lang: i18n::Lang::Fr,
             status: crate::app_interface::Statut::default(),
             launch_at_startup: false,
+            screen_saver_enabled: false,
             filter_input: String::new(),
             confirm_remove_all: false,
             confirm_reset_all: false,
@@ -161,6 +162,7 @@ pub(crate) fn fixture_test() -> App {
             capturing: None,
             cycle_epuise: false,
             instance: instance::Primary::dummy_pour_tests(),
+            veille: crate::screensaver::Host::new(),
         },
         acp: crate::acp::AcpEtat::inactif(),
     }

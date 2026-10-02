@@ -11,6 +11,18 @@ use windows::Win32::UI::Shell::{
     DesktopWallpaper, IDesktopWallpaper, DESKTOP_WALLPAPER_POSITION, DWPOS_FIT,
 };
 
+/// Ouvre `IDesktopWallpaper` sans modifier le bureau.
+///
+/// La veille s'en sert pour lire les rectangles. `create_desktop_wallpaper`
+/// applique en plus la position `DWPOS_FIT` : la veille ne doit pas passer
+/// par là, sinon le fond déjà posé changerait d'échelle.
+///
+/// # Sécurité
+/// COM doit avoir été initialisé sur le thread appelant (`CoInitializeEx`).
+pub fn open_desktop_wallpaper() -> windows::core::Result<IDesktopWallpaper> {
+    unsafe { CoCreateInstance(&DesktopWallpaper, None, CLSCTX_ALL) }
+}
+
 /// Crée l'instance `IDesktopWallpaper` et renvoie le nombre de moniteurs.
 ///
 /// Applique au passage la position `DWPOS_FIT` : Windows met l'image à
@@ -21,7 +33,7 @@ use windows::Win32::UI::Shell::{
 /// COM doit avoir été initialisé sur le thread appelant (`CoInitializeEx`).
 pub fn create_desktop_wallpaper() -> windows::core::Result<(IDesktopWallpaper, u32)> {
     unsafe {
-        let dw: IDesktopWallpaper = CoCreateInstance(&DesktopWallpaper, None, CLSCTX_ALL)?;
+        let dw = open_desktop_wallpaper()?;
         let _ = dw.SetPosition(DESKTOP_WALLPAPER_POSITION(DWPOS_FIT.0));
         let count = dw.GetMonitorDevicePathCount()?;
         Ok((dw, count))
