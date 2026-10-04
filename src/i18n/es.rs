@@ -288,5 +288,10 @@ pub(super) fn tr(key: TrKey) -> &'static str {
             "El intervalo entre fondos se ajusta en el pie, incluso sin carpeta.",
         TrKey::LabelCycleArrete => "DETENIDO",
         TrKey::LabelTransportIndisponible => "transporte no disponible",
+        TrKey::ChkEcranDeVeille => "Protector de pantalla de Windows",
+        TrKey::StatutVeilleActive => "Protector de pantalla activado",
+        TrKey::StatutVeilleDesactive => "Protector de pantalla desactivado",
+        TrKey::PrefixeErreurVeille => "Error del protector de pantalla: ",
+        TrKey::ErreurVeilleScrAbsent => "Falta vitral.scr junto al programa.",
     }
 }

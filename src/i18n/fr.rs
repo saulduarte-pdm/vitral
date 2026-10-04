@@ -288,5 +288,10 @@ pub(super) fn tr(key: TrKey) -> &'static str {
             "L'intervalle entre les fonds se règle dans le pied, même sans dossier.",
         TrKey::LabelCycleArrete => "À L'ARRÊT",
         TrKey::LabelTransportIndisponible => "transport indisponible",
+        TrKey::ChkEcranDeVeille => "Écran de veille Windows",
+        TrKey::StatutVeilleActive => "Écran de veille activé",
+        TrKey::StatutVeilleDesactive => "Écran de veille désactivé",
+        TrKey::PrefixeErreurVeille => "Erreur d'écran de veille : ",
+        TrKey::ErreurVeilleScrAbsent => "Le fichier vitral.scr est absent à côté du programme.",
     }
 }

@@ -288,5 +288,10 @@ pub(super) fn tr(key: TrKey) -> &'static str {
             "O intervalo entre fundos é definido no rodapé, mesmo sem pasta.",
         TrKey::LabelCycleArrete => "PARADO",
         TrKey::LabelTransportIndisponible => "transporte indisponível",
+        TrKey::ChkEcranDeVeille => "Protetor de tela do Windows",
+        TrKey::StatutVeilleActive => "Protetor de tela ativado",
+        TrKey::StatutVeilleDesactive => "Protetor de tela desativado",
+        TrKey::PrefixeErreurVeille => "Erro do protetor de tela: ",
+        TrKey::ErreurVeilleScrAbsent => "O arquivo vitral.scr está ausente ao lado do programa.",
     }
 }

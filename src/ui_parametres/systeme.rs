@@ -1,21 +1,23 @@
 //! Bande SYSTÈME de la page Paramètres.
 //!
-//! Sept cases à cocher posées sur DEUX colonnes : sur 760 px, une seule
+//! Huit cases à cocher posées sur DEUX colonnes : sur 760 px, une seule
 //! colonne laissait la moitié droite de la bande vide. Les cases sont
 //! décrites par une énumération plutôt qu'écrites en ligne, pour que la
-//! répartition en colonnes reste une boucle et non sept blocs recopiés.
+//! répartition en colonnes reste une boucle et non huit blocs recopiés.
 
 use crate::ds::*;
 use crate::i18n::{tr, Lang, TrKey};
 use crate::App;
 
-/// Les sept réglages système, dans l'ordre d'affichage (colonne gauche
-/// d'abord, puis colonne droite).
+/// Les huit réglages système, dans l'ordre d'affichage (colonne gauche
+/// d'abord, puis colonne droite). L'écran de veille est juste après le
+/// lancement au démarrage.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(in crate::ui_parametres) enum Case {
     SousDossiers,
     PlusieursVideos,
     LancerAuDemarrage,
+    EcranDeVeille,
     RotationAuDemarrage,
     DemarrerEtendue,
     PausePleinEcran,
@@ -24,10 +26,11 @@ pub(in crate::ui_parametres) enum Case {
 
 /// Ordre d'affichage. `TOUTES` est la source unique : la répartition en
 /// colonnes s'en déduit, aucun indice n'est écrit à la main ailleurs.
-pub(in crate::ui_parametres) const TOUTES: [Case; 7] = [
+pub(in crate::ui_parametres) const TOUTES: [Case; 8] = [
     Case::SousDossiers,
     Case::PlusieursVideos,
     Case::LancerAuDemarrage,
+    Case::EcranDeVeille,
     Case::RotationAuDemarrage,
     Case::DemarrerEtendue,
     Case::PausePleinEcran,
@@ -39,6 +42,7 @@ fn libelle(lang: Lang, c: Case) -> &'static str {
         Case::SousDossiers => TrKey::ChkInclureSousDossiers,
         Case::PlusieursVideos => TrKey::ChkPlusieursVideos,
         Case::LancerAuDemarrage => TrKey::TooltipLancerDemarrage,
+        Case::EcranDeVeille => TrKey::ChkEcranDeVeille,
         Case::RotationAuDemarrage => TrKey::ChkLancerRotationDemarrage,
         Case::DemarrerEtendue => TrKey::ChkDemarrerVueEtendue,
         Case::PausePleinEcran => TrKey::LabelPausePleinEcran,
@@ -52,6 +56,7 @@ fn valeur(app: &App, c: Case) -> bool {
         Case::SousDossiers => app.config.recursive,
         Case::PlusieursVideos => app.config.multi_videos,
         Case::LancerAuDemarrage => app.interface.launch_at_startup,
+        Case::EcranDeVeille => app.interface.screen_saver_enabled,
         Case::RotationAuDemarrage => app.config.autoplay,
         Case::DemarrerEtendue => app.config.start_expanded,
         Case::PausePleinEcran => app.config.pause_plein_ecran,
@@ -77,6 +82,10 @@ fn appliquer(app: &mut App, c: Case, v: bool) {
         Case::LancerAuDemarrage => {
             app.interface.launch_at_startup = v;
             app.apply_startup_setting();
+        }
+        Case::EcranDeVeille => {
+            app.interface.screen_saver_enabled = v;
+            app.apply_screen_saver_setting();
         }
         Case::RotationAuDemarrage => {
             app.config.autoplay = v;

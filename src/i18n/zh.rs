@@ -282,5 +282,10 @@ pub(super) fn tr(key: TrKey) -> &'static str {
             "即使没有文件夹，也可在页脚设置间隔。",
         TrKey::LabelCycleArrete => "已停止",
         TrKey::LabelTransportIndisponible => "播放控制不可用",
+        TrKey::ChkEcranDeVeille => "Windows 屏幕保护程序",
+        TrKey::StatutVeilleActive => "已启用屏幕保护",
+        TrKey::StatutVeilleDesactive => "已关闭屏幕保护",
+        TrKey::PrefixeErreurVeille => "屏幕保护错误：",
+        TrKey::ErreurVeilleScrAbsent => "程序旁边缺少 vitral.scr。",
     }
 }

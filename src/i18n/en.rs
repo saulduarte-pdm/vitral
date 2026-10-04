@@ -289,5 +289,10 @@ pub(super) fn tr(key: TrKey) -> &'static str {
             "The interval between wallpapers is set in the footer, even with no folder.",
         TrKey::LabelCycleArrete => "STOPPED",
         TrKey::LabelTransportIndisponible => "transport unavailable",
+        TrKey::ChkEcranDeVeille => "Windows screen saver",
+        TrKey::StatutVeilleActive => "Screen saver enabled",
+        TrKey::StatutVeilleDesactive => "Screen saver disabled",
+        TrKey::PrefixeErreurVeille => "Screen saver error: ",
+        TrKey::ErreurVeilleScrAbsent => "vitral.scr is missing next to the program.",
     }
 }

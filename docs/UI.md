@@ -128,6 +128,23 @@ Personnalisables dans Paramètres → Raccourcis.
 
 ---
 
+## Écran de veille
+
+Case **Écran de veille Windows** (`TrKey::ChkEcranDeVeille`) dans Paramètres,
+bande système, à côté de « Lancer au démarrage ». Décochée par défaut. L'état
+affiché est relu dans Windows à l'ouverture des paramètres.
+
+Cochée, Vitral devient l'écran de veille : le cache montre l'amorce (le bloc
+« Prochain démarrage »), une image par écran. Un écran sans image reste noir
+et couvert. La veille ne pose pas ces images comme fond et ne les retire pas
+de l'amorce. Vitral fermé, le cache s'affiche quand même. Vitral ouvert, la
+vidéo et la minuterie gèlent le temps de la veille. STOP en cours : pas de
+cache, l'écran reste noir.
+
+Le délai et la sortie (souris, clavier) sont ceux de Windows.
+
+---
+
 ## Voir aussi
 
 - `docs/DESIGN.md` — tokens, palette, géométrie

@@ -287,5 +287,10 @@ pub(super) fn tr(key: TrKey) -> &'static str {
             "फ़ोल्डर के बिना भी फ़ुटर में अंतराल सेट होता है।",
         TrKey::LabelCycleArrete => "रुका हुआ",
         TrKey::LabelTransportIndisponible => "नियंत्रण अनुपलब्ध",
+        TrKey::ChkEcranDeVeille => "Windows स्क्रीन सेवर",
+        TrKey::StatutVeilleActive => "स्क्रीन सेवर चालू",
+        TrKey::StatutVeilleDesactive => "स्क्रीन सेवर बंद",
+        TrKey::PrefixeErreurVeille => "स्क्रीन सेवर त्रुटि: ",
+        TrKey::ErreurVeilleScrAbsent => "vitral.scr प्रोग्राम के बगल में नहीं है।",
     }
 }

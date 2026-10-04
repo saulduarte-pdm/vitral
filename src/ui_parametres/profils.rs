@@ -17,6 +17,11 @@ use crate::App;
 const PROFIL_COMBO_W: f32 = 140.0;
 /// Largeur plancher du champ de nom, une fois les boutons servis a droite.
 const PROFIL_NOM_MIN_W: f32 = 120.0;
+/// Marge horizontale des trois actions : plus courte que le `button_padding`
+/// du theme (12), pour que « Supprimer » tienne dans la largeur de la fenetre.
+const PROFIL_BOUTON_PAD_X: f32 = 6.0;
+/// Ecart entre les trois actions, plus court que l'`item_spacing` du theme.
+const PROFIL_BOUTON_GAP: f32 = 4.0;
 
 /// Pose la carte Profils dans `ui`. Le separateur de section qui la precede
 /// reste a la charge du parent.
@@ -100,17 +105,22 @@ pub(in crate::ui_parametres) fn poser(app: &mut App, ui: &mut egui::Ui) {
             let l_nouveau = tr(app.interface.lang, TrKey::BtnProfilNouveau);
             let l_renommer = tr(app.interface.lang, TrKey::BtnProfilRenommer);
             let l_supprimer = tr(app.interface.lang, TrKey::BtnProfilSupprimer);
-            let gap = ui.spacing().item_spacing.x;
+            // Padding et ecart locaux : le theme (12 px) poussait « Supprimer »
+            // hors du bord droit. On restaure ensuite pour le reste de la page.
+            let pad_theme = ui.spacing().button_padding;
+            let gap_theme = ui.spacing().item_spacing.x;
+            ui.spacing_mut().button_padding.x = PROFIL_BOUTON_PAD_X;
             let w_boutons = largeur_bouton_action(ui, l_nouveau)
                 + largeur_bouton_action(ui, l_renommer)
                 + largeur_bouton_action(ui, l_supprimer)
-                + 3.0 * gap;
+                + 3.0 * PROFIL_BOUTON_GAP;
             let w_champ = (ui.available_width() - w_boutons).max(PROFIL_NOM_MIN_W);
             ui.add(
                 egui::TextEdit::singleline(&mut app.profils_state.profil_nom_input)
                     .hint_text(tr(app.interface.lang, TrKey::LabelNomProfil))
                     .desired_width(w_champ),
             );
+            ui.spacing_mut().item_spacing.x = PROFIL_BOUTON_GAP;
             if bouton_action(ui, l_nouveau, false).clicked() {
                 action_nouveau = true;
             }
@@ -120,6 +130,8 @@ pub(in crate::ui_parametres) fn poser(app: &mut App, ui: &mut egui::Ui) {
             if bouton_action(ui, l_supprimer, true).clicked() {
                 action_supprimer = true;
             }
+            ui.spacing_mut().button_padding = pad_theme;
+            ui.spacing_mut().item_spacing.x = gap_theme;
         });
 
         if let Some(nom) = bascule_vers {

@@ -4,7 +4,7 @@ mod audit;
 pub(crate) mod contract;
 mod enabled;
 mod favorites;
-mod identite;
+pub(crate) mod identite;
 mod pas;
 mod pause;
 mod pipe;
