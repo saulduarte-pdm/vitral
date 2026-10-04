@@ -17,6 +17,8 @@ silencieux entre deux changements, aucune image chargée en RAM.
 - **Mode étendu (760 px)** : statut, table session, bandes, jetons, pied
 - **Bascule compact ↔ étendu** : bouton pied (« Vue étendue » / « Vue compacte »)
 - **Tray icon** : double-clic gauche pour afficher, clic droit pour menu
+- **Écran de veille Windows** : case dans Paramètres → système. Affiche
+  l'amorce (images du prochain démarrage), une par écran, jusqu'au mouvement
 
 ### Régie média
 
@@ -119,7 +121,14 @@ cargo test
 cargo build --release
 ```
 
-Binaire : `target/release/vitral.exe` (~4,3 Mo)
+Binaire : `target/release/vitral.exe` (~4,3 Mo). Le build recopie le même
+fichier en `target/release/vitral.scr` (écran de veille Windows). Cette copie
+passe par `tools/rustc_wrapper.exe`, déclaré dans `.cargo/config.toml`. S'il
+manque, le recompiler une fois :
+
+```powershell
+rustc --edition 2021 -O -o tools/rustc_wrapper.exe tools/rustc_wrapper_bin.rs
+```
 
 ## Configuration
 
@@ -268,6 +277,32 @@ Lancer `vitral.exe`. La fenêtre expose :
   l'exécutable courant dans la clé de registre `HKCU\...\Run` avec l'argument
   `--tray` (l'application démarrera masquée) ; désactivée, elle retire l'entrée.
   L'état affiché reflète le contenu réel du registre.
+- **Écran de veille Windows** : case de la bande système, à côté du démarrage.
+  Décochée par défaut. Cochée, elle désigne `vitral.scr` (à côté de
+  `vitral.exe`) comme écran de veille de la session
+  (`HKCU\Control Panel\Desktop`, valeurs `SCRNSAVE.EXE` et `ScreenSaveActive`).
+  Décochée, elle retire cette désignation seulement si Windows lance déjà
+  Vitral. Un autre écran de veille déjà choisi n'est pas écrasé par une case
+  laissée décochée. Rien n'est écrit à l'installation. Si `vitral.scr` est
+  absent, la case revient à l'état réel et la ligne de statut signale l'erreur.
+
+  Le délai avant la veille, la sortie (souris ou clavier) et « Au réveil,
+  afficher l'écran d'ouverture de session » restent dans les paramètres
+  Windows. « Configurer » dans ce panneau n'ouvre pas Vitral.
+
+  Ce qui s'affiche est l'amorce déjà enregistrée : les images du bloc
+  « Prochain démarrage », une par écran. Un écran sans image reste noir et
+  couvert. S'il n'y a aucune image utilisable, la veille se ferme tout de
+  suite et le bureau ne change pas. L'aperçu du panneau Windows montre la
+  première image de cette amorce. GDI+ peint le fichier le temps de la
+  veille ; Vitral ne garde pas de tampon de pixels et n'écrit pas
+  `state.json`. L'amorce n'est pas consommée : au prochain Démarrer, ce sont
+  encore ces images.
+
+  Vitral peut être fermé. S'il tourne, la vidéo en cours et la minuterie
+  gèlent pendant la veille, puis reprennent au mouvement (même fichier, même
+  position, temps restant identique). Une pause déjà demandée reste en pause.
+  Si l'écran noir (STOP) est en cours, la veille ne s'affiche pas.
 - **Barre de statut** : nombre d'écrans/d'images, état de la dernière action.
 
 Les images sont affichées en mode FIT : mises à l'échelle de l'écran en

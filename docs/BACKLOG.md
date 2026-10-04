@@ -1,7 +1,7 @@
 # Index du backlog Vitral
 
 Point d’entrée unique pour les fiches `docs/BACKLOG-*.md`.  
-Dernière mise à jour : **2026-09-26** (clôture image après vidéo ; disque externe éteint confirmé).
+Dernière mise à jour : **2026-10-04** (écran de veille : recette Windows OK, PR #35 encore ouverte).
 
 Spec historique priorisée (soldée) : [`specs/2026-07-02-backlog.md`](specs/2026-07-02-backlog.md).
 
@@ -9,14 +9,13 @@ Spec historique priorisée (soldée) : [`specs/2026-07-02-backlog.md`](specs/202
 
 ## Ouvert — par priorité produit
 
-### Futur (pas de spec / investigation)
+### V2 — interface Moderne
 
-| Priorité | Fiche | Sujet |
-|----------|--------|--------|
-| Basse — même produit | [`BACKLOG-VEILLE-ECRAN.md`](BACKLOG-VEILLE-ECRAN.md) | Veille d’écran : réaction + images d’amorce |
-| Basse — effort large | [`BACKLOG-SUIVANT-PAR-ECRAN.md`](BACKLOG-SUIVANT-PAR-ECRAN.md) | Suivant par écran (ne pas avancer les deux d’un coup) |
+| Fiche | Sujet | Reprise |
+|--------|--------|---------|
+| [`BACKLOG-INTERFACE-MODERNE-V2.md`](BACKLOG-INTERFACE-MODERNE-V2.md) | Seconde interface, direction Dieter Rams ; suivant par écran ; dossier assigné à un écran | Spec [`specs/2026-10-02-interface-moderne-v2.md`](specs/2026-10-02-interface-moderne-v2.md). Référence V2. Jalon C dans le stash. Dessin, suivant ciblé et P4 prévus, pas signés pour le codage. |
 
-**Gelé (spec 2026-07-02, proche de « Suivant par écran » mais plus large)** : P4 — contrôle par écran / assignation dossier → écran. Voir [`specs/2026-07-02-backlog.md`](specs/2026-07-02-backlog.md).
+Suivant par écran et P4 (dossier assigné à un écran) sont sortis du futur : ils sont prévus dans la V2, avec le design. Voir la section ci-dessus.
 
 ### Partiel / optionnel
 
@@ -30,6 +29,7 @@ Spec historique priorisée (soldée) : [`specs/2026-07-02-backlog.md`](specs/202
 | Fiche | Sujet | Note |
 |--------|--------|------|
 | [`BACKLOG-PAUSE-PLEIN-ECRAN-RESSOURCES.md`](BACKLOG-PAUSE-PLEIN-ECRAN-RESSOURCES.md) | Plein écran : geler chaque écran couvert | Recette OK 2026-09-24 (`feat/pause-plein-ecran-tous-ecrans`) |
+| [`BACKLOG-VEILLE-ECRAN.md`](BACKLOG-VEILLE-ECRAN.md) | Vitral est l’écran de veille Windows ; images d’amorce | Recette OK 2026-10-04 (`59cc342`). PR [#35](https://github.com/saulduarte-pdm/vitral/pull/35) encore ouverte. |
 
 ---
 

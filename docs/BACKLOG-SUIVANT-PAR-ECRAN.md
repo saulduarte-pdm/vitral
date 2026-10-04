@@ -1,6 +1,6 @@
 # Backlog — Suivant par écran (ne pas avancer les deux d'un coup)
 
-**Statut :** **futur**. Axe de réflexion, gros chantier probable. Pas de code, pas de spec.  
+**Statut :** **prévu V2** (2026-10-02). Pas de code. La spec de reprise est [`specs/2026-10-02-interface-moderne-v2.md`](specs/2026-10-02-interface-moderne-v2.md).  
 **Date d'observation :** 2026-09-24.  
 **Périmètre :** transport manuel. Le tick automatique n'est pas le sujet.
 
@@ -14,8 +14,8 @@ Le geste global peut rester (il est cohérent). Ce qui manque, c'est un suivant 
 
 ## Classement
 
-- Priorité : **basse** / idée future. Effort estimé **large** (playlist, pose, historique, tray, raccourcis, peut-être ACP).
-- **Cousin** du P4 gelé le 2026-07-02 ([`specs/2026-07-02-backlog.md`](specs/2026-07-02-backlog.md)) : assigner des dossiers à un écran, ou figer un écran pendant que les autres tournent. Ici le besoin est plus étroit : **un suivant manuel sur un seul écran**, sans modèle de dossiers par écran.
+- Priorité : **V2**, avec le design Moderne. Effort estimé **large** (playlist, pose, historique, tray, raccourcis, peut-être ACP).
+- **Cousin** du P4, lui aussi prévu pour la V2 ([`specs/2026-07-02-backlog.md`](specs/2026-07-02-backlog.md)) : assigner des dossiers à un écran, ou figer un écran pendant que les autres tournent. Ici le besoin est plus étroit : **un suivant manuel sur un seul écran**, sans modèle de dossiers par écran. Le P4 se spécifie après ce geste.
 - **Hors** précédent / suivant d'historique global ([`BACKLOG-ROTATION-PRECEDENT-SUIVANT.md`](BACKLOG-ROTATION-PRECEDENT-SUIVANT.md), livré) : cette fiche ne remet pas en cause le recul de pile.
 - Ne pas fusionner avec la fin de vidéo, qui remplace déjà **un** écran (`apply_batch_on(Some(&liberes))`).
 
