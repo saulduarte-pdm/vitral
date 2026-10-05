@@ -16,22 +16,45 @@ mouvement. Le détail est dans le [mode d'emploi](docs/UTILISATION.md).
 
 ## Téléchargement
 
-Le binaire publié est **v0.20.0**. Il ne contient pas l'écran de veille, ni
-les fonctions mergées depuis le 2026-09-09. Compiler `main` donne le produit
-actuel.
+Le fichier à prendre est le **zip** de la page
+[Releases](https://github.com/saulduarte-pdm/vitral/releases). Il contient
+`vitral.exe`, `vitral.scr`, `mpv.exe`, les empreintes SHA256, `LICENSE` et
+les notices des tiers (`packaging/store/THIRD-PARTY-NOTICES.txt`).
 
-Page [Releases](https://github.com/saulduarte-pdm/vitral/releases) : fichier
-`vitral.exe`, sans installation. L'exécutable n'est pas signé. Au premier
-lancement, SmartScreen peut afficher « Windows a protégé votre ordinateur ».
-Choisir « Informations complémentaires », puis « Exécuter quand même ».
+La release publiée est **v0.20.0** (2026-09-09). Elle précède l'écran de
+veille et ce contenu de zip. Compiler `main` donne le produit actuel. Le
+prochain tag `v*` produira le zip décrit ci-dessus.
 
-Vérifier le fichier `vitral.exe.sha256` joint à la release :
+L'exécutable n'est pas signé. Au premier lancement, SmartScreen peut afficher
+« Windows a protégé votre ordinateur ». Choisir « Informations
+complémentaires », puis « Exécuter quand même ».
+
+Vérifier l'empreinte jointe, par exemple `vitral.exe.sha256` :
 
 ```powershell
 (Get-FileHash vitral.exe -Algorithm SHA256).Hash
 ```
 
-Les deux empreintes doivent être identiques (la casse ne compte pas).
+Les deux empreintes doivent être identiques (la casse ne compte pas). Même
+contrôle pour `vitral.scr.sha256` et `mpv.exe.sha256`.
+
+Le Microsoft Store est préparé dans [`packaging/store`](packaging/store)
+(manifeste, script, logos, confidentialité, fiche). La fiche n'est pas en
+ligne. winget, Chocolatey et crates.io ne sont pas des canaux de ce dépôt.
+
+## Dettes connues
+
+- **Windows 11 seulement.** Windows 10 n'est pas pris en charge.
+- **Binaire non signé.** Pas de promesse de signature. L'avertissement
+  SmartScreen au premier lancement reste attendu.
+
+## Agents
+
+Vitral est pilotable par une IA, sur la même machine, par le pipe
+`\\.\pipe\vitral-acp-v1` (UTF-8 sans BOM, impersonation Identification, même
+utilisateur et même session). Les neuf capacités et les interdits — autre
+session, API Internet, SmartScreen comme preuve de pilotage — sont dans
+[AGENTS.md](AGENTS.md). La preuve qu'une IA pilote Vitral, c'est ce pipe.
 
 ## Contraintes
 
@@ -64,6 +87,9 @@ contrôles avant une contribution sont dans [CONTRIBUTING.md](CONTRIBUTING.md).
 - [Journal des versions](CHANGELOG.md)
 - [Contribuer](CONTRIBUTING.md)
 - [Note pour les assistants](docs/POUR-LES-IA.md)
+- [Agents](AGENTS.md)
+- [Sécurité](SECURITY.md)
+- [llms.txt](llms.txt)
 
 ## Licence
 
