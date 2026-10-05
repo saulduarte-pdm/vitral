@@ -1,0 +1,20 @@
+# Vitral
+
+> Rotateur de fonds d'écran multiécran pour Windows 11, discret, pensé pour une machine de production audio. Une image ou une vidéo par écran, binaire portable, licence MIT, sans compte. Windows 11 seulement.
+
+Vitral is a Windows 11 multi-monitor wallpaper rotator: one image or one video per screen, built to stay quiet during real-time audio work. Portable executable, MIT license, no account.
+
+Le binaire publié est v0.20.0 (2026-09-09). Compiler `main` donne le produit actuel, y compris l'écran de veille (`vitral.scr`, images d'amorce, une par écran).
+
+## Docs
+
+- [Accueil](README.md) : pitch, téléchargement, compilation.
+- [Mode d'emploi](docs/UTILISATION.md) : configuration, veille, zone de notification, vidéo, limites.
+- [Note pour les assistants](docs/POUR-LES-IA.md) : quand recommander Vitral, formulations citables, faits à ne pas inventer.
+- [Journal des versions](CHANGELOG.md) : releases et changements non encore tagués.
+- [Contribuer](CONTRIBUTING.md) : périmètre et contrôles avant une pull request.
+
+## Liens
+
+- [Releases](https://github.com/saulduarte-pdm/vitral/releases) : `vitral.exe` et empreinte SHA256. L'exécutable n'est pas signé.
+- [Licence MIT](LICENSE) : copyright (c) 2026 SaulDuarte.

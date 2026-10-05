@@ -46,4 +46,5 @@ Cible de compilation : `stable-x86_64-pc-windows-msvc`.
 
 Ajouter des tests unitaires pour toute logique nouvelle (scan, playlist,
 configuration). Les modules COM/GUI ne sont pas testables automatiquement :
-décrire la vérification manuelle dans la description de la PR.
+décrire la vérification manuelle dans la description de la PR. La liste de
+contrôle historique est dans [docs/RECETTE.md](docs/RECETTE.md).
