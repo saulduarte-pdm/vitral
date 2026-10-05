@@ -7,8 +7,6 @@ entre deux changements, aucune image chargée en RAM.
 ![Plateforme](https://img.shields.io/badge/plateforme-Windows%2011-blue)
 ![Licence](https://img.shields.io/badge/licence-MIT-blue)
 
-![Aperçu de l'interface](assets/screenshot.png)
-
 Une image ou une vidéo par écran, une icône dans la zone de notification,
 six langues. L'écran de veille Windows (`vitral.scr`, case dans Paramètres)
 affiche l'amorce — les images du prochain démarrage — une par écran, jusqu'au

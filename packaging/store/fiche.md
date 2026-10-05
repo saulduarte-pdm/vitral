@@ -5,7 +5,8 @@ a six langues d’interface ; la fiche Store n’a de texte prêt que pour ces d
 Catégorie : Personnalisation. Prix : gratuit. Âge : questionnaire IARC, pas de
 contenu en ligne, pas de partage.
 
-Captures : `assets/screenshot.png`, plus une vue compacte, une vue étendue et
+Captures de la fiche : pas encore dans le dépôt. Il en faut une de la console
+actuelle, sans chemin de dossier, plus une vue compacte, une vue étendue et
 Paramètres. Logo 300×300 : `packaging/store/Assets/Square300x300Logo.png`.
 
 URL de confidentialité, une fois le fichier poussé sur `main` :
