@@ -134,7 +134,7 @@ Référence : `docs/specs/2026-07-02-backlog.md`
 | Chantier | Statut |
 |----------|--------|
 | P2 — Miniatures revue | Abandonné (coût binaire `image`) |
-| P4 — Contrôle par écran | Gelé |
+| P4 — Contrôle par écran | Prévu V2 (2026-10-02) — [`specs/2026-10-02-interface-moderne-v2.md`](specs/2026-10-02-interface-moderne-v2.md) |
 | Saisie clavier intervalle | **Livré** (2026-09-07) — [`2026-09-07-intervalle-saisie-clavier.md`](specs/2026-09-07-intervalle-saisie-clavier.md) |
 | Proportions compact multi-écran | **Clos** (2026-09-07) — étirement plus observé. Spec [`2026-09-07-vue-compacte-proportions-dpi.md`](specs/2026-09-07-vue-compacte-proportions-dpi.md) § Constat |
 

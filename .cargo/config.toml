@@ -1,0 +1,4 @@
+# Produit vitral.scr a cote de vitral.exe : meme binaire, extension d'ecran de veille.
+# L'outil se recompile avec : rustc --edition 2021 -O -o tools/rustc_wrapper.exe tools/rustc_wrapper_bin.rs
+[build]
+rustc-wrapper = "tools/rustc_wrapper.exe"

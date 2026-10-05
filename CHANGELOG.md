@@ -7,10 +7,81 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+Depuis `v0.20.0` (2026-09-09). Pas encore tagué ; la crate reste en 0.20.0.
+
+### Ajouté
+
+- **Gel par écran** : une fenêtre maximisée ou en plein écran arrête la rotation
+  et la vidéo de cet écran seulement. Le bureau, le calque Cursor et le clavier
+  tactile ne déclenchent pas le gel. Les autres écrans continuent.
+- **Hors favoris** : mutex avec « Jouer les favoris » (case, libellé compacte,
+  tray, `config.json`). Le scan exclut les favoris.
+- **Pipe local** `\\.\pipe\vitral-acp-v1` : même utilisateur, même session.
+  Vitral reste utilisable si le pipe échoue. Contrôle local du même poste
+  (état, pause, Démarrer/Arrêter, STOP, suivant/précédent, profil actif,
+  favoris, hors favoris). Pas d'API publique ni d'adaptateur.
+- **Accrochage à la barre** : case « Accrocher la fenêtre à la barre »
+  (Paramètres, écrans), cochée par défaut. La fenêtre se colle à la tranche
+  de la barre (haut, bas, gauche, droite) ; décochée, elle revient au coin
+  bas-droit.
+- **Corbeille tray** : dans le sous-menu d'un écran, Corbeille juste avant
+  Ouvrir. Le fond courant part à la Corbeille Windows.
+- **Étoile tray** : devant « Écran N » lorsque le fond affiché est un favori.
+- **Overlay compacte** : les messages de statut s'affichent dans la bande,
+  sans rangée dédiée. Durée 3 / 5 / 8 s. La hauteur de la bande ne change pas
+  entre l'état calme et l'overlay.
+- **Dossiers** : « Tout recommencer », avec confirmation, à côté de
+  « Tout supprimer ».
+- **Écran de veille Windows** : case « Écran de veille Windows » dans
+  Paramètres, bande système, à côté de « Lancer au démarrage ». Décochée par
+  défaut. Cochée, elle désigne `vitral.scr` (même binaire, à côté de
+  `vitral.exe`) dans `HKCU\Control Panel\Desktop`. Décochée, elle retire
+  cette désignation seulement si c'est déjà Vitral. Rien n'est inscrit à
+  l'installation. La veille affiche l'amorce (images du prochain démarrage),
+  une par écran ; un écran sans image reste noir et couvert. Aucune image
+  utilisable, case décochée, « Configurer » (`/c`) ou STOP d'une instance
+  ouverte : sortie immédiate, bureau inchangé. `state.json` n'est pas écrit.
+  Si Vitral tourne, la vidéo et la minuterie gèlent le temps de la veille,
+  puis reprennent au mouvement. Le délai et la sortie (souris, clavier)
+  restent ceux de Windows.
+
+### Modifié
+
+- **STOP** : tant que l'écran est noir, seuls STOP (désarmer) et Arrêter
+  changent l'état. Zaps, pause, tick et puits sont verrouillés. Le second
+  STOP reprend le lot.
+- **Zip de release** : il contient `vitral.exe`, `vitral.scr`, `mpv.exe`,
+  les empreintes SHA256, LICENSE et les notices des tiers.
+- **Journal** : `diagnostic.log` est écrit à côté de l'exécutable si ce
+  dossier est inscriptible, sinon dans `%APPDATA%\Vitral`.
+- **Démarrage Windows** : si la valeur Run « Vitral » existe, la commande est
+  réécrite vers l'exécutable courant avec `--tray`. Elle n'est pas créée si
+  elle était absente.
+- **Veille** : si `SCRNSAVE.EXE` désigne un fichier nommé `vitral.scr`, le
+  chemin est réécrit vers le `vitral.scr` courant. Un autre écran de veille
+  n'est pas modifié. `ScreenSaveActive` n'est pas touché par cette réécriture.
+
 ### Corrigé
 
-- Vue compacte : le slot Profil affiche **Favoris** lorsque « Jouer les favoris »
-  est coché (`TrKey::ProfilFavoris`). L’étendu garde le nom du profil réel.
+- **Sonde plein écran** : les fenêtres cloaked sont ignorées. Le cadre
+  Explorer de la zone de travail ne gèle plus les écrans. Une fenêtre
+  Explorer maximisée gèle seulement le sien.
+- **Intervalle** : le minuteur repart quand une vidéo se termine et libère
+  l'écran, quand la corbeille remplace le fond courant, et quand un ban
+  remplace le fond. Le fond posé ne tient plus seulement le reliquat du tick
+  déjà armé.
+- **Tray** : +10 min est omis lorsque le saut ne tient pas dans la vidéo.
+- **Hors favoris** : Précédent ne repose plus un favori tiré de la pile
+  d'historique du profil réel.
+- **Paramètres** : « Vue étendue » depuis la vue compacte quitte Paramètres,
+  au lieu de laisser un Retour pleine largeur.
+- **Compteur Favoris** : vues / total du cycle sur la playlist, pas sur les
+  fonds déjà vus.
+- **Journal** : le compteur n'affiche plus le suffixe « session en cours »,
+  illisible dès quelques chiffres. Démarrer / Arrêter reste le témoin de
+  session.
+- **Pipe** : pause, STOP et zaps peignent le chrome du transport. Suivant /
+  précédent sous STOP répond `precondition_failed`.
 
 ## [0.20.0] — 2026-09-09
 
@@ -53,6 +124,8 @@ Les 43 commits `v0.19.0-alpha1..HEAD`, plus les deux anciennes sections
 - `apply_batch_on` vide `lot_avant_recul` avec le curseur.
 - Intervalle : valider à la perte de focus avant de redemander le focus.
 - Fenêtre ramenée au premier plan après un réveil tray explicite.
+- Vue compacte : le slot Profil affiche **Favoris** lorsque « Jouer les favoris »
+  est coché (`TrKey::ProfilFavoris`). L’étendu garde le nom du profil réel.
 
 ### Documentation
 

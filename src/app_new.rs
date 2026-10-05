@@ -50,6 +50,7 @@ impl App {
         };
         let interval_input = config.interval_secs.to_string();
         let launch_at_startup = crate::startup::is_enabled();
+        let screen_saver_enabled = crate::screensaver::is_enabled();
         let wants_autoplay = config.autoplay && !config.folders.is_empty();
         let mut hk = crate::hotkeys::HotkeyManager::new();
         let mut hotkey_conflicts = Vec::new();
@@ -154,6 +155,7 @@ impl App {
                     s
                 },
                 launch_at_startup,
+                screen_saver_enabled,
                 filter_input: String::new(),
                 confirm_remove_all: false,
                 confirm_reset_all: false,
@@ -198,6 +200,7 @@ impl App {
                 capturing: None,
                 cycle_epuise: false,
                 instance,
+                veille: crate::screensaver::Host::new(),
             },
             acp: crate::acp::AcpEtat::demarrer(hors_cloud),
         }

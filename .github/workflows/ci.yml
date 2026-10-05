@@ -16,6 +16,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # branche stable, resolue le 2026-07-22 (pas de tag semver publie par ce depot)
         with:
           components: rustfmt, clippy
+      # .cargo/config.toml pointe vers cet exe. Il n'est pas versionne :
+      # Cargo ne demarre pas tant qu'il n'est pas produit ici.
+      - name: Compiler le wrapper vitral.scr
+        run: rustc --edition 2021 -O -o tools/rustc_wrapper.exe tools/rustc_wrapper_bin.rs
       - uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
       - name: Check production source line limit
         run: pwsh -File tools/count_lignes_production.ps1
@@ -46,6 +50,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      # cargo-deny lance cargo metadata, qui execute rustc-wrapper.
+      # L'exe Windows n'existe pas sur ce runner. On retire le reglage
+      # pour ce job seulement : le fichier versionne reste inchange.
+      - name: Ignorer le wrapper Windows
+        run: sed -i '/^rustc-wrapper /d' .cargo/config.toml
       - name: Controle des licences
         # Le binaire prebuild de l'action evite de recompiler cargo-deny a
         # chaque execution. Configuration : deny.toml a la racine.

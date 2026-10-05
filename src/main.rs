@@ -40,6 +40,7 @@ mod profil;
 mod refresh;
 mod rotation;
 mod scanner;
+mod screensaver;
 mod shellops;
 mod sonde_plein_ecran;
 mod startup;
@@ -557,6 +558,13 @@ fn main() -> eframe::Result<()> {
         diag::log(&format!("PANIQUE: {info}"));
     }));
 
+    // Veille Windows : /s, /p et /c sont traites avant la garde d'unicite.
+    // Une seconde instance de veille ne reveille pas la fenetre Vitral.
+    if let Some(mode) = screensaver::parse_mode(std::env::args()) {
+        screensaver::run(mode);
+        return Ok(());
+    }
+
     // Unicite : si une instance tourne deja, on la reveille et on sort sans rien
     // initialiser (ni COM, ni fenetre, ni tray).
     let primary = match instance::acquire() {
@@ -569,6 +577,10 @@ fn main() -> eframe::Result<()> {
     // secondaire qui va rendre la main immediatement) et avant COM, dont il ne
     // depend pas.
     startup::nettoyer_ancienne_entree();
+    // Si Run ou SCRNSAVE.EXE designe deja Vitral, reecrit le chemin vers
+    // l'emplacement courant. Une valeur absente n'est pas creee.
+    startup::reecrire_commande_si_presente();
+    screensaver::reparer_chemin_scr();
 
     // COM en STA pour IDesktopWallpaper (compatible avec l'init STA de rfd).
     unsafe {

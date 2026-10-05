@@ -104,6 +104,39 @@ impl App {
         }
     }
 
+    /// Désigne ou retire Vitral comme écran de veille Windows.
+    ///
+    /// En cas de refus, la case revient à l'état relu dans le registre.
+    pub(crate) fn apply_screen_saver_setting(&mut self) {
+        let voulu = self.interface.screen_saver_enabled;
+        match crate::screensaver::apply(voulu) {
+            Ok(()) => {
+                self.interface.status.poser(
+                    if voulu {
+                        tr(self.interface.lang, TrKey::StatutVeilleActive)
+                    } else {
+                        tr(self.interface.lang, TrKey::StatutVeilleDesactive)
+                    },
+                    NiveauStatut::Info,
+                );
+            }
+            Err(crate::screensaver::ApplyError::ScrMissing) => {
+                self.interface.status.poser(
+                    tr(self.interface.lang, TrKey::ErreurVeilleScrAbsent),
+                    NiveauStatut::Erreur,
+                );
+                self.interface.screen_saver_enabled = crate::screensaver::is_enabled();
+            }
+            Err(e) => {
+                self.interface.status.poser(
+                    format!("{}{e}", tr(self.interface.lang, TrKey::PrefixeErreurVeille)),
+                    NiveauStatut::Erreur,
+                );
+                self.interface.screen_saver_enabled = crate::screensaver::is_enabled();
+            }
+        }
+    }
+
     /// Cree les trois textures bitmap stitch UNE SEULE FOIS (a la premiere frame).
     /// Sans effet apres la premiere initialisation.
     pub(crate) fn ensure_stitch_textures(&mut self, ctx: &egui::Context) {

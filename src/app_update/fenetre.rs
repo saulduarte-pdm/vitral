@@ -48,6 +48,7 @@ pub(in crate::app_update) fn installer_handlers(app: &mut App, ctx: &egui::Conte
             t.install_handler(ctx.clone());
         }
         app.interface.instance.install_waker(ctx.clone());
+        app.interface.veille.install(ctx.clone());
         app.acp.installer_waker(ctx.clone());
         app.interface.hotkey_handler_set = true;
     }
