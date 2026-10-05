@@ -50,6 +50,16 @@ Depuis `v0.20.0` (2026-09-09). Pas encore tagué ; la crate reste en 0.20.0.
 - **STOP** : tant que l'écran est noir, seuls STOP (désarmer) et Arrêter
   changent l'état. Zaps, pause, tick et puits sont verrouillés. Le second
   STOP reprend le lot.
+- **Zip de release** : il contient `vitral.exe`, `vitral.scr`, `mpv.exe`,
+  les empreintes SHA256, LICENSE et les notices des tiers.
+- **Journal** : `diagnostic.log` est écrit à côté de l'exécutable si ce
+  dossier est inscriptible, sinon dans `%APPDATA%\Vitral`.
+- **Démarrage Windows** : si la valeur Run « Vitral » existe, la commande est
+  réécrite vers l'exécutable courant avec `--tray`. Elle n'est pas créée si
+  elle était absente.
+- **Veille** : si `SCRNSAVE.EXE` désigne un fichier nommé `vitral.scr`, le
+  chemin est réécrit vers le `vitral.scr` courant. Un autre écran de veille
+  n'est pas modifié. `ScreenSaveActive` n'est pas touché par cette réécriture.
 
 ### Corrigé
 

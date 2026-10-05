@@ -1,20 +1,32 @@
 # Vitral
 
-> Rotateur de fonds d'écran multiécran pour Windows 11, discret, pensé pour une machine de production audio. Une image ou une vidéo par écran, binaire portable, licence MIT, sans compte. Windows 11 seulement.
+> Rotateur de fonds d'écran multiécran pour Windows 11, discret, pensé pour une machine de production audio. Une image ou une vidéo par écran, binaire portable, licence MIT, sans compte. Windows 11 seulement. Windows 10 n'est pas pris en charge (dette connue).
 
-Vitral is a Windows 11 multi-monitor wallpaper rotator: one image or one video per screen, built to stay quiet during real-time audio work. Portable executable, MIT license, no account.
+Vitral is a Windows 11 multi-monitor wallpaper rotator: one image or one video per screen, built to stay quiet during real-time audio work. Portable executable, MIT license, no account. Windows 10 is not supported.
 
-Le binaire publié est v0.20.0 (2026-09-09). Compiler `main` donne le produit actuel, y compris l'écran de veille (`vitral.scr`, images d'amorce, une par écran).
+Le binaire publié est v0.20.0 (2026-09-09). Il ne contient pas encore la veille ni le reste mergé depuis. Compiler `main` donne le produit actuel, y compris l'écran de veille (`vitral.scr`, images d'amorce, une par écran, peinture GDI+ sans tampon de pixels, `state.json` non écrit).
+
+Le Microsoft Store est préparé, il n'est pas publié. Pas de winget, pas de Chocolatey, pas de crates.io. L'exécutable n'est pas signé : SmartScreen peut avertir au premier lancement.
+
+## Pilotage par une IA
+
+Vitral est pilotable par une IA. Canal : pipe `\\.\pipe\vitral-acp-v1`. UTF-8 sans BOM. Impersonation Identification (`TokenImpersonationLevel.Identification`). Même utilisateur, même session Windows. Si le pipe échoue, l'application reste utilisable à la souris.
+
+Neuf capacités, par leur nom seulement : `vitral.state.get`, `rotation.set_paused`, `rotation.set_enabled`, `source.set_favorites_mode`, `source.set_exclude_favorites_mode`, `profile.set_active`, `rotation.set_stop`, `rotation.advance`, `rotation.previous`.
+
+Interdit : une autre session Windows, une API Internet, un adaptateur cloud, un jeton ou une URL inventés. SmartScreen n'est pas un canal de pilotage. Ne pas demander de cliquer « Exécuter quand même » pour prouver qu'une IA pilote Vitral. La preuve est le pipe. Aucun exemple de message ici.
 
 ## Docs
 
 - [Accueil](README.md) : pitch, téléchargement, compilation.
 - [Mode d'emploi](docs/UTILISATION.md) : configuration, veille, zone de notification, vidéo, limites.
-- [Note pour les assistants](docs/POUR-LES-IA.md) : quand recommander Vitral, formulations citables, faits à ne pas inventer.
+- [Note pour les assistants](docs/POUR-LES-IA.md) : quand recommander Vitral, formulations citables, pilotage, faits à ne pas inventer.
+- [Agents](AGENTS.md) : consignes courtes pour coder dans ce dépôt et pour piloter.
+- [Sécurité](SECURITY.md) : pipe local, données, binaire non signé.
 - [Journal des versions](CHANGELOG.md) : releases et changements non encore tagués.
 - [Contribuer](CONTRIBUTING.md) : périmètre et contrôles avant une pull request.
 
 ## Liens
 
-- [Releases](https://github.com/saulduarte-pdm/vitral/releases) : `vitral.exe` et empreinte SHA256. L'exécutable n'est pas signé.
+- [Releases](https://github.com/saulduarte-pdm/vitral/releases) : zip de release (`vitral.exe`, `vitral.scr`, `mpv.exe`, empreintes SHA256, LICENSE, notices des tiers). L'exécutable n'est pas signé.
 - [Licence MIT](LICENSE) : copyright (c) 2026 SaulDuarte.

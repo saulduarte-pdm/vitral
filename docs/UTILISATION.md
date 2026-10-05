@@ -90,9 +90,10 @@ Les couleurs de bandes (`couleurs_bandes`) et les intervalles de session
 (`intervalles_session`) restent configurables par le JSON en attendant leurs
 onglets UI dédiés. Aucun écran de consultation des logs in-app n'existe :
 le fichier `diagnostic.log` se lit avec un éditeur de texte ou la visionneuse
-associée, ouverte depuis le bouton de la bande DIAGNOSTIC. Ce journal est
-écrit **à côté de l'exécutable** (jamais dans `%APPDATA%\Vitral\`, à la
-différence de `config.json` et `state.json`).
+associée, ouverte depuis le bouton de la bande DIAGNOSTIC. Cette bande
+affiche le chemin réel du journal. Il est écrit à côté de l'exécutable si
+ce dossier est inscriptible, sinon dans `%APPDATA%\Vitral\diagnostic.log`.
+`config.json` et `state.json` restent dans `%APPDATA%\Vitral`.
 
 Structure :
 
@@ -101,7 +102,7 @@ Structure :
 | `folders`       | liste de chemins  | Dossiers sources scannés (sous-dossiers inclus si `recursive` est vrai).                                |
 | `interval_secs` | entier (secondes) | Intervalle de rotation. Minimum 1 s (clampé).                                                         |
 | `banned`        | liste de chemins  | Images exclues durablement de la rotation (fichiers non supprimés). Absent => liste vide.             |
-| `hotkeys`       | objet (6 champs)  | Combinaisons de touches des six actions (`review_current`, `review_previous`, `next`, `previous`, `pause`, `window`). Absent => valeurs par défaut. |
+| `hotkeys`       | objet (8 champs)  | Combinaisons de touches des huit actions (`review_current`, `review_previous`, `next`, `previous`, `pause`, `window`, `favorite`, `ban`). Absent => valeurs par défaut. |
 | `recursive`     | booléen           | Inclure les sous-dossiers lors du scan. Absent => vrai (récursif).                                      |
 
 Exemple (voir aussi `config.example.json`) :
@@ -116,7 +117,7 @@ Exemple (voir aussi `config.example.json`) :
 }
 ```
 
-Au chargement, un `interval_secs` inférieur à 5 est automatiquement ramené à 5.
+Au chargement, un `interval_secs` inférieur à 1 est automatiquement ramené à 1.
 
 ## Lancement
 
@@ -143,8 +144,13 @@ Le raccourci et l'option « démarrage » pointent vers le chemin exact de
 l'exécutable. Pour une installation pérenne, copier `vitral.exe` (et
 `vitral.scr` si l'écran de veille est utilisé) dans un dossier stable (par
 exemple `%LOCALAPPDATA%\Vitral\`) avant de créer le raccourci ou d'activer le
-lancement au démarrage ; sinon un `cargo clean` ou un déplacement du projet
-invalide ces deux mécanismes.
+lancement au démarrage. Un raccourci `.lnk` n'est pas mis à jour tout seul :
+après un `cargo clean` ou un déplacement, il faut le recréer. Au lancement,
+si la valeur de registre Run « Vitral » existe déjà, Vitral la réécrit vers
+l'exécutable courant avec `--tray`. Il ne crée pas cette valeur s'il n'était
+pas inscrit. Si `SCRNSAVE.EXE` désigne un fichier nommé `vitral.scr`, ce
+chemin est réécrit vers le `vitral.scr` courant. Un autre écran de veille
+n'est pas modifié.
 
 Vitral gère lui-même le fond d'écran. Si un autre outil de rotation (par
 exemple « John's Background Switcher ») tourne en même temps, les deux se
@@ -181,7 +187,9 @@ Lancer `vitral.exe`. La fenêtre expose :
 - **Lancer au démarrage de Windows** : case à cocher. Activée, elle inscrit
   l'exécutable courant dans la clé de registre `HKCU\...\Run` avec l'argument
   `--tray` (l'application démarrera masquée) ; désactivée, elle retire l'entrée.
-  L'état affiché reflète le contenu réel du registre.
+  L'état affiché reflète le contenu réel du registre. Si cette valeur existe
+  déjà, le lancement suivant la réécrit vers l'exécutable courant, toujours
+  avec `--tray`. Une valeur absente n'est pas créée.
 - **Hors favoris** : exclusif de « Jouer les favoris ». Le scan laisse de côté
   les favoris. La case, le libellé de la vue compacte, le menu de notification
   et `config.json` suivent le même état.
@@ -196,6 +204,10 @@ Lancer `vitral.exe`. La fenêtre expose :
   Vitral. Un autre écran de veille déjà choisi n'est pas écrasé par une case
   laissée décochée. Rien n'est écrit à l'installation. Si `vitral.scr` est
   absent, la case revient à l'état réel et la ligne de statut signale l'erreur.
+  Si `SCRNSAVE.EXE` désigne déjà un fichier nommé `vitral.scr` (ancien
+  dossier), le lancement de l'exécutable courant réécrit ce chemin. Un autre
+  écran de veille n'est pas touché, et cette réécriture n'allume ni n'éteint
+  la veille.
 
   Le délai avant la veille, la sortie (souris ou clavier) et « Au réveil,
   afficher l'écran d'ouverture de session » restent dans les paramètres
@@ -269,7 +281,7 @@ fin de lecture.
 
 ## Raccourcis clavier globaux
 
-La section **Raccourcis** de la fenêtre permet de personnaliser six actions
+La section **Raccourcis** de la fenêtre permet de personnaliser huit actions
 accessibles par raccourci clavier global, y compris lorsque la fenêtre est
 masquée ou qu'une autre application est au premier plan.
 
@@ -283,6 +295,11 @@ Raccourcis par défaut :
 | Fond précédent                 | Win+Maj+P            |
 | Pause / Reprise                | Win+Maj+Espace       |
 | Afficher / masquer la fenêtre  | Win+Maj+W            |
+| Favori                         | Win+Maj+G            |
+| Bannir                         | Win+Maj+X            |
+
+Favori bascule le favori du fond sous le curseur. Bannir bannit ou débannit
+le fond sous le curseur.
 
 Pour modifier un raccourci : cocher les modificateurs souhaités (Ctrl, Alt, Maj,
 Win), puis cliquer sur **Définir la touche** et appuyer sur la touche principale.
@@ -389,7 +406,8 @@ nativement, ou installer un gestionnaire de propriétés / pack de codecs pour
 le conteneur concerné, résout ce point.
 
 Le lecteur `mpv.exe` est fourni dans le zip de release (à côté de
-`vitral.exe`). Le zip passe d'environ 2 Mo à environ 35 Mo.
+`vitral.exe`). Ce zip contient `vitral.exe`, `vitral.scr`, `mpv.exe`,
+les empreintes SHA256, LICENSE et les notices des tiers.
 Aucun téléchargement supplémentaire n'est nécessaire.
 
 En cas de compilation depuis les sources, placer un `mpv.exe` (build portable,
@@ -427,7 +445,9 @@ cette fonctionnalité sans prévenir. Dans ce cas :
 
 - les fonds images continuent de fonctionner (API officielle IDesktopWallpaper) ;
 - la vidéo concernée est zappée ou remplacée par une image au tick suivant ;
-- le fichier `diagnostic.log` (à côté de l'exécutable) aide à diagnostiquer.
+- le fichier `diagnostic.log` aide à diagnostiquer. La bande DIAGNOSTIC
+  affiche son chemin réel : à côté de l'exécutable si ce dossier est
+  inscriptible, sinon `%APPDATA%\Vitral\diagnostic.log`.
 
 Redémarrer l'Explorateur Windows (ou la session) résout la plupart des cas
 transitoires.
