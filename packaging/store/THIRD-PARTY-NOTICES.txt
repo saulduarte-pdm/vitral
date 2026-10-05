@@ -1,0 +1,12 @@
+Vitral is MIT licensed. See LICENSE at the root of the repository.
+
+mpv.exe is shipped beside vitral.exe so video wallpapers can play. mpv is a
+separate program, licensed under the GNU General Public License, version 2
+or later. It is not part of the MIT code of Vitral.
+
+Source code: https://github.com/mpv-player/mpv
+Windows builds used by the release workflow come from
+https://github.com/shinchiro/mpv-winbuild-cmake
+(the exact archive and SHA256 are pinned in .github/workflows/release.yml).
+
+The corresponding license texts travel with those upstream projects.
