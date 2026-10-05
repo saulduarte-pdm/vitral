@@ -15,5 +15,5 @@ mod windows;
 
 pub(crate) use args::parse_mode;
 pub(crate) use host::{apply_pending, Host};
-pub(crate) use registry::{apply, is_enabled, ApplyError};
+pub(crate) use registry::{apply, is_enabled, reparer_chemin_scr, ApplyError};
 pub(crate) use session::run;

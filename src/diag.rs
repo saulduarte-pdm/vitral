@@ -4,24 +4,107 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-/// Chemin du fichier journal, a cote de l'executable.
-/// Renvoie None si current_exe() echoue.
+/// Dossier retenu pour le journal.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ChoixDossierJournal {
+    /// A cote de l'executable.
+    Exe,
+    /// `%APPDATA%\Vitral`.
+    AppData,
+    /// Aucun des deux n'est utilisable : pas de journal.
+    Aucun,
+}
+
+/// L'exe gagne des qu'il est inscriptible. Sinon AppData s'il est disponible.
+/// Sinon aucun : l'appelant n'ecrit rien.
+fn choisir_dossier_journal(
+    exe_inscriptible: bool,
+    appdata_disponible: bool,
+) -> ChoixDossierJournal {
+    if exe_inscriptible {
+        ChoixDossierJournal::Exe
+    } else if appdata_disponible {
+        ChoixDossierJournal::AppData
+    } else {
+        ChoixDossierJournal::Aucun
+    }
+}
+
+/// Sonde le dossier en y creant un fichier probe, puis le supprime.
+/// `false` si l'ecriture est impossible : le journal n'y sera pas ouvert.
+fn dossier_inscriptible(dir: &Path) -> bool {
+    let chemin = dir.join(format!(".vitral-probe-{}", std::process::id()));
+    let Ok(fichier) = std::fs::OpenOptions::new()
+        .create(true)
+        .write(true)
+        .truncate(true)
+        .open(&chemin)
+    else {
+        return false;
+    };
+    // Fermer le handle avant la suppression (partage Windows).
+    drop(fichier);
+    let _ = std::fs::remove_file(&chemin);
+    true
+}
+
+/// `%APPDATA%\Vitral`, cree en best effort, puis sonde. `None` si inutilisable.
+fn dossier_appdata_disponible() -> Option<PathBuf> {
+    let base = std::env::var_os("APPDATA")?;
+    if base.is_empty() {
+        return None;
+    }
+    let dir = PathBuf::from(base).join("Vitral");
+    if std::fs::create_dir_all(&dir).is_err() {
+        return None;
+    }
+    dossier_inscriptible(&dir).then_some(dir)
+}
+
+/// Un seul calcul pour le processus : sonde, puis repli AppData si besoin.
+fn dossier_journal() -> Option<PathBuf> {
+    static DOSSIER: OnceLock<Option<PathBuf>> = OnceLock::new();
+    DOSSIER
+        .get_or_init(|| {
+            let exe = std::env::current_exe()
+                .ok()
+                .and_then(|exe| exe.parent().map(Path::to_path_buf));
+            let exe_inscriptible = exe.as_ref().is_some_and(|dir| dossier_inscriptible(dir));
+            // Pas de dossier AppData cree quand l'exe suffit.
+            let appdata = if exe_inscriptible {
+                None
+            } else {
+                dossier_appdata_disponible()
+            };
+            match choisir_dossier_journal(exe_inscriptible, appdata.is_some()) {
+                ChoixDossierJournal::Exe => exe,
+                ChoixDossierJournal::AppData => appdata,
+                ChoixDossierJournal::Aucun => None,
+            }
+        })
+        .clone()
+}
+
+/// Chemin du fichier journal.
+///
+/// A cote de l'executable si ce dossier est inscriptible, sinon
+/// `%APPDATA%\Vitral\diagnostic.log`. `None` si aucun des deux n'est
+/// utilisable : l'ecriture reste silencieuse.
 ///
 /// Visible dans le crate (P1-2, bande DIAGNOSTIC de l'onglet Avance) : l'UI
 /// affiche ce chemin et propose de l'ouvrir, sans jamais le recalculer
 /// autrement qu'en appelant cette meme fonction.
 pub(crate) fn log_path() -> Option<PathBuf> {
-    let dir = std::env::current_exe().ok()?.parent()?.to_path_buf();
-    Some(dir.join("diagnostic.log"))
+    dossier_journal().map(|dir| dir.join("diagnostic.log"))
 }
 
-/// Chemin de l'ancien journal (rotation a 512 Kio).
+/// Chemin de l'ancien journal (rotation a 512 Kio), meme dossier que `log_path`.
 fn old_log_path() -> Option<PathBuf> {
-    let dir = std::env::current_exe().ok()?.parent()?.to_path_buf();
-    Some(dir.join("diagnostic.old.log"))
+    dossier_journal().map(|dir| dir.join("diagnostic.old.log"))
 }
 
 /// Formate une ligne de journal : "{secs_epoch} | {msg}\n".
@@ -234,5 +317,33 @@ mod tests {
         assert!(!mesures().is_empty());
         mesure_reinit();
         assert!(mesures().is_empty());
+    }
+
+    #[test]
+    fn choisir_dossier_exe_quand_il_est_inscriptible() {
+        assert_eq!(
+            choisir_dossier_journal(true, true),
+            ChoixDossierJournal::Exe
+        );
+        assert_eq!(
+            choisir_dossier_journal(true, false),
+            ChoixDossierJournal::Exe
+        );
+    }
+
+    #[test]
+    fn choisir_dossier_appdata_si_exe_non_inscriptible() {
+        assert_eq!(
+            choisir_dossier_journal(false, true),
+            ChoixDossierJournal::AppData
+        );
+    }
+
+    #[test]
+    fn choisir_dossier_aucun_si_rien_n_est_utilisable() {
+        assert_eq!(
+            choisir_dossier_journal(false, false),
+            ChoixDossierJournal::Aucun
+        );
     }
 }

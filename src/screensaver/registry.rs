@@ -66,6 +66,48 @@ pub(crate) fn paths_equal(a: &str, b: &str) -> bool {
     norm(a) == norm(b)
 }
 
+/// Réparation du chemin `SCRNSAVE.EXE` au démarrage.
+/// Ne touche pas `ScreenSaveActive`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum ReparationScr {
+    Rien,
+    Reecrire { chemin: String },
+}
+
+/// Nom de fichier, guillemets et slashs retirés comme pour `paths_equal`.
+fn nom_fichier_scr(valeur: &str) -> String {
+    let normalise = valeur
+        .trim()
+        .trim_matches('"')
+        .replace('/', "\\")
+        .trim_end_matches('\\')
+        .to_string();
+    normalise
+        .rsplit('\\')
+        .next()
+        .unwrap_or(normalise.as_str())
+        .to_string()
+}
+
+/// Autre `.scr`, valeur absente ou chemin déjà courant : rien.
+/// Un fichier nommé `vitral.scr` (casse ignorée) mais ailleurs : réécrire
+/// vers le `.scr` courant.
+pub(crate) fn decider_reparation_scr(valeur: Option<&str>, scr_courant: &str) -> ReparationScr {
+    let Some(valeur) = valeur.map(str::trim).filter(|s| !s.is_empty()) else {
+        return ReparationScr::Rien;
+    };
+    if paths_equal(valeur, scr_courant) {
+        return ReparationScr::Rien;
+    }
+    if paths_equal(&nom_fichier_scr(valeur), "vitral.scr") {
+        ReparationScr::Reecrire {
+            chemin: scr_courant.to_string(),
+        }
+    } else {
+        ReparationScr::Rien
+    }
+}
+
 /// La case est cochée seulement si Windows lance déjà notre `.scr`.
 pub(crate) fn checkbox_checked(reg: &Registration, our_scr: &str) -> bool {
     reg.active
@@ -110,6 +152,31 @@ pub(crate) fn apply(want: bool) -> Result<(), ApplyError> {
         Write::Designate { path } => write_designate(&path).map_err(ApplyError::Registry),
         Write::Withdraw => write_withdraw().map_err(ApplyError::Registry),
     }
+}
+
+/// Si `SCRNSAVE.EXE` désigne déjà un fichier nommé `vitral.scr`, réécrit la
+/// valeur vers le `.scr` courant. Ne crée pas la valeur si elle est absente,
+/// ne touche pas un autre écran de veille, et ne modifie pas `ScreenSaveActive`.
+///
+/// Best-effort et silencieux.
+pub(crate) fn reparer_chemin_scr() {
+    let Ok(scr) = our_scr() else {
+        return;
+    };
+    let Ok(reg) = read() else {
+        return;
+    };
+    let courant = scr.display().to_string();
+    if let ReparationScr::Reecrire { chemin } =
+        decider_reparation_scr(reg.path.as_deref(), &courant)
+    {
+        let _ = ecrire_scr_seulement(&chemin);
+    }
+}
+
+/// Écrit uniquement `SCRNSAVE.EXE`. N'allume ni n'éteint la veille.
+fn ecrire_scr_seulement(path: &str) -> windows::core::Result<()> {
+    with_write_key(|hkey| set_sz(hkey, SCR_VALUE, path))
 }
 
 fn our_scr() -> std::io::Result<PathBuf> {
@@ -265,5 +332,67 @@ mod tests {
             Write::None
         );
         assert_eq!(write_for(false, &reg(Some(ours), false), ours), Write::None);
+    }
+
+    #[test]
+    fn reparation_autre_scr_ne_fait_rien() {
+        let courant = r"C:\Vitral\vitral.scr";
+        assert_eq!(
+            decider_reparation_scr(Some(r"C:\Windows\System32\mystify.scr"), courant),
+            ReparationScr::Rien
+        );
+        assert_eq!(
+            decider_reparation_scr(Some(r"C:\Windows\System32\photo.scr"), courant),
+            ReparationScr::Rien
+        );
+    }
+
+    #[test]
+    fn reparation_ancien_vitral_scr_reecrit_vers_le_courant() {
+        let courant = r"C:\Vitral\vitral.scr";
+        assert_eq!(
+            decider_reparation_scr(Some(r"D:\Ancien\vitral.scr"), courant),
+            ReparationScr::Reecrire {
+                chemin: courant.to_string(),
+            }
+        );
+    }
+
+    #[test]
+    fn reparation_deja_courant_ne_fait_rien() {
+        let courant = r"C:\Vitral\vitral.scr";
+        assert_eq!(
+            decider_reparation_scr(Some(courant), courant),
+            ReparationScr::Rien
+        );
+        assert_eq!(
+            decider_reparation_scr(Some(r#""c:/vitral/vitral.scr""#), courant),
+            ReparationScr::Rien
+        );
+    }
+
+    #[test]
+    fn reparation_absente_ne_fait_rien() {
+        assert_eq!(
+            decider_reparation_scr(None, r"C:\Vitral\vitral.scr"),
+            ReparationScr::Rien
+        );
+    }
+
+    #[test]
+    fn reparation_vitral_scr_casse_differente_reecrit() {
+        let courant = r"C:\Vitral\vitral.scr";
+        assert_eq!(
+            decider_reparation_scr(Some(r"D:\Ancien\VITRAL.SCR"), courant),
+            ReparationScr::Reecrire {
+                chemin: courant.to_string(),
+            }
+        );
+        assert_eq!(
+            decider_reparation_scr(Some(r#""D:/Ancien/VITRAL.SCR""#), courant),
+            ReparationScr::Reecrire {
+                chemin: courant.to_string(),
+            }
+        );
     }
 }

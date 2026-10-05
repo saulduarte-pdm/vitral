@@ -23,6 +23,29 @@ const VALUE_NAME: PCWSTR = w!("Vitral");
 /// resterait dans la clé `Run` (lancement en double ou echec silencieux).
 const LEGACY_VALUE_NAME: PCWSTR = w!("WallpaperRotator");
 
+/// Commande ecrite dans `Run` : chemin entre guillemets, puis `--tray`.
+pub(crate) fn commande_lancement(chemin: &std::path::Path) -> String {
+    format!("\"{}\" --tray", chemin.display())
+}
+
+/// Valeur `Vitral` deja presente : reecrire cette commande. Absente : ne pas
+/// la creer (ne pas activer le demarrage).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum DecisionRun {
+    Reecrire { commande: String },
+    NePasCreer,
+}
+
+pub(crate) fn decider_reparation_run(presente: bool, commande: &str) -> DecisionRun {
+    if presente {
+        DecisionRun::Reecrire {
+            commande: commande.to_string(),
+        }
+    } else {
+        DecisionRun::NePasCreer
+    }
+}
+
 /// Supprime l'ancienne entree `Run` laissee par les versions anterieures au
 /// renommage, si elle existe encore.
 ///
@@ -43,6 +66,44 @@ pub fn nettoyer_ancienne_entree() {
         let _ = RegDeleteValueW(hkey, LEGACY_VALUE_NAME);
         let _ = RegCloseKey(hkey);
     }
+}
+
+/// Si la valeur `Vitral` existe dans `Run`, la reecrit vers l'exe courant
+/// (`"<chemin>" --tray`, meme forme que `set_enabled(true)`).
+///
+/// N'en cree pas une si elle est absente. Best-effort et silencieux : un echec
+/// d'ouverture ou d'ecriture ne bloque pas le demarrage.
+pub fn reecrire_commande_si_presente() {
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    let commande = commande_lancement(&exe);
+    unsafe {
+        let mut hkey = HKEY::default();
+        if RegOpenKeyExW(
+            HKEY_CURRENT_USER,
+            RUN_SUBKEY,
+            0,
+            KEY_QUERY_VALUE | KEY_SET_VALUE,
+            &mut hkey,
+        ) != ERROR_SUCCESS
+        {
+            return;
+        }
+        let presente = RegQueryValueExW(hkey, VALUE_NAME, None, None, None, None) == ERROR_SUCCESS;
+        if let DecisionRun::Reecrire { commande: a_ecrire } =
+            decider_reparation_run(presente, &commande)
+        {
+            let _ = ecrire_valeur_run(hkey, &a_ecrire);
+        }
+        let _ = RegCloseKey(hkey);
+    }
+}
+
+fn ecrire_valeur_run(hkey: HKEY, valeur: &str) -> windows::core::Result<()> {
+    let wide: Vec<u16> = valeur.encode_utf16().chain(std::iter::once(0)).collect();
+    let bytes = unsafe { std::slice::from_raw_parts(wide.as_ptr().cast::<u8>(), wide.len() * 2) };
+    unsafe { RegSetValueExW(hkey, VALUE_NAME, 0, REG_SZ, Some(bytes)).ok() }
 }
 
 /// Indique si le lancement au démarrage est actuellement actif, c'est-à-dire
@@ -74,7 +135,7 @@ pub fn set_enabled(enable: bool) -> windows::core::Result<()> {
     let command_wide: Option<Vec<u16>> = if enable {
         let exe =
             std::env::current_exe().map_err(|_| windows::core::Error::from_hresult(E_FAIL))?;
-        let command = format!("\"{}\" --tray", exe.display());
+        let command = commande_lancement(&exe);
         Some(command.encode_utf16().chain(std::iter::once(0)).collect())
     } else {
         None
@@ -110,5 +171,34 @@ pub fn set_enabled(enable: bool) -> windows::core::Result<()> {
 
         let _ = RegCloseKey(hkey);
         outcome.ok()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn commande_met_le_chemin_entre_guillemets_puis_tray() {
+        let chemin = std::path::Path::new(r"C:\Program Files\Vitral\vitral.exe");
+        assert_eq!(
+            commande_lancement(chemin),
+            r#""C:\Program Files\Vitral\vitral.exe" --tray"#
+        );
+    }
+
+    #[test]
+    fn presente_reecrit_absente_ne_cree_pas() {
+        let commande = r#""C:\Vitral\vitral.exe" --tray"#;
+        assert_eq!(
+            decider_reparation_run(true, commande),
+            DecisionRun::Reecrire {
+                commande: commande.to_string(),
+            }
+        );
+        assert_eq!(
+            decider_reparation_run(false, commande),
+            DecisionRun::NePasCreer
+        );
     }
 }

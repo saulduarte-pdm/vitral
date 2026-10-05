@@ -577,6 +577,10 @@ fn main() -> eframe::Result<()> {
     // secondaire qui va rendre la main immediatement) et avant COM, dont il ne
     // depend pas.
     startup::nettoyer_ancienne_entree();
+    // Si Run ou SCRNSAVE.EXE designe deja Vitral, reecrit le chemin vers
+    // l'emplacement courant. Une valeur absente n'est pas creee.
+    startup::reecrire_commande_si_presente();
+    screensaver::reparer_chemin_scr();
 
     // COM en STA pour IDesktopWallpaper (compatible avec l'init STA de rfd).
     unsafe {
