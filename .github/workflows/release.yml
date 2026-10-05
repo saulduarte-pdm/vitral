@@ -49,23 +49,34 @@ jobs:
           "$hash *mpv.exe" | Out-File -Encoding ascii target/release/mpv.exe.sha256
           "VITRAL_MPV_SHA256=$hash" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
+      # .cargo/config.toml pointe vers cet exe. Il n'est pas versionne :
+      # Cargo ne demarre pas tant qu'il n'est pas produit ici.
+      - name: Compiler le wrapper vitral.scr
+        run: rustc --edition 2021 -O -o tools/rustc_wrapper.exe tools/rustc_wrapper_bin.rs
+
       - name: Build (release)
         run: cargo build --release --locked
 
-      - name: Calculer le checksum SHA256 de l'exe
+      - name: Calculer les checksums SHA256 de vitral.exe et vitral.scr
         run: |
-          $hash = (Get-FileHash target/release/vitral.exe -Algorithm SHA256).Hash
-          "$hash *vitral.exe" | Out-File -Encoding ascii target/release/vitral.exe.sha256
+          $hashExe = (Get-FileHash target/release/vitral.exe -Algorithm SHA256).Hash
+          "$hashExe *vitral.exe" | Out-File -Encoding ascii target/release/vitral.exe.sha256
+          $hashScr = (Get-FileHash target/release/vitral.scr -Algorithm SHA256).Hash
+          "$hashScr *vitral.scr" | Out-File -Encoding ascii target/release/vitral.scr.sha256
         shell: pwsh
 
-      - name: Creer le zip de release (exe + mpv.exe + sha256)
+      - name: Creer le zip de release
         shell: pwsh
         run: |
           Compress-Archive -Path @(
             "target/release/vitral.exe",
+            "target/release/vitral.scr",
             "target/release/mpv.exe",
             "target/release/vitral.exe.sha256",
-            "target/release/mpv.exe.sha256"
+            "target/release/vitral.scr.sha256",
+            "target/release/mpv.exe.sha256",
+            "LICENSE",
+            "packaging/store/THIRD-PARTY-NOTICES.txt"
           ) -DestinationPath "target/release/vitral.zip"
 
       - name: Publier sur la release GitHub
@@ -75,5 +86,7 @@ jobs:
             target/release/vitral.zip
             target/release/vitral.exe
             target/release/vitral.exe.sha256
+            target/release/vitral.scr
+            target/release/vitral.scr.sha256
             target/release/mpv.exe.sha256
           generate_release_notes: true
