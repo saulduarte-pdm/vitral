@@ -63,6 +63,8 @@ Depuis `v0.20.0` (2026-09-09). Pas encore tagué ; la crate reste en 0.20.0.
 
 ### Corrigé
 
+- **Gel par écran** : le clavier tactile (TabTip) ne gèle plus l'écran qu'il
+  couvre au repos. Le fond ne reste plus noir sur cet écran.
 - **Sonde plein écran** : les fenêtres cloaked sont ignorées. Le cadre
   Explorer de la zone de travail ne gèle plus les écrans. Une fenêtre
   Explorer maximisée gèle seulement le sien.
