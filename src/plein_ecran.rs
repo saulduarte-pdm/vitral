@@ -59,9 +59,13 @@ pub fn couvre_moniteur(fenetre: Rect, moniteur: Rect) -> bool {
 /// - `"Cua.AgentCursorOverlay"` : calque transparent de l'agent Cursor, de la
 ///   taille du bureau virtuel. Il couvre tous les moniteurs sans etre une
 ///   application en plein ecran.
+/// - `"ShellHandwritingCanvas…"` : canevas du clavier manuscrit (TabTip).
+///   Windows ajoute un GUID entre accolades au nom de classe. La fenetre
+///   couvre le moniteur principal meme quand personne n'ecrit.
 ///
 /// Comparaison sensible a la casse : ces noms de classe Win32 sont fixes par
-/// le systeme ou par vitral lui-meme, jamais variables.
+/// le systeme ou par vitral lui-meme, jamais variables. Le canevas d'ecriture
+/// est reconnu par prefixe a cause du GUID.
 pub fn classe_a_ignorer(classe: &str) -> bool {
     matches!(
         classe,
@@ -71,7 +75,7 @@ pub fn classe_a_ignorer(classe: &str) -> bool {
             | "Shell_SecondaryTrayWnd"
             | "vitral_video_host"
             | "Cua.AgentCursorOverlay"
-    )
+    ) || classe.starts_with("ShellHandwritingCanvas")
 }
 
 /// Vrai si l'executable qui possede la fenetre est un hote du shell, pas une
@@ -81,11 +85,16 @@ pub fn classe_a_ignorer(classe: &str) -> bool {
 /// moniteur principal meme quand le clavier tactile est ferme. Ce rectangle
 /// geleait l'ecran alors qu'aucune lecture n'etait en plein ecran.
 ///
+/// `TabTip.exe` est le meme clavier. Son canevas `ShellHandwritingCanvas`
+/// couvre aussi le moniteur principal au repos. Le filtre de classe suffit
+/// pour ce canevas ; l'executable couvre une autre fenetre TabTip du meme
+/// gabarit si le nom de classe change.
+///
 /// `chemin` peut etre un chemin complet : seul le nom de fichier est compare,
 /// sans tenir compte de la casse.
 pub fn executable_a_ignorer(chemin: &str) -> bool {
     let nom = chemin.rsplit(['\\', '/']).next().unwrap_or(chemin);
-    nom.eq_ignore_ascii_case("TextInputHost.exe")
+    nom.eq_ignore_ascii_case("TextInputHost.exe") || nom.eq_ignore_ascii_case("TabTip.exe")
 }
 
 /// Vrai si l'attribut DWM `DWMWA_CLOAKED` dit que la fenetre est masquee
@@ -276,11 +285,26 @@ mod tests {
     }
 
     #[test]
+    fn classe_a_ignorer_canevas_ecriture_tabtip() {
+        assert!(classe_a_ignorer(
+            "ShellHandwritingCanvas {18E91349-E229-4995-8049-7437243BBCC3}"
+        ));
+        assert!(!classe_a_ignorer("Shell_TrayWndExtra"));
+    }
+
+    #[test]
     fn executable_a_ignorer_text_input_host() {
         assert!(executable_a_ignorer(
             r"C:\Windows\SystemApps\InputApp\TextInputHost.exe"
         ));
         assert!(!executable_a_ignorer(r"C:\Jeux\film.exe"));
+    }
+
+    #[test]
+    fn executable_a_ignorer_tabtip() {
+        assert!(executable_a_ignorer(
+            r"C:\Program Files\Common Files\microsoft shared\ink\TabTip.exe"
+        ));
     }
 
     #[test]
