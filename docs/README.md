@@ -13,6 +13,7 @@ Le binaire téléchargeable reste la release indiquée dans le
 ## Pour les contributeurs
 
 - [Contribuer](../CONTRIBUTING.md) — périmètre et contrôles avant une pull request.
+- [Code de conduite](../CODE_OF_CONDUCT.md).
 - [PRD](PRD.md) — problème, solution, critères.
 - [Design](DESIGN.md) — identité visuelle telle qu'implémentée.
 - [Recette manuelle](RECETTE.md) — ce que les tests automatiques ne couvrent pas.
