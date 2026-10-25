@@ -253,12 +253,12 @@ pub struct Config {
     pub hors_favoris_actif: bool,
     /// Met en pause la rotation sur le moniteur ou une application est en
     /// plein ecran (les autres moniteurs continuent normalement). Voir
-    /// docs/specs/2026-07-25-pause-selective-plein-ecran.md.
+    /// docs/archive/specs/2026-07-25-pause-selective-plein-ecran.md.
     #[serde(default = "default_pause_plein_ecran")]
     pub pause_plein_ecran: bool,
     /// Ferme vitral automatiquement (ecrans restaures, mpv tues) quand
     /// Windows s'eteint, redemarre ou ferme la session utilisateur. Voir
-    /// docs/specs/2026-07-26-gestion-extinction-windows.md.
+    /// docs/archive/specs/2026-07-26-gestion-extinction-windows.md.
     #[serde(default = "default_fermer_avec_windows")]
     pub fermer_avec_windows: bool,
     /// Colle la fenêtre à la tranche de la barre des tâches à l'ouverture,
@@ -620,8 +620,8 @@ mod tests_persistance_0_15_1 {
         // `pause_plein_ecran` et `fermer_avec_windows` valent true par defaut,
         // contrairement a la plupart des booleens de `Config` qui valent false.
         // Ce n'est pas une incoherence : leurs specs respectives
-        // (docs/specs/2026-07-25-pause-selective-plein-ecran.md et
-        // docs/specs/2026-07-26-gestion-extinction-windows.md) exigent que le
+        // (docs/archive/specs/2026-07-25-pause-selective-plein-ecran.md et
+        // docs/archive/specs/2026-07-26-gestion-extinction-windows.md) exigent que le
         // comportement soit ACTIF par defaut, y compris pour les installations
         // existantes dont le config.json ne contient pas encore le champ.
         // D'ou les fonctions dediees `default_pause_plein_ecran` et

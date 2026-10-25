@@ -169,7 +169,7 @@ impl App {
         self.historique_state.recul_index = 0;
         self.historique_state.lot_avant_recul.clear();
         // Instrumentation de la phase 1 du chantier
-        // docs/specs/2026-08-15-latence-demarrage-thread-ui.md : mesure la
+        // docs/archive/specs/2026-08-15-latence-demarrage-thread-ui.md : mesure la
         // repartition du cout du gel de l'interface au clic sur "Demarrer".
         diag::mesure_reinit();
         let t_total = std::time::Instant::now();
@@ -239,7 +239,7 @@ impl App {
         // ecrans exclus manuellement (disabled_screens) sont ecartes de meme.
         screens.retain(|&e| self.ecran_utilisable(e));
 
-        // Pause selective plein ecran (docs/specs/2026-07-25-pause-selective-
+        // Pause selective plein ecran (docs/archive/specs/2026-07-25-pause-selective-
         // plein-ecran.md, lot 7b) : le filtre est ICI, et non dans
         // `ecran_utilisable`, car cette derniere a six appelants dont des
         // ACTIONS MANUELLES (reposer un fond depuis l'historique, Fond

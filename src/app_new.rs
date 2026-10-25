@@ -59,7 +59,7 @@ impl App {
         }
         // Capture avant que `config` ne soit deplace dans `Self` ci-dessous.
         let profil_nom_input = config.profil_actif.clone();
-        // Historiques restaures au demarrage (docs/specs/2026-07-25-historique-
+        // Historiques restaures au demarrage (docs/archive/specs/2026-07-25-historique-
         // par-profil.md) : capture avant que `state` et `config` ne soient
         // deplaces dans `Self` ci-dessous. Memoire seule : pas de restauration,
         // et on efface ce qui etait deja sur disque.

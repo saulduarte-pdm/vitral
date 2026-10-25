@@ -1,5 +1,5 @@
 //! Noyau pur de la pause selective plein ecran (voir
-//! docs/specs/2026-07-25-pause-selective-plein-ecran.md).
+//! docs/archive/specs/2026-07-25-pause-selective-plein-ecran.md).
 //!
 //! Ce module ne fait AUCUN appel Win32 et n'importe ni la crate `windows`, ni
 //! `eframe`/`egui` : c'est ce qui le rend testable sans environnement

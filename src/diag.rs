@@ -152,7 +152,7 @@ pub fn init() {
 }
 
 // Instrumentation de la phase 1 du chantier
-// docs/specs/2026-08-15-latence-demarrage-thread-ui.md : accumulateur de
+// docs/archive/specs/2026-08-15-latence-demarrage-thread-ui.md : accumulateur de
 // mesures par etape, destine a attribuer le cout du gel de l'interface au
 // clic sur "Demarrer". Le code instrumente tourne entierement sur le thread
 // UI, d'ou le thread_local plutot qu'un etat partage synchronise.

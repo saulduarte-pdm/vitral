@@ -1,6 +1,6 @@
 //! Fermeture propre de vitral a l'extinction, au redemarrage ou a la
 //! fermeture de session de Windows (voir
-//! docs/specs/2026-07-26-gestion-extinction-windows.md).
+//! docs/archive/specs/2026-07-26-gestion-extinction-windows.md).
 //!
 //! Le module est coupe en deux parties, meme decoupage que
 //! `plein_ecran.rs` / `sonde_plein_ecran.rs` :

@@ -120,7 +120,7 @@ pub(crate) struct SpecSousMenuEcran {
 ///
 /// Fonction pure (testable). Le titre du sous-menu est compose par SEGMENTS
 /// traduits (prefixe + numero d'ecran 1-based), jamais par template a trous
-/// (voir docs/superpowers/specs/2026-07-18-i18n-design.md).
+/// (voir docs/archive/superpowers/specs/2026-07-18-i18n-design.md).
 ///
 /// Si le fond courant de l'ecran est un favori (`deja_favori`) et qu'il n'est
 /// pas un ecran noir (`nom` non vide), le titre est prefixe de l'etoile

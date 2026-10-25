@@ -1,6 +1,6 @@
 //! Calcul pur du (re)scan des dossiers et des purges des listes persistantes.
 //!
-//! Separe du reste de `App::refresh()` (docs/specs/2026-08-15-latence-demarrage-thread-ui.md,
+//! Separe du reste de `App::refresh()` (docs/archive/specs/2026-08-15-latence-demarrage-thread-ui.md,
 //! lot 1) pour permettre au lot 2 d'executer ce calcul hors du thread UI :
 //! aucun acces au disque n'est fait en dur ici, tout est injecte, comme
 //! `folders::chemins_a_purger`. Aucun thread n'est cree dans ce module.
@@ -57,7 +57,7 @@ pub(crate) fn calculer_avec(
     fichier_existe: &dyn Fn(&Path) -> bool,
 ) -> ResultatRefresh {
     // Instrumentation phase 1 du chantier
-    // docs/specs/2026-08-15-latence-demarrage-thread-ui.md : la campagne de
+    // docs/archive/specs/2026-08-15-latence-demarrage-thread-ui.md : la campagne de
     // mesure a impute 96 pour cent du gel de mise en route a refresh(), sans
     // dire lequel de ses deux travaux lourds coute -- le scan des dossiers,
     // ou les purges qui font un exists() par chemin persiste. Les correctifs
@@ -189,7 +189,7 @@ pub(crate) fn calculer(entrees: &EntreesRefresh) -> ResultatRefresh {
 
 /// Lance `calculer` dans un thread de travail nomme "refresh" et renvoie le
 /// canal de reception du resultat, etiquete par le numero de generation fourni
-/// (lot 2, docs/specs/2026-08-15-latence-demarrage-thread-ui.md) : `refresh()`
+/// (lot 2, docs/archive/specs/2026-08-15-latence-demarrage-thread-ui.md) : `refresh()`
 /// ne bloque plus le thread UI, elle arme ce thread et retourne aussitot.
 ///
 /// `generation` permet a l'appelant de reconnaitre un resultat perime : une

@@ -22,7 +22,7 @@ pub struct State {
     /// Amorce : les prochains medias que la rotation allait poser au moment
     /// de la derniere ecriture, un par ecran actif a cet instant. Permet au
     /// demarrage suivant de poser un fond immediatement, sans attendre le
-    /// scan des dossiers (docs/specs/2026-08-16-amorce-persistee-premiers-fonds.md).
+    /// scan des dossiers (docs/archive/specs/2026-08-16-amorce-persistee-premiers-fonds.md).
     ///
     /// Ecrite a CHAQUE rotation (pas seulement a la fermeture) : une fermeture
     /// brutale (plantage, extinction Windows, kill) saute toute logique de

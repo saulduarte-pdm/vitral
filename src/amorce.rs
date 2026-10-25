@@ -3,7 +3,7 @@
 //! Calcule quels chemins persister comme amorce a chaque rotation, et comment
 //! les reutiliser au demarrage suivant pour poser un fond avant meme que le
 //! scan des dossiers ne soit termine. Voir
-//! docs/specs/2026-08-16-amorce-persistee-premiers-fonds.md pour la
+//! docs/archive/specs/2026-08-16-amorce-persistee-premiers-fonds.md pour la
 //! conception complete. Ce module ne fait aucun cablage dans `App` : il ne
 //! contient que du calcul pur, teste sans acces disque (comme `refresh` et
 //! `rotation`). Le cablage (appel a chaque rotation depuis `App::persist_state`,
