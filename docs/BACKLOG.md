@@ -1,7 +1,7 @@
 # Index du backlog Vitral
 
 Point d’entrée unique pour les fiches `docs/archive/BACKLOG-*.md`.  
-Dernière mise à jour : **2026-10-04** (écran de veille : recette Windows OK, PR #35 encore ouverte).
+Dernière mise à jour : **2026-10-04** (écran de veille : recette Windows OK, PR #35 fusionnée, merge `177dc37`).
 
 Spec historique priorisée (soldée) : [`specs/2026-07-02-backlog.md`](archive/specs/2026-07-02-backlog.md).
 
@@ -29,7 +29,7 @@ Suivant par écran et P4 (dossier assigné à un écran) sont sortis du futur : 
 | Fiche | Sujet | Note |
 |--------|--------|------|
 | [`BACKLOG-PAUSE-PLEIN-ECRAN-RESSOURCES.md`](archive/BACKLOG-PAUSE-PLEIN-ECRAN-RESSOURCES.md) | Plein écran : geler chaque écran couvert | Recette OK 2026-09-24 (`feat/pause-plein-ecran-tous-ecrans`) |
-| [`BACKLOG-VEILLE-ECRAN.md`](archive/BACKLOG-VEILLE-ECRAN.md) | Vitral est l’écran de veille Windows ; images d’amorce | Recette OK 2026-10-04 (`59cc342`). PR [#35](https://github.com/saulduarte-pdm/vitral/pull/35) encore ouverte. |
+| [`BACKLOG-VEILLE-ECRAN.md`](archive/BACKLOG-VEILLE-ECRAN.md) | Vitral est l’écran de veille Windows ; images d’amorce | Recette OK 2026-10-04 (`59cc342`). PR [#35](https://github.com/saulduarte-pdm/vitral/pull/35) fusionnée le 2026-10-04 (merge `177dc37`). |
 
 ---
 
