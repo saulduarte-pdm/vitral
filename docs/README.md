@@ -22,6 +22,7 @@ Le binaire téléchargeable reste la release indiquée dans le
 - [Journal des versions](../CHANGELOG.md).
 - [Sécurité](../SECURITY.md).
 - [Note de release v0.20.0](RELEASE-0.20.0.md) — dernière release taguée.
+- [Note de release v0.21.0](RELEASE-0.21.0.md) — préparée, tag absent.
 - [Chantier A1](interne/PLAN-A1.md) — plan, décisions, recette et synthèse, hors vitrine.
 
 Les specs datées de septembre 2026 et après restent dans [specs/](specs/).
