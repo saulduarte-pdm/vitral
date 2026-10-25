@@ -68,7 +68,7 @@
 **Files:**
 - Modify: `Cargo.toml` (champ `version`)
 - Modify: `CONTRIBUTING.md:21`
-- Optionnel : déplacer `MEMO-DECISIONS-A1.md`, `PLAN-A1.md`, `DOC-RECETTE-A1.md`, `claudedesign.md`, `SYNTHÈSE-DESIGN.md` vers `docs/` **seulement si l’utilisateur le demande** (fichiers racine historiques).
+- Optionnel : déplacer `MEMO-DECISIONS-A1.md`, `PLAN-A1.md`, `DOC-RECETTE-A1.md`, `claudedesign.md`, `SYNTHÈSE-DESIGN.md` vers `docs/` **seulement si l’utilisateur le demande** (fichiers racine historiques). Fait le 2026-10-25 : ces fichiers sont dans [`docs/interne/`](../../interne/).
 
 - [x] **Step 1:** Décider avec l’utilisateur (sinon défaut) : bumper `Cargo.toml` à `0.19.0-alpha1` pour coller au tag, **ou** laisser 0.18.0 et noter l’écart dans CHANGELOG. Ne pas inventer un numéro.
 - [x] **Step 2:** Remplacer la phrase « Code (identifiants, types) en anglais » par : identifiants métier en français (`poser`, `lot`, `bande`), couche Win32/OS en anglais, commentaires et rustdoc en français.
@@ -114,7 +114,7 @@
 
 ## Phase 2 — Moyen terme (après CI verte)
 
-### Task 5: Code dormant (aligné sur `docs/BACKLOG-CODE-DORMANT.md`)
+### Task 5: Code dormant (aligné sur `docs/archive/BACKLOG-CODE-DORMANT.md`)
 
 **Files:**
 - Modify: `src/ui_central.rs` (`ui_panneau_central` ~L365, `#[allow(dead_code)]`)
@@ -123,7 +123,7 @@
 - Modify: `src/ui_bas/pied.rs` — supprimer le module s’il n’a plus d’appelant live
 - Verify: `graft callers` (ou grep) avant chaque suppression
 
-- [x] **Step 1:** Relire `docs/BACKLOG-CODE-DORMANT.md` — il est partiellement stale (intervalle déjà retiré ; `vider` réactivé). Ne supprimer que ce qui est **encore** mort.
+- [x] **Step 1:** Relire `docs/archive/BACKLOG-CODE-DORMANT.md` — il est partiellement stale (intervalle déjà retiré ; `vider` réactivé). Ne supprimer que ce qui est **encore** mort.
 - [x] **Step 2:** Pour chaque symbole : `graft callers <sym>` ; 0 callers live → supprimer. Ne pas toucher aux jetons DS (`docs/PLAN.md`).
 - [x] **Step 3:** `ensure_stitch_textures` : ne plus appeler chaque frame ; charger seulement si une surface stitch est réellement peinte. Mesure : pas de nouvelle texture au repos en vue compacte native.
 - [x] **Step 4:** `cargo test --lib` + clippy. Commit `chore: retirer le code UI dormant encore compilé`
@@ -166,7 +166,7 @@
 - [x] **Step 1:** Extraire 3 sous-structs `pub(crate)` : `TrayState`, `HotkeyState`, `FenetreState` (noms alignés sur `MediaState` / `RotationState`). `InterfaceState` les compose. Pas de changement de comportement.
 - [x] **Step 2:** `cargo test --locked` : 798 passed (5 tests nouveaux sur les sous-états + filet existant). Clippy `-D warnings` vert. Plafond 800 vert.
 - [x] **Step 3:** Commit `refactor: scinder InterfaceState en sous-états`
-- [x] Domaine tray : `hide_to_tray` / `show_from_tray` extraits de `impl App` vers des fonctions libres (`app_update::fenetre`), opérant sur `FenetreState` (`marquer_masquee` / `marquer_reveillee`) et `TrayState` (flyout). Suite (hotkeys, revue, profils, fenêtre restante) : [`docs/BACKLOG-APP-METHODES-DOMAINES.md`](../../BACKLOG-APP-METHODES-DOMAINES.md) — hors sprint, un domaine par commit.
+- [x] Domaine tray : `hide_to_tray` / `show_from_tray` extraits de `impl App` vers des fonctions libres (`app_update::fenetre`), opérant sur `FenetreState` (`marquer_masquee` / `marquer_reveillee`) et `TrayState` (flyout). Suite (hotkeys, revue, profils, fenêtre restante) : [`docs/archive/BACKLOG-APP-METHODES-DOMAINES.md`](../../archive/BACKLOG-APP-METHODES-DOMAINES.md) — hors sprint, un domaine par commit.
 
 ---
 

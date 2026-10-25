@@ -4,14 +4,14 @@
 **Date d'observation :** 2026-09-07.  
 **Date de clôture :** 2026-09-09.  
 
-**Complément 2026-09-14 :** le saut de hauteur compacte restant (AFFICHER / épuisement = rangée sous la bande) est clos par overlay dans la bande statut. Spec : [`superpowers/specs/2026-09-14-compact-overlay-bande-statut-design.md`](superpowers/specs/2026-09-14-compact-overlay-bande-statut-design.md). Toujours pas de hauteur morte ni de `COMPACT_W` figé.
+**Complément 2026-09-14 :** le saut de hauteur compacte restant (AFFICHER / épuisement = rangée sous la bande) est clos par overlay dans la bande statut. Spec : [`superpowers/specs/2026-09-14-compact-overlay-bande-statut-design.md`](../superpowers/specs/2026-09-14-compact-overlay-bande-statut-design.md). Toujours pas de hauteur morte ni de `COMPACT_W` figé.
 
 **Périmètre (à l'ouverture) :** *ne pas coder tant que le chantier n'est pas ouvert.* Cette fiche conserve le constat et la règle produit.  
 **Vue :** **surtout compacte** (hauteur au contenu). L’étendu occupe la zone de travail : pas le même sursaut de fenêtre, mais la même ligne s’affiche encore.
 
 ## Résolution
 
-`ligne_message` n’affiche plus que le résultat d’un geste ou une panne. Scan, recyclage, « N images à voir », « N écrans détectés », « seules des vidéos », « dernières images » et « fond appliqué » passent par `Statut::journaliser`. Hold TTL : un AFFICHER non-Erreur n’est pas écrasé par un `poser` de routine (tout-retirer / reset cycle). Favori : `App::basculer_favori` (écran, tray, table étendue, Paramètres). Une `Erreur` perce `cycle_epuise` jusqu’à expiration du TTL. Pas de hauteur morte ni de `COMPACT_W` figé. Contrat dans [`UI.md`](UI.md) (compact : overlay dans la bande ; étendu : rangée sous la bande).
+`ligne_message` n’affiche plus que le résultat d’un geste ou une panne. Scan, recyclage, « N images à voir », « N écrans détectés », « seules des vidéos », « dernières images » et « fond appliqué » passent par `Statut::journaliser`. Hold TTL : un AFFICHER non-Erreur n’est pas écrasé par un `poser` de routine (tout-retirer / reset cycle). Favori : `App::basculer_favori` (écran, tray, table étendue, Paramètres). Une `Erreur` perce `cycle_epuise` jusqu’à expiration du TTL. Pas de hauteur morte ni de `COMPACT_W` figé. Contrat dans [`UI.md`](../UI.md) (compact : overlay dans la bande ; étendu : rangée sous la bande).
 
 ## Observation utilisateur
 

@@ -2,7 +2,7 @@
 
 **Date :** 2026-09-07
 **Statut :** **livré** (2026-09-07) — `src/ui_bas/intervalle.rs` (`c1075d8` … `2172839`, `71b32dd`).
-**Idée amont :** [`2026-08-30-intervalle-saisie-clavier.md`](2026-08-30-intervalle-saisie-clavier.md)
+**Idée amont :** [`2026-08-30-intervalle-saisie-clavier.md`](../archive/specs/2026-08-30-intervalle-saisie-clavier.md)
 **Prérequis :** gabarit compact / étendu **figé** (lots A–E du 2026-09-07 livrés). Le pied INTERVALLE ± a survécu.
 
 ## 0. Décisions prises

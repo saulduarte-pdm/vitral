@@ -2,7 +2,7 @@
 
 Date : 2026-09-18. Décisions validées en session (produit **A**, historique **A**).
 
-Antécédent : [`docs/BACKLOG-PROFIL-HORS-FAVORIS.md`](../../BACKLOG-PROFIL-HORS-FAVORIS.md). Patron mode Favoris : `Config::favoris_actif`, `App::basculer_favoris`, `refresh::calculer_avec`, tray `CibleProfil::Favoris`, ACP `source.set_favorites_mode`.
+Antécédent : [`docs/archive/BACKLOG-PROFIL-HORS-FAVORIS.md`](../../archive/BACKLOG-PROFIL-HORS-FAVORIS.md). Patron mode Favoris : `Config::favoris_actif`, `App::basculer_favoris`, `refresh::calculer_avec`, tray `CibleProfil::Favoris`, ACP `source.set_favorites_mode`.
 
 Branche : `feat/mode-hors-favoris` depuis `origin/main`. Pas de commit sur `main`. Ne pas rouvrir le chantier compacte Favoris clos.
 

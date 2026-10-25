@@ -68,7 +68,7 @@ Cette spec **n’est plus la source de vérité**. Conserver comme historique de
 
 **Fait** — Ref analysée : branche `main`, commit `579b4f1e3628f1b191e8806113106fbe1bc35511`. Les autres branches visibles comprennent notamment `claude/menu-black-display-bug-5ihcov`, `feat/vue-compacte-proportions-dpi`, `fix/diag-flash-apres-ban` et `snapshot/2026-08-30`; elles ne font pas partie de cette analyse.
 
-**Fait** — La racine contient `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `deny.toml`, `build.rs`, `rebuild.ps1`, `.cargo/`, `.github/`, ainsi que des documents de conception, de planification et recette : `README.md`, `PLAN-A1.md`, `MEMO-DECISIONS-A1.md`, `SYNTHÈSE-DESIGN.md`, `DOC-RECETTE-A1.md` et `claudedesign.md`.
+**Fait** — La racine contient `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `deny.toml`, `build.rs`, `rebuild.ps1`, `.cargo/`, `.github/`, ainsi que des documents de conception, de planification et recette : `README.md`, `PLAN-A1.md`, `MEMO-DECISIONS-A1.md`, `SYNTHÈSE-DESIGN.md`, `DOC-RECETTE-A1.md` et `claudedesign.md`. Depuis le 2026-10-25, ces cinq documents de chantier sont dans [`docs/interne/`](../interne/).
 
 **Fait** — La CI comporte au moins `.github/workflows/ci.yml` et `.github/workflows/release.yml`. Leur contenu effectif, la politique de clippy et les commandes exactes exécutées n’ont pas été rendus disponibles dans les retours d’inspection reçus.
 
@@ -108,7 +108,7 @@ Cette spec **n’est plus la source de vérité**. Conserver comme historique de
 - `src/rotation.rs`, `src/app_rotation.rs`, `src/refresh.rs`
 - `src/profil.rs`, `src/app_profils.rs`, `src/favoris.rs`, `src/folders.rs`, `src/scanner.rs`
 - `src/hotkeys.rs`, `src/tray/**`, `src/ui.rs`, `src/window.rs`, `src/app_interface.rs`
-- `README.md`, `PLAN-A1.md`, `MEMO-DECISIONS-A1.md`, `SYNTHÈSE-DESIGN.md`, `DOC-RECETTE-A1.md`, `claudedesign.md`.
+- `README.md`, et dans [`docs/interne/`](../interne/) : `PLAN-A1.md`, `MEMO-DECISIONS-A1.md`, `SYNTHÈSE-DESIGN.md`, `DOC-RECETTE-A1.md`, `claudedesign.md`.
 
 # 5. Inventaire intentions → capabilities
 

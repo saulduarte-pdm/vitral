@@ -2,7 +2,7 @@
 
 **Statut :** lots 1–3 **partiellement livrés** (2026-09-07). Restent : `prolonger::poser`, `assets/stitch/*`, lot 4 jetons DS.  
 **Date d’inventaire :** 2026-09-04, recalé 2026-09-07.  
-**Spec :** [`specs/2026-09-07-code-dormant.md`](specs/2026-09-07-code-dormant.md).  
+**Spec :** [`specs/2026-09-07-code-dormant.md`](../specs/2026-09-07-code-dormant.md).  
 **Périmètre restant :** *ne pas* lancer un grand prune jetons DS ; `prolonger::poser` / stitch disque seulement si un chantier dédié s’ouvre. Complète [`BACKLOG-AMORCE-LANCEMENT-PREMIER-FOND.md`](BACKLOG-AMORCE-LANCEMENT-PREMIER-FOND.md).
 
 ## Méthode
@@ -27,7 +27,7 @@ Le PRD et la clôture design (2026-08-20) **excluent une chasse agressive au cod
 | **Pied compact / étendu legacy** | **Retiré** (2026-09-07, P2.1) | — | Module `ui_bas/pied.rs` (`poser_compact`, `poser_etendu`) supprimé |
 | **Carte « Prolonger » legacy** | Remplacée par les **puits** (bande surface) | `prolonger::poser` (`prolonger.rs`) | `etats_ligne_ecran` / `EtatsLigneEcran` restent **vivants** (compact, revue) |
 | **Formats chrono condensés** | Remplacés par affichage puits actuel | `format_min_dixieme`, `chrono_serre` (`compact.rs`) | Conservés pour les tests unitaires du format |
-| **Champ intervalle éditable (ancienne ligne Paramètres)** | **Déjà retiré** (avant P2.1) | — | `largeur_champ_intervalle` / `ui_champ_intervalle` absents du code. Spec : `docs/specs/2026-08-30-intervalle-saisie-clavier.md` |
+| **Champ intervalle éditable (ancienne ligne Paramètres)** | **Déjà retiré** (avant P2.1) | — | `largeur_champ_intervalle` / `ui_champ_intervalle` absents du code. Spec : `docs/archive/specs/2026-08-30-intervalle-saisie-clavier.md` |
 | **Pause minimale configurable** | Constante jamais branchée | `MIN_PAUSE_SECS` (`config.rs`) | Réservée à une future borne basse de pause |
 
 ---
@@ -129,14 +129,14 @@ Les clés `BtnEffacerHistorique` / `TitreConfirmEffacerHistorique` / `CorpsConfi
 
 ## 5. Chantiers gelés / abandonnés (hors code mort strict)
 
-Référence : `docs/specs/2026-07-02-backlog.md`
+Référence : `docs/archive/specs/2026-07-02-backlog.md`
 
 | Chantier | Statut |
 |----------|--------|
 | P2 — Miniatures revue | Abandonné (coût binaire `image`) |
-| P4 — Contrôle par écran | Prévu V2 (2026-10-02) — [`specs/2026-10-02-interface-moderne-v2.md`](specs/2026-10-02-interface-moderne-v2.md) |
-| Saisie clavier intervalle | **Livré** (2026-09-07) — [`2026-09-07-intervalle-saisie-clavier.md`](specs/2026-09-07-intervalle-saisie-clavier.md) |
-| Proportions compact multi-écran | **Clos** (2026-09-07) — étirement plus observé. Spec [`2026-09-07-vue-compacte-proportions-dpi.md`](specs/2026-09-07-vue-compacte-proportions-dpi.md) § Constat |
+| P4 — Contrôle par écran | Prévu V2 (2026-10-02) — [`specs/2026-10-02-interface-moderne-v2.md`](../specs/2026-10-02-interface-moderne-v2.md) |
+| Saisie clavier intervalle | **Livré** (2026-09-07) — [`2026-09-07-intervalle-saisie-clavier.md`](../specs/2026-09-07-intervalle-saisie-clavier.md) |
+| Proportions compact multi-écran | **Clos** (2026-09-07) — étirement plus observé. Spec [`2026-09-07-vue-compacte-proportions-dpi.md`](../specs/2026-09-07-vue-compacte-proportions-dpi.md) § Constat |
 
 ---
 
@@ -144,7 +144,7 @@ Référence : `docs/specs/2026-07-02-backlog.md`
 
 **Ne pas** lancer un grand nettoyage en parallèle d’un chantier UI actif.
 
-Ordre d’exécution : [`specs/2026-09-07-code-dormant.md`](specs/2026-09-07-code-dormant.md). Résumé :
+Ordre d’exécution : [`specs/2026-09-07-code-dormant.md`](../specs/2026-09-07-code-dormant.md). Résumé :
 
 1. **Réactiver** ce qui a une valeur produit : liste d’amorce — **fait** ; bouton effacer historique session — **fait** lot 1 (`vider`).
 2. **Retirer le chargement stitch inutile** — **fait** P2.1 (`ensure_stitch_textures` / `StitchTextures` plus compilés). Fichiers `assets/stitch/*` encore sur disque (gel).
@@ -159,4 +159,4 @@ Ordre d’exécution : [`specs/2026-09-07-code-dormant.md`](specs/2026-09-07-cod
 
 ## Relance
 
-Avant un passage nettoyage : suivre [`specs/2026-09-07-code-dormant.md`](specs/2026-09-07-code-dormant.md). Relancer `rg '#\[allow\(dead_code\)\]' src/` et mettre à jour ce document ; comparer avec les audits `FABL-AUDIT-REDESIGN.md` et `KIMI-AUDIT-REDESIGN.md` (points P0/P2 sur code mort).
+Avant un passage nettoyage : suivre [`specs/2026-09-07-code-dormant.md`](../specs/2026-09-07-code-dormant.md). Relancer `rg '#\[allow\(dead_code\)\]' src/` et mettre à jour ce document ; comparer avec les audits `FABL-AUDIT-REDESIGN.md` et `KIMI-AUDIT-REDESIGN.md` (points P0/P2 sur code mort).

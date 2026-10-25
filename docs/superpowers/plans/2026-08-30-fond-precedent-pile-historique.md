@@ -8,7 +8,7 @@
 
 **Tech Stack:** Rust, `cargo test`, IDesktopWallpaper via `fixture_test()` pour les tests d’orchestration (pas de pose réelle exigée : chemins fictifs).
 
-**Spec:** `docs/specs/2026-08-30-fond-precedent-pile-historique.md`
+**Spec:** `docs/archive/specs/2026-08-30-fond-precedent-pile-historique.md`
 
 ---
 

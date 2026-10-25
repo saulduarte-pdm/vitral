@@ -2,7 +2,7 @@
 
 **Statut :** **livré**, recette OK 2026-09-08 (Win+Maj+G favori, Win+Maj+X bannir).  
 **Date :** 2026-09-07.  
-**Spec :** [`specs/2026-09-07-raccourcis-fav-ban.md`](specs/2026-09-07-raccourcis-fav-ban.md) (curseur, Win+Maj+G / X, fil fin).
+**Spec :** [`specs/2026-09-07-raccourcis-fav-ban.md`](../specs/2026-09-07-raccourcis-fav-ban.md) (curseur, Win+Maj+G / X, fil fin).
 
 ## Observation utilisateur
 

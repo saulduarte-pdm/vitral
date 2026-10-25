@@ -1,8 +1,8 @@
 # Idée — Saisir l'intervalle au clavier (clic sur le chiffre)
 
 Date : 2026-08-30  
-Statut : **livré** (2026-09-07) via [`2026-09-07-intervalle-saisie-clavier.md`](2026-09-07-intervalle-saisie-clavier.md).  
-Spec d'implémentation : [`2026-09-07-intervalle-saisie-clavier.md`](2026-09-07-intervalle-saisie-clavier.md).
+Statut : **livré** (2026-09-07) via [`2026-09-07-intervalle-saisie-clavier.md`](../../specs/2026-09-07-intervalle-saisie-clavier.md).  
+Spec d'implémentation : [`2026-09-07-intervalle-saisie-clavier.md`](../../specs/2026-09-07-intervalle-saisie-clavier.md).
 
 ## Constat terrain (2026-08-30)
 

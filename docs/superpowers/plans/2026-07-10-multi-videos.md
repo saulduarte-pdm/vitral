@@ -4,7 +4,7 @@
 
 **Branche :** multi-videos  
 **Commit de depart :** 0c7eee4 (spec multi-videos)  
-**Spec de reference :** docs/specs/2026-07-10-multi-videos.md  
+**Spec de reference :** docs/archive/specs/2026-07-10-multi-videos.md  
 **Suite actuelle :** 84 tests, tous verts.
 
 **Invariants a respecter tout au long du chantier :**

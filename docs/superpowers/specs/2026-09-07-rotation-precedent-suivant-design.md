@@ -3,7 +3,7 @@
 Date : 2026-09-07. Décisions validées en session (approche **A**, tick = historique).
 
 Spec opérationnelle : [`docs/specs/2026-09-07-rotation-precedent-suivant.md`](../../specs/2026-09-07-rotation-precedent-suivant.md).
-Fiche : [`docs/BACKLOG-ROTATION-PRECEDENT-SUIVANT.md`](../../BACKLOG-ROTATION-PRECEDENT-SUIVANT.md).
+Fiche : [`docs/archive/BACKLOG-ROTATION-PRECEDENT-SUIVANT.md`](../../archive/BACKLOG-ROTATION-PRECEDENT-SUIVANT.md).
 
 ## Objectif
 

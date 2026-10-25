@@ -26,7 +26,7 @@ Hors périmètre : pile unique, forward stack, i18n nouvelle clé, ban, favori, 
 | `src/main.rs` | Init du champ dans le `HistoriqueState { ... }` (seul constructeur explicite sur ce HEAD) |
 | `src/app_media/lot.rs` | Snapshot dans `apply_previous` ; branche `apply_next` ; `clear` dans `apply_batch_on` ; helper `reposer_lot_historique` ; tests |
 | `docs/UI.md` | Contrat Transport |
-| `docs/BACKLOG-ROTATION-PRECEDENT-SUIVANT.md` | Statut livré **après** recette |
+| `docs/archive/BACKLOG-ROTATION-PRECEDENT-SUIVANT.md` | Statut livré **après** recette |
 | `docs/specs/2026-09-07-rotation-precedent-suivant.md` | Cocher les critères |
 
 `src/app_update/tests_support.rs` : `HistoriqueState::default()` — **ne pas toucher** (`Default` couvre le nouveau champ).
@@ -514,7 +514,7 @@ git commit -m "fix: apply_batch_on vide lot_avant_recul avec le curseur"
 **Files:**
 - Modify: `docs/UI.md` § Transport L35–39
 - Modify: `docs/specs/2026-09-07-rotation-precedent-suivant.md` critères
-- Modify: `docs/BACKLOG-ROTATION-PRECEDENT-SUIVANT.md` (statut **après** filet ; laisser « pas fait » si on n’a pas recetté l’exe)
+- Modify: `docs/archive/BACKLOG-ROTATION-PRECEDENT-SUIVANT.md` (statut **après** filet ; laisser « pas fait » si on n’a pas recetté l’exe)
 - Modify: `docs/superpowers/plans/2026-09-07-backlog-cinq-entrees.md` (lien plan, optionnel)
 
 - [ ] **Step 1: `docs/UI.md` Transport**

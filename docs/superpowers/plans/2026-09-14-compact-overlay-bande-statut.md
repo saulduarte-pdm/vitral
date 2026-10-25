@@ -21,7 +21,7 @@
 | Modify `src/ui_bas/mod.rs` | Enum + `contenu_bande_compacte` + tests ; `ligne_message` plus de branche compact |
 | Modify `src/ui_bas/compact.rs` | `poser` sans `ligne_message` ; `bande_statut` overlay |
 | Modify `docs/UI.md` | Compact : overlay dans la bande, plus de rangée sous la bande |
-| Modify `docs/BACKLOG-LIGNE-MESSAGE-SURSAUTS.md` | Note de clôture overlay 2026-09-14 |
+| Modify `docs/archive/BACKLOG-LIGNE-MESSAGE-SURSAUTS.md` | Note de clôture overlay 2026-09-14 |
 
 Ne pas toucher : `src/ui_bas/etendu.rs` (sauf s’il cassait à la compilation, ce qui n’est pas prévu), `ligne_statut` / `elide_fin_px` (réutiliser), `poser` vs `journaliser`, tray, ACP, `compact_h` / `COMPACT_W`, pied Intervalle.
 
@@ -380,7 +380,7 @@ git commit -m "feat(ui): overlay messages dans la bande statut compacte"
 
 **Files:**
 - Modify: `docs/UI.md`
-- Modify: `docs/BACKLOG-LIGNE-MESSAGE-SURSAUTS.md`
+- Modify: `docs/archive/BACKLOG-LIGNE-MESSAGE-SURSAUTS.md`
 
 - [ ] **Step 1: Table Modes + bande statut + ligne message**
 
@@ -409,20 +409,20 @@ Ne pas réserver de hauteur morte sous la bande.
 
 - [ ] **Step 2: Backlog sursauts**
 
-En tête de `docs/BACKLOG-LIGNE-MESSAGE-SURSAUTS.md`, après **Statut : fait** / clôture 2026-09-09, ajouter :
+En tête de `docs/archive/BACKLOG-LIGNE-MESSAGE-SURSAUTS.md`, après **Statut : fait** / clôture 2026-09-09, ajouter :
 
 ```markdown
-**Complément 2026-09-14 :** le saut de hauteur compacte restant (AFFICHER / épuisement = rangée sous la bande) est clos par overlay dans la bande statut. Spec : [`docs/superpowers/specs/2026-09-14-compact-overlay-bande-statut-design.md`](superpowers/specs/2026-09-14-compact-overlay-bande-statut-design.md). Toujours pas de hauteur morte ni de `COMPACT_W` figé.
+**Complément 2026-09-14 :** le saut de hauteur compacte restant (AFFICHER / épuisement = rangée sous la bande) est clos par overlay dans la bande statut. Spec : [`docs/superpowers/specs/2026-09-14-compact-overlay-bande-statut-design.md`](../specs/2026-09-14-compact-overlay-bande-statut-design.md). Toujours pas de hauteur morte ni de `COMPACT_W` figé.
 ```
 
-Corriger le lien relatif : depuis `docs/BACKLOG-…` le chemin spec est `superpowers/specs/2026-09-14-compact-overlay-bande-statut-design.md`.
+Corriger le lien relatif : depuis `docs/archive/BACKLOG-…` le chemin spec est `../superpowers/specs/2026-09-14-compact-overlay-bande-statut-design.md`.
 
 Dans **Résolution**, remplacer « Contrat dans UI.md (bande ≠ ligne message) » par « Contrat dans UI.md (compact : overlay dans la bande ; étendu : rangée sous la bande) ».
 
 - [ ] **Step 3: Commit**
 
 ```bash
-git add docs/UI.md docs/BACKLOG-LIGNE-MESSAGE-SURSAUTS.md docs/superpowers/plans/2026-09-14-compact-overlay-bande-statut.md
+git add docs/UI.md docs/archive/BACKLOG-LIGNE-MESSAGE-SURSAUTS.md docs/superpowers/plans/2026-09-14-compact-overlay-bande-statut.md
 git commit -m "docs: overlay bande statut compacte (plus de rangée)"
 ```
 

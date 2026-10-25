@@ -2,7 +2,7 @@
 
 **Date :** 2026-09-07
 **Statut :** lots 1–3 **partiellement livrés** (2026-09-07). Lot 1 (`vider`) **fait**. Stitch live + `pied` / panneau / drapeaux **faits** (audit P2.1). Restent : `prolonger::poser`, `assets/stitch/*`, lot 4 jetons DS.
-**Fiche amont :** [`BACKLOG-CODE-DORMANT.md`](../BACKLOG-CODE-DORMANT.md) (inventaire du 2026-09-04)
+**Fiche amont :** [`BACKLOG-CODE-DORMANT.md`](../archive/BACKLOG-CODE-DORMANT.md) (inventaire du 2026-09-04)
 **Politique PRD :** pas de chasse agressive au code mort ; ce chantier **sait ce qui dort** et n'autorise qu'un nettoyage séquencé.
 
 ## 0b. Grille de décision — **validée 2026-09-07** (« ok pour tout »)
@@ -143,7 +143,7 @@ Amorce UI           ── spec 2026-09-07-liste-amorce-premier-fond (pas ici)
 Intervalle clavier  ── spec 2026-09-07-intervalle-saisie-clavier (garde ui_champ_intervalle)
 ```
 
-Avant un passage : `rg "#\[allow\(dead_code\)\]" src/` et mettre à jour `docs/BACKLOG-CODE-DORMANT.md`.
+Avant un passage : `rg "#\[allow\(dead_code\)\]" src/` et mettre à jour `docs/archive/BACKLOG-CODE-DORMANT.md`.
 
 ## Hors périmètre
 

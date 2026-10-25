@@ -7,7 +7,7 @@ Enjeu d'ADOPTION, pas de confort. Un utilisateur qui decouvre l'application cliq
 d'attendre : l'outil parait casse au premier contact, avant meme d'avoir montre ce qu'il sait
 faire.
 
-Le correctif du 2026-08-15 (voir docs/specs/2026-07-27-bug-play-plusieurs-clics.md) a rendu le
+Le correctif du 2026-08-15 (voir docs/archive/specs/2026-07-27-bug-play-plusieurs-clics.md) a rendu le
 clic PERCEPTIBLE : retour visuel au survol et a l'appui, bascule du libelle peinte avant le
 travail, bouton inerte pendant l'action pour absorber les clics d'insistance. Il n'a PAS
 supprime la latence elle-mesure. L'interface est toujours gelee environ deux secondes.

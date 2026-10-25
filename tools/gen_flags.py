@@ -72,7 +72,7 @@ def drapeau_pt(x, y):
     """Bresil : fond vert, losange jaune, disque bleu.
 
     C'est bien le Bresil et non le Portugal : la traduction du code langue
-    "pt" est du portugais du Bresil (docs/specs/2026-07-24-traduction-
+    "pt" est du portugais du Bresil (docs/archive/specs/2026-07-24-traduction-
     portugais.md). Le jour ou une variante portugaise d'Europe sera ajoutee,
     elle prendra son propre code et `drapeau_pt_pt` ci-dessous."""
     vert, jaune, bleu = (0, 151, 57), (254, 221, 0), (1, 33, 105)

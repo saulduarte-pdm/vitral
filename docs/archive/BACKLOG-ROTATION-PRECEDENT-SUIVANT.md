@@ -2,7 +2,7 @@
 
 **Statut :** **livré** (2026-09-07, `acb7420` sur `main`). Recette OK.  
 **Date d'observation :** 2026-09-07.  
-**Spec :** [`specs/2026-09-07-rotation-precedent-suivant.md`](specs/2026-09-07-rotation-precedent-suivant.md) (approche A, tick = historique).
+**Spec :** [`specs/2026-09-07-rotation-precedent-suivant.md`](../specs/2026-09-07-rotation-precedent-suivant.md) (approche A, tick = historique).
 
 ## Observation utilisateur
 

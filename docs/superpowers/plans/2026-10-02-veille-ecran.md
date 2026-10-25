@@ -1,6 +1,6 @@
 # Plan : Veille d'écran
 
-> Source : `docs/BACKLOG-VEILLE-ECRAN.md` (cadrage 2026-10-02).
+> Source : `docs/archive/BACKLOG-VEILLE-ECRAN.md` (cadrage 2026-10-02).
 > Ce n'est pas une extension de `docs/PLAN.md` (remise en ordre, autre chantier).
 >
 > **2026-10-04.** Recette Windows notée OK (plein écran, aperçu, gel, STOP).

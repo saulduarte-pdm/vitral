@@ -26,7 +26,7 @@ Toutes tranchées. Aucune n'est plus ouverte. Les combinaisons citées sont cell
 
 ### D4 — Saisie clavier d'intervalle et proportions compacte multi-DPI — **tranché (A)**
 
-- **Contexte.** Specs `docs/specs/2026-08-30-intervalle-saisie-clavier.md` et `docs/specs/2026-08-30-vue-compacte-proportions-multi-ecran.md`. Backlog. Plancher intervalle **1 s** (écart volontaire, pas 5 s) déjà livré.
+- **Contexte.** Specs `docs/archive/specs/2026-08-30-intervalle-saisie-clavier.md` et `docs/archive/specs/2026-08-30-vue-compacte-proportions-multi-ecran.md`. Backlog. Plancher intervalle **1 s** (écart volontaire, pas 5 s) déjà livré.
 - **Décision.** **(A) hors A1.**
 - **Conséquence.** Aucun effet sur le verdict A1. Noter un étirement DPI en recette sans bloquer.
 

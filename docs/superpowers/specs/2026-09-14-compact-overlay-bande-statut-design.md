@@ -2,7 +2,7 @@
 
 Date : 2026-09-14. Décisions validées en session (approche **C**).
 
-Antécédents : [`docs/BACKLOG-LIGNE-MESSAGE-SURSAUTS.md`](../../BACKLOG-LIGNE-MESSAGE-SURSAUTS.md) (fait 2026-09-09 : moins de messages AFFICHER, **hauteur 0** si rien de vivant) ; contrat [`docs/UI.md`](../../UI.md) § Ligne message. Le saut de fenêtre restait : tout AFFICHER encore vivant (panne, geste, cycle épuisé) ajoute une rangée et `compact_h` suit `bottom_used_h`.
+Antécédents : [`docs/archive/BACKLOG-LIGNE-MESSAGE-SURSAUTS.md`](../../archive/BACKLOG-LIGNE-MESSAGE-SURSAUTS.md) (fait 2026-09-09 : moins de messages AFFICHER, **hauteur 0** si rien de vivant) ; contrat [`docs/UI.md`](../../UI.md) § Ligne message. Le saut de fenêtre restait : tout AFFICHER encore vivant (panne, geste, cycle épuisé) ajoute une rangée et `compact_h` suit `bottom_used_h`.
 
 ## Objectif
 
@@ -43,7 +43,7 @@ Console vide (aucun dossier) : même règle. S’il y a un message vivant, il ma
 - `src/ui_bas/compact.rs` — `poser` : retirer `ligne_message`. `bande_statut` : branche overlay.
 - `src/ui_bas/mod.rs` — extraire un helper pur du type « que peint-on ? » (`Idle` vs `Overlay { texte, encre }`) à partir de `visible_a` + `cycle_epuise` + `afficher_statut_vivant`, pour tester sans egui. `ligne_message` reste pour l’étendu.
 - `src/ds/widgets.rs` — `ligne_statut` inchangé (étendu). Réutiliser l’élision existante (`elide_fin_px`) plutôt que dupliquer une politique.
-- Docs d’implémentation : `docs/UI.md` (la compacte n’a plus de rangée sous la bande ; overlay décrit). Relance / note sur [`BACKLOG-LIGNE-MESSAGE-SURSAUTS.md`](../../BACKLOG-LIGNE-MESSAGE-SURSAUTS.md) : le saut de hauteur compacte est clos par overlay, pas par une hauteur morte.
+- Docs d’implémentation : `docs/UI.md` (la compacte n’a plus de rangée sous la bande ; overlay décrit). Relance / note sur [`BACKLOG-LIGNE-MESSAGE-SURSAUTS.md`](../../archive/BACKLOG-LIGNE-MESSAGE-SURSAUTS.md) : le saut de hauteur compacte est clos par overlay, pas par une hauteur morte.
 
 ## États limites
 

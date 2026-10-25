@@ -30,7 +30,7 @@
 | Modify `src/ui_bas/compact.rs` | Libellé compacte |
 | Modify `src/tray/specs_profils.rs` + `menus.rs` + `app_update/tray.rs` | 3ᵉ cible tray |
 | Modify `src/acp/*` | Décision, parse, dispatch, projection `exclude_favorites` |
-| Modify `docs/BACKLOG-PROFIL-HORS-FAVORIS.md` | Chantier ouvert / livré en fin de PR |
+| Modify `docs/archive/BACKLOG-PROFIL-HORS-FAVORIS.md` | Chantier ouvert / livré en fin de PR |
 | Modify `docs/specs/2026-09-10-acp-poc-invariants.md` | Cap admise |
 
 Ne pas toucher : `CleHistorique`, `cle_courante`, `ui_bas/etendu.rs` `profil_libelle`, chantier compacte Favoris clos, `favoris::source_playlist` (mode Favoris).
@@ -846,7 +846,7 @@ git commit -m "feat(acp): source.set_exclude_favorites_mode"
 ### Task 9: Backlog + recette agent
 
 **Files:**
-- Modify: `docs/BACKLOG-PROFIL-HORS-FAVORIS.md`
+- Modify: `docs/archive/BACKLOG-PROFIL-HORS-FAVORIS.md`
 
 - [ ] **Step 1:** Statut **chantier ouvert** (puis **fait** seulement après Task 10 verte). Relance : pointer la spec + ce plan.
 
@@ -863,7 +863,7 @@ Ne pas inventer une recette concurrence.
 - [ ] **Step 3: Commit docs** quand le code est vert :
 
 ```
-git add docs/BACKLOG-PROFIL-HORS-FAVORIS.md
+git add docs/archive/BACKLOG-PROFIL-HORS-FAVORIS.md
 git commit -m "docs: ouvrir le chantier mode hors favoris"
 ```
 

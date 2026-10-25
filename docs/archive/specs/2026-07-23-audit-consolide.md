@@ -11,15 +11,15 @@
 > |---|---|---|
 > | P1-1 onboarding public | oui | — |
 > | P1-2 doc `WorkerW` | oui | — |
-> | P1-3 ancrage tray multi-écran | oui | `docs/specs/2026-07-20-p1-3-ancrage-tray-multi-ecran.md` |
-> | P1-4 confiance `mpv.exe` | oui | `2f8f42a`, `6025ff5` — `docs/specs/2026-07-20-p4-confiance-mpv.md` |
+> | P1-3 ancrage tray multi-écran | oui | `docs/archive/specs/2026-07-20-p1-3-ancrage-tray-multi-ecran.md` |
+> | P1-4 confiance `mpv.exe` | oui | `2f8f42a`, `6025ff5` — `docs/archive/specs/2026-07-20-p4-confiance-mpv.md` |
 > | P2-1 découpage `main.rs` | oui | — |
 > | P2-2 round-trip config / state | oui | — |
 > | P2-3 audit CI dépendances Windows | oui | `7df91ac` |
-> | P2-4 benchmark idle | clos sans refactor | `939f6fb` — `docs/specs/2026-07-22-p2-4-benchmark-idle.md` |
+> | P2-4 benchmark idle | clos sans refactor | `939f6fb` — `docs/archive/specs/2026-07-22-p2-4-benchmark-idle.md` |
 > | P3-1 raccourcis MAO | oui | — |
 > | P3-2 normalisation chemins multilingues | oui | `9f2b5e0` |
-> | P3-3 durées vidéo non résolues par le Shell | oui | `8181950` — `docs/specs/2026-07-23-p3-3-durees-video-shell.md` |
+> | P3-3 durées vidéo non résolues par le Shell | oui | `8181950` — `docs/archive/specs/2026-07-23-p3-3-durees-video-shell.md` |
 >
 > Hors backlog d'audit : Alt+Tab sur fenêtre masquée livré le 2026-07-22 (`ff54b1d`).
 

@@ -1,7 +1,7 @@
 # Backlog — Interface Moderne v2
 
 **Statut :** **référence V2** (2026-10-02), prête à rouvrir. Rien de ce chantier n’est sur `main`.  
-**Spec :** [`specs/2026-10-02-interface-moderne-v2.md`](specs/2026-10-02-interface-moderne-v2.md)  
+**Spec :** [`specs/2026-10-02-interface-moderne-v2.md`](../specs/2026-10-02-interface-moderne-v2.md)  
 **Origine :** audit du 2026-09-24. Direction : principes de Dieter Rams et énergie d’un instrument compact, identité propre à Vitral, sans copie de marque.
 
 ## Deux portes

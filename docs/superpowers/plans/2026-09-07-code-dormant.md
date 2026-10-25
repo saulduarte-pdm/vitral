@@ -197,7 +197,7 @@ Run: `cargo test --lib -- --nocapture`
 git commit -m "chore: retirer le panneau central, le pied et Prolonger remplacés"
 ```
 
-Mettre à jour `docs/BACKLOG-CODE-DORMANT.md` (statuts des lignes concernées).
+Mettre à jour `docs/archive/BACKLOG-CODE-DORMANT.md` (statuts des lignes concernées).
 
 ---
 

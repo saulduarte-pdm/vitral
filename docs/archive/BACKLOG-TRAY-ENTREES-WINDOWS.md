@@ -2,7 +2,7 @@
 
 **Statut :** **clos** (pas de patch tray). Recette 2026-09-09 : **une seule** Vitral dans la zone de notification.  
 **Date d’observation :** 2026-09-03. **Clôture :** 2026-09-09.  
-**Spec :** [`specs/2026-09-07-tray-entrees-windows.md`](specs/2026-09-07-tray-entrees-windows.md) (tableau Constat).  
+**Spec :** le fichier `docs/specs/2026-09-07-tray-entrees-windows.md` n'est plus dans le dépôt. Le constat et la décision sont dans cette fiche.  
 **Périmètre :** constat + nettoyage machine. Aucun GUID, aucun changement `src/tray`.
 
 ## Décision (2026-09-09)

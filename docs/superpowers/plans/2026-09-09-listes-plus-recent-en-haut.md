@@ -8,7 +8,7 @@
 
 **Tech Stack:** Rust, `cargo test --locked --lib`, egui (listes déjà en `bounded_scroll` / `ScrollArea`).
 
-**Spec:** `docs/BACKLOG-LISTES-PLUS-RECENT-EN-HAUT.md`
+**Spec:** `docs/archive/BACKLOG-LISTES-PLUS-RECENT-EN-HAUT.md`
 
 **Branche:** `feat/listes-plus-recent-en-haut` depuis `origin/main`. Ne pas coder sur `main`.
 
@@ -25,7 +25,7 @@ Déjà conforme (ne pas toucher) : `HistoriqueSession::pousser` (index 0 = plus 
 | `src/ui_parametres/favoris.rs` | itérer les chemins du plus récent au plus ancien |
 | `src/ui_bas/etendu.rs` | `composer_lignes` Favoris/Bannis en `.rev()` + test |
 | `docs/UI.md` | convention d’ordre (plus « recette prévue ») |
-| `docs/BACKLOG-LISTES-PLUS-RECENT-EN-HAUT.md` | statut livré en fin de chantier |
+| `docs/archive/BACKLOG-LISTES-PLUS-RECENT-EN-HAUT.md` | statut livré en fin de chantier |
 
 Ne pas modifier : `src/app_media/actions.rs` (`banned.push`), `src/favoris.rs` `basculer` / `source_playlist` (ordre de rotation), `ordre_dossiers`, `historique_session.rs`, `journal.rs`.
 
@@ -251,14 +251,14 @@ git commit -m "fix: liste Favoris Paramètres, dernier ajouté en tête"
 ### Task 4: Docs + batterie
 
 **Files:**
-- Modify: `docs/UI.md`, `docs/BACKLOG-LISTES-PLUS-RECENT-EN-HAUT.md`
+- Modify: `docs/UI.md`, `docs/archive/BACKLOG-LISTES-PLUS-RECENT-EN-HAUT.md`
 
 - [ ] **Step 1: `UI.md` — table session**
 
 Remplacer la puce « Recette prévue » par :
 
 ```markdown
-- Listes événementielles (bannis, favoris, table FAVORIS/BANNIS, journal session) : **plus récent en haut**. Dossiers : tri Nom / Ajout / Avancement inchangé — [`BACKLOG-LISTES-PLUS-RECENT-EN-HAUT.md`](BACKLOG-LISTES-PLUS-RECENT-EN-HAUT.md).
+- Listes événementielles (bannis, favoris, table FAVORIS/BANNIS, journal session) : **plus récent en haut**. Dossiers : tri Nom / Ajout / Avancement inchangé — [`BACKLOG-LISTES-PLUS-RECENT-EN-HAUT.md`](../../archive/BACKLOG-LISTES-PLUS-RECENT-EN-HAUT.md).
 ```
 
 - [ ] **Step 2: Fiche backlog — statut**
@@ -282,7 +282,7 @@ Attendu : 0 failed.
 - [ ] **Step 4: Commit docs de ce chantier seulement**
 
 ```powershell
-git add docs/UI.md docs/BACKLOG-LISTES-PLUS-RECENT-EN-HAUT.md docs/superpowers/plans/2026-09-09-listes-plus-recent-en-haut.md
+git add docs/UI.md docs/archive/BACKLOG-LISTES-PLUS-RECENT-EN-HAUT.md docs/superpowers/plans/2026-09-09-listes-plus-recent-en-haut.md
 git commit -m "docs: convention listes plus récent en haut"
 ```
 

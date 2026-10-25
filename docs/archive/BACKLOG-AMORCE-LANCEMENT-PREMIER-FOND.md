@@ -2,7 +2,7 @@
 
 **Statut :** lot 1 **livré** (2026-09-07, `a54ee0c`). Lot 2 (logs délai) **pas fait**, seulement si le ressenti reste mauvais.  
 **Date d'observation :** 2026-09-04.  
-**Spec :** [`specs/2026-09-07-liste-amorce-premier-fond.md`](specs/2026-09-07-liste-amorce-premier-fond.md).  
+**Spec :** [`specs/2026-09-07-liste-amorce-premier-fond.md`](../specs/2026-09-07-liste-amorce-premier-fond.md).  
 **Voir aussi :** inventaire code dormant — [`BACKLOG-CODE-DORMANT.md`](BACKLOG-CODE-DORMANT.md).
 
 ## Observation utilisateur
@@ -20,7 +20,7 @@ Auparavant, l'interface affichait la **liste des 2 images/vidéos sélectionnée
 
 Chantier **livré** côté moteur **et** UI (lot 1) :
 
-- Spec : `docs/specs/2026-08-16-amorce-persistee-premiers-fonds.md`
+- Spec : `docs/archive/specs/2026-08-16-amorce-persistee-premiers-fonds.md`
 - Champ persisté : `state::State::amorce` (`src/state.rs`) — prochains médias qu'aurait posés la rotation (un par écran ; images seulement en amorce, pas les vidéos).
 - Calcul : `src/amorce.rs` (`calculer`, `lot_utilisable`).
 - Pose au démarrage : `src/app_update/bascule.rs` (amorce posée avant la fin du scan quand les chemins existent encore).
