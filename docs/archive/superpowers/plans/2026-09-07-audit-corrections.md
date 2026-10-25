@@ -68,7 +68,7 @@
 **Files:**
 - Modify: `Cargo.toml` (champ `version`)
 - Modify: `CONTRIBUTING.md:21`
-- Optionnel : déplacer `MEMO-DECISIONS-A1.md`, `PLAN-A1.md`, `DOC-RECETTE-A1.md`, `claudedesign.md`, `SYNTHÈSE-DESIGN.md` vers `docs/` **seulement si l’utilisateur le demande** (fichiers racine historiques). Fait le 2026-10-25 : ces fichiers sont dans [`docs/interne/`](../../interne/).
+- Optionnel : déplacer `MEMO-DECISIONS-A1.md`, `PLAN-A1.md`, `DOC-RECETTE-A1.md`, `claudedesign.md`, `SYNTHÈSE-DESIGN.md` vers `docs/` **seulement si l’utilisateur le demande** (fichiers racine historiques). Fait le 2026-10-25 : ces fichiers sont dans [`docs/interne/`](../../../interne/).
 
 - [x] **Step 1:** Décider avec l’utilisateur (sinon défaut) : bumper `Cargo.toml` à `0.19.0-alpha1` pour coller au tag, **ou** laisser 0.18.0 et noter l’écart dans CHANGELOG. Ne pas inventer un numéro.
 - [x] **Step 2:** Remplacer la phrase « Code (identifiants, types) en anglais » par : identifiants métier en français (`poser`, `lot`, `bande`), couche Win32/OS en anglais, commentaires et rustdoc en français.
@@ -166,7 +166,7 @@
 - [x] **Step 1:** Extraire 3 sous-structs `pub(crate)` : `TrayState`, `HotkeyState`, `FenetreState` (noms alignés sur `MediaState` / `RotationState`). `InterfaceState` les compose. Pas de changement de comportement.
 - [x] **Step 2:** `cargo test --locked` : 798 passed (5 tests nouveaux sur les sous-états + filet existant). Clippy `-D warnings` vert. Plafond 800 vert.
 - [x] **Step 3:** Commit `refactor: scinder InterfaceState en sous-états`
-- [x] Domaine tray : `hide_to_tray` / `show_from_tray` extraits de `impl App` vers des fonctions libres (`app_update::fenetre`), opérant sur `FenetreState` (`marquer_masquee` / `marquer_reveillee`) et `TrayState` (flyout). Suite (hotkeys, revue, profils, fenêtre restante) : [`docs/archive/BACKLOG-APP-METHODES-DOMAINES.md`](../../archive/BACKLOG-APP-METHODES-DOMAINES.md) — hors sprint, un domaine par commit.
+- [x] Domaine tray : `hide_to_tray` / `show_from_tray` extraits de `impl App` vers des fonctions libres (`app_update::fenetre`), opérant sur `FenetreState` (`marquer_masquee` / `marquer_reveillee`) et `TrayState` (flyout). Suite (hotkeys, revue, profils, fenêtre restante) : [`docs/archive/BACKLOG-APP-METHODES-DOMAINES.md`](../../BACKLOG-APP-METHODES-DOMAINES.md) — hors sprint, un domaine par commit.
 
 ---
 
@@ -210,7 +210,7 @@ Cible : `stable-x86_64-pc-windows-msvc` (`rust-toolchain.toml` 1.96.0).
 ## Prompt de démarrage pour un autre chat
 
 ```
-Exécute le plan docs/superpowers/plans/2026-09-07-audit-corrections.md
+Exécute le plan docs/archive/superpowers/plans/2026-09-07-audit-corrections.md
 en suivant superpowers:executing-plans (ou subagent-driven-development).
 Spec : docs/specs/2026-09-07-audit-qualite.md
 Commence à la première case `- [ ]` non cochée. Ne saute pas Task 4.

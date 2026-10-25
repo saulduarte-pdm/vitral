@@ -515,7 +515,7 @@ git commit -m "fix: apply_batch_on vide lot_avant_recul avec le curseur"
 - Modify: `docs/UI.md` § Transport L35–39
 - Modify: `docs/specs/2026-09-07-rotation-precedent-suivant.md` critères
 - Modify: `docs/archive/BACKLOG-ROTATION-PRECEDENT-SUIVANT.md` (statut **après** filet ; laisser « pas fait » si on n’a pas recetté l’exe)
-- Modify: `docs/superpowers/plans/2026-09-07-backlog-cinq-entrees.md` (lien plan, optionnel)
+- Modify: `docs/archive/superpowers/plans/2026-09-07-backlog-cinq-entrees.md` (lien plan, optionnel)
 
 - [ ] **Step 1: `docs/UI.md` Transport**
 

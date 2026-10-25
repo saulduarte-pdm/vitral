@@ -8,7 +8,7 @@
 
 **Tech Stack:** Rust, egui, tray-icon/muda, `cargo test`.
 
-**Spec :** `docs/superpowers/specs/2026-08-23-tray-ligne-ecran-design.md`
+**Spec :** `docs/archive/superpowers/specs/2026-08-23-tray-ligne-ecran-design.md`
 
 **Contraintes :** commentaires et commits en français ; `cargo test` vert avant chaque commit ; pas d’emoji dans le code.
 

@@ -8,7 +8,7 @@
 
 **Tech Stack:** Rust, eframe/egui 0.29, windows 0.58 (COM/Shell/Registry), global-hotkey, tray-icon.
 
-**Spec de référence:** `docs/superpowers/specs/2026-06-21-controle-fonds-design.md`
+**Spec de référence:** `docs/archive/superpowers/specs/2026-06-21-controle-fonds-design.md`
 
 **Convention projet:** code en anglais, commentaires/docstrings en français, pas d'emoji. Barrière de fin de phase (PowerShell, `$env:Path` doit inclure `~/.cargo/bin`) :
 ```

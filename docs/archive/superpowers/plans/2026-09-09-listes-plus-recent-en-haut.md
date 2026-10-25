@@ -258,7 +258,7 @@ git commit -m "fix: liste Favoris Paramètres, dernier ajouté en tête"
 Remplacer la puce « Recette prévue » par :
 
 ```markdown
-- Listes événementielles (bannis, favoris, table FAVORIS/BANNIS, journal session) : **plus récent en haut**. Dossiers : tri Nom / Ajout / Avancement inchangé — [`BACKLOG-LISTES-PLUS-RECENT-EN-HAUT.md`](../../archive/BACKLOG-LISTES-PLUS-RECENT-EN-HAUT.md).
+- Listes événementielles (bannis, favoris, table FAVORIS/BANNIS, journal session) : **plus récent en haut**. Dossiers : tri Nom / Ajout / Avancement inchangé — [`BACKLOG-LISTES-PLUS-RECENT-EN-HAUT.md`](../../BACKLOG-LISTES-PLUS-RECENT-EN-HAUT.md).
 ```
 
 - [ ] **Step 2: Fiche backlog — statut**
@@ -282,7 +282,7 @@ Attendu : 0 failed.
 - [ ] **Step 4: Commit docs de ce chantier seulement**
 
 ```powershell
-git add docs/UI.md docs/archive/BACKLOG-LISTES-PLUS-RECENT-EN-HAUT.md docs/superpowers/plans/2026-09-09-listes-plus-recent-en-haut.md
+git add docs/UI.md docs/archive/BACKLOG-LISTES-PLUS-RECENT-EN-HAUT.md docs/archive/superpowers/plans/2026-09-09-listes-plus-recent-en-haut.md
 git commit -m "docs: convention listes plus récent en haut"
 ```
 

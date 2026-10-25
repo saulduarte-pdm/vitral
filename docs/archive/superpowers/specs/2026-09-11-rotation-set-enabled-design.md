@@ -2,7 +2,7 @@
 
 Date : 2026-09-11. Décisions validées en session (approche **1**, réponses **A**).
 
-Antécédents : [`docs/specs/2026-09-10-acp-poc-invariants.md`](../../specs/2026-09-10-acp-poc-invariants.md) (POC : cap interdite). Branche de spec : `feat/acp-rotation-set-enabled`, empilée sur `feat/acp-poc` (PR #11), pas de commit sur cette PR.
+Antécédents : [`docs/specs/2026-09-10-acp-poc-invariants.md`](../../../specs/2026-09-10-acp-poc-invariants.md) (POC : cap interdite). Branche de spec : `feat/acp-rotation-set-enabled`, empilée sur `feat/acp-poc` (PR #11), pas de commit sur cette PR.
 
 ## Objectif
 

@@ -1,6 +1,6 @@
 # Spec — Audit qualité 2026-09-07
 
-**Statut :** validé comme diagnostic ; implémentation = `docs/superpowers/plans/2026-09-07-audit-corrections.md`.
+**Statut :** validé comme diagnostic ; implémentation = `docs/archive/superpowers/plans/2026-09-07-audit-corrections.md`.
 **Branche au moment de l’audit :** `feat/tray-entrees-windows`.
 **Note globale :** 74/100.
 **Contrainte :** ne pas modifier le code tant que l’utilisateur n’a pas demandé d’exécuter le plan.
@@ -59,4 +59,4 @@ Vitral vs Lively Wallpaper, Wallpaper Engine, John's Background Switcher, BioniX
 
 ## Ne pas confondre
 
-`docs/superpowers/plans/2026-09-07-backlog-cinq-entrees.md` : P1–P3 lot 1 livrés, P4–P5 clos. Le plan d’audit-corrections est orthogonal.
+`docs/archive/superpowers/plans/2026-09-07-backlog-cinq-entrees.md` : P1–P3 lot 1 livrés, P4–P5 clos. Le plan d’audit-corrections est orthogonal.

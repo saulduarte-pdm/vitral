@@ -8,7 +8,7 @@
 
 **Tech Stack:** Rust, named pipe ACP déjà en place (`src/acp/`), egui thread UI, pas de nouvelle crate.
 
-**Spec:** `docs/superpowers/specs/2026-09-11-rotation-set-enabled-design.md`
+**Spec:** `docs/archive/superpowers/specs/2026-09-11-rotation-set-enabled-design.md`
 
 **Branche:** `feat/acp-rotation-set-enabled` (empilée sur `feat/acp-poc`). Ne pas committer sur `feat/acp-poc`.
 

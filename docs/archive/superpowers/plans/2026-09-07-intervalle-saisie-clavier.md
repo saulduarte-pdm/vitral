@@ -12,7 +12,7 @@
 
 **Statut :** **livré** (2026-09-07). Ne pas ré-exécuter.
 
-**Coordinateur :** `docs/superpowers/plans/2026-09-07-backlog-cinq-entrees.md` (P1, **fait**)
+**Coordinateur :** `docs/archive/superpowers/plans/2026-09-07-backlog-cinq-entrees.md` (P1, **fait**)
 
 ---
 

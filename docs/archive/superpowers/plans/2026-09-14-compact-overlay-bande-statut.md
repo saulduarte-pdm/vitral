@@ -8,7 +8,7 @@
 
 **Tech Stack:** Rust, egui, `cargo test --locked <filtre>`. Pas de nouvelle crate. **Interdit :** `cargo test --lib` (crate binaire, pas de `[lib]`).
 
-**Spec:** `docs/superpowers/specs/2026-09-14-compact-overlay-bande-statut-design.md`
+**Spec:** `docs/archive/superpowers/specs/2026-09-14-compact-overlay-bande-statut-design.md`
 
 **Branche:** `feat/compact-overlay-bande-statut` (déjà créée depuis le HEAD qui porte la spec). Pas de commit sur `main`.
 
@@ -412,7 +412,7 @@ Ne pas réserver de hauteur morte sous la bande.
 En tête de `docs/archive/BACKLOG-LIGNE-MESSAGE-SURSAUTS.md`, après **Statut : fait** / clôture 2026-09-09, ajouter :
 
 ```markdown
-**Complément 2026-09-14 :** le saut de hauteur compacte restant (AFFICHER / épuisement = rangée sous la bande) est clos par overlay dans la bande statut. Spec : [`docs/superpowers/specs/2026-09-14-compact-overlay-bande-statut-design.md`](../specs/2026-09-14-compact-overlay-bande-statut-design.md). Toujours pas de hauteur morte ni de `COMPACT_W` figé.
+**Complément 2026-09-14 :** le saut de hauteur compacte restant (AFFICHER / épuisement = rangée sous la bande) est clos par overlay dans la bande statut. Spec : [`docs/archive/superpowers/specs/2026-09-14-compact-overlay-bande-statut-design.md`](../specs/2026-09-14-compact-overlay-bande-statut-design.md). Toujours pas de hauteur morte ni de `COMPACT_W` figé.
 ```
 
 Corriger le lien relatif : depuis `docs/archive/BACKLOG-…` le chemin spec est `../superpowers/specs/2026-09-14-compact-overlay-bande-statut-design.md`.
@@ -422,7 +422,7 @@ Dans **Résolution**, remplacer « Contrat dans UI.md (bande ≠ ligne message) 
 - [ ] **Step 3: Commit**
 
 ```bash
-git add docs/UI.md docs/archive/BACKLOG-LIGNE-MESSAGE-SURSAUTS.md docs/superpowers/plans/2026-09-14-compact-overlay-bande-statut.md
+git add docs/UI.md docs/archive/BACKLOG-LIGNE-MESSAGE-SURSAUTS.md docs/archive/superpowers/plans/2026-09-14-compact-overlay-bande-statut.md
 git commit -m "docs: overlay bande statut compacte (plus de rangée)"
 ```
 

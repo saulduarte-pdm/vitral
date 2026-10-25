@@ -54,7 +54,7 @@ git switch -c feat/raccourcis-fav-ban
 
 Confirmer : `git branch --show-current` → `feat/raccourcis-fav-ban`.
 
-Les untracked `docs/specs/2026-09-07-raccourcis-fav-ban.md`, `docs/superpowers/specs/2026-09-07-raccourcis-fav-ban-design.md`, `docs/superpowers/plans/2026-09-07-raccourcis-fav-ban.md`, `docs/archive/BACKLOG-RACCOURCIS-FAV-BAN.md` suivent le checkout. Ne pas `git add` le reste du working tree.
+Les untracked `docs/specs/2026-09-07-raccourcis-fav-ban.md`, `docs/archive/superpowers/specs/2026-09-07-raccourcis-fav-ban-design.md`, `docs/archive/superpowers/plans/2026-09-07-raccourcis-fav-ban.md`, `docs/archive/BACKLOG-RACCOURCIS-FAV-BAN.md` suivent le checkout. Ne pas `git add` le reste du working tree.
 
 - [ ] **Step 2: Test hit-test (RED — ne compile pas)**
 

@@ -2,8 +2,8 @@
 
 Date : 2026-09-07. Décisions validées en session (cible **curseur**, combos **G / X**, approche **A**). Livré 2026-09-08.
 
-Spec opérationnelle : [`docs/specs/2026-09-07-raccourcis-fav-ban.md`](../../specs/2026-09-07-raccourcis-fav-ban.md).
-Fiche : [`docs/archive/BACKLOG-RACCOURCIS-FAV-BAN.md`](../../archive/BACKLOG-RACCOURCIS-FAV-BAN.md).
+Spec opérationnelle : [`docs/specs/2026-09-07-raccourcis-fav-ban.md`](../../../specs/2026-09-07-raccourcis-fav-ban.md).
+Fiche : [`docs/archive/BACKLOG-RACCOURCIS-FAV-BAN.md`](../../BACKLOG-RACCOURCIS-FAV-BAN.md).
 
 ## Objectif
 

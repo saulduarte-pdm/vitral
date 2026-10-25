@@ -34,3 +34,4 @@ Documents de chantier conservés, plus au premier plan.
 - [Fiches de backlog](archive/) — une fiche par sujet, y compris les sujets clos.
 - [Notes de lots](archive/NOTES-WORKING-TREE-LOTS.md).
 - [Specs antérieures à septembre 2026](archive/specs/), plus les revues [premier cadrage ACP](archive/specs/2026-09-10-acp-premiere-reflexion.md) et [évaluation 2](archive/specs/2026-09-10-acp-evaluation-2.md).
+- [Plans d'agent](archive/superpowers/) — historique d'implémentation.

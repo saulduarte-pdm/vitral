@@ -8,7 +8,7 @@
 
 **Tech Stack:** Rust, eframe/egui 0.29, windows 0.58 (Win32 Threading/Foundation), GitHub Actions, cargo-audit.
 
-**Spec de reference:** `docs/superpowers/specs/2026-06-22-durcissement-v0.1.1-design.md`
+**Spec de reference:** `docs/archive/superpowers/specs/2026-06-22-durcissement-v0.1.1-design.md`
 
 **Convention projet:** code en anglais, commentaires/docstrings en francais, pas d'emoji (code et doc). Barriere de fin de phase (PowerShell, `$env:Path` doit inclure `~/.cargo/bin`) :
 ```

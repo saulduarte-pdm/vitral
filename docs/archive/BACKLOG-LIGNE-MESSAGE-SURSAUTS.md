@@ -4,7 +4,7 @@
 **Date d'observation :** 2026-09-07.  
 **Date de clôture :** 2026-09-09.  
 
-**Complément 2026-09-14 :** le saut de hauteur compacte restant (AFFICHER / épuisement = rangée sous la bande) est clos par overlay dans la bande statut. Spec : [`superpowers/specs/2026-09-14-compact-overlay-bande-statut-design.md`](../superpowers/specs/2026-09-14-compact-overlay-bande-statut-design.md). Toujours pas de hauteur morte ni de `COMPACT_W` figé.
+**Complément 2026-09-14 :** le saut de hauteur compacte restant (AFFICHER / épuisement = rangée sous la bande) est clos par overlay dans la bande statut. Spec : [`superpowers/specs/2026-09-14-compact-overlay-bande-statut-design.md`](superpowers/specs/2026-09-14-compact-overlay-bande-statut-design.md). Toujours pas de hauteur morte ni de `COMPACT_W` figé.
 
 **Périmètre (à l'ouverture) :** *ne pas coder tant que le chantier n'est pas ouvert.* Cette fiche conserve le constat et la règle produit.  
 **Vue :** **surtout compacte** (hauteur au contenu). L’étendu occupe la zone de travail : pas le même sursaut de fenêtre, mais la même ligne s’affiche encore.

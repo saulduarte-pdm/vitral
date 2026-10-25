@@ -3,7 +3,7 @@
 **Date :** 2026-09-07
 **Statut :** livré, recette OK 2026-09-08
 **Fiche amont :** [`BACKLOG-RACCOURCIS-FAV-BAN.md`](../archive/BACKLOG-RACCOURCIS-FAV-BAN.md)
-**Design :** [`2026-09-07-raccourcis-fav-ban-design.md`](../superpowers/specs/2026-09-07-raccourcis-fav-ban-design.md)
+**Design :** [`2026-09-07-raccourcis-fav-ban-design.md`](../archive/superpowers/specs/2026-09-07-raccourcis-fav-ban-design.md)
 
 ## 0. Décisions prises
 

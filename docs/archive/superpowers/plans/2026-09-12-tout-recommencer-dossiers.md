@@ -8,7 +8,7 @@
 
 **Tech Stack:** Rust, egui, i18n `TrKey` (fr, en, es, pt, zh, hi). Pas de nouvelle crate.
 
-**Spec:** `docs/superpowers/specs/2026-09-12-tout-recommencer-dossiers-design.md`
+**Spec:** `docs/archive/superpowers/specs/2026-09-12-tout-recommencer-dossiers-design.md`
 
 **Branche:** `feat/tout-recommencer-dossiers` depuis `main` à jour. Pas de commit sur `main`.
 
@@ -530,7 +530,7 @@ Remplacer la cellule Dossiers :
 - [ ] **Step 2: Commit**
 
 ```bash
-git add docs/DESIGN.md docs/superpowers/specs/2026-09-12-tout-recommencer-dossiers-design.md docs/superpowers/plans/2026-09-12-tout-recommencer-dossiers.md
+git add docs/DESIGN.md docs/archive/superpowers/specs/2026-09-12-tout-recommencer-dossiers-design.md docs/archive/superpowers/plans/2026-09-12-tout-recommencer-dossiers.md
 git commit -m "docs: Tout recommencer dans l'onglet Dossiers"
 ```
 

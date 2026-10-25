@@ -8,7 +8,7 @@
 
 **Tech Stack:** Rust, egui, tray muda, named pipe ACP v1. Pas de nouvelle crate.
 
-**Spec:** `docs/superpowers/specs/2026-09-18-mode-hors-favoris-design.md`
+**Spec:** `docs/archive/superpowers/specs/2026-09-18-mode-hors-favoris-design.md`
 
 **Branche:** `feat/mode-hors-favoris` depuis `origin/main`. Pas de commit sur `main`.
 
