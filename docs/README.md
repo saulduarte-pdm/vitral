@@ -25,7 +25,7 @@ Le binaire téléchargeable reste la release indiquée dans le
 - [Note de release v0.21.0](RELEASE-0.21.0.md) — préparée, tag absent.
 - [Chantier A1](interne/PLAN-A1.md) — plan, décisions, recette et synthèse, hors vitrine.
 
-Les specs datées de septembre 2026 et après restent dans [specs/](specs/).
+Les specs datées de septembre 2026 et après restent dans [specs/](specs/). Les deux revues ACP du 2026-09-10 sont dans l'archive. Les invariants tiennent dans [specs/2026-09-10-acp-poc-invariants.md](specs/2026-09-10-acp-poc-invariants.md).
 
 ## Archive
 
@@ -33,4 +33,4 @@ Documents de chantier conservés, plus au premier plan.
 
 - [Fiches de backlog](archive/) — une fiche par sujet, y compris les sujets clos.
 - [Notes de lots](archive/NOTES-WORKING-TREE-LOTS.md).
-- [Specs antérieures à septembre 2026](archive/specs/).
+- [Specs antérieures à septembre 2026](archive/specs/), plus les revues [premier cadrage ACP](archive/specs/2026-09-10-acp-premiere-reflexion.md) et [évaluation 2](archive/specs/2026-09-10-acp-evaluation-2.md).

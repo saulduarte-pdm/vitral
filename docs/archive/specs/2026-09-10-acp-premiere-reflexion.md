@@ -5,7 +5,7 @@
 **Source :** revue critique du prompt ACP (architecture, sécurité Windows, Rust, collaboration IA), archivée depuis le chat.
 **Contrainte :** ne pas lancer de code ACP à partir du prompt source tel quel. Phase 0 = inventaire, modèle de menace, POC minuscule, registre de décisions.
 
-Cette spec **n’est plus la source de vérité**. L’évaluation 2 est [`docs/specs/2026-09-10-acp-evaluation-2.md`](2026-09-10-acp-evaluation-2.md) (archivée). Les décisions et invariants figés sont dans [`docs/specs/2026-09-10-acp-poc-invariants.md`](2026-09-10-acp-poc-invariants.md). Conserver ce fichier comme historique du premier cadrage. Les citations GitHub du texte source (`Vital-Rust`, `Bob-Rust`, `saulduarte-pdm/vitral`) sont celles de la revue d’origine ; elles ne remplaceront pas une inspection locale datée.
+Cette spec **n’est plus la source de vérité**. L’évaluation 2 est [`docs/archive/specs/2026-09-10-acp-evaluation-2.md`](2026-09-10-acp-evaluation-2.md) (archivée). Les décisions et invariants figés sont dans [`docs/specs/2026-09-10-acp-poc-invariants.md`](../../specs/2026-09-10-acp-poc-invariants.md). Conserver ce fichier comme historique du premier cadrage. Les citations GitHub du texte source (`Vital-Rust`, `Bob-Rust`, `saulduarte-pdm/vitral`) sont celles de la revue d’origine ; elles ne remplaceront pas une inspection locale datée.
 
 ---
 
@@ -13,10 +13,8 @@ Cette spec **n’est plus la source de vérité**. L’évaluation 2 est [`docs/
 
 **Recommandation : ne pas lancer de code ACP à partir du prompt source tel quel.** C’est une bonne base de cadrage, particulièrement sur la distinction API métier / UI / fichiers JSON, mais il mélange encore trop fortement l’analyse du dépôt, une solution de protocole déjà orientée, des fonctionnalités futures et des détails de conception qui doivent rester conditionnels aux faits observés.
 
-**Fait :** le dépôt est une application Rust Windows substantielle, avec des modules applicatifs explicites tels que `src/app_rotation.rs`, `src/app_media_state.rs`, `src/app_profils.rs`, `src/app_interface.rs`, ainsi que des modules runtime/UI séparés (`src/video.rs`, `src/instance.rs`, `src/hotkeys.rs`, `src/tray/`, `src/state.rs`). Il contient des fichiers importants déjà très volumineux : `src/config.rs` fait environ 61,5 kB, `src/video.rs` 43,9 kB, `src/main.rs` 35,1 kB, `src/window.rs` 34,6 kB et `src/rotation.rs` 33,8 kB. [github](https://github.com/Vital-Rust)
-
-**Fait :** le dépôt comprend un `Cargo.toml`, un verrouillage des dépendances par `Cargo.lock`, un `deny.toml`, un `rust-toolchain.toml`, de la documentation d’architecture et de recette, dont `PLAN-A1.md`, `MEMO-DECISIONS-A1.md`, `DOC-RECETTE-A1.md` et `SYNTHÈSE-DESIGN.md` (depuis le 2026-10-25 dans [`docs/interne/`](../interne/)). Cela suggère une culture de décisions et de validation déjà présente, qu’il faut réemployer pour l’ACP plutôt que créer une architecture parallèle. [github](https://github.com/Vital-Rust)
-
+**Fait :** le dépôt est une application Rust Windows substantielle, avec des modules applicatifs explicites tels que `src/app_rotation.rs`, `src/app_media_state.rs`, `src/app_profils.rs`, `src/app_interface.rs`, ainsi que des modules runtime/UI séparés (`src/video.rs`, `src/instance.rs`, `src/hotkeys.rs`, `src/tray/`, `src/state.rs`). Il contient des fichiers importants déjà très volumineux : `src/config.rs` fait environ 61,5 kB, `src/video.rs` 43,9 kB, `src/main.rs` 35,1 kB, `src/window.rs` 34,6 kB et `src/rotation.rs` 33,8 kB.
+**Fait :** le dépôt comprend un `Cargo.toml`, un verrouillage des dépendances par `Cargo.lock`, un `deny.toml`, un `rust-toolchain.toml`, de la documentation d’architecture et de recette, dont `PLAN-A1.md`, `MEMO-DECISIONS-A1.md`, `DOC-RECETTE-A1.md` et `SYNTHÈSE-DESIGN.md` (depuis le 2026-10-25 dans [`docs/interne/`](../../interne/)). Cela suggère une culture de décisions et de validation déjà présente, qu’il faut réemployer pour l’ACP plutôt que créer une architecture parallèle.
 **Recommandation :** faire de la phase 0 un livrable d’architecture contraignant : un inventaire traçable, un modèle de menace, une proposition de POC minuscule et un registre de décisions. Ne pas accepter une liste de capabilities tant que chacune n’est pas reliée à une action, un type, un flux d’exécution et un point de synchronisation réellement observés.
 
 Le POC le plus utile n’est pas un « mini-serveur généraliste ». C’est un contrôle local à lecture + une seule commande idempotente, par exemple :
@@ -480,8 +478,7 @@ Projection d’état ACP + réponse + audit redacted
 | D11 | Compatibilité Rust/MSRV | Toute nouvelle crate peut affecter build et maintenance | Inspecter `rust-toolchain.toml`, CI et politique actuelle avant choix |
 | D12 | Statut d’activation de fenêtre | `app.activate` peut être UI-spécifique et différent d’instance unique | Ne pas mettre dans le POC sans preuve de flux réutilisable |
 
-**Fait :** le dépôt contient `rust-toolchain.toml`, `Cargo.toml`, `Cargo.lock`, `deny.toml` et une configuration `.github`, mais l’inspection détaillée de leur contenu, de la CI et de la politique de lints reste nécessaire avant toute recommandation de crate ou runtime. [github](https://github.com/Vital-Rust)
-
+**Fait :** le dépôt contient `rust-toolchain.toml`, `Cargo.toml`, `Cargo.lock`, `deny.toml` et une configuration `.github`, mais l’inspection détaillée de leur contenu, de la CI et de la politique de lints reste nécessaire avant toute recommandation de crate ou runtime.
 ***
 
 # 9. Prompt Perplexity amélioré
@@ -760,4 +757,4 @@ Règles de présentation :
 - Terminer par les questions bloquantes restantes, mais uniquement si elles ne peuvent pas être résolues par inspection du dépôt.
 ```
 
-**Fait :** l’analyse initiale a utilisé le connecteur GitHub en lecture seule ; aucune écriture, branche, commit ou fichier n’a été créé ou modifié. Le dépôt contient l’arborescence et les modules cités, mais la présente revue ne doit pas être interprétée comme une confirmation du détail des méthodes internes : l’inventaire capability par capability doit poursuivre l’inspection des contenus, symboles, appelants et tests des modules concernés. [github](https://github.com/Vital-Rust)
+**Fait :** l’analyse initiale a utilisé le connecteur GitHub en lecture seule ; aucune écriture, branche, commit ou fichier n’a été créé ou modifié. Le dépôt contient l’arborescence et les modules cités, mais la présente revue ne doit pas être interprétée comme une confirmation du détail des méthodes internes : l’inventaire capability par capability doit poursuivre l’inspection des contenus, symboles, appelants et tests des modules concernés.
