@@ -167,6 +167,26 @@ pub fn monitor_rect(dw: &IDesktopWallpaper, index: u32) -> windows::core::Result
     }
 }
 
+/// Chemin d'appareil du moniteur d'index `index`, stable tant que le moniteur
+/// reste branche au meme port, contrairement a son index.
+pub fn monitor_path(dw: &IDesktopWallpaper, index: u32) -> windows::core::Result<String> {
+    unsafe {
+        let id = dw.GetMonitorDevicePathAt(index)?;
+        let chemin = id.to_hstring().map(|h| h.to_string_lossy());
+        liberer_chaine_com(id);
+        chemin
+    }
+}
+
+/// Index courant du moniteur dont le chemin d'appareil est `chemin`, `None`
+/// s'il n'est plus connecte.
+pub fn index_moniteur(dw: &IDesktopWallpaper, chemin: &str) -> Option<usize> {
+    let n = monitor_count(dw).ok()?;
+    (0..n)
+        .find(|&i| monitor_path(dw, i).is_ok_and(|p| p == chemin) && monitor_connected(dw, i))
+        .map(|i| i as usize)
+}
+
 /// Vrai si le moniteur d'index `index` est reellement connecte.
 ///
 /// Le shell garde dans IDesktopWallpaper les chemins des moniteurs debranches

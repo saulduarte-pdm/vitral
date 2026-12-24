@@ -1,4 +1,4 @@
-use crate::config::{PalettePerso, SombreVariante, ThemeMode};
+use crate::config::{Coquille, PalettePerso, SombreVariante, ThemeMode};
 use egui::Color32;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -78,6 +78,49 @@ impl Palette {
             oxide: parse_hex(&p.oxide)?,
             oxide_dim: parse_hex(&p.oxide_dim)?,
         })
+    }
+
+    /// Instrument, theme Nuit, ramene aux sept jetons partages : la page
+    /// Parametres et les widgets egui suivent Moderne sans second style.
+    pub fn instrument_nuit() -> Self {
+        Self {
+            bg: rgb(0x121314),
+            surface: rgb(0x191A1C),
+            hairline: rgb(0x2A2B2E),
+            ink: rgb(0xECEAE6),
+            ink_muted: rgb(0xA7A59F),
+            oxide: rgb(0xE08B70),
+            oxide_dim: rgb(0x3A1F18),
+        }
+    }
+
+    /// Instrument, theme Jour.
+    pub fn instrument_jour() -> Self {
+        Self {
+            bg: rgb(0xECECEA),
+            surface: rgb(0xF6F6F4),
+            hairline: rgb(0xD6D6D2),
+            ink: rgb(0x1A1A19),
+            ink_muted: rgb(0x585854),
+            oxide: rgb(0x9B4631),
+            oxide_dim: rgb(0xF8E3DC),
+        }
+    }
+
+    /// Palette de l'interface peinte. Moderne ne connait que Clair, Sombre et
+    /// Auto : les habillages sombres et les jetons Perso restent a Legacy.
+    pub fn pour_coquille(
+        coquille: Coquille,
+        config: &crate::config::Config,
+        sys_dark: bool,
+    ) -> Self {
+        match (coquille, config.theme) {
+            (Coquille::Legacy, _) => Self::depuis_config(config, sys_dark),
+            (Coquille::Moderne, ThemeMode::Light) => Self::instrument_jour(),
+            (Coquille::Moderne, ThemeMode::Dark) => Self::instrument_nuit(),
+            (Coquille::Moderne, ThemeMode::Auto) if sys_dark => Self::instrument_nuit(),
+            (Coquille::Moderne, ThemeMode::Auto) => Self::instrument_jour(),
+        }
     }
 
     pub fn depuis_config(config: &crate::config::Config, sys_dark: bool) -> Self {
@@ -231,6 +274,32 @@ mod tests {
             ("oxide", p.oxide, "#D8624A"),
             ("oxide_dim", p.oxide_dim, "#2E1D1B"),
         ]);
+    }
+
+    #[test]
+    fn moderne_ignore_les_habillages_de_legacy() {
+        let mut config = crate::config::Config {
+            theme: ThemeMode::Dark,
+            sombre_variante: SombreVariante::Ardoise,
+            ..Default::default()
+        };
+        assert_eq!(
+            Palette::pour_coquille(Coquille::Moderne, &config, false),
+            Palette::instrument_nuit()
+        );
+        assert_eq!(
+            Palette::pour_coquille(Coquille::Legacy, &config, false),
+            Palette::ardoise()
+        );
+        config.theme = ThemeMode::Auto;
+        assert_eq!(
+            Palette::pour_coquille(Coquille::Moderne, &config, false),
+            Palette::instrument_jour()
+        );
+        assert_eq!(
+            Palette::pour_coquille(Coquille::Moderne, &config, true),
+            Palette::instrument_nuit()
+        );
     }
 
     #[test]

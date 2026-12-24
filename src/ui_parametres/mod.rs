@@ -7,6 +7,7 @@
 
 mod avance;
 mod bannis;
+mod coquille;
 mod dossiers;
 mod ecrans;
 mod favoris;
@@ -155,9 +156,14 @@ fn barre_onglets(app: &mut App, ui: &mut egui::Ui) {
 }
 
 fn poser_general(app: &mut App, ui: &mut egui::Ui, sys_dark: bool) {
+    if let Some(coquille) = coquille::poser(app, ui) {
+        app.choisir_coquille(coquille);
+    }
+
+    section_separator(ui);
     let choix = theme::poser(app, ui);
     theme::appliquer(app, choix, sys_dark);
-    if app.interface.jetons_ouverts {
+    if app.interface.jetons_ouverts && !app.moderne() {
         section_separator(ui);
         jetons::poser(app, ui);
     }

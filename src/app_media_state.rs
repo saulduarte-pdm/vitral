@@ -87,4 +87,7 @@ pub(crate) struct MediaState {
     /// VIDEO) pour ne pas afficher un etat d'integrite perime alors qu'aucune
     /// video n'a pu etre lancee.
     pub(crate) mpv_absent: bool,
+    /// Voies de l'interface Moderne : derniere tentative de pose par ecran et
+    /// choix en attente (voir `app_media::voies`). Memoire seule.
+    pub(crate) voies: crate::app_media::VoiesState,
 }

@@ -14,6 +14,7 @@
 //! reveille par le handler, et qui appelle `request_repaint()` en cross-thread.
 //! Aucun reveil au repos (pas de polling).
 
+use crate::config::Coquille;
 use std::sync::{Arc, Condvar, Mutex};
 use tray_icon::menu::{CheckMenuItem, IconMenuItem, Menu, MenuId, Submenu};
 use tray_icon::TrayIcon;
@@ -54,6 +55,8 @@ pub enum TrayAction {
     },
     Blackout,
     Quit,
+    /// Choix durable de l'interface (sous-menu « Interface »).
+    Coquille(Coquille),
     /// Bascule vers la cible de profil donnee (sous-lot 3b, puis profil
     /// virtuel Favoris au lot 4c-c).
     ///
@@ -144,6 +147,11 @@ pub struct Tray {
     pause_id: MenuId,
     blackout_id: MenuId,
     quit_id: MenuId,
+    /// Sous-menu « Interface », place APRES Quitter pour ne pas decaler les
+    /// sous-menus par ecran, et ses deux items coches.
+    interface_submenu: Submenu,
+    legacy_item: CheckMenuItem,
+    moderne_item: CheckMenuItem,
     /// Dernier etat de rotation transmis par `set_state` (running). Memorise
     /// pour que `set_lang` puisse retexter startstop_item sans dependre d'un
     /// second appel a `set_state` par l'appelant (solution la plus simple :

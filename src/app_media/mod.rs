@@ -10,5 +10,7 @@ mod decisions;
 mod lot;
 mod pose;
 mod sessions;
+mod voies;
 
 pub(crate) use decisions::{EffetBan, HISTORIQUE_MAX};
+pub(crate) use voies::{refus_pose, Refus, SourceChoix, Verdict, VoiesState};

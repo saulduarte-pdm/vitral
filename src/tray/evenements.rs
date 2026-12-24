@@ -9,6 +9,8 @@ use std::sync::Arc;
 use tray_icon::menu::MenuEvent;
 use tray_icon::{MouseButton, MouseButtonState, TrayIconEvent};
 
+use crate::config::Coquille;
+
 use super::{SharedState, Tray, TrayAction};
 
 fn enfiler(shared: &Arc<SharedState>, action: TrayAction) {
@@ -46,6 +48,8 @@ impl Tray {
         let pause_id = self.pause_id.clone();
         let blackout_id = self.blackout_id.clone();
         let quit_id = self.quit_id.clone();
+        let legacy_id = self.legacy_item.id().clone();
+        let moderne_id = self.moderne_item.id().clone();
 
         MenuEvent::set_event_handler(Some(move |ev: MenuEvent| {
             let action = if ev.id == startstop_id {
@@ -82,6 +86,10 @@ impl Tray {
                 Some(TrayAction::Show)
             } else if ev.id == quit_id {
                 Some(TrayAction::Quit)
+            } else if ev.id == legacy_id {
+                Some(TrayAction::Coquille(Coquille::Legacy))
+            } else if ev.id == moderne_id {
+                Some(TrayAction::Coquille(Coquille::Moderne))
             } else {
                 None
             };

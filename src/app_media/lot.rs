@@ -10,7 +10,6 @@ use crate::rotation::{
     plan_batch, tirer_existant, MAX_TENTATIVES_TIRAGE,
 };
 use crate::scanner;
-use crate::scanner::Playlist;
 use crate::video;
 use crate::wallpaper;
 use crate::App;
@@ -287,27 +286,7 @@ impl App {
         // `recharge_favoris_vide` retient si la source rechargee etait vide,
         // seul cas ou le statut "lot vide" doit parler de favoris plutot que
         // de stock epuise (voir plus bas).
-        let epuisee_avant_tirage = self
-            .media
-            .playlist
-            .as_ref()
-            .map(|p| p.is_exhausted())
-            .unwrap_or(true);
-        let mut recharge_favoris_vide = false;
-        if favoris::doit_recharger(self.config.favoris_actif, epuisee_avant_tirage) {
-            let source = favoris::source_playlist(
-                &self.state.favoris,
-                &self.config.banned,
-                &self.media.unreadable,
-                &|p: &Path| p.exists(),
-            );
-            recharge_favoris_vide = source.is_empty();
-            diag::log(&format!(
-                "mode favoris: playlist epuisee, rechargement ({} favoris retenus)",
-                source.len()
-            ));
-            self.media.playlist = Some(Playlist::new(source));
-        }
+        let recharge_favoris_vide = self.recharger_favoris_si_epuises();
 
         let slots_video = if self.config.multi_videos {
             screens.len()
@@ -574,7 +553,7 @@ impl App {
         let mut last_err: Option<String> = None;
         let mut nb_echecs = 0usize;
         for (ecran, chemin) in lot {
-            if let Some(err) = self.poser_media(ecran, &chemin, false) {
+            if let Some(err) = self.poser_media(ecran, &chemin, false, false) {
                 nb_echecs += 1;
                 let nom = chemin
                     .file_name()

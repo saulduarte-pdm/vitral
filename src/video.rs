@@ -383,6 +383,7 @@ impl VideoSession {
     /// `duration_secs` est la duree du fichier en secondes entiere (propriete
     /// Shell System.Media.Duration), ou None si indisponible. Stockee pour le
     /// watchdog (is_overdue).
+    /// `en_pause` : mpv demarre fige sur sa premiere image.
     /// Renvoie une erreur si le processus ne peut pas etre lance.
     ///
     /// Un named pipe unique est genere a chaque spawn (via `pipe_name`) et
@@ -394,6 +395,7 @@ impl VideoSession {
         host: HWND,
         screen: usize,
         duration_secs: Option<u64>,
+        en_pause: bool,
     ) -> std::io::Result<Self> {
         // HWND.0 est *mut c_void dans windows 0.58 ; double cast pour obtenir isize.
         let hwnd_raw = host.0 as usize as isize;
@@ -401,7 +403,11 @@ impl VideoSession {
         let seq = SESSION_SEQ.fetch_add(1, Ordering::Relaxed);
         let ipc = pipe_name(std::process::id(), seq);
         let args = build_args(hwnd_raw, &ipc, video);
-        let child = std::process::Command::new(mpv).args(&args).spawn()?;
+        let mut commande = std::process::Command::new(mpv);
+        if en_pause {
+            commande.arg("--pause=yes");
+        }
+        let child = commande.args(&args).spawn()?;
         // Installe le hook apres le spawn reussi : si mpv ne demarre pas, il
         // n'y a rien a proteger. spawn() est appele depuis le thread principal
         // (qui pompe les messages), condition requise par install_raise_hook.
@@ -421,7 +427,7 @@ impl VideoSession {
             seek_offset_secs: std::cell::Cell::new(0),
             enfant_vu: std::cell::Cell::new(false),
             cumul_pause: std::cell::Cell::new(Duration::ZERO),
-            debut_pause: std::cell::Cell::new(None),
+            debut_pause: std::cell::Cell::new(en_pause.then(Instant::now)),
         })
     }
 

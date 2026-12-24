@@ -4,6 +4,7 @@
 //! Contient `Tray::set_state`, `Tray::set_pause`, `Tray::tooltip_texte`
 //! et `Tray::set_lang`.
 
+use crate::config::Coquille;
 use crate::i18n::{tr, Lang, TrKey};
 
 use super::icones::charger_icone_menu;
@@ -68,6 +69,12 @@ impl Tray {
         self.last_pause = en_pause;
     }
 
+    /// Coche l'interface effectivement peinte dans le sous-menu « Interface ».
+    pub fn set_coquille(&mut self, coquille: Coquille) {
+        self.legacy_item.set_checked(coquille == Coquille::Legacy);
+        self.moderne_item.set_checked(coquille == Coquille::Moderne);
+    }
+
     /// Construit le texte du tooltip a partir de l'etat de rotation. Le nom du
     /// produit est un nom propre : jamais traduit, y compris dans le tooltip.
     fn tooltip_texte(running: bool, prochain: Option<(u32, u32)>, lang: Lang) -> String {
@@ -117,6 +124,10 @@ impl Tray {
         self.quit_item.set_text(tr(lang, TrKey::BtnQuitter));
         self.profils_submenu
             .set_text(tr(lang, TrKey::TrayProfilsSousMenu));
+        self.interface_submenu
+            .set_text(tr(lang, TrKey::TrayInterface));
+        self.legacy_item.set_text(tr(lang, TrKey::PilleLegacy));
+        self.moderne_item.set_text(tr(lang, TrKey::PilleModerne));
 
         let _ = self
             .icon

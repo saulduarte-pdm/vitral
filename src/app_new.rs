@@ -18,7 +18,13 @@ use crate::{i18n, App, APP_NAME};
 impl App {
     /// Initialise l'app : instance wallpaper (COM déjà init), config chargée.
     /// `start_hidden` : la fenetre demarre hors ecran (lancement `--tray`).
-    pub(crate) fn new(start_hidden: bool, instance: crate::instance::Primary) -> Self {
+    /// `coquille_forcee` : interface imposee a cette session par la ligne de
+    /// commande, jamais persistee.
+    pub(crate) fn new(
+        start_hidden: bool,
+        instance: crate::instance::Primary,
+        coquille_forcee: Option<crate::config::Coquille>,
+    ) -> Self {
         crate::diag::init();
         let config_path = config_path();
         let mut config = Config::load(&config_path);
@@ -27,6 +33,7 @@ impl App {
         // config n'est ecrite que sur action utilisateur.
         config.compact = config.compact_au_demarrage();
         let lang = config.language.unwrap_or_else(i18n::detect_system_lang);
+        let coquille = coquille_forcee.unwrap_or(config.coquille);
         let state_path = state_path();
         let mut state = crate::state::State::load(&state_path);
         let seen: HashSet<std::path::PathBuf> = state.seen.iter().cloned().collect();
@@ -143,9 +150,11 @@ impl App {
                 integrite_mpv_lancee: false,
                 integrite_mpv_journalisee: false,
                 mpv_absent: false,
+                voies: Default::default(),
             },
             interface: InterfaceState {
                 lang,
+                coquille,
                 status: {
                     let mut s = Statut::default();
                     s.journaliser(&format!(
@@ -191,6 +200,7 @@ impl App {
                 tray_state_envoye: None,
                 tray_lang_envoyee: None,
                 tray_ecrans_envoye: None,
+                tray_coquille_envoyee: None,
                 flyout_tray_ouvert: false,
                 flyout_tray_ancre: (0, 0),
                 flyout_tray_frames: 0,

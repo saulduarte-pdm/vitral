@@ -77,6 +77,13 @@ pub(in crate::app_update) fn dispatcher_tray(app: &mut App, ctx: &egui::Context)
                 // s'appliquer une fois la fermeture demandee.
                 app.action_quitter(ctx, "quit");
             }
+            tray::TrayAction::Coquille(coquille) => {
+                app.choisir_coquille(coquille);
+                // Windows a deja bascule la coche de l'item clique : meme
+                // invalidation que pour les profils ci-dessous.
+                app.interface.tray_coquille_envoyee = None;
+                ctx.request_repaint();
+            }
             tray::TrayAction::Profil { cible } => {
                 match cible {
                     tray::CibleProfil::Reel(nom) => {
@@ -227,6 +234,15 @@ pub(in crate::app_update) fn sync_profils(app: &mut App) {
             );
         }
         app.profils_state.tray_profils_envoye = Some(profils_specs);
+    }
+}
+
+pub(in crate::app_update) fn sync_coquille(app: &mut App) {
+    if app.interface.tray_coquille_envoyee != Some(app.interface.coquille) {
+        if let Some(t) = app.interface.tray.as_mut() {
+            t.set_coquille(app.interface.coquille);
+        }
+        app.interface.tray_coquille_envoyee = Some(app.interface.coquille);
     }
 }
 
