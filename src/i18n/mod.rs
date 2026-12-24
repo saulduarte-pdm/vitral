@@ -420,6 +420,8 @@ pub enum TrKey {
     AideInterface,
     BtnChoisir,
     BtnPoser,
+    /// Bande de l'interface Moderne, devant le nom du profil.
+    PrefixeProfil,
     PrefixeChoisirPour,
     AideChoisir,
     PrefixeHistoriqueDe,
@@ -738,6 +740,7 @@ impl TrKey {
         TrKey::AideInterface,
         TrKey::BtnChoisir,
         TrKey::BtnPoser,
+        TrKey::PrefixeProfil,
         TrKey::PrefixeChoisirPour,
         TrKey::AideChoisir,
         TrKey::PrefixeHistoriqueDe,

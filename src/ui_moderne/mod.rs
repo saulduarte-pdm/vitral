@@ -166,7 +166,11 @@ fn statut(app: &mut App, ui: &mut egui::Ui) {
     };
     let dossiers = format!("{n_dossiers} {}", tr(lang, cle_dossiers));
     let comptes = format!("{vues} / {total} {}", tr(lang, TrKey::ChipVues));
-    let profil = libelle_profil_courant(app);
+    let profil = format!(
+        "{}{}",
+        tr(lang, TrKey::PrefixeProfil),
+        libelle_profil_courant(app)
+    );
     panneau(ui, 0.0, |ui| {
         rangee(ui, IN_H, |ui| {
             voyant(ui, etat);
@@ -184,8 +188,7 @@ fn statut(app: &mut App, ui: &mut egui::Ui) {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 // Nom de profil libre : borne pour ne pas pousser les comptes.
                 ui.set_max_width(ui.available_width());
-                texte_borne(ui, &profil, IN_F_PETIT, ins.encre)
-                    .on_hover_text(tr(lang, TrKey::LabelProfil));
+                texte_borne(ui, &profil, IN_F_PETIT, ins.encre);
             });
         });
     });

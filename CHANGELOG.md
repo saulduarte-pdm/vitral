@@ -56,6 +56,8 @@ Depuis `v0.20.0` (2026-09-09). Pas encore tagué ; la crate reste en 0.20.0.
 
 ### Modifié
 
+- **Profil par défaut** : libellé raccourci en « Défaut » (six langues) ; l'ancien
+  était coupé. Les profils enregistrés ne changent pas.
 - **STOP** : tant que l'écran est noir, seuls STOP (désarmer) et Arrêter
   changent l'état. Zaps, pause, tick et puits sont verrouillés. Le second
   STOP reprend le lot.
