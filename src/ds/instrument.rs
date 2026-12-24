@@ -171,9 +171,11 @@ pub fn voyant(ui: &mut Ui, etat: Voyant) {
 }
 
 /// Anneau de focus clavier, identique sur toutes les pieces.
-fn anneau_focus(ui: &Ui, rect: Rect, resp: &Response) {
+pub fn anneau_focus(ui: &Ui, rect: Rect, resp: &Response) {
     if resp.has_focus() {
-        ui.painter().rect_stroke(
+        // Au-dessus des boutons suivants, qui rogneraient l'anneau.
+        let calque = egui::LayerId::new(egui::Order::Foreground, egui::Id::new("anneau_focus"));
+        ui.painter().clone().with_layer_id(calque).rect_stroke(
             rect.expand(2.0),
             Rounding::same(IN_RAYON + 2.0),
             Stroke::new(2.0, Instrument::de(ui).encre),
@@ -418,13 +420,17 @@ impl<'a> Touche<'a> {
         };
         // Bouton a bascule en vigueur : sa couleur passe de l'encre au fond.
         let vif = match self.enfoncee {
-            Some(true) if self.engagee => Some(ins.alerte),
-            Some(true) => self.encre,
+            // Jaune franc dans les deux themes : en Jour, `alerte` est un texte
+            // fonce qui donnerait un aplat olive.
+            Some(true) if self.engagee || self.encre == Some(ins.alerte) => {
+                Some((Instrument::NUIT.alerte, Instrument::NUIT.sur_vif))
+            }
+            Some(true) => self.encre.map(|c| (c, ins.sur_vif)),
             _ => None,
         };
         let fond = if !self.actif {
             Color32::TRANSPARENT
-        } else if let Some(vif) = vif {
+        } else if let Some((vif, _)) = vif {
             vif
         } else if enfonce {
             bas
@@ -436,7 +442,7 @@ impl<'a> Touche<'a> {
         // L'aplat couvre le survol : un cadre d'encre le remplace.
         let cadre = match vif {
             Some(_) if self.actif && resp.hovered() => Stroke::new(1.0, ins.encre),
-            Some(vif) if self.actif => Stroke::new(1.0, vif),
+            Some((vif, _)) if self.actif => Stroke::new(1.0, vif),
             _ if !self.actif => Stroke::new(1.0, ins.filet),
             _ => Stroke::new(1.0, filet),
         };
@@ -448,8 +454,8 @@ impl<'a> Touche<'a> {
             ins.encre_3
         } else if self.fond == Fond::Plein {
             ins.sur_signal
-        } else if vif.is_some() {
-            ins.sur_vif
+        } else if let Some((_, sur)) = vif {
+            sur
         } else if self.fond == Fond::Cerne {
             ins.signal_temoin
         } else if self.fond == Fond::Danger {

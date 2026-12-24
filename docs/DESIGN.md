@@ -61,7 +61,7 @@ Seconde coquille, à côté de Legacy que décrit le reste de ce document. Code 
 | cuivre | EN LECTURE, VID, sauts avant | `#F07A58` | `#B0432A` |
 | bleu | IMG, sauts arrière, pose en cours | `#6AAEFF` | `#1F5FAD` |
 | violet | favori | `#AB8DFA` | `#6840C2` |
-| jaune | bannir, EN PAUSE, Pause et Noir en vigueur | `#F0C535` | `#7A5F00` |
+| jaune (aplat `#F0C535` dans les deux thèmes) | bannir, EN PAUSE, Pause et Noir en vigueur | `#F0C535` | `#7A5F00` |
 | rouge | corbeille, Quitter, échec | `#FF6B61` | `#B42318` |
 
 | Neutre | Nuit | Jour |

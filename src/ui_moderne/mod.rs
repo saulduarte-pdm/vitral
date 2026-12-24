@@ -271,7 +271,9 @@ fn pied(app: &mut App, ui: &mut egui::Ui) {
             IN_F_PETIT,
             ins.encre_2,
         );
-        poser_valeur(app, ui, IN_H_S);
+        if let Some(valeur) = poser_valeur(app, ui, IN_H_S) {
+            anneau_focus(ui, valeur.rect.shrink(2.0), &valeur);
+        }
         for (signe, delta) in [("−", -1), ("+", 1)] {
             let nom = format!("{} {signe}1", tr(lang, TrKey::TitreIntervalle));
             if Touche::texte(signe).mono().nom(&nom).poser(ui).clicked() {
