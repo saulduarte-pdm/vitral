@@ -162,7 +162,7 @@ l'icône tray, passe de Legacy à Moderne et retour, sans toucher à la rotation
 Pour un essai sans rien enregistrer : `vitral.exe --moderne` ou
 `vitral.exe --legacy`. Ces arguments sont ignorés si Vitral tourne déjà.
 
-Dans Moderne, chaque écran a sa voie. « Choisir… » ouvre l'historique de
+Dans Moderne, chaque écran a sa voie. L'icône dossier ouvre l'historique de
 l'écran, les favoris ou un fichier ; rien ne change avant « Poser ». Le fond
 posé tient un intervalle complet, puis la rotation reprend. Le bouton suivant
 de la voie ne fait avancer que cet écran.

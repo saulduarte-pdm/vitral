@@ -299,7 +299,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::PilleLegacy => "Legacy",
         TrKey::PilleModerne => "Moderna",
         TrKey::AideInterface => "Cambia solo la presentación. La rotación, la pausa y los fondos actuales no se modifican.",
-        TrKey::BtnChoisir => "Elegir…",
+        TrKey::BtnChoisir => "Elegir un fondo para esta pantalla…",
         TrKey::BtnPoser => "Aplicar",
         TrKey::PrefixeChoisirPour => "Elegir para ",
         TrKey::AideChoisir => "Elegir no cambia nada en la pantalla. Esc cancela.",

@@ -210,7 +210,7 @@ fn transport(app: &mut App, ui: &mut egui::Ui) {
         let cta = cta
             .haute(IN_H_L)
             .large(ui.available_width() - reste)
-            .fond(Fond::Plein)
+            .fond(Fond::Cerne)
             .actif(bascule)
             .poser(ui);
         if cta.clicked() {

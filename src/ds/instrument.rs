@@ -55,8 +55,9 @@ pub struct Instrument {
     pub favori: Color32,
     /// Encre sur un aplat vif (etiquette, bouton en vigueur).
     pub sur_vif: Color32,
-    /// Fond d'une ligne en cours.
+    /// Fond d'une ligne en cours et du bouton principal cerne.
     pub trace: Color32,
+    pub trace_survol: Color32,
     /// Ecart entre les touches de transport. A largeur egale, un vide gris
     /// entre deux touches blanches parait plus large qu'un vide noir entre
     /// deux touches sombres : le theme Jour le resserre.
@@ -92,6 +93,7 @@ impl Instrument {
         favori: rgb(0xAB8DFA),
         sur_vif: rgb(0x121314),
         trace: rgb(0x3A1F18),
+        trace_survol: rgb(0x4A261C),
         ecart_touches: IN_GAP,
     };
 
@@ -118,6 +120,7 @@ impl Instrument {
         favori: rgb(0x6840C2),
         sur_vif: Color32::WHITE,
         trace: rgb(0xF8E3DC),
+        trace_survol: rgb(0xFBEDE8),
         ecart_touches: IN_GAP_XS,
     };
 
@@ -205,8 +208,10 @@ pub enum Fond {
     Releve,
     /// Transparent au repos.
     Discret,
-    /// Cuivre plein : l'action principale (Arreter, Demarrer, Poser).
+    /// Cuivre plein : « Poser ».
     Plein,
+    /// Cerne et ecrit en cuivre, comme dans Legacy : Arreter, Demarrer.
+    Cerne,
     /// Cerne et ecrit en rouge : Quitter.
     Danger,
 }
@@ -403,6 +408,12 @@ impl<'a> Touche<'a> {
                 ins.signal_enfonce,
                 ins.signal,
             ),
+            Fond::Cerne => (
+                ins.trace,
+                ins.trace_survol,
+                ins.trace_survol,
+                ins.signal_temoin,
+            ),
             Fond::Danger => (ins.releve, ins.releve_survol, ins.enfonce, ins.danger),
         };
         // Bouton a bascule en vigueur : sa couleur passe de l'encre au fond.
@@ -439,6 +450,8 @@ impl<'a> Touche<'a> {
             ins.sur_signal
         } else if vif.is_some() {
             ins.sur_vif
+        } else if self.fond == Fond::Cerne {
+            ins.signal_temoin
         } else if self.fond == Fond::Danger {
             ins.danger
         } else {
@@ -764,6 +777,9 @@ mod tests {
             assert!(contraste(ins.sur_signal, ins.signal) >= 4.5);
             for aplat in [ins.signal_temoin, ins.info, ins.alerte] {
                 assert!(contraste(ins.sur_vif, aplat) >= 4.5, "{aplat:?}");
+            }
+            for fond in [ins.trace, ins.trace_survol] {
+                assert!(contraste(ins.signal_temoin, fond) >= 4.5, "{fond:?}");
             }
             // Icones seules : seuil des elements graphiques.
             for aplat in [ins.favori, ins.danger] {

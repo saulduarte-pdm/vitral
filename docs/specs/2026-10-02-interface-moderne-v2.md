@@ -48,7 +48,7 @@ La disposition des maquettes, une voie de trois rangées par écran, est **rejet
 - Voie image : nom du fichier, sans heure du prochain fond ni compteur « 00:31 / 00:45 ». Un compteur réveillerait l’interface chaque seconde pour chaque écran, ce que la règle de sobriété exclut. Les vidéos gardent position et durée : la boucle tourne déjà pour elles.
 - Bouton Suivant ajouté à côté de « Choisir… », boutons ± ajoutés à l’intervalle.
 - Retours du mainteneur à l’essai (2026-12-24) : pas de rond dans les boutons de lecture, et pas de « Confirmé par Windows ». La voie ne montre plus que « En cours » et les échecs ; « Lancée » et « Non relu » sont retirés avec, pour la même raison. Les verdicts restent distincts dans le code.
-- Couleurs : le mainteneur a jugé le premier rendu trop fade (2026-12-24). Les rôles de Legacy reviennent, dans les teintes d’Instrument avivées ; Démarrer, Arrêter et Poser sont en cuivre plein, VID, IMG et les sauts sont colorés, le favori est violet. Table dans [`DESIGN.md`](../DESIGN.md).
+- Couleurs : le mainteneur a jugé le premier rendu trop fade (2026-12-24). Les rôles de Legacy reviennent, dans les teintes d’Instrument avivées ; Poser est en cuivre plein, Démarrer et Arrêter sont cernés de cuivre comme dans Legacy (le pavé plein a été essayé et rejeté), VID, IMG et les sauts sont colorés, le favori est violet. Table dans [`DESIGN.md`](../DESIGN.md).
 - La page Paramètres garde sa structure et prend les couleurs Instrument.
 - Vignettes absentes : elles contredisent « aucune image décodée ni chargée en RAM ».
 

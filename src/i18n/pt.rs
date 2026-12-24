@@ -299,7 +299,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::PilleLegacy => "Legacy",
         TrKey::PilleModerne => "Moderna",
         TrKey::AideInterface => "Altera apenas a apresentação. A rotação, a pausa e os papéis de parede atuais não mudam.",
-        TrKey::BtnChoisir => "Escolher…",
+        TrKey::BtnChoisir => "Escolher um papel de parede para esta tela…",
         TrKey::BtnPoser => "Aplicar",
         TrKey::PrefixeChoisirPour => "Escolher para ",
         TrKey::AideChoisir => "Escolher não altera nada na tela. Esc cancela.",

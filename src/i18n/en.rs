@@ -300,7 +300,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::PilleLegacy => "Legacy",
         TrKey::PilleModerne => "Modern",
         TrKey::AideInterface => "Changes the presentation only. Rotation, pause and the current wallpapers stay as they are.",
-        TrKey::BtnChoisir => "Choose…",
+        TrKey::BtnChoisir => "Choose a wallpaper for this screen…",
         TrKey::BtnPoser => "Apply",
         TrKey::PrefixeChoisirPour => "Choose for ",
         TrKey::AideChoisir => "Choosing changes nothing on screen. Esc cancels.",

@@ -293,7 +293,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::PilleLegacy => "经典",
         TrKey::PilleModerne => "现代",
         TrKey::AideInterface => "仅更改外观。轮换、暂停和当前壁纸保持不变。",
-        TrKey::BtnChoisir => "选择…",
+        TrKey::BtnChoisir => "为此屏幕选择壁纸…",
         TrKey::BtnPoser => "应用",
         TrKey::PrefixeChoisirPour => "选择用于：",
         TrKey::AideChoisir => "选择不会改变屏幕内容。按 Esc 取消。",

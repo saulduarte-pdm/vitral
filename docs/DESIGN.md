@@ -56,7 +56,8 @@ Seconde coquille, à côté de Legacy que décrit le reste de ce document. Code 
 
 | Rôle | Où | Nuit | Jour |
 |---|---|---|---|
-| cuivre plein | Arrêter, Démarrer, Poser, onglet choisi | `#C45131` | `#C45131` |
+| cuivre plein | Poser, onglet choisi | `#C45131` | `#C45131` |
+| cuivre cerné, sur fond `#3A1F18` / `#F8E3DC` | Arrêter, Démarrer | `#F07A58` | `#B0432A` |
 | cuivre | EN LECTURE, VID, sauts avant | `#F07A58` | `#B0432A` |
 | bleu | IMG, sauts arrière, pose en cours | `#6AAEFF` | `#1F5FAD` |
 | violet | favori | `#AB8DFA` | `#6840C2` |

@@ -298,7 +298,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::PilleLegacy => "पारंपरिक",
         TrKey::PilleModerne => "आधुनिक",
         TrKey::AideInterface => "केवल प्रस्तुति बदलती है। रोटेशन, विराम और मौजूदा वॉलपेपर वैसे ही रहते हैं।",
-        TrKey::BtnChoisir => "चुनें…",
+        TrKey::BtnChoisir => "इस स्क्रीन के लिए वॉलपेपर चुनें…",
         TrKey::BtnPoser => "लगाएँ",
         TrKey::PrefixeChoisirPour => "इसके लिए चुनें: ",
         TrKey::AideChoisir => "चुनने से स्क्रीन पर कुछ नहीं बदलता। Esc से रद्द करें।",
