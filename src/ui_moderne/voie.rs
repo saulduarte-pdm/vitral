@@ -71,26 +71,15 @@ fn entete(app: &App, ui: &mut egui::Ui, ecran: usize, vue: &VueVoie) {
     });
 }
 
-/// Mot et precision d'un verdict. Le mot porte l'etat, la couleur l'appuie.
-fn mots(verdict: Verdict) -> (TrKey, TrKey) {
+/// Mot et precision d'un verdict. Une pose reussie ne dit rien : seuls
+/// l'attente et l'echec s'affichent.
+fn mots(verdict: Verdict) -> Option<(TrKey, TrKey)> {
     match verdict {
-        Verdict::EnCours => (TrKey::VerdictEnCours, TrKey::DetailEnCours),
-        Verdict::Confirme => (TrKey::VerdictConfirme, TrKey::DetailConfirme),
-        Verdict::NonRelu => (TrKey::VerdictNonRelu, TrKey::DetailNonRelu),
-        Verdict::Lancee => (TrKey::VerdictLancee, TrKey::DetailLancee),
-        Verdict::EchecImage => (TrKey::VerdictEchec, TrKey::DetailEchecImage),
-        Verdict::EchecMoniteur => (TrKey::VerdictEchec, TrKey::DetailEchecMoniteur),
-        Verdict::EchecVideo => (TrKey::VerdictEchec, TrKey::DetailEchecVideo),
-    }
-}
-
-fn couleur(verdict: Verdict, ins: Instrument) -> egui::Color32 {
-    match verdict {
-        Verdict::EnCours | Verdict::NonRelu => ins.info,
-        Verdict::Confirme => ins.ok,
-        // mpv a demarre, sans preuve d'affichage : pas de vert.
-        Verdict::Lancee => ins.encre,
-        Verdict::EchecImage | Verdict::EchecMoniteur | Verdict::EchecVideo => ins.danger,
+        Verdict::Confirme | Verdict::NonRelu | Verdict::Lancee => None,
+        Verdict::EnCours => Some((TrKey::VerdictEnCours, TrKey::DetailEnCours)),
+        Verdict::EchecImage => Some((TrKey::VerdictEchec, TrKey::DetailEchecImage)),
+        Verdict::EchecMoniteur => Some((TrKey::VerdictEchec, TrKey::DetailEchecMoniteur)),
+        Verdict::EchecVideo => Some((TrKey::VerdictEchec, TrKey::DetailEchecVideo)),
     }
 }
 
@@ -151,8 +140,7 @@ fn compteur(app: &App, ui: &mut egui::Ui, ecran: usize, vue: &VueVoie) {
                     IN_F_PETIT,
                     ins.encre_2,
                 );
-            } else if let Some(verdict) = vue.verdict {
-                let (mot, detail) = mots(verdict);
+            } else if let Some((mot, detail)) = vue.verdict.and_then(mots) {
                 let (mot, detail) = (tr(lang, mot), tr(lang, detail));
                 // Demi-voie etroite : le mot prime, la precision passe au survol.
                 let place = ui.available_width() - IN_GAP;
@@ -160,7 +148,7 @@ fn compteur(app: &App, ui: &mut egui::Ui, ecran: usize, vue: &VueVoie) {
                 if entier {
                     texte(ui, detail, IN_F_PETIT, ins.encre_2);
                 }
-                let resp = capitales(ui, mot, couleur(verdict, ins));
+                let resp = capitales(ui, mot, ins.info);
                 if !entier {
                     resp.on_hover_text(detail);
                 }
@@ -172,14 +160,13 @@ fn compteur(app: &App, ui: &mut egui::Ui, ecran: usize, vue: &VueVoie) {
 /// Echec : le fichier tente est en tete, le dernier enregistre est rappele.
 /// Vitral ne sait pas ce que l'ecran montre, et le dit.
 fn echec_de_pose(app: &App, ui: &mut egui::Ui, vue: &VueVoie) {
-    let Some(verdict) = vue.verdict else {
+    let Some((mot, detail)) = vue.verdict.and_then(mots) else {
         return;
     };
     let ins = Instrument::de(ui);
     let lang = app.interface.lang;
-    let (mot, detail) = mots(verdict);
     rangee(ui, IN_H_TEXTE, |ui| {
-        capitales(ui, tr(lang, mot), couleur(verdict, ins));
+        capitales(ui, tr(lang, mot), ins.danger);
         texte_borne(ui, tr(lang, detail), IN_F_PETIT, ins.encre);
     });
     if let Some(dernier) = &vue.dernier {
@@ -404,20 +391,19 @@ mod tests {
     use super::*;
 
     #[test]
-    fn chaque_verdict_a_un_mot_et_les_echecs_partagent_le_leur() {
+    fn une_pose_reussie_se_tait_un_echec_parle() {
+        for v in [Verdict::Confirme, Verdict::NonRelu, Verdict::Lancee] {
+            assert_eq!(mots(v), None);
+        }
         for v in [
             Verdict::EchecImage,
             Verdict::EchecMoniteur,
             Verdict::EchecVideo,
         ] {
-            assert_eq!(mots(v).0, TrKey::VerdictEchec);
-            assert_eq!(couleur(v, Instrument::NUIT), Instrument::NUIT.danger);
+            assert!(v.est_echec());
+            assert_eq!(mots(v).map(|m| m.0), Some(TrKey::VerdictEchec));
         }
-        assert_ne!(
-            couleur(Verdict::Lancee, Instrument::NUIT),
-            Instrument::NUIT.ok,
-            "mpv lance ne prouve pas l'affichage"
-        );
+        assert!(mots(Verdict::EnCours).is_some());
     }
 
     #[test]

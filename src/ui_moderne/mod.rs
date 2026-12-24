@@ -198,13 +198,8 @@ fn transport(app: &mut App, ui: &mut egui::Ui) {
     rangee(ui, IN_H_L, |ui| {
         a_droite(ui, |ui| {
             let noir = Touche::texte(tr(lang, TrKey::BtnNoir))
-                .voyant(if en_noir {
-                    Voyant::Allume
-                } else {
-                    Voyant::Eteint
-                })
                 .nom(tr(lang, TrKey::TooltipEcranNoirSansQuitter))
-                .enfoncee(en_noir)
+                .engagee(en_noir)
                 .haute(IN_H_L)
                 .actif(running)
                 .poser(ui);
@@ -218,26 +213,17 @@ fn transport(app: &mut App, ui: &mut egui::Ui) {
             if suivant.clicked() {
                 app.action_next();
             }
-            let pause = Touche::icone(
-                Icon::Pause,
-                tr(
-                    lang,
-                    if en_pause {
-                        TrKey::TrayReprendre
-                    } else {
-                        TrKey::TrayPause
-                    },
-                ),
-            )
-            .voyant(if en_pause {
-                Voyant::Allume
+            // L'icone dit ce que fera le clic, comme l'infobulle.
+            let (icone, cle) = if en_pause {
+                (Icon::Play, TrKey::TrayReprendre)
             } else {
-                Voyant::Eteint
-            })
-            .enfoncee(en_pause)
-            .haute(IN_H_L)
-            .actif(zaps)
-            .poser(ui);
+                (Icon::Pause, TrKey::TrayPause)
+            };
+            let pause = Touche::icone(icone, tr(lang, cle))
+                .engagee(en_pause)
+                .haute(IN_H_L)
+                .actif(zaps)
+                .poser(ui);
             if pause.clicked() {
                 app.basculer_pause();
             }
@@ -249,7 +235,7 @@ fn transport(app: &mut App, ui: &mut egui::Ui) {
                 app.action_previous();
             }
             let cta = if running {
-                Touche::texte(tr(lang, TrKey::BtnArreter)).voyant(Voyant::Allume)
+                Touche::texte(tr(lang, TrKey::BtnArreter)).avec_icone(Icon::Square)
             } else {
                 Touche::texte(tr(lang, TrKey::BtnDemarrer)).avec_icone(Icon::Play)
             };

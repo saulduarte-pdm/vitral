@@ -93,9 +93,11 @@ Sur un binaire release reconstruit juste avant, deux écrans au moins,
 - [ ] **Compact** : largeur 512 px, hauteur au contenu ; ouvrir puis annuler
       « Choisir… » agrandit et rétrécit la fenêtre sans quitter son coin.
 - [ ] **Choisir puis poser une image** : rien ne change avant « Poser » ;
-      ensuite seul cet écran change et la voie dit « CONFIRMÉ ».
+      ensuite seul cet écran change et la voie ne commente pas la réussite.
 - [ ] **Poser une vidéo** sur M2 pendant qu'une image est sur M1 : M1 ne bouge
-      pas, la voie dit « LANCÉE ».
+      pas.
+- [ ] **Transport** : aucun rond dans les boutons ; Pause en vigueur montre
+      l'icône lecture, Pause et Noir en vigueur ont un cadre épais.
 - [ ] **Poser une image sur une vidéo** : l'image remplace la vidéo, sans
       écran noir durable.
 - [ ] **Échec** : choisir un fichier, le renommer, « Poser » : message de

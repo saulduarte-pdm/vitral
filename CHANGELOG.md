@@ -17,7 +17,7 @@ Depuis `v0.20.0` (2026-09-09). Pas encore tagué ; la crate reste en 0.20.0.
   pour une seule exécution, sans rien écrire.
 - **Choisir puis poser** (Moderne) : choisir un fichier pour un écran dans son
   historique, les favoris ou le disque ne change rien ; « Poser » l'applique à
-  cet écran seulement. Chaque écran dit ce que Vitral sait de sa dernière pose.
+  cet écran seulement. Un échec de pose s'affiche sur la voie de l'écran.
 - **Suivant par écran** (Moderne) : un écran avance, les autres gardent leur
   fond et leur vidéo.
 - **Gel par écran** : une fenêtre maximisée ou en plein écran arrête la rotation

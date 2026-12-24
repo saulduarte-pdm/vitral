@@ -43,6 +43,7 @@ Tirage dans la playlist courante pour un seul écran. Les autres écrans, leurs 
 
 - Voie image : heure du prochain changement, et non un compteur « 00:31 / 00:45 ». Un compteur réveillerait l’interface chaque seconde pour chaque écran, ce que la règle de sobriété exclut. Les vidéos gardent position et durée : la boucle tourne déjà pour elles.
 - Bouton Suivant ajouté à côté de « Choisir… », boutons ± ajoutés à l’intervalle.
+- Retours du mainteneur à l’essai (2026-12-24) : pas de rond dans les boutons de lecture, et pas de « Confirmé par Windows ». La voie ne montre plus que « En cours » et les échecs ; « Lancée » et « Non relu » sont retirés avec, pour la même raison. Les verdicts restent distincts dans le code.
 - Démarrer et Arrêter ne sont pas pleins : « Poser » reste le seul bouton plein.
 - La page Paramètres garde sa structure et prend les couleurs Instrument.
 - Vignettes absentes : elles contredisent « aucune image décodée ni chargée en RAM ».

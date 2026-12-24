@@ -129,7 +129,7 @@ pub enum Voyant {
     Info,
 }
 
-fn peindre_voyant(ui: &Ui, centre: egui::Pos2, voyant: Voyant, actif: bool) {
+fn peindre_voyant(ui: &Ui, centre: egui::Pos2, voyant: Voyant) {
     let ins = Instrument::de(ui);
     let r = IN_TEMOIN / 2.0;
     let creux = |epaisseur: f32, couleur: Color32| {
@@ -140,7 +140,6 @@ fn peindre_voyant(ui: &Ui, centre: egui::Pos2, voyant: Voyant, actif: bool) {
         ui.painter().circle_filled(centre, r, couleur);
     };
     match voyant {
-        _ if !actif => creux(1.0, ins.encre_3),
         Voyant::Eteint => creux(1.0, ins.filet_fort),
         Voyant::Pause => creux(2.0, ins.signal_temoin),
         Voyant::Allume => plein(ins.signal_temoin),
@@ -152,7 +151,7 @@ fn peindre_voyant(ui: &Ui, centre: egui::Pos2, voyant: Voyant, actif: bool) {
 
 pub fn voyant(ui: &mut Ui, etat: Voyant) {
     let (rect, _) = ui.allocate_exact_size(Vec2::splat(IN_TEMOIN), Sense::hover());
-    peindre_voyant(ui, rect.center(), etat, true);
+    peindre_voyant(ui, rect.center(), etat);
 }
 
 /// Anneau de focus clavier, identique sur toutes les pieces.
@@ -197,11 +196,11 @@ pub enum Fond {
     Plein,
 }
 
-/// Bouton peint : temoin, icone et texte facultatifs, dans cet ordre.
+/// Bouton peint : icone et texte facultatifs, dans cet ordre.
 pub struct Touche<'a> {
     texte: &'a str,
     icone: Option<Icon>,
-    voyant: Option<Voyant>,
+    engagee: bool,
     fond: Fond,
     h: f32,
     largeur: Option<f32>,
@@ -218,7 +217,7 @@ impl<'a> Touche<'a> {
         Self {
             texte,
             icone: None,
-            voyant: None,
+            engagee: false,
             fond: Fond::Releve,
             h: IN_H_S,
             largeur: None,
@@ -245,9 +244,11 @@ impl<'a> Touche<'a> {
         self
     }
 
-    pub fn voyant(mut self, voyant: Voyant) -> Self {
-        self.voyant = Some(voyant);
-        self
+    /// Commande en vigueur (Pause, Noir) : fond creuse et cadre epais, pour ne
+    /// pas tenir a la seule couleur.
+    pub fn engagee(mut self, engagee: bool) -> Self {
+        self.engagee = engagee;
+        self.enfoncee(engagee)
     }
 
     pub fn fond(mut self, fond: Fond) -> Self {
@@ -316,23 +317,15 @@ impl<'a> Touche<'a> {
         let ins = Instrument::de(ui);
         let police = self.police();
         let icone_w = if self.icone.is_some() { IN_ICONE } else { 0.0 };
-        let voyant_w = if self.voyant.is_some() {
-            IN_TEMOIN
-        } else {
-            0.0
-        };
         let texte_w = if self.texte.is_empty() {
             0.0
         } else {
             largeur_texte(ui, self.texte, &police)
         };
-        let n = [icone_w, voyant_w, texte_w]
-            .iter()
-            .filter(|w| **w > 0.0)
-            .count();
+        let n = [icone_w, texte_w].iter().filter(|w| **w > 0.0).count();
         let ecarts = n.saturating_sub(1) as f32 * IN_GAP;
-        let contenu = icone_w + voyant_w + texte_w + ecarts;
-        let seule = self.texte.is_empty() && self.voyant.is_none();
+        let contenu = icone_w + texte_w + ecarts;
+        let seule = self.texte.is_empty();
         let naturelle = if seule {
             self.h
         } else {
@@ -403,14 +396,21 @@ impl<'a> Touche<'a> {
             bas
         } else if resp.hovered() {
             survol
+        } else if self.engagee {
+            bas
         } else {
             repos
         };
+        let cadre = if self.engagee && self.actif {
+            Stroke::new(2.0, ins.signal_temoin)
+        } else {
+            Stroke::new(1.0, filet)
+        };
         ui.painter().rect(
-            rect.shrink(0.5),
+            rect.shrink(cadre.width / 2.0),
             Rounding::same(IN_RAYON),
             fond,
-            Stroke::new(1.0, filet),
+            cadre,
         );
         anneau_focus(ui, rect, resp);
 
@@ -424,10 +424,6 @@ impl<'a> Touche<'a> {
         let marge = self.marge().min((rect.width() - contenu).max(0.0) / 2.0);
         let mut x = (rect.center().x - contenu / 2.0).max(rect.left() + marge);
         let y = rect.center().y;
-        if let Some(etat) = self.voyant {
-            peindre_voyant(ui, egui::pos2(x + IN_TEMOIN / 2.0, y), etat, self.actif);
-            x += IN_TEMOIN + IN_GAP;
-        }
         if let Some(icone) = self.icone {
             let centre = egui::pos2(x + IN_ICONE / 2.0, y);
             if matches!(icone, Icon::Star) && self.enfoncee == Some(true) {

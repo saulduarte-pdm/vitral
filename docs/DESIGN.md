@@ -38,11 +38,13 @@ Seconde coquille, à côté de Legacy que décrit le reste de ce document. Code 
 - **Étendu 760 px** : filtres et table de session au centre, voies en deux
   colonnes dessous ; la dernière d'un nombre impair prend toute la largeur.
 - **Voie** : fichier et type ; heure du prochain fond, ou position de la
-  vidéo ; verdict de la dernière pose ; commandes. Le choix en attente
+  vidéo ; pose en cours ou en échec (une réussite ne
+  dit rien) ; commandes. Le choix en attente
   s'ajoute dessous.
 - **Un seul bouton plein** : « Poser » (`#9B4631`).
 - **État jamais porté par la couleur seule** : mot, forme du témoin (creux,
-  anneau, plein) ou étoile pleine. Focus clavier : anneau de 2 px.
+  anneau, plein) dans la bande de statut, étoile pleine, cadre épais et fond
+  creusé pour Pause et Noir en vigueur. Pas de rond dans un bouton. Focus clavier : anneau de 2 px.
 
 | Jeton | Nuit | Jour |
 |---|---|---|
