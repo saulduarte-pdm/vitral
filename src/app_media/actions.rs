@@ -29,7 +29,12 @@ impl App {
             Instant::now() + crate::app_rotation::TRANSPORT_ZAP_MARQUE,
         ));
         self.sortir_de_pause();
-        self.kill_all_videos();
+        // Pendant un recul, `reposer_lot_historique` ne coupe que les ecrans
+        // qu'il repose. Le mode hors favoris peut quitter le recul pour un
+        // tirage complet : il garde la coupure globale.
+        if self.historique_state.recul_index == 0 || self.config.hors_favoris_actif {
+            self.kill_all_videos();
+        }
         self.apply_next();
         self.rearm_timer();
     }

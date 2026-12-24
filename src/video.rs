@@ -425,6 +425,35 @@ impl VideoSession {
         })
     }
 
+    /// Session sans mpv ni fenetre hote, pour les tests de selection d'ecran.
+    /// Le processus attend une touche sur une entree jamais ecrite : il reste
+    /// vivant jusqu'a `kill()` ou au Drop.
+    #[cfg(test)]
+    pub(crate) fn factice(path: &Path, screen: usize) -> Self {
+        use std::process::Stdio;
+        let child = std::process::Command::new("cmd")
+            .args(["/c", "pause"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("cmd.exe disponible");
+        Self {
+            child,
+            path: path.to_path_buf(),
+            screen,
+            host: None,
+            hook: None,
+            started: Instant::now(),
+            ipc_pipe: String::new(),
+            duration_secs: None,
+            seek_offset_secs: std::cell::Cell::new(0),
+            enfant_vu: std::cell::Cell::new(false),
+            cumul_pause: std::cell::Cell::new(Duration::ZERO),
+            debut_pause: std::cell::Cell::new(None),
+        }
+    }
+
     /// Re-affirme la position de la fenetre hote au-dessus du fond statique.
     ///
     /// Windows 11 24H2+ : chaque set_wallpaper fait recreer par explorer le
