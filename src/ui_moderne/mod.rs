@@ -170,12 +170,17 @@ fn statut(app: &mut App, ui: &mut egui::Ui) {
     panneau(ui, 0.0, |ui| {
         rangee(ui, IN_H, |ui| {
             voyant(ui, etat);
-            capitales(ui, tr(lang, cle), ins.encre);
+            let encre = match etat {
+                Voyant::Allume => ins.signal_temoin,
+                Voyant::Pause => ins.alerte,
+                _ => ins.encre,
+            };
+            capitales(ui, tr(lang, cle), encre);
             if vide {
                 return;
             }
             texte(ui, &dossiers, IN_F_PETIT, ins.encre_2);
-            donnee(ui, &comptes, IN_F_PETIT, ins.encre_2);
+            donnee(ui, &comptes, IN_F_PETIT, ins.encre);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 // Nom de profil libre : borne pour ne pas pousser les comptes.
                 ui.set_max_width(ui.available_width());
@@ -204,6 +209,7 @@ fn transport(app: &mut App, ui: &mut egui::Ui) {
         let cta = cta
             .haute(IN_H_L)
             .large(ui.available_width() - reste)
+            .fond(Fond::Plein)
             .actif(bascule)
             .poser(ui);
         if cta.clicked() {
@@ -295,22 +301,21 @@ fn pied(app: &mut App, ui: &mut egui::Ui) {
         let ecart = if compact { 0.0 } else { IN_GAP_XS };
         a_droite(ui, |ui| {
             groupe(ui, reinit_w + ecart + vue_w + fixe, |ui| {
-                let discret = |texte, w| Touche::texte(texte).fond(Fond::Discret).large(w);
-                if !compact && discret(reinit, reinit_w).poser(ui).clicked() {
+                let bouton = |texte, w| Touche::texte(texte).large(w);
+                if !compact && bouton(reinit, reinit_w).poser(ui).clicked() {
                     app.action_reset_cycle();
                 }
-                if discret(vue, vue_w).poser(ui).clicked() {
+                if bouton(vue, vue_w).poser(ui).clicked() {
                     app.action_basculer_vue(!compact);
                 }
                 if Touche::icone(Icon::SlidersHorizontal, tr(lang, TrKey::BtnParametres))
-                    .fond(Fond::Discret)
                     .poser(ui)
                     .clicked()
                 {
                     app.interface.ouvrir_parametres();
                 }
                 if Touche::texte(quitter)
-                    .fond(Fond::Discret)
+                    .fond(Fond::Danger)
                     .poser(ui)
                     .clicked()
                 {
@@ -381,7 +386,7 @@ fn prochain_demarrage(app: &mut App, ui: &mut egui::Ui, ecrans: &[usize]) {
                     ins.encre,
                 );
                 a_droite(ui, |ui| {
-                    etiquette(ui, tr(lang, TrKey::LabelImg));
+                    etiquette(ui, tr(lang, TrKey::LabelImg), ins.info);
                     ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                         nom_fichier(ui, std::path::Path::new(&ligne.chemin_tooltip), ins.encre);
                     });

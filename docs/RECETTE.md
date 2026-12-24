@@ -99,7 +99,7 @@ Sur un binaire release reconstruit juste avant, deux écrans au moins,
 - [ ] **Poser une vidéo** sur M2 pendant qu'une image est sur M1 : M1 ne bouge
       pas.
 - [ ] **Transport** : aucun rond dans les boutons ; Pause en vigueur montre
-      l'icône lecture, Pause et Noir en vigueur ont un cadre épais.
+      l'icône lecture, Pause et Noir en vigueur sont en jaune plein.
 - [ ] **Poser une image sur une vidéo** : l'image remplace la vidéo, sans
       écran noir durable.
 - [ ] **Échec** : choisir un fichier, le renommer, « Poser » : message de

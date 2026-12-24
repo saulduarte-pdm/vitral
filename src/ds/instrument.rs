@@ -53,6 +53,10 @@ pub struct Instrument {
     pub ok: Color32,
     pub info: Color32,
     pub favori: Color32,
+    /// Encre sur un aplat vif (etiquette, bouton en vigueur).
+    pub sur_vif: Color32,
+    /// Fond d'une ligne en cours.
+    pub trace: Color32,
     pub sol: Color32,
 }
 
@@ -64,24 +68,26 @@ impl Instrument {
     pub const NUIT: Self = Self {
         sol: rgb(0x121314),
         panneau: rgb(0x191A1C),
-        releve: rgb(0x222326),
-        releve_survol: rgb(0x2B2C30),
-        enfonce: rgb(0x333438),
-        filet: rgb(0x2A2B2E),
+        releve: rgb(0x292B2F),
+        releve_survol: rgb(0x36393F),
+        enfonce: rgb(0x42464D),
+        filet: rgb(0x3D4046),
         filet_fort: rgb(0x7D8086),
-        encre: rgb(0xECEAE6),
-        encre_2: rgb(0xA7A59F),
+        encre: rgb(0xF5F4F1),
+        encre_2: rgb(0xC2C0BA),
         encre_3: rgb(0x6E6D69),
-        signal: rgb(0x9B4631),
-        signal_survol: rgb(0xA94E37),
-        signal_enfonce: rgb(0x8A3E2B),
+        signal: rgb(0xC45131),
+        signal_survol: rgb(0xA84D33),
+        signal_enfonce: rgb(0x9B4631),
         sur_signal: Color32::WHITE,
-        signal_temoin: rgb(0xE08B70),
-        alerte: rgb(0xE8C547),
-        danger: rgb(0xFF7B72),
+        signal_temoin: rgb(0xF07A58),
+        alerte: rgb(0xF0C535),
+        danger: rgb(0xFF6B61),
         ok: rgb(0x6FCF8E),
-        info: rgb(0x82B4F2),
-        favori: rgb(0xA890E4),
+        info: rgb(0x6AAEFF),
+        favori: rgb(0xAB8DFA),
+        sur_vif: rgb(0x121314),
+        trace: rgb(0x3A1F18),
     };
 
     pub const JOUR: Self = Self {
@@ -90,21 +96,23 @@ impl Instrument {
         releve: Color32::WHITE,
         releve_survol: rgb(0xE9E9E6),
         enfonce: rgb(0xDEDEDA),
-        filet: rgb(0xD6D6D2),
+        filet: rgb(0xC4C4BF),
         filet_fort: rgb(0x7C7C76),
         encre: rgb(0x1A1A19),
         encre_2: rgb(0x585854),
         encre_3: rgb(0xA3A39D),
-        signal: rgb(0x9B4631),
-        signal_survol: rgb(0xA94E37),
-        signal_enfonce: rgb(0x8A3E2B),
+        signal: rgb(0xC45131),
+        signal_survol: rgb(0xA84D33),
+        signal_enfonce: rgb(0x9B4631),
         sur_signal: Color32::WHITE,
-        signal_temoin: rgb(0x9B4631),
+        signal_temoin: rgb(0xB0432A),
         alerte: rgb(0x7A5F00),
         danger: rgb(0xB42318),
         ok: rgb(0x1B7137),
         info: rgb(0x1F5FAD),
-        favori: rgb(0x6A4BB5),
+        favori: rgb(0x6840C2),
+        sur_vif: Color32::WHITE,
+        trace: rgb(0xF8E3DC),
     };
 
     /// Theme de la palette posee par `apply_style`.
@@ -140,7 +148,7 @@ fn peindre_voyant(ui: &Ui, centre: egui::Pos2, voyant: Voyant) {
     };
     match voyant {
         Voyant::Eteint => creux(1.0, ins.filet_fort),
-        Voyant::Pause => creux(2.0, ins.signal_temoin),
+        Voyant::Pause => creux(2.0, ins.alerte),
         Voyant::Allume => plein(ins.signal_temoin),
         Voyant::Alerte => plein(ins.alerte),
         Voyant::Erreur => plein(ins.danger),
@@ -191,8 +199,10 @@ pub enum Fond {
     Releve,
     /// Transparent au repos.
     Discret,
-    /// Cuivre plein : reserve a « Poser ».
+    /// Cuivre plein : l'action principale (Arreter, Demarrer, Poser).
     Plein,
+    /// Cerne et ecrit en rouge : Quitter.
+    Danger,
 }
 
 /// Bouton peint : icone et texte facultatifs, dans cet ordre.
@@ -243,8 +253,7 @@ impl<'a> Touche<'a> {
         self
     }
 
-    /// Commande en vigueur (Pause, Noir) : fond creuse et cadre epais, pour ne
-    /// pas tenir a la seule couleur.
+    /// Commande en vigueur (Pause, Noir) : aplat jaune.
     pub fn engagee(mut self, engagee: bool) -> Self {
         self.engagee = engagee;
         self.enfoncee(engagee)
@@ -388,35 +397,44 @@ impl<'a> Touche<'a> {
                 ins.signal_enfonce,
                 ins.signal,
             ),
+            Fond::Danger => (ins.releve, ins.releve_survol, ins.enfonce, ins.danger),
+        };
+        // Bouton a bascule en vigueur : sa couleur passe de l'encre au fond.
+        let vif = match self.enfoncee {
+            Some(true) if self.engagee => Some(ins.alerte),
+            Some(true) => self.encre,
+            _ => None,
         };
         let fond = if !self.actif {
             Color32::TRANSPARENT
+        } else if let Some(vif) = vif {
+            vif
         } else if enfonce {
             bas
         } else if resp.hovered() {
             survol
-        } else if self.engagee {
-            bas
         } else {
             repos
         };
-        let cadre = if self.engagee && self.actif {
-            Stroke::new(2.0, ins.signal_temoin)
-        } else {
-            Stroke::new(1.0, filet)
+        // L'aplat couvre le survol : un cadre d'encre le remplace.
+        let cadre = match vif {
+            Some(_) if self.actif && resp.hovered() => Stroke::new(1.0, ins.encre),
+            Some(vif) if self.actif => Stroke::new(1.0, vif),
+            _ if !self.actif => Stroke::new(1.0, ins.filet),
+            _ => Stroke::new(1.0, filet),
         };
-        ui.painter().rect(
-            rect.shrink(cadre.width / 2.0),
-            Rounding::same(IN_RAYON),
-            fond,
-            cadre,
-        );
+        ui.painter()
+            .rect(rect.shrink(0.5), Rounding::same(IN_RAYON), fond, cadre);
         anneau_focus(ui, rect, resp);
 
         let encre = if !self.actif {
             ins.encre_3
         } else if self.fond == Fond::Plein {
             ins.sur_signal
+        } else if vif.is_some() {
+            ins.sur_vif
+        } else if self.fond == Fond::Danger {
+            ins.danger
         } else {
             self.encre.unwrap_or(ins.encre)
         };
@@ -577,23 +595,20 @@ pub fn nom_fichier(ui: &mut Ui, chemin: &std::path::Path, couleur: Color32) -> R
     poser_texte(ui, &affiche, font, couleur).on_hover_text(chemin.display().to_string())
 }
 
-/// Etiquette de type (VID / IMG) : un texte cerne, sans couleur.
-pub fn etiquette(ui: &mut Ui, texte: &str) {
+/// Etiquette de type (VID / IMG) : aplat de la couleur du media.
+pub fn etiquette(ui: &mut Ui, texte: &str, couleur: Color32) {
     let ins = Instrument::de(ui);
     let font = FontId::monospace(IN_F_CAPS);
     let w = largeur_texte(ui, texte, &font) + 10.0;
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(w, IN_H_TEXTE), Sense::hover());
-    ui.painter().rect_stroke(
-        rect.shrink(0.5),
-        Rounding::same(IN_RAYON),
-        Stroke::new(1.0, ins.filet_fort),
-    );
+    ui.painter()
+        .rect_filled(rect, Rounding::same(IN_RAYON), couleur);
     ui.painter().text(
         rect.center(),
         egui::Align2::CENTER_CENTER,
         texte,
         font,
-        ins.encre_2,
+        ins.sur_vif,
     );
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, true, texte));
 }
@@ -629,7 +644,7 @@ pub fn segments(ui: &mut Ui, libelles: &[&str], choisi: usize) -> Option<usize> 
         let resp = ui.interact(case, ui.id().with(("segment", *libelle)), Sense::click());
         let actif = i == choisi;
         let (fond, encre) = if actif {
-            (ins.encre, ins.sol)
+            (ins.signal, ins.sur_signal)
         } else if resp.is_pointer_button_down_on() {
             (ins.enfonce, ins.encre)
         } else if resp.hovered() {
@@ -735,11 +750,20 @@ mod tests {
                 ins.info,
                 ins.danger,
                 ins.alerte,
+                ins.signal_temoin,
             ] {
                 let c = contraste(encre, ins.panneau);
                 assert!(c >= 4.5, "{encre:?} : {c}");
             }
             assert!(contraste(ins.sur_signal, ins.signal) >= 4.5);
+            for aplat in [ins.signal_temoin, ins.info, ins.alerte] {
+                assert!(contraste(ins.sur_vif, aplat) >= 4.5, "{aplat:?}");
+            }
+            // Icones seules : seuil des elements graphiques.
+            for aplat in [ins.favori, ins.danger] {
+                assert!(contraste(ins.sur_vif, aplat) >= 3.0, "{aplat:?}");
+                assert!(contraste(aplat, ins.releve) >= 3.0, "{aplat:?}");
+            }
             assert!(contraste(ins.filet_fort, ins.panneau) >= 3.0);
         }
     }

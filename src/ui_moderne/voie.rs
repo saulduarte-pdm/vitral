@@ -61,12 +61,13 @@ fn poser(app: &mut App, ui: &mut egui::Ui, ecran: usize) {
 }
 
 pub(super) fn etiquette_type(ui: &mut egui::Ui, lang: Lang, chemin: &Path) {
-    let cle = if scanner::is_video(chemin) {
-        TrKey::LabelVid
+    let ins = Instrument::de(ui);
+    let (cle, couleur) = if scanner::is_video(chemin) {
+        (TrKey::LabelVid, ins.signal_temoin)
     } else {
-        TrKey::LabelImg
+        (TrKey::LabelImg, ins.info)
     };
-    etiquette(ui, tr(lang, cle));
+    etiquette(ui, tr(lang, cle), couleur);
 }
 
 /// Mot et precision d'un verdict. Une pose reussie ne dit rien : seuls
@@ -210,7 +211,7 @@ fn actions_fichier(app: &mut App, ui: &mut egui::Ui, ecran: usize, actif: bool) 
 /// Toujours presents, inactifs hors video : les autres boutons ne bougent pas
 /// quand un ecran passe d'une image a une video.
 fn sauts(app: &mut App, ui: &mut egui::Ui, ecran: usize, e: &EtatsLigneEcran) {
-    let encre = Instrument::de(ui).encre;
+    let ins = Instrument::de(ui);
     let unite = tr(app.interface.lang, TrKey::LabelUniteMinutes);
     let taille = egui::vec2(SAUTS_W, IN_H_S);
     let sens = egui::Layout::left_to_right(egui::Align::Center);
@@ -226,7 +227,11 @@ fn sauts(app: &mut App, ui: &mut egui::Ui, ecran: usize, e: &EtatsLigneEcran) {
             if Touche::texte(libelle)
                 .mono()
                 .large(w)
-                .encre(encre)
+                .encre(if secs < 0 {
+                    ins.info
+                } else {
+                    ins.signal_temoin
+                })
                 .nom(&nom)
                 .actif(permis)
                 .poser(ui)
@@ -258,7 +263,7 @@ pub(super) fn bouton_ban(
         TrKey::BtnBannir
     };
     Touche::icone(Icon::Ban, tr(lang, cle))
-        .encre(if banni { ins.alerte } else { ins.encre })
+        .encre(ins.alerte)
         .enfoncee(banni)
         .actif(actif)
         .poser(ui)
@@ -277,7 +282,7 @@ pub(super) fn bouton_favori(
         TrKey::TrayActionFavoriAjouter
     };
     Touche::icone(Icon::Star, tr(lang, cle))
-        .encre(if favori { ins.favori } else { ins.encre })
+        .encre(ins.favori)
         .enfoncee(favori)
         .actif(actif)
         .poser(ui)

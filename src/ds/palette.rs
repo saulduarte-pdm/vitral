@@ -86,10 +86,10 @@ impl Palette {
         Self {
             bg: rgb(0x121314),
             surface: rgb(0x191A1C),
-            hairline: rgb(0x2A2B2E),
-            ink: rgb(0xECEAE6),
-            ink_muted: rgb(0xA7A59F),
-            oxide: rgb(0xE08B70),
+            hairline: rgb(0x3D4046),
+            ink: rgb(0xF5F4F1),
+            ink_muted: rgb(0xC2C0BA),
+            oxide: rgb(0xF07A58),
             oxide_dim: rgb(0x3A1F18),
         }
     }
@@ -99,10 +99,10 @@ impl Palette {
         Self {
             bg: rgb(0xECECEA),
             surface: rgb(0xF6F6F4),
-            hairline: rgb(0xD6D6D2),
+            hairline: rgb(0xC4C4BF),
             ink: rgb(0x1A1A19),
             ink_muted: rgb(0x585854),
-            oxide: rgb(0x9B4631),
+            oxide: rgb(0xB0432A),
             oxide_dim: rgb(0xF8E3DC),
         }
     }

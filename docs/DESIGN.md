@@ -45,18 +45,27 @@ Seconde coquille, à côté de Legacy que décrit le reste de ce document. Code 
   pose réussie ne dit rien.
 - **Tab suit l'ordre de lecture** : la corbeille ne vient jamais avant
   « Choisir… ».
-- **Un seul bouton plein** : « Poser » (`#9B4631`).
 - **État jamais porté par la couleur seule** : mot, forme du témoin (creux,
-  anneau, plein) dans la bande de statut, étoile pleine, cadre épais et fond
-  creusé pour Pause et Noir en vigueur. Pas de rond dans un bouton. Focus clavier : anneau de 2 px.
+  anneau, plein) dans la bande de statut, étoile pleine ; un bouton en vigueur
+  passe de l'encre colorée à l'aplat. Pas de rond dans un bouton. Focus
+  clavier : anneau de 2 px.
+- **Couleurs franches, une par rôle.** Les rôles viennent de Legacy, les
+  teintes du design system Instrument, avivées pour le fond sombre :
 
-| Jeton | Nuit | Jour |
+| Rôle | Où | Nuit | Jour |
+|---|---|---|---|
+| cuivre plein | Arrêter, Démarrer, Poser, onglet choisi | `#C45131` | `#C45131` |
+| cuivre | EN LECTURE, VID, sauts avant | `#F07A58` | `#B0432A` |
+| bleu | IMG, sauts arrière, pose en cours | `#6AAEFF` | `#1F5FAD` |
+| violet | favori | `#AB8DFA` | `#6840C2` |
+| jaune | bannir, EN PAUSE, Pause et Noir en vigueur | `#F0C535` | `#7A5F00` |
+| rouge | corbeille, Quitter, échec | `#FF6B61` | `#B42318` |
+
+| Neutre | Nuit | Jour |
 |---|---|---|
 | sol / panneau | `#121314` / `#191A1C` | `#ECECEA` / `#F6F6F4` |
-| relevé / filet | `#222326` / `#2A2B2E` | `#FFFFFF` / `#D6D6D2` |
-| encre / encre 2 | `#ECEAE6` / `#A7A59F` | `#1A1A19` / `#585854` |
-| ok / info | `#6FCF8E` / `#82B4F2` | `#1B7137` / `#1F5FAD` |
-| danger / favori | `#FF7B72` / `#A890E4` | `#B42318` / `#6A4BB5` |
+| relevé / filet | `#292B2F` / `#3D4046` | `#FFFFFF` / `#C4C4BF` |
+| encre / encre 2 | `#F5F4F1` / `#C2C0BA` | `#1A1A19` / `#585854` |
 
 ### Composants
 

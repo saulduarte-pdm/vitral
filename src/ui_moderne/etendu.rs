@@ -275,6 +275,12 @@ fn ligne_table(app: &mut App, ui: &mut egui::Ui, entree: &EntreeHistorique) {
         .is_some_and(|p| p == chemin);
     let vue = mention_vue(app, lang, entree, en_cours);
     let rect = ligne(ui, IN_H_TABLE);
+    if en_cours {
+        let fond = rect.expand2(egui::vec2(IN_MARGE, 0.0));
+        ui.painter().rect_filled(fond, 0.0, ins.trace);
+        let barre = egui::Rect::from_min_size(fond.min, egui::vec2(3.0, fond.height()));
+        ui.painter().rect_filled(barre, 0.0, ins.signal);
+    }
     let [heure, ecr, fichier, typ, col_vue, actions] = colonnes(rect.width());
     cellule(ui, rect, heure, |ui| {
         let h = entree
