@@ -132,7 +132,7 @@ Source à prouver : miniature seule via l’usine d’images du Shell (`GetImage
 
 ## Direction visuelle — piste, non signée
 
-Maquette CSS hors dépôt, cadre mesuré **480×505**. Hauteurs de voie : focus image **111**, vidéo avec seeks **109**, choix en attente **140**. Compact Moderne reste **480** (`COMPACT_W`). En dessous, on ne rétrécit pas. Au-delà de la hauteur utile, la liste des voies défile ; transport et pied restent.
+Maquette CSS hors dépôt, cadre mesuré **480×505**. Hauteurs de voie : focus image **111**, vidéo avec seeks **109**, choix en attente **140**. Cette maquette est antérieure à la largeur retenue. Compact Moderne fait **512** (décision du 2026-12-24, largeur miniature du design system Instrument) ; Legacy reste à **480** (`COMPACT_W`). En dessous, on ne rétrécit pas. Au-delà de la hauteur utile, la liste des voies défile ; transport et pied restent.
 
 Piste, pas signature : le seul aplat coloré est le média. Poser est le seul bouton plein, et seulement quand il y a quelque chose à engager. Clair et sombre restent le thème déjà persisté.
 
