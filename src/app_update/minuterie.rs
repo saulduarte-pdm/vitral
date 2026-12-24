@@ -24,7 +24,7 @@ pub(crate) fn timer_doit_tirer(
 }
 
 pub(in crate::app_update) fn sonde_plein_ecran(app: &mut App) {
-    // Pause selective plein ecran (docs/specs/2026-07-25-pause-selective-
+    // Pause selective plein ecran (docs/archive/specs/2026-07-25-pause-selective-
     // plein-ecran.md, lot 7b) : sonde Win32 au plus une fois par seconde
     // (machine de MAO, voir en-tete de src/main.rs : aucune activite
     // inutile pendant l'attente). Tourne INCONDITIONNELLEMENT, meme

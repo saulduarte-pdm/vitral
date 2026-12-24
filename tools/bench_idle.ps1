@@ -5,7 +5,7 @@
 
 .DESCRIPTION
     Automatise les metriques M1 a M5 de la specification
-    docs/specs/2026-07-22-p2-4-benchmark-idle.md :
+    docs/archive/specs/2026-07-22-p2-4-benchmark-idle.md :
       - M1 : duree des routines DPC/ISR, imputee par pilote (via `xperf`,
              Windows Performance Toolkit, necessite des droits administrateur) ;
       - M2 : resolution du timer plateforme et processus demandeurs

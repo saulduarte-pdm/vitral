@@ -11,7 +11,7 @@ pub(in crate::app_update) fn executer(app: &mut App, ctx: &egui::Context) {
     super::tests_support::trace_etape("rafraichissement");
 
     // Reception du resultat d'un scan de fond (refresh::lancer, lot 2 de
-    // docs/specs/2026-08-15-latence-demarrage-thread-ui.md) : place AVANT
+    // docs/archive/specs/2026-08-15-latence-demarrage-thread-ui.md) : place AVANT
     // le bloc pending_bascule pour que la playlist soit a jour avant tout
     // travail declenche cette meme frame. try_recv() : ne bloque jamais le
     // thread UI, le canal est simplement vide tant que le thread "refresh"

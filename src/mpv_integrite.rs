@@ -5,7 +5,7 @@
 //! fichier trouve et la compare a une empreinte de reference compilee dans le
 //! binaire (`option_env!("VITRAL_MPV_SHA256")`), pour informer l'utilisateur
 //! sans jamais bloquer le lancement de la video (voir
-//! docs/specs/2026-07-20-p4-confiance-mpv.md).
+//! docs/archive/specs/2026-07-20-p4-confiance-mpv.md).
 //!
 //! Le cablage est fait (lot 2) : `App` porte un champ partage (voir
 //! `main.rs`), le calcul est declenche en tache de fond au premier lancement

@@ -24,12 +24,12 @@ La hauteur du mode compact s'ajuste au nombre d'écrans actifs. Les modes
 - Pastille 7 px : pleine oxide (lecture), anneau oxide (pause), atténuée (arrêt / aucune source)
 - Libellé capitale : EN LECTURE, EN PAUSE, À L'ARRÊT, AUCUNE SOURCE
 - Droite : profil (compact) ou synthèse dossiers/épuisés (étendu) ; engrenage + bascule de vue (étendu)
-- Vue compacte : « Jouer les favoris » coché → slot Profil = **Favoris** (`TrKey::ProfilFavoris`) ; décoché → nom du profil réel. Étendu : synthèse au profil réel (inchangé) — [`BACKLOG-PROFIL-FAVORIS-COMPACT.md`](BACKLOG-PROFIL-FAVORIS-COMPACT.md) (fait, recette compacte + étendu 2026-09-09).
+- Vue compacte : « Jouer les favoris » coché → slot Profil = **Favoris** (`TrKey::ProfilFavoris`) ; décoché → nom du profil réel. Étendu : synthèse au profil réel (inchangé) — [`BACKLOG-PROFIL-FAVORIS-COMPACT.md`](archive/BACKLOG-PROFIL-FAVORIS-COMPACT.md) (fait, recette compacte + étendu 2026-09-09).
 - À l'arrêt, si une amorce posable existe : bloc « Prochain démarrage » (une ligne `Mn IMG fichier` par écran). Disparaît dès que la rotation tourne.
-- Vue étendue : ligne statut centrée verticalement dans la bande (allocation RTL d'abord) — [`BACKLOG-BANDE-STATUT-ALIGNEMENT.md`](BACKLOG-BANDE-STATUT-ALIGNEMENT.md) (fait, recette 2026-09-09).
-- Vue compacte : rythme `STATUT · N dossiers · vues/total` (si sources présentes) — [`BACKLOG-BANDE-STATUT-SEPARATEURS.md`](BACKLOG-BANDE-STATUT-SEPARATEURS.md).
-- Vue compacte + Favoris : `vues/total` = curseur / taille de la playlist du cycle (pas `seen`) ; profil réel : somme `folder_infos` — [`BACKLOG-COMPTEUR-VUES-FAVORIS-COMPACT.md`](BACKLOG-COMPTEUR-VUES-FAVORIS-COMPACT.md) (fait, 2026-09-10).
-- Ligne message : compact = overlay dans la bande statut ; étendu = rangée sous la bande — geste ou panne seulement (journal pour le reste) — [`BACKLOG-LIGNE-MESSAGE-SURSAUTS.md`](BACKLOG-LIGNE-MESSAGE-SURSAUTS.md) (fait, 2026-09-09).
+- Vue étendue : ligne statut centrée verticalement dans la bande (allocation RTL d'abord) — [`BACKLOG-BANDE-STATUT-ALIGNEMENT.md`](archive/BACKLOG-BANDE-STATUT-ALIGNEMENT.md) (fait, recette 2026-09-09).
+- Vue compacte : rythme `STATUT · N dossiers · vues/total` (si sources présentes) — [`BACKLOG-BANDE-STATUT-SEPARATEURS.md`](archive/BACKLOG-BANDE-STATUT-SEPARATEURS.md).
+- Vue compacte + Favoris : `vues/total` = curseur / taille de la playlist du cycle (pas `seen`) ; profil réel : somme `folder_infos` — [`BACKLOG-COMPTEUR-VUES-FAVORIS-COMPACT.md`](archive/BACKLOG-COMPTEUR-VUES-FAVORIS-COMPACT.md) (fait, 2026-09-10).
+- Ligne message : compact = overlay dans la bande statut ; étendu = rangée sous la bande — geste ou panne seulement (journal pour le reste) — [`BACKLOG-LIGNE-MESSAGE-SURSAUTS.md`](archive/BACKLOG-LIGNE-MESSAGE-SURSAUTS.md) (fait, 2026-09-09).
 
 ### Ligne message
 
@@ -61,8 +61,8 @@ Un puits par écran actif (M1, M2, …) :
 - Chrono `mm:ss` et durée totale (vidéo) ou tirets (image)
 - Badge **VID** (sable) ou **IMG** (cyan)
 - Seeks −10 / −1 / +1 / +10 minutes (vidéo en cours)
-- Ban et favori (glyphes teintés). Raccourcis globaux : Win+Maj+G (favori) et Win+Maj+X (bannir) sur l'écran sous le curseur — [`BACKLOG-RACCOURCIS-FAV-BAN.md`](BACKLOG-RACCOURCIS-FAV-BAN.md). Flash ~1 s après ban qui remplace : **livré** 2026-09-14 (PR #9, `rearm_timer`) — [`BACKLOG-ROTATION-FLASH-APRES-BAN-FAV.md`](BACKLOG-ROTATION-FLASH-APRES-BAN-FAV.md). Favori : timer inchangé.
-- Vue compacte : libellés puits `M1`–`M9` en `FONT_CHRONO` ; `M10+` en `FONT_MONO_MICRO` afin de tenir dans le slot 22 px (sans élargissement ni troncature). Étendu inchangé. Recette visuelle runtime OK (2026-09-09) — [`BACKLOG-PUITS-LABEL-M-COMPACT.md`](BACKLOG-PUITS-LABEL-M-COMPACT.md).
+- Ban et favori (glyphes teintés). Raccourcis globaux : Win+Maj+G (favori) et Win+Maj+X (bannir) sur l'écran sous le curseur — [`BACKLOG-RACCOURCIS-FAV-BAN.md`](archive/BACKLOG-RACCOURCIS-FAV-BAN.md). Flash ~1 s après ban qui remplace : **livré** 2026-09-14 (PR #9, `rearm_timer`) — [`BACKLOG-ROTATION-FLASH-APRES-BAN-FAV.md`](archive/BACKLOG-ROTATION-FLASH-APRES-BAN-FAV.md). Favori : timer inchangé.
+- Vue compacte : libellés puits `M1`–`M9` en `FONT_CHRONO` ; `M10+` en `FONT_MONO_MICRO` afin de tenir dans le slot 22 px (sans élargissement ni troncature). Étendu inchangé. Recette visuelle runtime OK (2026-09-09) — [`BACKLOG-PUITS-LABEL-M-COMPACT.md`](archive/BACKLOG-PUITS-LABEL-M-COMPACT.md).
 
 En vue étendue avec 2+ écrans : grille deux colonnes, chrono condensé.
 
@@ -71,8 +71,8 @@ En vue étendue avec 2+ écrans : grille deux colonnes, chrono condensé.
 Filtres en puces : **TOUT** · **FAVORIS** · **BANNIS** · **VID** · **IMG**
 
 Colonnes : HEURE, ÉCR, FICHIER, TYPE, VUE, ACTIONS (Ouvrir, Bannir, Corbeille, étoile).
-- Listes événementielles (bannis, favoris, table FAVORIS/BANNIS, journal session) : **plus récent en haut**. Dossiers : tri Nom / Ajout / Avancement inchangé — [`BACKLOG-LISTES-PLUS-RECENT-EN-HAUT.md`](BACKLOG-LISTES-PLUS-RECENT-EN-HAUT.md).
-- Trop-plein « vue » / « en cours » en bas : **clos** (ordre déjà livré, pas de patch moteur) — [`BACKLOG-HISTORIQUE-VUES-ENTRE-EN-COURS.md`](BACKLOG-HISTORIQUE-VUES-ENTRE-EN-COURS.md).
+- Listes événementielles (bannis, favoris, table FAVORIS/BANNIS, journal session) : **plus récent en haut**. Dossiers : tri Nom / Ajout / Avancement inchangé — [`BACKLOG-LISTES-PLUS-RECENT-EN-HAUT.md`](archive/BACKLOG-LISTES-PLUS-RECENT-EN-HAUT.md).
+- Trop-plein « vue » / « en cours » en bas : **clos** (ordre déjà livré, pas de patch moteur) — [`BACKLOG-HISTORIQUE-VUES-ENTRE-EN-COURS.md`](archive/BACKLOG-HISTORIQUE-VUES-ENTRE-EN-COURS.md).
 
 ### Pied
 
@@ -148,5 +148,5 @@ Le délai et la sortie (souris, clavier) sont ceux de Windows.
 ## Voir aussi
 
 - `docs/DESIGN.md` — tokens, palette, géométrie
-- `claudedesign.md` — spec détaillée et écarts vs maquette
+- [`interne/claudedesign.md`](interne/claudedesign.md) — spec détaillée et écarts vs maquette
 - `README.md` — utilisation complète (rotation, vidéo, configuration JSON)

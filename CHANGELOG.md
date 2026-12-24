@@ -7,6 +7,8 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+<!-- Unreleased : libellé français de Keep a Changelog. Au tag, renommer cette section [0.21.0]. -->
+
 Depuis `v0.20.0` (2026-09-09). Pas encore tagué ; la crate reste en 0.20.0.
 
 ### Ajouté
@@ -1043,7 +1045,7 @@ Première version.
 - Tests unitaires : playlist, scan/filtre d'extensions, round-trip et clamp de
   la configuration.
 
-[Non publié]: https://github.com/Sauldu/vitral/compare/v0.20.0...HEAD
+[Non publié]: https://github.com/saulduarte-pdm/vitral/compare/v0.20.0...HEAD
 [0.20.0]: https://github.com/Sauldu/vitral/compare/v0.19.0-alpha1...v0.20.0
 [0.15.1]: https://github.com/Sauldu/vitral/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/Sauldu/vitral/compare/v0.14.0...v0.15.0

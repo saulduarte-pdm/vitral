@@ -2,8 +2,8 @@
 
 **Date :** 2026-09-07
 **Statut :** **clos** (2026-09-07) — étirement compact **plus observé**. Lots 2–3 non ouverts.
-**Idée amont :** [`2026-08-30-vue-compacte-proportions-multi-ecran.md`](2026-08-30-vue-compacte-proportions-multi-ecran.md)
-**Lié :** ancrage [`2026-07-20-p1-3-ancrage-tray-multi-ecran.md`](2026-07-20-p1-3-ancrage-tray-multi-ecran.md) (DPI mixte y était hors périmètre) ; pin écran [`2026-08-27-vue-compacte-ecran-affichage.md`](2026-08-27-vue-compacte-ecran-affichage.md) (où afficher, pas comment scaler)
+**Idée amont :** [`2026-08-30-vue-compacte-proportions-multi-ecran.md`](../archive/specs/2026-08-30-vue-compacte-proportions-multi-ecran.md)
+**Lié :** ancrage [`2026-07-20-p1-3-ancrage-tray-multi-ecran.md`](../archive/specs/2026-07-20-p1-3-ancrage-tray-multi-ecran.md) (DPI mixte y était hors périmètre) ; pin écran [`2026-08-27-vue-compacte-ecran-affichage.md`](../archive/specs/2026-08-27-vue-compacte-ecran-affichage.md) (où afficher, pas comment scaler)
 **Prérequis produit :** refonte console **livrée**. Le gabarit `COMPACT_W = 480` est figé. On ne « patche plus une géométrie destinée à changer ».
 
 ## 0. Décisions prises

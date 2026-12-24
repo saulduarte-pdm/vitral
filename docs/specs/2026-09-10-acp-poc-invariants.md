@@ -2,7 +2,7 @@
 
 **Statut :** source de vérité ACP. Décisions d’architecture tranchées + invariants de sécurité et de concurrence figés. Aucun code dans ce document.
 **Ref analysée :** `main` @ `579b4f1e3628f1b191e8806113106fbe1bc35511` (2026-09-10 22:26:54 +0200).
-**Antécédents :** [`2026-09-10-acp-premiere-reflexion.md`](2026-09-10-acp-premiere-reflexion.md) (archivé), [`2026-09-10-acp-evaluation-2.md`](2026-09-10-acp-evaluation-2.md) (évaluation ; « décisions à valider » désormais tranchées ici).
+**Antécédents :** [`2026-09-10-acp-premiere-reflexion.md`](../archive/specs/2026-09-10-acp-premiere-reflexion.md) (archivé), [`2026-09-10-acp-evaluation-2.md`](../archive/specs/2026-09-10-acp-evaluation-2.md) (évaluation ; « décisions à valider » désormais tranchées ici).
 **Contrainte :** l’agent d’implémentation doit traiter les invariants de la section 11 comme non négociables. Pas d’HTTP, Tokio, Axum, Hyper, MCP, MQTT, token, ni mutation hors POC.
 
 Ce fichier fige ce qui a été tranché dans le chat du 2026-09-10, y compris les précisions de clôture (DACL, SID/session, impersonation, framing, file UI, timeouts, révision, audit, une requête par connexion).

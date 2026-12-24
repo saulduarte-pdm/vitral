@@ -4,7 +4,7 @@
 **Statut :** référence V2, prête à l’emploi (2026-10-02). Le jalon C est codé hors `main`. Le dessin, le suivant par écran et le P4 sont prévus pour cette V2 ; aucun des trois n’est signé pour le codage.  
 **Mise à jour du 2026-12-24 :** jalon C, jalon P, suivant par écran et dessin Moderne sont codés. Les décisions qui manquaient sont dans « [Décisions d’implémentation](#décisions-dimplémentation-2026-12-24) » ; là où elles diffèrent du texte plus bas, elles font foi. Restent ouverts : la recette Windows, le P4 et les vignettes.  
 **Source :** audit du 2026-09-24, conversation « Vitral interface design audit ».  
-**Fiche :** [`BACKLOG-INTERFACE-MODERNE-V2.md`](../BACKLOG-INTERFACE-MODERNE-V2.md)
+**Fiche :** [`BACKLOG-INTERFACE-MODERNE-V2.md`](../archive/BACKLOG-INTERFACE-MODERNE-V2.md)
 
 Cette spec est le point d’entrée. On la relit avant de rouvrir la réflexion ou le code. On ne reprend pas depuis le chat.
 
@@ -196,7 +196,7 @@ Même statut que le dessin Moderne : inscrits dans la V2, pas encore spécifiés
 
 ### Suivant par écran
 
-Fiche : [`BACKLOG-SUIVANT-PAR-ECRAN.md`](../BACKLOG-SUIVANT-PAR-ECRAN.md).
+Fiche : [`BACKLOG-SUIVANT-PAR-ECRAN.md`](../archive/BACKLOG-SUIVANT-PAR-ECRAN.md).
 
 Le suivant global avance tous les écrans et coupe la vidéo de l’autre. Il manque un geste manuel sur **un** écran, qui laisse l’autre en place. Le tick automatique épargne déjà une vidéo encore active : ce n’est pas le sujet.
 
@@ -206,7 +206,7 @@ Ce geste tire le média suivant. Il ne choisit pas un fichier. Il n’assigne pa
 
 Gelé le 2026-07-02 faute d’un besoin avéré. **Le 2026-10-02, le gel est levé comme report : le P4 est prévu pour la V2.** Toujours pas de code tant qu’une spec n’a pas tranché le modèle.
 
-Assigner des dossiers à un écran, ou figer un écran pendant que les autres tournent. Plus large que le suivant ciblé : playlist, config, state, UI. Décisions encore ouvertes : assignation dossier → écran ou pools par écran ; écran débranché ; épuisement par dossier. Détail d’origine : [`specs/2026-07-02-backlog.md`](2026-07-02-backlog.md), section P4.
+Assigner des dossiers à un écran, ou figer un écran pendant que les autres tournent. Plus large que le suivant ciblé : playlist, config, state, UI. Décisions encore ouvertes : assignation dossier → écran ou pools par écran ; écran débranché ; épuisement par dossier. Détail d’origine : [`specs/2026-07-02-backlog.md`](../archive/specs/2026-07-02-backlog.md), section P4.
 
 Ordre de réflexion : d’abord les trois blocages du jalon P, ensuite le suivant ciblé, ensuite le P4. Le P4 s’appuie sur le fait qu’un écran peut déjà vivre sans que l’autre bouge.
 

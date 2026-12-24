@@ -6,6 +6,6 @@
 - [ ] `git tag v0.16.0 && git push origin v0.16.0` — **non exécuté** ; le tag `v0.16.0` existe déjà localement et sur `origin` (`f38bd97`)
 - [ ] Vérifier workflow GitHub Release (artefacts : `vitral.exe`, `mpv.exe`, SHA256) — non exécuté (rien poussé)
 - [ ] Smoke test local 3 écrans (mix image/vidéo, bascule compact/étendu, tray, crash/restart) — non exécuté ici
-- [x] Nettoyage tray Windows : une seule ligne Vitral dans Autres icônes ([`BACKLOG-TRAY-ENTREES-WINDOWS.md`](BACKLOG-TRAY-ENTREES-WINDOWS.md) — clos 2026-09-09)
+- [x] Nettoyage tray Windows : une seule ligne Vitral dans Autres icônes ([`BACKLOG-TRAY-ENTREES-WINDOWS.md`](archive/BACKLOG-TRAY-ENTREES-WINDOWS.md) — clos 2026-09-09)
   - 2026-09-09 : les **4** chemins/clés backlog retirés (export `%TEMP%\vitral-tray-cleanup-2026-09-09\`). Recette UI soir : **une** Vitral.
 - [ ] Publier notes release sur GitHub (copier section CHANGELOG) — non exécuté
