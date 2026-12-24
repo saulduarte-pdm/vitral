@@ -65,13 +65,13 @@ fn poser_compact(app: &mut App, ui: &mut egui::Ui, ecrans: &[usize], place: f32)
         etat_vide(app, ui);
     } else {
         transport(app, ui);
-        zone_voies(app, ui, ecrans, place, false);
+        zone_voies(app, ui, ecrans, place);
     }
     pied(app, ui);
 }
 
 /// Revue, liste de choix, voies ou prochain demarrage, selon l'etat.
-fn zone_voies(app: &mut App, ui: &mut egui::Ui, ecrans: &[usize], place: f32, colonnes: bool) {
+fn zone_voies(app: &mut App, ui: &mut egui::Ui, ecrans: &[usize], place: f32) {
     if app.media.voies.ouvert.is_some() {
         choix::poser(app, ui, place);
         return;
@@ -80,12 +80,8 @@ fn zone_voies(app: &mut App, ui: &mut egui::Ui, ecrans: &[usize], place: f32, co
         poser_revue(app, ui, ecrans);
         if !app.rotation.running {
             prochain_demarrage(app, ui, ecrans);
-        } else if colonnes {
-            voie::grille(app, ui, ecrans);
         } else {
-            for &ecran in ecrans {
-                voie::poser(app, ui, ecran);
-            }
+            voie::liste(app, ui, ecrans);
         }
     });
 }
@@ -162,11 +158,13 @@ fn statut(app: &mut App, ui: &mut egui::Ui) {
         &app.media.folder_infos,
         app.media.playlist.as_ref(),
     );
-    let dossiers = format!(
-        "{} {}",
-        app.media.folder_infos.len(),
-        tr(lang, TrKey::LabelDossiers)
-    );
+    let n_dossiers = app.media.folder_infos.len();
+    let cle_dossiers = if n_dossiers == 1 {
+        TrKey::LabelDossier
+    } else {
+        TrKey::LabelDossiers
+    };
+    let dossiers = format!("{n_dossiers} {}", tr(lang, cle_dossiers));
     let comptes = format!("{vues} / {total} {}", tr(lang, TrKey::ChipVues));
     let profil = libelle_profil_courant(app);
     panneau(ui, 0.0, |ui| {
@@ -181,8 +179,8 @@ fn statut(app: &mut App, ui: &mut egui::Ui) {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 // Nom de profil libre : borne pour ne pas pousser les comptes.
                 ui.set_max_width(ui.available_width());
-                let libelle = tr(lang, TrKey::LabelProfil);
-                texte_borne(ui, &format!("{libelle} {profil}"), IN_F_PETIT, ins.encre);
+                texte_borne(ui, &profil, IN_F_PETIT, ins.encre)
+                    .on_hover_text(tr(lang, TrKey::LabelProfil));
             });
         });
     });
@@ -195,60 +193,60 @@ fn transport(app: &mut App, ui: &mut egui::Ui) {
     let en_noir = app.rotation.ecran_noir;
     let zaps = zaps_transport_actifs(running, en_noir);
     let bascule = app.bascule_disponible();
+    let noir_w = largeur_bouton(ui, tr(lang, TrKey::BtnNoir), IN_H_L);
+    let reste = noir_w + 3.0 * IN_H_L + 4.0 * IN_GAP;
     rangee(ui, IN_H_L, |ui| {
-        a_droite(ui, |ui| {
-            let noir = Touche::texte(tr(lang, TrKey::BtnNoir))
-                .nom(tr(lang, TrKey::TooltipEcranNoirSansQuitter))
-                .engagee(en_noir)
-                .haute(IN_H_L)
-                .actif(running)
-                .poser(ui);
-            if noir.clicked() {
-                crate::app_update::action_stop(app);
-            }
-            let suivant = Touche::icone(Icon::FastForward, tr(lang, TrKey::BtnFondSuivant))
-                .haute(IN_H_L)
-                .actif(zaps)
-                .poser(ui);
-            if suivant.clicked() {
-                app.action_next();
-            }
-            // L'icone dit ce que fera le clic, comme l'infobulle.
-            let (icone, cle) = if en_pause {
-                (Icon::Play, TrKey::TrayReprendre)
-            } else {
-                (Icon::Pause, TrKey::TrayPause)
-            };
-            let pause = Touche::icone(icone, tr(lang, cle))
-                .engagee(en_pause)
-                .haute(IN_H_L)
-                .actif(zaps)
-                .poser(ui);
-            if pause.clicked() {
-                app.basculer_pause();
-            }
-            let precedent = Touche::icone(Icon::Rewind, tr(lang, TrKey::BtnFondPrecedent))
-                .haute(IN_H_L)
-                .actif(zaps)
-                .poser(ui);
-            if precedent.clicked() {
-                app.action_previous();
-            }
-            let cta = if running {
-                Touche::texte(tr(lang, TrKey::BtnArreter)).avec_icone(Icon::Square)
-            } else {
-                Touche::texte(tr(lang, TrKey::BtnDemarrer)).avec_icone(Icon::Play)
-            };
-            let cta = cta
-                .haute(IN_H_L)
-                .large(ui.available_width())
-                .actif(bascule)
-                .poser(ui);
-            if cta.clicked() {
-                let _ = app.set_rotation_enabled(!running);
-                ui.ctx().request_repaint();
-            }
-        });
+        let cta = if running {
+            Touche::texte(tr(lang, TrKey::BtnArreter)).avec_icone(Icon::Square)
+        } else {
+            Touche::texte(tr(lang, TrKey::BtnDemarrer)).avec_icone(Icon::Play)
+        };
+        let cta = cta
+            .haute(IN_H_L)
+            .large(ui.available_width() - reste)
+            .actif(bascule)
+            .poser(ui);
+        if cta.clicked() {
+            let _ = app.set_rotation_enabled(!running);
+            ui.ctx().request_repaint();
+        }
+        let precedent = Touche::icone(Icon::Rewind, tr(lang, TrKey::BtnFondPrecedent))
+            .haute(IN_H_L)
+            .actif(zaps)
+            .poser(ui);
+        if precedent.clicked() {
+            app.action_previous();
+        }
+        // L'icone dit ce que fera le clic, comme l'infobulle.
+        let (icone, cle) = if en_pause {
+            (Icon::Play, TrKey::TrayReprendre)
+        } else {
+            (Icon::Pause, TrKey::TrayPause)
+        };
+        let pause = Touche::icone(icone, tr(lang, cle))
+            .engagee(en_pause)
+            .haute(IN_H_L)
+            .actif(zaps)
+            .poser(ui);
+        if pause.clicked() {
+            app.basculer_pause();
+        }
+        let suivant = Touche::icone(Icon::FastForward, tr(lang, TrKey::BtnFondSuivant))
+            .haute(IN_H_L)
+            .actif(zaps)
+            .poser(ui);
+        if suivant.clicked() {
+            app.action_next();
+        }
+        let noir = Touche::texte(tr(lang, TrKey::BtnNoir))
+            .nom(tr(lang, TrKey::TooltipEcranNoirSansQuitter))
+            .engagee(en_noir)
+            .haute(IN_H_L)
+            .actif(running)
+            .poser(ui);
+        if noir.clicked() {
+            crate::app_update::action_stop(app);
+        }
     });
 }
 
@@ -271,44 +269,55 @@ fn pied(app: &mut App, ui: &mut egui::Ui) {
                 bump_interval(app, delta);
             }
         }
-        a_droite(ui, |ui| {
-            if Touche::texte(tr(lang, TrKey::BtnQuitter))
-                .fond(Fond::Discret)
-                .poser(ui)
-                .clicked()
-            {
-                let ctx = ui.ctx().clone();
-                app.action_quitter(&ctx, "quit-bouton");
-            }
-            if Touche::icone(Icon::SlidersHorizontal, tr(lang, TrKey::BtnParametres))
-                .fond(Fond::Discret)
-                .poser(ui)
-                .clicked()
-            {
-                app.interface.ouvrir_parametres();
-            }
-            let vue = if compact {
+        let (quitter, reinit) = (
+            tr(lang, TrKey::BtnQuitter),
+            tr(lang, TrKey::BtnReinitialiserCycle),
+        );
+        let vue = tr(
+            lang,
+            if compact {
                 TrKey::BtnVueEtendue
             } else {
                 TrKey::BtnVueCompacte
-            };
-            if Touche::texte(tr(lang, vue))
-                .fond(Fond::Discret)
-                .au_plus(ui.available_width())
-                .poser(ui)
-                .clicked()
-            {
-                app.action_basculer_vue(!compact);
-            }
-            if !compact
-                && Touche::texte(tr(lang, TrKey::BtnReinitialiserCycle))
+            },
+        );
+        // Les libelles longs cedent la place : Quitter et l'engrenage restent.
+        let fixe = largeur_bouton(ui, quitter, IN_H_S) + IN_H_S + 2.0 * IN_GAP_XS;
+        let place = (ui.available_width() - fixe).max(IN_H_S);
+        let vue_w = largeur_bouton(ui, vue, IN_H_S).min(place);
+        let reinit_w = if compact {
+            0.0
+        } else {
+            largeur_bouton(ui, reinit, IN_H_S)
+                .min(place - vue_w - IN_GAP_XS)
+                .max(IN_H_S)
+        };
+        let ecart = if compact { 0.0 } else { IN_GAP_XS };
+        a_droite(ui, |ui| {
+            groupe(ui, reinit_w + ecart + vue_w + fixe, |ui| {
+                let discret = |texte, w| Touche::texte(texte).fond(Fond::Discret).large(w);
+                if !compact && discret(reinit, reinit_w).poser(ui).clicked() {
+                    app.action_reset_cycle();
+                }
+                if discret(vue, vue_w).poser(ui).clicked() {
+                    app.action_basculer_vue(!compact);
+                }
+                if Touche::icone(Icon::SlidersHorizontal, tr(lang, TrKey::BtnParametres))
                     .fond(Fond::Discret)
-                    .au_plus(ui.available_width())
                     .poser(ui)
                     .clicked()
-            {
-                app.action_reset_cycle();
-            }
+                {
+                    app.interface.ouvrir_parametres();
+                }
+                if Touche::texte(quitter)
+                    .fond(Fond::Discret)
+                    .poser(ui)
+                    .clicked()
+                {
+                    let ctx = ui.ctx().clone();
+                    app.action_quitter(&ctx, "quit-bouton");
+                }
+            });
         });
     });
 }

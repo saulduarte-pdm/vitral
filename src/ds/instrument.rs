@@ -31,7 +31,6 @@ pub const IN_F_TITRE: f32 = 18.0;
 pub const IN_F_CORPS: f32 = 14.0;
 pub const IN_F_PETIT: f32 = 12.0;
 pub const IN_F_CAPS: f32 = 11.0;
-pub const IN_F_COMPTEUR: f32 = 20.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Instrument {
@@ -474,6 +473,24 @@ pub fn a_droite<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
         .inner
 }
 
+/// Groupe de largeur fixe, de gauche a droite, a poser dans `a_droite` : Tab
+/// suit l'ordre de creation, donc ici l'ordre de lecture.
+pub fn groupe<R>(ui: &mut Ui, w: f32, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let taille = egui::vec2(w, ui.available_height());
+    let sens = egui::Layout::left_to_right(egui::Align::Center);
+    ui.allocate_ui_with_layout(taille, sens, |ui| {
+        ui.set_min_width(w);
+        add(ui)
+    })
+    .inner
+}
+
+/// Largeur que prendra un bouton de texte seul, haut de `h`.
+pub fn largeur_bouton(ui: &Ui, texte: &str, h: f32) -> f32 {
+    let marge = Touche::texte(texte).haute(h).marge();
+    (largeur_texte(ui, texte, &FontId::proportional(IN_F_CORPS)) + 2.0 * marge).max(h)
+}
+
 /// Panneau sans filet : bande (marge verticale nulle) ou voie.
 pub fn panneau<R>(ui: &mut Ui, marge_y: f32, add: impl FnOnce(&mut Ui) -> R) -> R {
     egui::Frame::none()
@@ -531,18 +548,6 @@ pub fn capitales(ui: &mut Ui, texte: &str, couleur: Color32) -> Response {
             .selectable(false)
             .extend(),
     )
-}
-
-pub fn largeur_capitales(ui: &Ui, texte: &str) -> f32 {
-    ui.fonts(|f| {
-        f.layout_job(job_capitales(texte, Color32::PLACEHOLDER))
-            .size()
-            .x
-    })
-}
-
-pub fn largeur_petit(ui: &Ui, texte: &str) -> f32 {
-    largeur_texte(ui, texte, &FontId::proportional(IN_F_PETIT))
 }
 
 /// Texte borne a la largeur restante, coupe a la fin ; entier au survol.

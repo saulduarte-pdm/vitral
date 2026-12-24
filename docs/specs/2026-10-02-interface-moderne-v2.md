@@ -39,9 +39,13 @@ Le mainteneur a demandé de finir l’interface sans validation intermédiaire. 
 
 Tirage dans la playlist courante pour un seul écran. Les autres écrans, leurs vidéos et la pause ne bougent pas. Sans média à tirer, un message le dit : ce geste ne noircit rien et n’arrête pas la rotation. Présent dans la voie Moderne ; pas encore dans le tray, les raccourcis ni le pipe local.
 
+### Disposition : retour du mainteneur (2026-12-24)
+
+La disposition des maquettes, une voie de trois rangées par écran, est **rejetée** à l’essai : avec deux écrans la vue compacte doublait, et les actions étaient trop loin de « Choisir… ». Le rendu est gardé. Moderne reprend l’organisation de Legacy, une rangée par écran, en y ajoutant « Choisir… » et le suivant par écran à côté des autres actions. En étendu, transport, voies et pied sont en bas, comme dans Legacy. Cette section fait foi sur les maquettes et sur le reste du texte.
+
 ### Écarts avec les maquettes
 
-- Voie image : heure du prochain changement, et non un compteur « 00:31 / 00:45 ». Un compteur réveillerait l’interface chaque seconde pour chaque écran, ce que la règle de sobriété exclut. Les vidéos gardent position et durée : la boucle tourne déjà pour elles.
+- Voie image : nom du fichier, sans heure du prochain fond ni compteur « 00:31 / 00:45 ». Un compteur réveillerait l’interface chaque seconde pour chaque écran, ce que la règle de sobriété exclut. Les vidéos gardent position et durée : la boucle tourne déjà pour elles.
 - Bouton Suivant ajouté à côté de « Choisir… », boutons ± ajoutés à l’intervalle.
 - Retours du mainteneur à l’essai (2026-12-24) : pas de rond dans les boutons de lecture, et pas de « Confirmé par Windows ». La voie ne montre plus que « En cours » et les échecs ; « Lancée » et « Non relu » sont retirés avec, pour la même raison. Les verdicts restent distincts dans le code.
 - Démarrer et Arrêter ne sont pas pleins : « Poser » reste le seul bouton plein.

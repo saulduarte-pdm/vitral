@@ -1,5 +1,5 @@
-//! Vue etendue Moderne : historique de session au centre, voies en deux
-//! colonnes dessous. Memes lignes et memes actions que la table Legacy.
+//! Vue etendue Moderne, dans l'ordre de Legacy : historique de session au
+//! centre, puis transport, voies et pied. Memes lignes et memes actions que la table Legacy.
 
 use crate::app_interface::FiltreEtendu;
 use crate::app_media::EffetBan;
@@ -45,7 +45,8 @@ pub(super) fn poser(app: &mut App, ctx: &egui::Context, ecrans: &[usize]) {
         .show(ctx, |ui| {
             ui.spacing_mut().item_spacing = egui::vec2(IN_GAP, IN_GAP);
             if !vide {
-                zone_voies(app, ui, ecrans, place, true);
+                transport(app, ui);
+                zone_voies(app, ui, ecrans, place);
             }
             pied(app, ui);
             app.interface.bottom_used_h = ui.min_rect().height();
@@ -57,7 +58,6 @@ pub(super) fn poser(app: &mut App, ctx: &egui::Context, ecrans: &[usize]) {
             etat_vide(app, ui);
             return;
         }
-        transport(app, ui);
         filtres(app, ui);
         panneau(ui, 0.0, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
@@ -307,7 +307,9 @@ fn ligne_table(app: &mut App, ui: &mut egui::Ui, entree: &EntreeHistorique) {
                     app.debannir(chemin);
                 }
             } else {
-                actions_ligne(app, ui, lang, entree, en_cours, favori);
+                groupe(ui, 3.0 * IN_H_S + 2.0 * IN_GAP_XS, |ui| {
+                    actions_ligne(app, ui, lang, entree, en_cours, favori);
+                });
             }
             if Touche::texte(tr(lang, TrKey::BtnOuvrir))
                 .fond(Fond::Discret)
@@ -330,13 +332,8 @@ fn actions_ligne(
     favori: bool,
 ) {
     let ecran = entree.ecran.unwrap_or(0);
-    if bouton_corbeille(ui, lang, true).clicked() {
-        let kind = if en_cours {
-            ReviewKind::Current
-        } else {
-            ReviewKind::Previous
-        };
-        app.recycle(entree.path.clone(), ecran, kind);
+    if bouton_favori(ui, lang, true, favori).clicked() {
+        app.basculer_favori(&entree.path);
     }
     if bouton_ban(ui, lang, true, false).clicked() {
         let effet = if en_cours {
@@ -346,8 +343,13 @@ fn actions_ligne(
         };
         app.ban(entree.path.clone(), ecran, effet);
     }
-    if bouton_favori(ui, lang, true, favori).clicked() {
-        app.basculer_favori(&entree.path);
+    if bouton_corbeille(ui, lang, true).clicked() {
+        let kind = if en_cours {
+            ReviewKind::Current
+        } else {
+            ReviewKind::Previous
+        };
+        app.recycle(entree.path.clone(), ecran, kind);
     }
 }
 

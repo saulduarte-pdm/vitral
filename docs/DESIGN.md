@@ -32,15 +32,19 @@ Seconde coquille, à côté de Legacy que décrit le reste de ce document. Code 
 `src/ui_moderne/`, jetons et pièces dans `src/ds/instrument.rs`, choix dans
 `src/coquille.rs`.
 
-- **Compact 512 px** : statut (32), transport (40), une voie par écran, pied
+- **Compact 512 px** : statut (32), transport (40), voies, pied
   (32). Marge 12, écart 8. Au-delà de la zone de travail, les voies défilent ;
   transport et pied restent.
-- **Étendu 760 px** : filtres et table de session au centre, voies en deux
-  colonnes dessous ; la dernière d'un nombre impair prend toute la largeur.
-- **Voie** : fichier et type ; heure du prochain fond, ou position de la
-  vidéo ; pose en cours ou en échec (une réussite ne
-  dit rien) ; commandes. Le choix en attente
-  s'ajoute dessous.
+- **Étendu 760 px** : même ordre que Legacy. Filtres et table de session au
+  centre ; transport, voies et pied en bas.
+- **Voie** : une seule rangée de 32 par écran, toutes dans un même panneau. De
+  gauche à droite : écran, type, nom du fichier ou position de la vidéo, puis
+  d'un seul tenant choisir, suivant, favori, bannir, corbeille et sauts. Les
+  sauts restent en place, inactifs, sur une image. Pose en cours, échec et
+  choix en attente remplacent le contenu de la rangée sans en ajouter ; une
+  pose réussie ne dit rien.
+- **Tab suit l'ordre de lecture** : la corbeille ne vient jamais avant
+  « Choisir… ».
 - **Un seul bouton plein** : « Poser » (`#9B4631`).
 - **État jamais porté par la couleur seule** : mot, forme du témoin (creux,
   anneau, plein) dans la bande de statut, étoile pleine, cadre épais et fond

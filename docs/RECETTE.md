@@ -92,6 +92,8 @@ Sur un binaire release reconstruit juste avant, deux écrans au moins,
       bougent pas.
 - [ ] **Compact** : largeur 512 px, hauteur au contenu ; ouvrir puis annuler
       « Choisir… » agrandit et rétrécit la fenêtre sans quitter son coin.
+- [ ] **Deux écrans** : une seule rangée par écran, boutons alignés d'une
+      rangée à l'autre, avec une vidéo sur l'un et une image sur l'autre.
 - [ ] **Choisir puis poser une image** : rien ne change avant « Poser » ;
       ensuite seul cet écran change et la voie ne commente pas la réussite.
 - [ ] **Poser une vidéo** sur M2 pendant qu'une image est sur M1 : M1 ne bouge
@@ -108,7 +110,8 @@ Sur un binaire release reconstruit juste avant, deux écrans au moins,
       vidéo de M1 continue.
 - [ ] **Précédent** (les deux interfaces) : avec une vidéo sur un écran sans
       historique, « Fond précédent » ne la coupe pas.
-- [ ] **Clavier** : Tab parcourt les commandes avec un anneau visible, Entrée
+- [ ] **Clavier** : Tab parcourt les commandes de gauche à droite avec
+      un anneau visible, Entrée
       et Espace les activent, Échap ferme la liste de choix.
 - [ ] **Clair, sombre, étendu, six langues** : aucun texte coupé sans infobulle ni
       superposé, en particulier en hindi et en chinois.
