@@ -199,7 +199,8 @@ fn transport(app: &mut App, ui: &mut egui::Ui) {
     let zaps = zaps_transport_actifs(running, en_noir);
     let bascule = app.bascule_disponible();
     let noir_w = largeur_bouton(ui, tr(lang, TrKey::BtnNoir), IN_H_L);
-    let reste = noir_w + 3.0 * IN_H_L + 4.0 * IN_GAP;
+    let ecart = Instrument::de(ui).ecart_touches;
+    let reste = noir_w + 3.0 * IN_H_L + 3.0 * ecart + IN_GAP;
     rangee(ui, IN_H_L, |ui| {
         let cta = if running {
             Touche::texte(tr(lang, TrKey::BtnArreter)).avec_icone(Icon::Square)
@@ -216,6 +217,8 @@ fn transport(app: &mut App, ui: &mut egui::Ui) {
             let _ = app.set_rotation_enabled(!running);
             ui.ctx().request_repaint();
         }
+        // `Arreter` garde l'ecart courant : il ouvre un autre groupe.
+        ui.spacing_mut().item_spacing.x = ecart;
         let precedent = Touche::icone(Icon::Rewind, tr(lang, TrKey::BtnFondPrecedent))
             .haute(IN_H_L)
             .actif(zaps)

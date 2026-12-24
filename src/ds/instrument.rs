@@ -32,7 +32,7 @@ pub const IN_F_CORPS: f32 = 14.0;
 pub const IN_F_PETIT: f32 = 12.0;
 pub const IN_F_CAPS: f32 = 11.0;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Instrument {
     pub panneau: Color32,
     pub releve: Color32,
@@ -57,6 +57,10 @@ pub struct Instrument {
     pub sur_vif: Color32,
     /// Fond d'une ligne en cours.
     pub trace: Color32,
+    /// Ecart entre les touches de transport. A largeur egale, un vide gris
+    /// entre deux touches blanches parait plus large qu'un vide noir entre
+    /// deux touches sombres : le theme Jour le resserre.
+    pub ecart_touches: f32,
     pub sol: Color32,
 }
 
@@ -88,6 +92,7 @@ impl Instrument {
         favori: rgb(0xAB8DFA),
         sur_vif: rgb(0x121314),
         trace: rgb(0x3A1F18),
+        ecart_touches: IN_GAP,
     };
 
     pub const JOUR: Self = Self {
@@ -113,6 +118,7 @@ impl Instrument {
         favori: rgb(0x6840C2),
         sur_vif: Color32::WHITE,
         trace: rgb(0xF8E3DC),
+        ecart_touches: IN_GAP_XS,
     };
 
     /// Theme de la palette posee par `apply_style`.

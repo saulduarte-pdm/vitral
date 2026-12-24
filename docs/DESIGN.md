@@ -35,6 +35,8 @@ Seconde coquille, à côté de Legacy que décrit le reste de ce document. Code 
 - **Compact 512 px** : statut (32), transport (40), voies, pied
   (32). Marge 12, écart 8. Au-delà de la zone de travail, les voies défilent ;
   transport et pied restent.
+- **Touches de transport** : écart 8 en Nuit, 4 en Jour. À écart égal, le vide
+  paraît plus large entre des touches blanches.
 - **Étendu 760 px** : même ordre que Legacy. Filtres et table de session au
   centre ; transport, voies et pied en bas.
 - **Voie** : une seule rangée de 32 par écran, toutes dans un même panneau. De
