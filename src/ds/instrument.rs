@@ -614,8 +614,18 @@ pub fn nom_fichier(ui: &mut Ui, chemin: &std::path::Path, couleur: Color32) -> R
     poser_texte(ui, &affiche, font, couleur).on_hover_text(chemin.display().to_string())
 }
 
+/// Vrai si le nom du fichier s'affiche en entier dans la largeur restante.
+pub fn nom_tient(ui: &Ui, chemin: &std::path::Path) -> bool {
+    let nom = chemin
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let font = FontId::proportional(IN_F_PETIT);
+    largeur_texte(ui, &nom, &font) < ui.available_width()
+}
+
 /// Etiquette de type (VID / IMG) : aplat de la couleur du media.
-pub fn etiquette(ui: &mut Ui, texte: &str, couleur: Color32) {
+pub fn etiquette(ui: &mut Ui, texte: &str, couleur: Color32) -> Response {
     let ins = Instrument::de(ui);
     let font = FontId::monospace(IN_F_CAPS);
     let w = largeur_texte(ui, texte, &font) + 10.0;
@@ -630,6 +640,7 @@ pub fn etiquette(ui: &mut Ui, texte: &str, couleur: Color32) {
         ins.sur_vif,
     );
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, true, texte));
+    resp
 }
 
 /// Piste segmentee a choix exclusif. Rend l'index clique.

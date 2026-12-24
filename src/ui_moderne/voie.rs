@@ -48,7 +48,12 @@ fn poser(app: &mut App, ui: &mut egui::Ui, ecran: usize) {
             return;
         }
         if !vue.fichier.as_os_str().is_empty() {
-            etiquette_type(ui, app.interface.lang, &vue.fichier);
+            let mut detail = vue.fichier.display().to_string();
+            if app.ecran_fige(ecran) {
+                detail.push('\n');
+                detail.push_str(tr(app.interface.lang, TrKey::MentionFigePleinEcran));
+            }
+            etiquette_type(ui, app.interface.lang, &vue.fichier).on_hover_text(detail);
         }
         a_droite(ui, |ui| {
             groupe(ui, COMMANDES_W, |ui| commandes(app, ui, ecran, &vue));
@@ -60,14 +65,14 @@ fn poser(app: &mut App, ui: &mut egui::Ui, ecran: usize) {
     });
 }
 
-pub(super) fn etiquette_type(ui: &mut egui::Ui, lang: Lang, chemin: &Path) {
+pub(super) fn etiquette_type(ui: &mut egui::Ui, lang: Lang, chemin: &Path) -> egui::Response {
     let ins = Instrument::de(ui);
     let (cle, couleur) = if scanner::is_video(chemin) {
         (TrKey::LabelVid, ins.signal_temoin)
     } else {
         (TrKey::LabelImg, ins.info)
     };
-    etiquette(ui, tr(lang, cle), couleur);
+    etiquette(ui, tr(lang, cle), couleur)
 }
 
 /// Mot et precision d'un verdict. Une pose reussie ne dit rien : seuls
@@ -116,6 +121,9 @@ fn contenu(app: &App, ui: &mut egui::Ui, ecran: usize, vue: &VueVoie) {
             donnee(ui, &position, IN_F_PETIT, encre)
                 .on_hover_text(vue.fichier.display().to_string())
         }
+        // Compact : une fin de nom coupe n'apprend rien. Le chemin reste au
+        // survol de l'etiquette.
+        None if app.config.compact && !nom_tient(ui, &vue.fichier) => return,
         None => nom_fichier(ui, &vue.fichier, encre),
     };
     if fige {

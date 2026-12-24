@@ -41,7 +41,9 @@ Seconde coquille, à côté de Legacy que décrit le reste de ce document. Code 
   centre ; transport, voies et pied en bas.
 - **Voie** : une seule rangée de 32 par écran, toutes dans un même panneau. De
   gauche à droite : écran, type, nom du fichier ou position de la vidéo, puis
-  d'un seul tenant choisir, suivant, favori, bannir, corbeille et sauts. Les
+  d'un seul tenant choisir, suivant, favori, bannir, corbeille et sauts. En
+  compact, un nom qui ne tient pas en entier n'est pas affiché ; le chemin est
+  au survol de l'étiquette. Les
   sauts restent en place, inactifs, sur une image. Pose en cours, échec et
   choix en attente remplacent le contenu de la rangée sans en ajouter ; une
   pose réussie ne dit rien.

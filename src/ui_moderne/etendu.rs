@@ -301,7 +301,9 @@ fn ligne_table(app: &mut App, ui: &mut egui::Ui, entree: &EntreeHistorique) {
         let encre = if banni { ins.encre_2 } else { ins.encre };
         nom_fichier(ui, chemin, encre);
     });
-    cellule(ui, rect, typ, |ui| etiquette_type(ui, lang, chemin));
+    cellule(ui, rect, typ, |ui| {
+        etiquette_type(ui, lang, chemin);
+    });
     cellule(ui, rect, col_vue, |ui| {
         texte_borne(ui, &vue, IN_F_PETIT, ins.encre_2);
     });
