@@ -15,6 +15,7 @@ use crate::workerw;
 use crate::App;
 
 use super::decisions::{pousser_historique, HISTORIQUE_MAX};
+use super::voies::Verdict;
 
 impl App {
     /// Un ecran est utilisable pour la rotation s'il est connecte/allume
@@ -87,7 +88,11 @@ impl App {
     /// n'inscrit rien -- jouer les favoris ne doit pas consommer la
     /// progression du profil reel (voir `src/favoris.rs`).
     fn marquer_vu(&mut self, chemin: &Path) {
-        if favoris::doit_marquer_vu(self.config.favoris_actif) {
+        // Un fichier pose a la main hors des dossiers ne fait pas partie du
+        // cycle : il n'entre pas dans `seen`.
+        let du_cycle =
+            super::voies::dans_les_dossiers(chemin, &self.config.folders, self.config.recursive);
+        if du_cycle && favoris::doit_marquer_vu(self.config.favoris_actif) {
             self.media.seen.insert(chemin.to_path_buf());
         }
     }
@@ -116,8 +121,9 @@ impl App {
     /// boucle, pas de deuxieme verification.
     ///
     /// Un echec de VERIFICATION n'est jamais transforme en erreur : seule la
-    /// pose (initiale ou rejouee) peut faire remonter un `SetError`.
-    fn poser_fond(&mut self, ecran: u32, chemin: &Path) -> Result<(), wallpaper::SetError> {
+    /// pose (initiale ou rejouee) peut faire remonter un `SetError`. Le booleen
+    /// rendu dit si la pose a ete relue : faux apres une pose rejouee.
+    fn poser_fond(&mut self, ecran: u32, chemin: &Path) -> Result<bool, wallpaper::SetError> {
         let t = std::time::Instant::now();
         let pose_res = wallpaper::set_wallpaper(&self.media.dw, ecran, chemin);
         diag::compter("set_wallpaper", t);
@@ -132,7 +138,7 @@ impl App {
             Err(_) => false,
         };
         if verifie {
-            return Ok(());
+            return Ok(true);
         }
 
         diag::log(&format!(
@@ -142,13 +148,13 @@ impl App {
             Ok((dw, monitor_count)) => {
                 self.media.dw = dw;
                 self.media.monitor_count = monitor_count;
-                wallpaper::set_wallpaper(&self.media.dw, ecran, chemin)
+                wallpaper::set_wallpaper(&self.media.dw, ecran, chemin).map(|()| false)
             }
             Err(e) => {
                 diag::log(&format!(
                     "recreation IDesktopWallpaper echouee ecran {ecran}: {e}"
                 ));
-                Ok(())
+                Ok(false)
             }
         }
     }
@@ -195,6 +201,7 @@ impl App {
                 continue;
             }
             if self.poser_fond(ecran as u32, &noir).is_ok() {
+                self.media.voies.oublier(ecran);
                 let old = std::mem::replace(&mut self.media.current_batch[ecran], PathBuf::new());
                 self.enregistrer_precedent(ecran, old);
             }
@@ -255,6 +262,7 @@ impl App {
                 }
             }
         }
+        self.media.voies.oublier_tout();
         for ecran in 0..self.media.monitor_count as usize {
             if ecran < self.media.current_batch.len() {
                 let old = std::mem::replace(&mut self.media.current_batch[ecran], PathBuf::new());
@@ -267,6 +275,7 @@ impl App {
     /// tue les sessions video (les hotes mpv recouvriraient le fond noir).
     /// Utilise par le bouton NOIR : le lot reste en memoire pour la reprise.
     pub(crate) fn couvrir_ecrans_noir_reversible(&mut self) {
+        self.media.voies.oublier_tout();
         if let Some(noir) = black_image_path() {
             if wallpaper::set_wallpaper_all(&self.media.dw, &noir).is_ok() {
                 let noir_str = noir.to_string_lossy().into_owned();
@@ -301,7 +310,9 @@ impl App {
             if chemin.as_os_str().is_empty() {
                 continue;
             }
-            let _ = self.apply_media_on(ecran, chemin);
+            // La pause posee par l'ecran noir est levee juste apres : une video
+            // demarre donc en lecture.
+            let _ = self.poser_media(ecran, chemin, true, false);
         }
     }
 
@@ -315,19 +326,43 @@ impl App {
         ecran: usize,
         chemin: &std::path::Path,
     ) -> Option<String> {
-        self.poser_media(ecran, chemin, true)
+        let en_pause = self.rotation.pause_reste.is_some();
+        self.poser_media(ecran, chemin, true, en_pause)
     }
 
     /// Comme `apply_media_on`, avec choix d'appeler `enregistrer_precedent`.
     ///
     /// `enregistrer == false` : pose de recul (Fond precedent). La pile
     /// `historique` et `previous_batch` ne bougent pas.
+    ///
+    /// `en_pause` : une video demarre figee sur sa premiere image. Passe a mpv
+    /// en argument, car son pipe n'existe pas encore quand la pause serait
+    /// demandee.
+    ///
+    /// Le resultat est aussi note comme derniere tentative de l'ecran (voir
+    /// `app_media::voies`), sans appel supplementaire au shell.
     pub(crate) fn poser_media(
         &mut self,
         ecran: usize,
         chemin: &std::path::Path,
         enregistrer: bool,
+        en_pause: bool,
     ) -> Option<String> {
+        let (verdict, erreur) = match self.tenter_pose(ecran, chemin, enregistrer, en_pause) {
+            Ok(verdict) => (verdict, None),
+            Err((verdict, message)) => (verdict, Some(message)),
+        };
+        self.media.voies.noter(ecran, chemin, verdict);
+        erreur
+    }
+
+    fn tenter_pose(
+        &mut self,
+        ecran: usize,
+        chemin: &std::path::Path,
+        enregistrer: bool,
+        en_pause: bool,
+    ) -> Result<Verdict, (Verdict, String)> {
         if scanner::is_video(chemin) {
             // Calculer d'abord la presence de mpv.exe : sans lui, rien n'est
             // tentable, et poser le noir statique ou interroger le rectangle
@@ -344,7 +379,7 @@ impl App {
                 self.media.mpv_absent = true;
                 let msg = tr(self.interface.lang, TrKey::ErreurMpvIntrouvable);
                 diag::log(&format!("video echec ecran {ecran}: {msg}"));
-                return Some(msg.into());
+                return Err((Verdict::EchecVideo, msg.into()));
             };
             self.media.mpv_absent = false;
 
@@ -409,8 +444,9 @@ impl App {
                             let duree = shellops::media_duration_secs(chemin);
                             diag::compter("duree_shell", t);
                             let t = std::time::Instant::now();
-                            let spawn_res =
-                                video::VideoSession::spawn(&mpv, chemin, host, ecran, duree);
+                            let spawn_res = video::VideoSession::spawn(
+                                &mpv, chemin, host, ecran, duree, en_pause,
+                            );
                             diag::compter("spawn_mpv", t);
                             match spawn_res {
                                 Ok(session) => {
@@ -438,7 +474,7 @@ impl App {
                                         );
                                         self.noter_pose_session(ecran, chemin);
                                     }
-                                    None
+                                    Ok(Verdict::Lancee)
                                 }
                                 Err(e) => {
                                     workerw::destroy_host(host);
@@ -447,7 +483,7 @@ impl App {
                                         tr(self.interface.lang, TrKey::PrefixeLancementMpvEchoue)
                                     );
                                     diag::log(&format!("video echec ecran {ecran}: {msg}"));
-                                    Some(msg)
+                                    Err((Verdict::EchecVideo, msg))
                                 }
                             }
                         }
@@ -457,7 +493,7 @@ impl App {
                                 tr(self.interface.lang, TrKey::PrefixeWorkerWEchoue)
                             );
                             diag::log(&format!("video echec ecran {ecran}: {msg}"));
-                            Some(msg)
+                            Err((Verdict::EchecVideo, msg))
                         }
                     }
                 }
@@ -467,13 +503,13 @@ impl App {
                         tr(self.interface.lang, TrKey::PrefixeMonitorRectEchoue)
                     );
                     diag::log(&format!("video echec ecran {ecran}: {msg}"));
-                    Some(msg)
+                    Err((Verdict::EchecMoniteur, msg))
                 }
             }
         } else {
             // Appliquer une image via IDesktopWallpaper (comportement existant inchange).
             match self.poser_fond(ecran as u32, chemin) {
-                Ok(()) => {
+                Ok(relu) => {
                     self.marquer_vu(chemin);
                     self.media.folder_infos_dirty = true;
                     if ecran < self.media.current_batch.len() {
@@ -487,13 +523,19 @@ impl App {
                         crate::historique::noter_pose(&mut self.state.poses, chemin);
                         self.noter_pose_session(ecran, chemin);
                     }
-                    None
+                    Ok(if relu {
+                        Verdict::Confirme
+                    } else {
+                        Verdict::NonRelu
+                    })
                 }
                 Err(wallpaper::SetError::Image(e)) => {
                     self.media.unreadable.insert(chemin.to_path_buf());
-                    Some(e.to_string())
+                    Err((Verdict::EchecImage, e.to_string()))
                 }
-                Err(wallpaper::SetError::Monitor(e)) => Some(e.to_string()),
+                Err(wallpaper::SetError::Monitor(e)) => {
+                    Err((Verdict::EchecMoniteur, e.to_string()))
+                }
             }
         }
     }
@@ -530,7 +572,13 @@ impl App {
         };
 
         match self.poser_fond(i as u32, &path) {
-            Ok(()) => {
+            Ok(relu) => {
+                let verdict = if relu {
+                    Verdict::Confirme
+                } else {
+                    Verdict::NonRelu
+                };
+                self.media.voies.noter(i, &path, verdict);
                 // Basculer l'ancienne valeur dans previous_batch/historique
                 // avant d'ecrire la nouvelle, via enregistrer_precedent
                 // (meme point d'entree que apply_media_on et blacken_screens).
@@ -544,9 +592,11 @@ impl App {
                 self.media.folder_infos_dirty = true;
             }
             Err(wallpaper::SetError::Image(_)) => {
+                self.media.voies.noter(i, &path, Verdict::EchecImage);
                 self.media.unreadable.insert(path);
             }
             Err(wallpaper::SetError::Monitor(_)) => {
+                self.media.voies.noter(i, &path, Verdict::EchecMoniteur);
                 // Topologie transitoire : l'image n'est ni vue ni exclue.
             }
         }
@@ -695,7 +745,12 @@ mod tests {
         let pile_avant = app.historique_state.historique.clone();
         let previous_avant = app.media.previous_batch.clone();
 
-        let _ = app.poser_media(0, std::path::Path::new("inconnu_recul_test.jpg"), false);
+        let _ = app.poser_media(
+            0,
+            std::path::Path::new("inconnu_recul_test.jpg"),
+            false,
+            false,
+        );
 
         assert_eq!(
             app.historique_state.historique, pile_avant,

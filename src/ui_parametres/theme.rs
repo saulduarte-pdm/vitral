@@ -54,9 +54,12 @@ pub(in crate::ui_parametres) fn poser(app: &App, ui: &mut egui::Ui) -> Choix {
 
     bande_section(ui, tr(lang, TrKey::TitreBandeTheme), |ui| {
         // L'habillage ne se choisit que si le rendu courant est sombre : les
-        // trois habillages sont des variantes de nuit.
-        let sombre_visible =
-            matches!(cur, ThemeMode::Dark) || (cur == ThemeMode::Auto && ui.visuals().dark_mode);
+        // trois habillages sont des variantes de nuit. Moderne ne les connait
+        // pas : seuls ses modes sont proposes.
+        let moderne = app.moderne();
+        let sombre_visible = !moderne
+            && (matches!(cur, ThemeMode::Dark)
+                || (cur == ThemeMode::Auto && ui.visuals().dark_mode));
         let modes: [(ThemeMode, &str); 3] = [
             (ThemeMode::Light, tr(lang, TrKey::PilleClair)),
             (ThemeMode::Dark, tr(lang, TrKey::PilleSombre)),
@@ -86,7 +89,11 @@ pub(in crate::ui_parametres) fn poser(app: &App, ui: &mut egui::Ui) -> Choix {
             }
             + largeur_bouton_action_temoin(ui, lib_jetons)
             + gap * n_pistes;
-        let part = part_par_puce(ui.available_width() - occupe, nat.len());
+        let part = if moderne {
+            0.0
+        } else {
+            part_par_puce(ui.available_width() - occupe, nat.len())
+        };
 
         ui.allocate_ui_with_layout(
             egui::vec2(ui.available_width(), PISTE_H),
@@ -110,7 +117,7 @@ pub(in crate::ui_parametres) fn poser(app: &App, ui: &mut egui::Ui) -> Choix {
                 }
                 // Encre saumon quand l'éditeur est déplié : même signal
                 // « armé » que le reste de la console.
-                if bouton_action_temoin(ui, lib_jetons, ouvert).clicked() {
+                if !moderne && bouton_action_temoin(ui, lib_jetons, ouvert).clicked() {
                     choix.bascule_jetons = true;
                 }
             },

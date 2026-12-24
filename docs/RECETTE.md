@@ -78,3 +78,42 @@ contribution sont dans [CONTRIBUTING.md](../CONTRIBUTING.md).
 - [ ] **Démarrage Windows masqué** : activer « Lancer au démarrage de Windows »,
       redémarrer la session, vérifier que l'application démarre uniquement dans
       la zone de notification (aucune fenêtre).
+
+## Interface Moderne
+
+Sur un binaire release reconstruit juste avant, deux écrans au moins,
+`mpv.exe` à côté de l'exécutable.
+
+- [ ] **Forçage sans écriture** : noter l'empreinte de `config.json` et
+      `state.json` dans `%APPDATA%\Vitral`, lancer `vitral.exe --moderne` à
+      l'arrêt, quitter ; `config.json` n'a pas changé d'interface.
+- [ ] **Bascule en marche** : pendant une vidéo, passer Legacy → Moderne →
+      Legacy depuis Paramètres, puis depuis le tray. Fonds, vidéo et pause ne
+      bougent pas.
+- [ ] **Compact** : largeur 512 px, hauteur au contenu ; ouvrir puis annuler
+      « Choisir… » agrandit et rétrécit la fenêtre sans quitter son coin.
+- [ ] **Deux écrans** : une seule rangée par écran, boutons alignés d'une
+      rangée à l'autre, avec une vidéo sur l'un et une image sur l'autre.
+- [ ] **Choisir puis poser une image** : rien ne change avant « Poser » ;
+      ensuite seul cet écran change et la voie ne commente pas la réussite.
+- [ ] **Poser une vidéo** sur M2 pendant qu'une image est sur M1 : M1 ne bouge
+      pas.
+- [ ] **Transport** : aucun rond dans les boutons ; Pause en vigueur montre
+      l'icône lecture, Pause et Noir en vigueur sont en jaune plein.
+- [ ] **Poser une image sur une vidéo** : l'image remplace la vidéo, sans
+      écran noir durable.
+- [ ] **Échec** : choisir un fichier, le renommer, « Poser » : message de
+      refus, le fond reste.
+- [ ] **En pause** : poser une vidéo ; elle s'affiche figée et démarre à la
+      reprise.
+- [ ] **Suivant par écran** : avec une vidéo sur M1, faire avancer M2 ; la
+      vidéo de M1 continue.
+- [ ] **Précédent** (les deux interfaces) : avec une vidéo sur un écran sans
+      historique, « Fond précédent » ne la coupe pas.
+- [ ] **Clavier** : Tab parcourt les commandes de gauche à droite avec
+      un anneau visible, Entrée
+      et Espace les activent, Échap ferme la liste de choix.
+- [ ] **Clair, sombre, étendu, six langues** : aucun texte coupé sans infobulle ni
+      superposé, en particulier en hindi et en chinois.
+- [ ] **Repos** : fenêtre ouverte sur des images seules, l'usage processeur
+      reste nul entre deux changements.

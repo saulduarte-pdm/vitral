@@ -63,6 +63,10 @@ fn executer_debut_de_frame(app: &mut App, ctx: &egui::Context) {
     extinction::executer(app, ctx);
     rafraichissement::executer(app, ctx);
     bascule::executer_etape(app, ctx);
+    // Pose d'un choix (Moderne) : meme report d'une frame que la bascule.
+    if app.avancer_pose_demandee() {
+        ctx.request_repaint();
+    }
 }
 
 fn executer_apres_hwnd(app: &mut App, ctx: &egui::Context) {
@@ -71,7 +75,7 @@ fn executer_apres_hwnd(app: &mut App, ctx: &egui::Context) {
     ctx.set_theme(egui::ThemePreference::from(app.config.theme));
     // Apres set_theme, ctx.theme() reflete le clair/sombre resolu (Auto inclus).
     let sys_dark = ctx.theme() == egui::Theme::Dark;
-    let pal = crate::ds::Palette::depuis_config(&app.config, sys_dark);
+    let pal = crate::ds::Palette::pour_coquille(app.interface.coquille, &app.config, sys_dark);
     if app.interface.cached_palette != Some(pal) {
         app.interface.cached_palette = Some(pal);
         crate::ds::apply_style(ctx, pal);
@@ -92,6 +96,7 @@ fn executer_apres_hwnd(app: &mut App, ctx: &egui::Context) {
     fontes::sync(app, ctx);
     tray::sync_etat_icone(app);
     tray::sync_profils(app);
+    tray::sync_coquille(app);
     tray::sync_ecrans(app);
     flyout::executer(app, ctx);
     minuterie::reveil_programme(app, ctx);

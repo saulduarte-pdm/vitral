@@ -10,7 +10,6 @@ use crate::rotation::{
     plan_batch, tirer_existant, MAX_TENTATIVES_TIRAGE,
 };
 use crate::scanner;
-use crate::scanner::Playlist;
 use crate::video;
 use crate::wallpaper;
 use crate::App;
@@ -25,6 +24,16 @@ fn ecarter_favoris_du_lot(
     if hors_favoris_actif {
         lot.retain(|(_, chemin)| !favoris::est_favori(favoris, chemin));
     }
+}
+
+/// Retire du lot les ecrans dont la video demandee est deja en lecture : la
+/// relancer la ferait repartir du debut pour rien.
+fn ecarter_videos_en_cours(
+    mut lot: Vec<(usize, PathBuf)>,
+    en_lecture: &[(usize, PathBuf)],
+) -> Vec<(usize, PathBuf)> {
+    lot.retain(|entree| !en_lecture.contains(entree));
+    lot
 }
 
 impl App {
@@ -277,27 +286,7 @@ impl App {
         // `recharge_favoris_vide` retient si la source rechargee etait vide,
         // seul cas ou le statut "lot vide" doit parler de favoris plutot que
         // de stock epuise (voir plus bas).
-        let epuisee_avant_tirage = self
-            .media
-            .playlist
-            .as_ref()
-            .map(|p| p.is_exhausted())
-            .unwrap_or(true);
-        let mut recharge_favoris_vide = false;
-        if favoris::doit_recharger(self.config.favoris_actif, epuisee_avant_tirage) {
-            let source = favoris::source_playlist(
-                &self.state.favoris,
-                &self.config.banned,
-                &self.media.unreadable,
-                &|p: &Path| p.exists(),
-            );
-            recharge_favoris_vide = source.is_empty();
-            diag::log(&format!(
-                "mode favoris: playlist epuisee, rechargement ({} favoris retenus)",
-                source.len()
-            ));
-            self.media.playlist = Some(Playlist::new(source));
-        }
+        let recharge_favoris_vide = self.recharger_favoris_si_epuises();
 
         let slots_video = if self.config.multi_videos {
             screens.len()
@@ -544,15 +533,27 @@ impl App {
         }
     }
 
+    /// Repose un lot issu de l'historique, sans toucher aux ecrans absents de
+    /// ce lot : un ecran dont la pile est vide garde sa video, faute de quoi
+    /// il resterait noir (rien ne lui serait repose).
     fn reposer_lot_historique(&mut self, lot: Vec<(usize, PathBuf)>) {
-        self.kill_all_videos();
+        let en_lecture: Vec<(usize, PathBuf)> = self
+            .media
+            .videos
+            .iter()
+            .map(|v| (v.screen, v.path.clone()))
+            .collect();
+        let lot = ecarter_videos_en_cours(lot, &en_lecture);
+        for (ecran, _) in &lot {
+            self.kill_video_on_screen(*ecran);
+        }
         let mpv_deja_signale = self.media.mpv_absent;
         let seen_before = self.media.seen.len();
         let unreadable_before = self.media.unreadable.len();
         let mut last_err: Option<String> = None;
         let mut nb_echecs = 0usize;
         for (ecran, chemin) in lot {
-            if let Some(err) = self.poser_media(ecran, &chemin, false) {
+            if let Some(err) = self.poser_media(ecran, &chemin, false, false) {
                 nb_echecs += 1;
                 let nom = chemin
                     .file_name()
@@ -985,6 +986,71 @@ mod tests {
             app.historique_state.lot_avant_recul.is_empty()
                 || app.media.current_batch.first() != Some(&p("fav.mp4")),
             "retour au present sans reposer le mp4 devenu favori"
+        );
+    }
+
+    /// Ecran virtuel ajoute au-dela des moniteurs reels : aucun fond n'y est
+    /// pose, la session factice suffit a constater qui a ete coupe.
+    fn poser_session_factice(app: &mut App, ecran: usize, chemin: &str) {
+        app.media
+            .videos
+            .push(video::VideoSession::factice(&p(chemin), ecran));
+    }
+
+    #[test]
+    fn precedent_laisse_la_video_d_un_ecran_sans_historique() {
+        let mut app = fixture_test();
+        preparer_piles(&mut app, vec![vec![p("absente.jpg")]]);
+        let sans_pile = app.media.monitor_count as usize;
+        poser_session_factice(&mut app, 0, "a.mp4");
+        poser_session_factice(&mut app, sans_pile, "b.mp4");
+
+        app.apply_previous();
+
+        let restantes: Vec<usize> = app.media.videos.iter().map(|v| v.screen).collect();
+        assert_eq!(
+            restantes,
+            vec![sans_pile],
+            "seul l'ecran du lot est coupe, l'autre garde sa video"
+        );
+    }
+
+    #[test]
+    fn suivant_pendant_un_recul_ne_coupe_pas_les_autres_ecrans() {
+        let mut app = fixture_test();
+        preparer_piles(&mut app, vec![vec![p("b.jpg"), p("a.jpg")]]);
+        let sans_pile = app.media.monitor_count as usize;
+        app.historique_state.recul_index = 2;
+        poser_session_factice(&mut app, sans_pile, "b.mp4");
+
+        app.action_next();
+
+        assert_eq!(app.historique_state.recul_index, 1);
+        assert_eq!(app.media.videos.len(), 1);
+    }
+
+    #[test]
+    fn suivant_hors_recul_coupe_toutes_les_videos() {
+        let mut app = fixture_test();
+        preparer_piles(&mut app, vec![vec![]]);
+        poser_session_factice(&mut app, 0, "a.mp4");
+
+        app.action_next();
+
+        assert!(app.media.videos.is_empty());
+    }
+
+    #[test]
+    fn video_deja_en_lecture_n_est_pas_relancee() {
+        let lot = vec![(0, p("a.mp4")), (1, p("b.jpg"))];
+        assert_eq!(
+            ecarter_videos_en_cours(lot, &[(0, p("a.mp4"))]),
+            vec![(1, p("b.jpg"))]
+        );
+        let lot = vec![(0, p("a.mp4"))];
+        assert_eq!(
+            ecarter_videos_en_cours(lot.clone(), &[(0, p("z.mp4")), (1, p("a.mp4"))]),
+            lot
         );
     }
 }

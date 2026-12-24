@@ -23,6 +23,7 @@ mod app_review;
 mod app_rotation;
 mod app_update;
 mod config;
+mod coquille;
 mod diag;
 mod ds;
 mod extinction;
@@ -49,6 +50,7 @@ mod tray;
 mod ui;
 mod ui_bas;
 mod ui_central;
+mod ui_moderne;
 mod ui_parametres;
 mod video;
 mod wallpaper;
@@ -588,6 +590,9 @@ fn main() -> eframe::Result<()> {
     }
 
     let start_hidden = std::env::args().any(|a| a == "--tray");
+    // Lu apres la garde d'unicite : une seconde instance reveille la premiere
+    // sans changer son interface.
+    let coquille_forcee = coquille::forcage(std::env::args());
 
     // La fenetre n'apparait pas dans la barre des taches (ni Alt-Tab) : l'acces
     // passe par l'icone tray. Au demarrage masque (--tray), on la place hors ecran
@@ -627,10 +632,11 @@ fn main() -> eframe::Result<()> {
             // App::new : on construit donc l'app d'abord, puis on installe les
             // fontes avec app.interface.lang, tout en restant dans cette meme closure, donc
             // toujours avant la premiere frame.
-            let mut app = App::new(start_hidden, primary);
+            let mut app = App::new(start_hidden, primary, coquille_forcee);
             crate::ds::install_fonts(&cc.egui_ctx, app.interface.lang);
             let sys_dark = cc.egui_ctx.theme() == egui::Theme::Dark;
-            let pal = crate::ds::Palette::depuis_config(&app.config, sys_dark);
+            let pal =
+                crate::ds::Palette::pour_coquille(app.interface.coquille, &app.config, sys_dark);
             crate::ds::apply_style(&cc.egui_ctx, pal);
             // Ecoute WM_QUERYENDSESSION/WM_ENDSESSION (extinction propre,
             // docs/specs/2026-07-26-gestion-extinction-windows.md) : demarree

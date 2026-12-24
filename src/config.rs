@@ -75,6 +75,21 @@ pub enum ThemeMode {
     Auto,
 }
 
+/// Interface peinte : l'actuelle (Legacy) ou Moderne. Distincte du theme et du
+/// mode compact/etendu (voir `src/coquille.rs`).
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum Coquille {
+    #[default]
+    Legacy,
+    Moderne,
+}
+
+impl Coquille {
+    pub fn est_legacy(&self) -> bool {
+        *self == Self::Legacy
+    }
+}
+
 /// Variante de coloris sombre : Graphite / Ardoise (usine), Perso (jetons
 /// enregistrés). Ne s'applique que si le thème résolu est sombre ; Clair
 /// (et Auto clair) restent sur Papier.
@@ -282,6 +297,10 @@ pub struct Config {
     /// Intervalles de session (durée, pause, répétitions, preset).
     #[serde(default, skip_serializing_if = "IntervallesSession::est_defaut")]
     pub intervalles_session: IntervallesSession,
+    /// Interface choisie durablement. Omise tant qu'elle vaut Legacy, pour ne
+    /// pas reecrire une config anterieure.
+    #[serde(default, skip_serializing_if = "Coquille::est_legacy")]
+    pub coquille: Coquille,
 }
 
 /// Valeur par defaut du champ `recursive` (vrai) pour les configs anciennes
@@ -352,6 +371,7 @@ impl Default for Config {
             hors_cloud: true,
             couleurs_bandes: CouleursBandes::default(),
             intervalles_session: IntervallesSession::default(),
+            coquille: Coquille::Legacy,
         }
     }
 }
@@ -472,6 +492,7 @@ mod tests_persistance_0_15_1 {
             },
             recursive: false,
             theme: ThemeMode::Dark,
+            coquille: Coquille::Legacy,
             sombre_variante: SombreVariante::Graphite,
             palette_perso: None,
             folder_sort: FolderSort::Nom,
@@ -862,6 +883,7 @@ mod tests {
             hotkeys: Hotkeys::default(),
             recursive: false,
             theme: ThemeMode::Light,
+            coquille: Coquille::Legacy,
             sombre_variante: SombreVariante::Graphite,
             palette_perso: None,
             folder_sort: FolderSort::Ajout,
@@ -1134,6 +1156,7 @@ mod tests {
             hotkeys: Hotkeys::default(),
             recursive: true,
             theme: ThemeMode::Auto,
+            coquille: Coquille::Legacy,
             sombre_variante: SombreVariante::Graphite,
             palette_perso: None,
             folder_sort: FolderSort::Nom,
@@ -1181,6 +1204,7 @@ mod tests {
             hotkeys: Hotkeys::default(),
             recursive: true,
             theme: ThemeMode::Auto,
+            coquille: Coquille::Legacy,
             sombre_variante: SombreVariante::Graphite,
             palette_perso: None,
             folder_sort: FolderSort::Ajout,
@@ -1230,6 +1254,7 @@ mod tests {
             hotkeys: Hotkeys::default(),
             recursive: true,
             theme: ThemeMode::Auto,
+            coquille: Coquille::Legacy,
             sombre_variante: SombreVariante::Graphite,
             palette_perso: None,
             folder_sort: FolderSort::Ajout,
@@ -1277,6 +1302,7 @@ mod tests {
             hotkeys: Hotkeys::default(),
             recursive: true,
             theme: ThemeMode::Auto,
+            coquille: Coquille::Legacy,
             sombre_variante: SombreVariante::Graphite,
             palette_perso: None,
             folder_sort: FolderSort::Ajout,
@@ -1324,6 +1350,7 @@ mod tests {
             hotkeys: Hotkeys::default(),
             recursive: true,
             theme: ThemeMode::Auto,
+            coquille: Coquille::Legacy,
             sombre_variante: SombreVariante::Graphite,
             palette_perso: None,
             folder_sort: FolderSort::Ajout,

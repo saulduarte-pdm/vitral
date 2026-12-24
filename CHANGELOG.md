@@ -11,6 +11,15 @@ Depuis `v0.20.0` (2026-09-09). Pas encore tagué ; la crate reste en 0.20.0.
 
 ### Ajouté
 
+- **Interface Moderne** : seconde présentation, choisie dans Paramètres →
+  Général → Interface ou dans le menu tray. Legacy reste l'interface par
+  défaut et ne change pas. `--moderne` et `--legacy` forcent l'une ou l'autre
+  pour une seule exécution, sans rien écrire.
+- **Choisir puis poser** (Moderne) : choisir un fichier pour un écran dans son
+  historique, les favoris ou le disque ne change rien ; « Poser » l'applique à
+  cet écran seulement. Un échec de pose s'affiche sur la voie de l'écran.
+- **Suivant par écran** (Moderne) : un écran avance, les autres gardent leur
+  fond et leur vidéo.
 - **Gel par écran** : une fenêtre maximisée ou en plein écran arrête la rotation
   et la vidéo de cet écran seulement. Le bureau, le calque Cursor et le clavier
   tactile ne déclenchent pas le gel. Les autres écrans continuent.
@@ -47,6 +56,8 @@ Depuis `v0.20.0` (2026-09-09). Pas encore tagué ; la crate reste en 0.20.0.
 
 ### Modifié
 
+- **Profil par défaut** : libellé raccourci en « Défaut » (six langues) ; l'ancien
+  était coupé. Les profils enregistrés ne changent pas.
 - **STOP** : tant que l'écran est noir, seuls STOP (désarmer) et Arrêter
   changent l'état. Zaps, pause, tick et puits sont verrouillés. Le second
   STOP reprend le lot.
@@ -63,6 +74,8 @@ Depuis `v0.20.0` (2026-09-09). Pas encore tagué ; la crate reste en 0.20.0.
 
 ### Corrigé
 
+- **Fond précédent** : un écran sans fond précédent garde sa vidéo. Elle était
+  coupée sans que rien ne la remplace.
 - **Gel par écran** : le clavier tactile (TabTip) ne gèle plus l'écran qu'il
   couvre au repos. Le fond ne reste plus noir sur cet écran.
 - **Sonde plein écran** : les fenêtres cloaked sont ignorées. Le cadre

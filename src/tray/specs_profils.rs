@@ -120,7 +120,7 @@ mod profil_specs_tests {
     fn profil_nom_vide_affiche_le_libelle_traduit_fr() {
         let profils = vec![profil("")];
         let specs = profil_specs(Lang::Fr, &profils, "", false, false);
-        assert_eq!(specs[0].libelle, "Profil par défaut");
+        assert_eq!(specs[0].libelle, "Défaut");
         assert!(specs[0].coche);
     }
 
@@ -128,7 +128,7 @@ mod profil_specs_tests {
     fn profil_nom_vide_affiche_le_libelle_traduit_en() {
         let profils = vec![profil("")];
         let specs = profil_specs(Lang::En, &profils, "", false, false);
-        assert_eq!(specs[0].libelle, "Default profile");
+        assert_eq!(specs[0].libelle, "Default");
         assert!(specs[0].coche);
     }
 

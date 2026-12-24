@@ -1,7 +1,7 @@
 # Index du backlog Vitral
 
 Point d’entrée unique pour les fiches `docs/BACKLOG-*.md`.  
-Dernière mise à jour : **2026-10-04** (écran de veille : recette Windows OK, PR #35 encore ouverte).
+Dernière mise à jour : **2026-12-24** (interface Moderne et suivant par écran codés, recette Windows à faire).
 
 Spec historique priorisée (soldée) : [`specs/2026-07-02-backlog.md`](specs/2026-07-02-backlog.md).
 
@@ -13,9 +13,9 @@ Spec historique priorisée (soldée) : [`specs/2026-07-02-backlog.md`](specs/202
 
 | Fiche | Sujet | Reprise |
 |--------|--------|---------|
-| [`BACKLOG-INTERFACE-MODERNE-V2.md`](BACKLOG-INTERFACE-MODERNE-V2.md) | Seconde interface, direction Dieter Rams ; suivant par écran ; dossier assigné à un écran | Spec [`specs/2026-10-02-interface-moderne-v2.md`](specs/2026-10-02-interface-moderne-v2.md). Référence V2. Jalon C dans le stash. Dessin, suivant ciblé et P4 prévus, pas signés pour le codage. |
-
-Suivant par écran et P4 (dossier assigné à un écran) sont sortis du futur : ils sont prévus dans la V2, avec le design. Voir la section ci-dessus.
+| [`BACKLOG-INTERFACE-MODERNE-V2.md`](BACKLOG-INTERFACE-MODERNE-V2.md) | Seconde interface, à côté de Legacy | Codé le 2026-12-24. Reste la recette Windows ([`RECETTE.md`](RECETTE.md)). |
+| [`BACKLOG-SUIVANT-PAR-ECRAN.md`](BACKLOG-SUIVANT-PAR-ECRAN.md) | Suivant sur un seul écran | Codé dans Moderne. Tray, raccourcis et pipe local : non demandés. |
+| [`specs/2026-10-02-interface-moderne-v2.md`](specs/2026-10-02-interface-moderne-v2.md) | P4 : dossier assigné à un écran | Pas commencé : modèle à trancher avant tout code. |
 
 ### Partiel / optionnel
 

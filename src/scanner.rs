@@ -62,7 +62,7 @@ pub fn is_video(path: &Path) -> bool {
 }
 
 /// Teste si le fichier est un media reconnu (image ou video).
-fn is_media(path: &Path) -> bool {
+pub fn is_media(path: &Path) -> bool {
     is_image(path) || is_video(path)
 }
 

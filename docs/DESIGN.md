@@ -26,6 +26,50 @@ Design. Les écarts documentés par rapport à la maquette figurent dans
 
 Marges panneau : **12×10** px. Gouttière régie : **6** px.
 
+### Interface Moderne
+
+Seconde coquille, à côté de Legacy que décrit le reste de ce document. Code :
+`src/ui_moderne/`, jetons et pièces dans `src/ds/instrument.rs`, choix dans
+`src/coquille.rs`.
+
+- **Compact 512 px** : statut (32), transport (40), voies, pied
+  (32). Marge 12, écart 8. Au-delà de la zone de travail, les voies défilent ;
+  transport et pied restent.
+- **Touches de transport** : écart 8 en Nuit, 4 en Jour. À écart égal, le vide
+  paraît plus large entre des touches blanches.
+- **Étendu 760 px** : même ordre que Legacy. Filtres et table de session au
+  centre ; transport, voies et pied en bas.
+- **Voie** : une seule rangée de 32 par écran, toutes dans un même panneau. De
+  gauche à droite : écran, type, nom du fichier ou position de la vidéo, puis
+  d'un seul tenant choisir, suivant, favori, bannir, corbeille et sauts. Les
+  sauts restent en place, inactifs, sur une image. Pose en cours, échec et
+  choix en attente remplacent le contenu de la rangée sans en ajouter ; une
+  pose réussie ne dit rien.
+- **Tab suit l'ordre de lecture** : la corbeille ne vient jamais avant
+  « Choisir… ».
+- **État jamais porté par la couleur seule** : mot, forme du témoin (creux,
+  anneau, plein) dans la bande de statut, étoile pleine ; un bouton en vigueur
+  passe de l'encre colorée à l'aplat. Pas de rond dans un bouton. Focus
+  clavier : anneau de 2 px.
+- **Couleurs franches, une par rôle.** Les rôles viennent de Legacy, les
+  teintes du design system Instrument, avivées pour le fond sombre :
+
+| Rôle | Où | Nuit | Jour |
+|---|---|---|---|
+| cuivre plein | Poser, onglet choisi | `#C45131` | `#C45131` |
+| cuivre cerné, sur fond `#3A1F18` / `#F8E3DC` | Arrêter, Démarrer | `#F07A58` | `#B0432A` |
+| cuivre | EN LECTURE, VID, sauts avant | `#F07A58` | `#B0432A` |
+| bleu | IMG, sauts arrière, pose en cours | `#6AAEFF` | `#1F5FAD` |
+| violet | favori | `#AB8DFA` | `#6840C2` |
+| jaune (aplat `#F0C535` dans les deux thèmes) | bannir, EN PAUSE, Pause et Noir en vigueur | `#F0C535` | `#7A5F00` |
+| rouge | corbeille, Quitter, échec | `#FF6B61` | `#B42318` |
+
+| Neutre | Nuit | Jour |
+|---|---|---|
+| sol / panneau | `#121314` / `#191A1C` | `#ECECEA` / `#F6F6F4` |
+| relevé / filet | `#292B2F` / `#3D4046` | `#FFFFFF` / `#C4C4BF` |
+| encre / encre 2 | `#F5F4F1` / `#C2C0BA` | `#1A1A19` / `#585854` |
+
 ### Composants
 
 | Composant | Rôle |

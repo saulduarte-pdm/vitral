@@ -29,6 +29,9 @@ pub(crate) struct InterfaceState {
     /// sinon locale systeme detectee au demarrage. Source unique pour l'UI et
     /// le tray, mise a jour par le selecteur de langue.
     pub(crate) lang: crate::i18n::Lang,
+    /// Interface effectivement peinte : `config.coquille`, ou le forcage de
+    /// session `--legacy` / `--moderne` (voir `src/coquille.rs`).
+    pub(crate) coquille: crate::config::Coquille,
     pub(crate) status: Statut,
     pub(crate) launch_at_startup: bool,
     /// Case « écran de veille », relue depuis Windows à l'ouverture des
@@ -133,6 +136,9 @@ pub(crate) struct InterfaceState {
     /// reconstruire ces sous-menus natifs a chaque frame quand rien n'a
     /// change. Invalide au changement de langue (voir `sync_langue`).
     pub(crate) tray_ecrans_envoye: Option<Vec<crate::tray::EtatEcran>>,
+    /// Derniere interface cochee dans le menu tray. Invalidee a chaque clic
+    /// (Windows bascule la coche de lui-meme) et au changement de langue.
+    pub(crate) tray_coquille_envoyee: Option<crate::config::Coquille>,
     /// Flyout egui au clic gauche tray (P2-5).
     pub(crate) flyout_tray_ouvert: bool,
     /// Ancrage physique (pixels ecran) du dernier clic gauche sur l'icone tray.
@@ -598,6 +604,7 @@ mod tests {
     fn interface_minimal() -> super::InterfaceState {
         super::InterfaceState {
             lang: crate::i18n::Lang::Fr,
+            coquille: crate::config::Coquille::Legacy,
             status: Statut::default(),
             launch_at_startup: false,
             screen_saver_enabled: false,
@@ -632,6 +639,7 @@ mod tests {
             tray_state_envoye: None,
             tray_lang_envoyee: None,
             tray_ecrans_envoye: None,
+            tray_coquille_envoyee: None,
             flyout_tray_ouvert: false,
             flyout_tray_ancre: (0, 0),
             flyout_tray_frames: 0,

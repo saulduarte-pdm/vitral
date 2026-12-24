@@ -13,7 +13,8 @@ use super::{profil_specs, specs_sous_menus_ecrans, CibleProfil, EtatEcran, Tray}
 /// items -- entete, separateur, startstop, next, previous, pause -- ne
 /// changent jamais de nombre pendant la vie du processus) :
 ///     0 entete, 1 separateur, 2 startstop, 3 next, 4 previous, 5 pause,
-///     6 separateur, 7 profils_submenu, 8 separateur, 9 blackout, 10 quit
+///     6 separateur, 7 profils_submenu, 8 separateur, 9 blackout, 10 quit,
+///     11 separateur, 12 interface_submenu
 /// Les sous-menus par ecran s'inserent donc a partir de l'index 6, juste
 /// apres "Pause" et avant le separateur qui precede "Profils".
 const POSITION_SOUS_MENUS_ECRANS: usize = 6;
@@ -126,7 +127,8 @@ mod position_sous_menus_ecrans_tests {
     fn position_correspond_a_la_structure_documentee_du_menu_plat() {
         // Documente la structure figee du menu construit par `Tray::new` :
         // 0 entete, 1 separateur, 2 startstop, 3 next, 4 previous, 5 pause,
-        // 6 separateur, 7 profils_submenu, 8 separateur, 9 blackout, 10 quit.
+        // 6 separateur, 7 profils_submenu, 8 separateur, 9 blackout, 10 quit,
+        // 11 separateur, 12 interface_submenu.
         // Les sous-menus par ecran s'inserent a partir de l'index 6, avant ce
         // separateur, ce qui les place juste apres Pause.
         assert_eq!(POSITION_SOUS_MENUS_ECRANS, 6);

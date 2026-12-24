@@ -554,13 +554,13 @@ mod tests {
     #[test]
     fn libelle_nom_vide_traduit_en_francais() {
         let p = profil("", &[]);
-        assert_eq!(libelle(&p, Lang::Fr), "Profil par défaut");
+        assert_eq!(libelle(&p, Lang::Fr), "Défaut");
     }
 
     #[test]
     fn libelle_nom_vide_traduit_en_anglais() {
         let p = profil("", &[]);
-        assert_eq!(libelle(&p, Lang::En), "Default profile");
+        assert_eq!(libelle(&p, Lang::En), "Default");
     }
 
     #[test]

@@ -47,7 +47,7 @@ pub(in crate::ui_bas) fn appliquer_delta_apres_saisie(
     (intervalle_apres_delta(base, delta), false)
 }
 
-pub(in crate::ui_bas) fn bump_interval(app: &mut App, delta: i64) {
+pub(crate) fn bump_interval(app: &mut App, delta: i64) {
     let (v, ouverte) = appliquer_delta_apres_saisie(
         app.interface.saisie_intervalle,
         &app.rotation.interval_input,
@@ -61,14 +61,19 @@ pub(in crate::ui_bas) fn bump_interval(app: &mut App, delta: i64) {
     app.persist();
 }
 
-pub(in crate::ui_bas) fn poser_valeur(app: &mut App, ui: &mut egui::Ui, hauteur: f32) {
+/// Rend la valeur au repos, `None` pendant la saisie.
+pub(crate) fn poser_valeur(
+    app: &mut App,
+    ui: &mut egui::Ui,
+    hauteur: f32,
+) -> Option<egui::Response> {
     let n = app.config.interval_secs;
     let suffixe = tr(app.interface.lang, TrKey::LabelSecondes);
     if app.interface.saisie_intervalle {
         if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
             app.rotation.interval_input = n.to_string();
             app.interface.saisie_intervalle = false;
-            return;
+            return None;
         }
         let galley_w = ui.fonts(|f| {
             f.layout_no_wrap(
@@ -101,6 +106,7 @@ pub(in crate::ui_bas) fn poser_valeur(app: &mut App, ui: &mut egui::Ui, hauteur:
         } else if !resp.has_focus() {
             resp.request_focus();
         }
+        None
     } else {
         let valeur = format!("{n} {suffixe}");
         let font = egui::FontId::monospace(FONT_MONO_SMALL);
@@ -116,6 +122,7 @@ pub(in crate::ui_bas) fn poser_valeur(app: &mut App, ui: &mut egui::Ui, hauteur:
             app.rotation.interval_input = n.to_string();
             app.interface.saisie_intervalle = true;
         }
+        Some(resp)
     }
 }
 

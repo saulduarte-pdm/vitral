@@ -2,10 +2,60 @@
 
 **Date :** 2026-10-02  
 **Statut :** référence V2, prête à l’emploi (2026-10-02). Le jalon C est codé hors `main`. Le dessin, le suivant par écran et le P4 sont prévus pour cette V2 ; aucun des trois n’est signé pour le codage.  
+**Mise à jour du 2026-12-24 :** jalon C, jalon P, suivant par écran et dessin Moderne sont codés. Les décisions qui manquaient sont dans « [Décisions d’implémentation](#décisions-dimplémentation-2026-12-24) » ; là où elles diffèrent du texte plus bas, elles font foi. Restent ouverts : la recette Windows, le P4 et les vignettes.  
 **Source :** audit du 2026-09-24, conversation « Vitral interface design audit ».  
 **Fiche :** [`BACKLOG-INTERFACE-MODERNE-V2.md`](../BACKLOG-INTERFACE-MODERNE-V2.md)
 
 Cette spec est le point d’entrée. On la relit avant de rouvrir la réflexion ou le code. On ne reprend pas depuis le chat.
+
+---
+
+## Décisions d’implémentation (2026-12-24)
+
+Le mainteneur a demandé de finir l’interface sans validation intermédiaire. Chaque point ouvert a reçu la réponse la plus simple qui reste réversible.
+
+### Coquille
+
+- Reprise depuis zéro sur `main`, selon le contrat du jalon C : le stash local n’a pas servi.
+- Legacy reste le défaut partout, y compris pour une installation neuve, tant que la recette Windows n’est pas faite.
+- Moderne ne propose que Clair, Sombre et Auto. Les habillages sombres et les jetons Perso restent à Legacy et ne sont pas effacés.
+
+### Les trois blocages du jalon P
+
+1. **État après échec.** Deux vérités séparées. `current_batch` reste le dernier média *enregistré* : le tick, le tray, l’historique et les favoris ne lisent que lui. Le résultat de la dernière *tentative* est tenu à part, par écran, en mémoire seulement (`src/app_media/voies.rs`). Après un échec, la voie nomme le fichier tenté, l’échec, puis « Dernier média enregistré : X. Affichage non relu. » Rien n’est reposé. Une vidéo en place n’est coupée qu’après une pose réussie.
+2. **Précédent.** Corrigé dans le moteur partagé, donc aussi pour Legacy : un écran sans entrée d’historique garde sa vidéo.
+3. **Retenue.** Un média posé à la main tient un intervalle complet de temps actif. Le minuteur est commun à tous les écrans : la pose le réarme, comme un ban ou une corbeille. En pause, l’intervalle plein est mis en réserve et ne s’écoule qu’à la reprise. Un échec ne réarme rien. Une vidéo tient jusqu’à sa fin. Rien n’est persisté : après un redémarrage, l’amorce habituelle s’applique.
+
+### Poser
+
+- Actif seulement rotation lancée et hors écran noir. Possible en pause : une vidéo démarre alors figée sur sa première image.
+- Possible sur un écran gelé par le plein écran, parce que le geste est explicite. « Suivant » y est inactif.
+- L’appel est différé d’une frame, pour que « En cours » soit peint avant le blocage du shell ou de mpv.
+- Le moniteur est identifié par son chemin d’appareil, capturé à l’ouverture de la liste. S’il a disparu, la pose est refusée.
+- « Plusieurs vidéos » décochée et vidéo déjà sur un autre écran : la pose est refusée et la raison affichée.
+- **Fichier hors dossiers : autorisé**, mention « hors dossiers ». Il reste jusqu’au tirage suivant et n’entre pas dans `seen`. Banni, absent ou non pris en charge : refusé.
+
+### Suivant par écran
+
+Tirage dans la playlist courante pour un seul écran. Les autres écrans, leurs vidéos et la pause ne bougent pas. Sans média à tirer, un message le dit : ce geste ne noircit rien et n’arrête pas la rotation. Présent dans la voie Moderne ; pas encore dans le tray, les raccourcis ni le pipe local.
+
+### Disposition : retour du mainteneur (2026-12-24)
+
+La disposition des maquettes, une voie de trois rangées par écran, est **rejetée** à l’essai : avec deux écrans la vue compacte doublait, et les actions étaient trop loin de « Choisir… ». Le rendu est gardé. Moderne reprend l’organisation de Legacy, une rangée par écran, en y ajoutant « Choisir… » et le suivant par écran à côté des autres actions. En étendu, transport, voies et pied sont en bas, comme dans Legacy. Cette section fait foi sur les maquettes et sur le reste du texte.
+
+### Écarts avec les maquettes
+
+- Voie image : nom du fichier, sans heure du prochain fond ni compteur « 00:31 / 00:45 ». Un compteur réveillerait l’interface chaque seconde pour chaque écran, ce que la règle de sobriété exclut. Les vidéos gardent position et durée : la boucle tourne déjà pour elles.
+- Bouton Suivant ajouté à côté de « Choisir… », boutons ± ajoutés à l’intervalle.
+- Retours du mainteneur à l’essai (2026-12-24) : pas de rond dans les boutons de lecture, et pas de « Confirmé par Windows ». La voie ne montre plus que « En cours » et les échecs ; « Lancée » et « Non relu » sont retirés avec, pour la même raison. Les verdicts restent distincts dans le code.
+- Couleurs : le mainteneur a jugé le premier rendu trop fade (2026-12-24). Les rôles de Legacy reviennent, dans les teintes d’Instrument avivées ; Poser est en cuivre plein, Démarrer et Arrêter sont cernés de cuivre comme dans Legacy (le pavé plein a été essayé et rejeté), VID, IMG et les sauts sont colorés, le favori est violet. Table dans [`DESIGN.md`](../DESIGN.md).
+- La page Paramètres garde sa structure et prend les couleurs Instrument.
+- Vignettes absentes : elles contredisent « aucune image décodée ni chargée en RAM ».
+
+### Pas fait
+
+- **P4**, dossier assigné à un écran : le modèle n’est pas tranché (assignation ou pools, écran débranché, épuisement).
+- **Recette Windows** : à faire sur un binaire release reconstruit, liste dans [`RECETTE.md`](../RECETTE.md).
 
 ---
 

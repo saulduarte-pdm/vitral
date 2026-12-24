@@ -84,6 +84,12 @@ impl Tray {
             None,
         );
 
+        // Coches corrigees a la premiere frame par `set_coquille`.
+        let interface_submenu = Submenu::new(tr(lang, TrKey::TrayInterface), true);
+        let legacy = CheckMenuItem::new(tr(lang, TrKey::PilleLegacy), true, false, None);
+        let moderne = CheckMenuItem::new(tr(lang, TrKey::PilleModerne), true, false, None);
+        interface_submenu.append_items(&[&legacy, &moderne]).ok()?;
+
         // Copies des identifiants avant que les items soient consommes par append_items.
         let entete_id = entete.id().clone();
         let startstop_id = startstop.id().clone();
@@ -108,6 +114,8 @@ impl Tray {
             &PredefinedMenuItem::separator(),
             &blackout,
             &quit,
+            &PredefinedMenuItem::separator(),
+            &interface_submenu,
         ])
         .ok()?;
 
@@ -154,6 +162,9 @@ impl Tray {
             pause_id,
             blackout_id,
             quit_id,
+            interface_submenu,
+            legacy_item: legacy,
+            moderne_item: moderne,
             last_running: false,
             last_pause: false,
             icones_running_posees: None,
