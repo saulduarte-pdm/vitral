@@ -133,18 +133,7 @@ fn bande_statut(app: &mut App, ui: &mut egui::Ui) {
         "· {n_dossiers} {} · {vues}/{total}",
         tr(lang, TrKey::LabelDossiers)
     );
-    let profil_libelle = if app.config.favoris_actif {
-        tr(lang, TrKey::ProfilFavoris).to_string()
-    } else if app.config.hors_favoris_actif {
-        tr(lang, TrKey::ProfilHorsFavoris).to_string()
-    } else {
-        app.config
-            .profils
-            .iter()
-            .find(|p| p.nom == app.config.profil_actif)
-            .map(|p| profil::libelle(p, lang))
-            .unwrap_or_else(|| app.config.profil_actif.clone())
-    };
+    let profil_libelle = libelle_profil_courant(app);
 
     bande_surface(ui, |ui| {
         ui.horizontal(|ui| {
@@ -223,6 +212,23 @@ fn bande_statut(app: &mut App, ui: &mut egui::Ui) {
         if let Some(reste) = app.interface.status.reste_a(maintenant) {
             ui.ctx().request_repaint_after(reste);
         }
+    }
+}
+
+/// Nom du profil en cours, lectures Favoris et Hors favoris comprises.
+pub(crate) fn libelle_profil_courant(app: &App) -> String {
+    let lang = app.interface.lang;
+    if app.config.favoris_actif {
+        tr(lang, TrKey::ProfilFavoris).to_string()
+    } else if app.config.hors_favoris_actif {
+        tr(lang, TrKey::ProfilHorsFavoris).to_string()
+    } else {
+        app.config
+            .profils
+            .iter()
+            .find(|p| p.nom == app.config.profil_actif)
+            .map(|p| profil::libelle(p, lang))
+            .unwrap_or_else(|| app.config.profil_actif.clone())
     }
 }
 

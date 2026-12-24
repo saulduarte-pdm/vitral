@@ -19,7 +19,7 @@ use super::prolonger::{etats_ligne_ecran, EtatsLigneEcran};
 /// `ecrans_actifs` est calcule UNE FOIS par frame par le parent
 /// (`ui_panneau_bas`) et passe par reference : ne jamais le recalculer ici,
 /// chaque appel coute un aller-retour COM par ecran.
-pub(in crate::ui_bas) fn poser(app: &mut App, ui: &mut egui::Ui, ecrans_actifs: &[usize]) {
+pub(crate) fn poser(app: &mut App, ui: &mut egui::Ui, ecrans_actifs: &[usize]) {
     if app.review_state.review.is_none() {
         return;
     }

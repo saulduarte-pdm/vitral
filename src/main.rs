@@ -50,6 +50,7 @@ mod tray;
 mod ui;
 mod ui_bas;
 mod ui_central;
+mod ui_moderne;
 mod ui_parametres;
 mod video;
 mod wallpaper;

@@ -7,13 +7,13 @@ use crate::App;
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(in crate::ui_bas) struct LigneAmorce {
+pub(crate) struct LigneAmorce {
     pub ecran_affiche: usize,
     pub nom: String,
     pub chemin_tooltip: String,
 }
 
-pub(in crate::ui_bas) fn lignes_amorce(
+pub(crate) fn lignes_amorce(
     amorce: &[PathBuf],
     ecrans: &[usize],
     existe: &dyn Fn(&Path) -> bool,

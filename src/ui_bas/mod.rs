@@ -16,6 +16,14 @@ mod prolonger;
 mod puits;
 mod revue;
 
+// Logique partagee avec l'interface Moderne : memes regles, autre dessin.
+pub(crate) use amorce_ui::lignes_amorce;
+pub(crate) use compact::{libelle_profil_courant, zaps_transport_actifs};
+pub(crate) use etendu_historique::{composer_lignes, EntreeHistorique};
+pub(crate) use intervalle::{bump_interval, poser_valeur};
+pub(crate) use prolonger::{appliquer_verrou_stop, etats_ligne_ecran, EtatsLigneEcran};
+pub(crate) use revue::poser as poser_revue;
+
 use crate::app_interface::NiveauStatut;
 use crate::ds::{ligne_statut, ligne_statut_action, palette_ui, AMBER, SPACING_XS};
 use crate::i18n::{tr, TrKey};
@@ -123,7 +131,7 @@ pub(in crate::ui_bas) fn ligne_message(app: &mut App, ui: &mut egui::Ui) {
 
 /// Ce que la bande statut compacte doit peindre, hors pastille rotation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(in crate::ui_bas) enum ContenuBandeCompacte<'a> {
+pub(crate) enum ContenuBandeCompacte<'a> {
     Idle,
     Overlay {
         texte: &'a str,
@@ -134,7 +142,7 @@ pub(in crate::ui_bas) enum ContenuBandeCompacte<'a> {
 /// Décide Idle vs Overlay. `texte_epuisement` n'est lu que si `cycle_epuise`
 /// et qu'aucune Erreur TTL ne perce. L'épuisement se mappe en
 /// `NiveauStatut::Avertissement` (ambre, comme `ligne_message` aujourd'hui).
-pub(in crate::ui_bas) fn contenu_bande_compacte<'a>(
+pub(crate) fn contenu_bande_compacte<'a>(
     cycle_epuise: bool,
     visible: Option<(&'a str, NiveauStatut)>,
     texte_epuisement: &'a str,

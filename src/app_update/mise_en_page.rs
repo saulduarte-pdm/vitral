@@ -2,8 +2,8 @@
 //! auto-resize/ancrage de la fenetre.
 
 use crate::ds::{
-    fenetre_en_gabarit_etendu, largeur_fenetre_console, COMPACT_PADDING_H, REVIEW_W, TRAY_MARGIN,
-    WINDOW_MIN_H,
+    fenetre_en_gabarit_etendu, largeur_fenetre_console, COMPACT_PADDING_H, MODERNE_COMPACT_W,
+    REVIEW_W, TRAY_MARGIN, WINDOW_MIN_H,
 };
 use crate::window::{
     ancrage_atteint, centre_a_bouge, centre_physique, coin_preserve, compensation_ancrage,
@@ -81,6 +81,9 @@ pub(in crate::app_update) fn executer(app: &mut App, ctx: &egui::Context) {
 
     if app.interface.show_settings {
         app.ui_page_parametres(ctx);
+    } else if app.moderne() {
+        let h = hauteur_max(work_area, ctx.pixels_per_point(), title_bar_h);
+        app.ui_moderne(ctx, h);
     } else if app.config.compact {
         app.ui_panneau_bas(ctx);
         app.interface.central_used_h = 0.0;
@@ -104,10 +107,7 @@ pub(in crate::app_update) fn executer(app: &mut App, ctx: &egui::Context) {
             TrancheBarre::Bas
         };
         let work_h = (work_bottom - work_top) as f32;
-        // max_h = zone de travail - barre de titre - marges : garantit que la
-        // fenetre (inner + title_bar) tient dans la zone et que l'ancrage tray
-        // ne produit pas de position negative.
-        let max_h = (work_h - title_bar_h - TRAY_MARGIN * 2.0).max(WINDOW_MIN_H);
+        let max_h = hauteur_max(work_area, ppp, title_bar_h);
         // Revue dessinee : la fenetre s'ajuste a sa ligne la plus longue.
         // Voir `largeur_avec_revue` pour la regle complete.
         let work_w = (work_right - work_left) as f32;
@@ -115,7 +115,11 @@ pub(in crate::app_update) fn executer(app: &mut App, ctx: &egui::Context) {
             |base: f32| largeur_avec_revue(base, app.review_state.review_needed_w, work_w);
         // Largeur / hauteur Parametres : meme gabarit que l'etendu, y compris
         // ouverts depuis le compact (sinon mini-fenetre a la hauteur du pied).
-        let base = largeur_fenetre_console(app.config.compact, app.interface.show_settings);
+        let base = if app.moderne() && app.config.compact && !app.interface.show_settings {
+            MODERNE_COMPACT_W
+        } else {
+            largeur_fenetre_console(app.config.compact, app.interface.show_settings)
+        };
         let desired = if !fenetre_en_gabarit_etendu(app.config.compact, app.interface.show_settings)
         {
             // Mode compact : hauteur au contenu (maquette 480×322 y compris
@@ -291,6 +295,14 @@ pub(in crate::app_update) fn executer(app: &mut App, ctx: &egui::Context) {
             app.interface.clamp_anchor_br = None;
         }
     }
+}
+
+/// Hauteur interieure maximale : zone de travail - barre de titre - marges.
+/// Garantit que la fenetre (inner + barre de titre) tient dans la zone et que
+/// l'ancrage tray ne produit pas de position negative.
+fn hauteur_max(zone: windows::Win32::Foundation::RECT, ppp: f32, title_bar_h: f32) -> f32 {
+    let (_, haut, _, bas) = rect_en_logique(zone, ppp);
+    ((bas - haut) as f32 - title_bar_h - TRAY_MARGIN * 2.0).max(WINDOW_MIN_H)
 }
 
 /// Largeur interieure a demander pour la fenetre : `base` est la largeur du

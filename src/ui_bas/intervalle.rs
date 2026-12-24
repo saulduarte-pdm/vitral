@@ -47,7 +47,7 @@ pub(in crate::ui_bas) fn appliquer_delta_apres_saisie(
     (intervalle_apres_delta(base, delta), false)
 }
 
-pub(in crate::ui_bas) fn bump_interval(app: &mut App, delta: i64) {
+pub(crate) fn bump_interval(app: &mut App, delta: i64) {
     let (v, ouverte) = appliquer_delta_apres_saisie(
         app.interface.saisie_intervalle,
         &app.rotation.interval_input,
@@ -61,7 +61,7 @@ pub(in crate::ui_bas) fn bump_interval(app: &mut App, delta: i64) {
     app.persist();
 }
 
-pub(in crate::ui_bas) fn poser_valeur(app: &mut App, ui: &mut egui::Ui, hauteur: f32) {
+pub(crate) fn poser_valeur(app: &mut App, ui: &mut egui::Ui, hauteur: f32) {
     let n = app.config.interval_secs;
     let suffixe = tr(app.interface.lang, TrKey::LabelSecondes);
     if app.interface.saisie_intervalle {

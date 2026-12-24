@@ -13,4 +13,4 @@ mod sessions;
 mod voies;
 
 pub(crate) use decisions::{EffetBan, HISTORIQUE_MAX};
-pub(crate) use voies::{refus_pose, Refus, SourceChoix, Verdict, VoiesState};
+pub(crate) use voies::{refus_pose, Refus, SourceChoix, Verdict, VoiesState, VueVoie};
