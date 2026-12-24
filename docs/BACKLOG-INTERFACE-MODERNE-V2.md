@@ -1,8 +1,24 @@
 # Backlog — Interface Moderne v2
 
-**Statut :** **référence V2** (2026-10-02), prête à rouvrir. Rien de ce chantier n’est sur `main`.  
+**Statut :** **codé le 2026-12-24, recette Windows à faire.** Restent le P4 et les vignettes, non commencés.  
 **Spec :** [`specs/2026-10-02-interface-moderne-v2.md`](specs/2026-10-02-interface-moderne-v2.md)  
 **Origine :** audit du 2026-09-24. Direction : principes de Dieter Rams et énergie d’un instrument compact, identité propre à Vitral, sans copie de marque.
+
+## État au 2026-12-24
+
+| Lot | État |
+|--------|--------|
+| Bascule Legacy / Moderne (jalon C) | Codé, testé |
+| Choisir puis poser (jalon P) | Codé, testé ; décisions dans la spec |
+| Suivant par écran | Codé dans Moderne ; ni tray, ni raccourci, ni pipe local |
+| Dessin compact 512 et étendu, clair et sombre | Codé ; à voir sur Windows |
+| Recette | À faire : [`RECETTE.md`](RECETTE.md), section Interface Moderne |
+| P4, dossier assigné à un écran | Pas commencé, modèle à trancher |
+| Vignettes | Écartées : contraires à « aucune image en RAM » |
+
+Moderne ne devient le défaut d’une installation neuve qu’après la recette et une décision explicite.
+
+La suite de cette fiche décrit l’état d’avant ce lot.
 
 ## Deux portes
 

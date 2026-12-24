@@ -26,6 +26,32 @@ Design. Les écarts documentés par rapport à la maquette figurent dans
 
 Marges panneau : **12×10** px. Gouttière régie : **6** px.
 
+### Interface Moderne
+
+Seconde coquille, à côté de Legacy que décrit le reste de ce document. Code :
+`src/ui_moderne/`, jetons et pièces dans `src/ds/instrument.rs`, choix dans
+`src/coquille.rs`.
+
+- **Compact 512 px** : statut (32), transport (40), une voie par écran, pied
+  (32). Marge 12, écart 8. Au-delà de la zone de travail, les voies défilent ;
+  transport et pied restent.
+- **Étendu 760 px** : filtres et table de session au centre, voies en deux
+  colonnes dessous ; la dernière d'un nombre impair prend toute la largeur.
+- **Voie** : fichier et type ; heure du prochain fond, ou position de la
+  vidéo ; verdict de la dernière pose ; commandes. Le choix en attente
+  s'ajoute dessous.
+- **Un seul bouton plein** : « Poser » (`#9B4631`).
+- **État jamais porté par la couleur seule** : mot, forme du témoin (creux,
+  anneau, plein) ou étoile pleine. Focus clavier : anneau de 2 px.
+
+| Jeton | Nuit | Jour |
+|---|---|---|
+| sol / panneau | `#121314` / `#191A1C` | `#ECECEA` / `#F6F6F4` |
+| relevé / filet | `#222326` / `#2A2B2E` | `#FFFFFF` / `#D6D6D2` |
+| encre / encre 2 | `#ECEAE6` / `#A7A59F` | `#1A1A19` / `#585854` |
+| ok / info | `#6FCF8E` / `#82B4F2` | `#1B7137` / `#1F5FAD` |
+| danger / favori | `#FF7B72` / `#A890E4` | `#B42318` / `#6A4BB5` |
+
 ### Composants
 
 | Composant | Rôle |

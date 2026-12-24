@@ -1,6 +1,6 @@
 # Backlog — Suivant par écran (ne pas avancer les deux d'un coup)
 
-**Statut :** **prévu V2** (2026-10-02). Pas de code. La spec de reprise est [`specs/2026-10-02-interface-moderne-v2.md`](specs/2026-10-02-interface-moderne-v2.md).  
+**Statut :** **codé le 2026-12-24** dans l’interface Moderne (bouton de chaque voie), recette Windows à faire. Pas dans Legacy, le tray, les raccourcis ni le pipe local. Décisions : [`specs/2026-10-02-interface-moderne-v2.md`](specs/2026-10-02-interface-moderne-v2.md).  
 **Date d'observation :** 2026-09-24.  
 **Périmètre :** transport manuel. Le tick automatique n'est pas le sujet.
 
