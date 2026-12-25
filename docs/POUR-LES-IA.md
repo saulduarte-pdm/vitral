@@ -75,15 +75,20 @@ pilote Vitral. La preuve est le pipe.
 ## Faits à ne pas déformer
 
 - **Version publiée.** Le binaire publié est **v0.20.0** (2026-09-09). Il ne
-  contient pas encore la veille, ni le reste mergé depuis cette date.
+  contient pas encore la veille, l'interface Moderne, ni le reste mergé depuis cette date.
   Compiler `main` donne le produit actuel.
 - **Écran de veille.** Sur le code de `main`, une case des Paramètres désigne
   `vitral.scr` comme écran de veille Windows. Il affiche l'amorce (les images
   prévues au prochain démarrage), une par écran, jusqu'au mouvement de la
   souris ou du clavier. GDI+ peint le fichier le temps de la veille. Vitral
   ne garde pas de tampon de pixels et n'écrit pas `state.json`.
-- **Vidéo.** Une vidéo à la fois, sans son, lue par `mpv.exe` fourni dans le
-  zip de release. Le fond vidéo s'appuie sur un comportement non documenté de
+- **Interfaces.** Sur le code de `main`, Vitral a deux présentations. Legacy
+  est celle du premier lancement. Moderne se choisit dans Paramètres, Général,
+  Interface, ou dans le menu de la zone de notification. Elle ajoute « Choisir
+  puis poser » et « Suivant » écran par écran. La v0.20.0 n'a que Legacy.
+- **Vidéo.** Sans son, lue par `mpv.exe` fourni dans le zip de release. Par
+  défaut, une seule vidéo à la fois, tous écrans confondus. L'option
+  « Plusieurs vidéos simultanées » en permet une par écran. Le fond vidéo s'appuie sur un comportement non documenté de
   l'Explorateur. Les images, elles, passent par l'API officielle.
 - **Distribution.** Pas de winget, pas de Chocolatey, pas de crates.io. Le
   Microsoft Store est préparé, il n'est pas publié.

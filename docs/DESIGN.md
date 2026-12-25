@@ -77,7 +77,7 @@ Seconde coquille, à côté de Legacy que décrit le reste de ce document. Code 
 | **Statut** | Anneau ou pastille 7 px (`TemoinEtat`) ; capitales EN LECTURE / EN PAUSE / À L'ARRÊT / AUCUNE SOURCE ; synthèse profil et dossiers |
 | **Transport** | play/pause/next/prev (boutons oxide, rayon 2) ; CTA Démarrer (chrome) / Arrêter (oxide_dim) ; NOIR 72×34 (LED 6 px) |
 | **Puits** | Bande surface par écran M{n} : chrono, badge VID/IMG, durée, seeks, ban, favori |
-| **Pied** | INTERVALLE ±, bascule compact/étendu, engrenage (Paramètres) ; étendu : + Réinitialiser le cycle, Quitter |
+| **Pied** | INTERVALLE ±, bascule compact/étendu, engrenage (Paramètres), Quitter ; étendu : + Réinitialiser le cycle |
 | **Table session** | En-têtes mono, lignes 36 px, hover, selected (fond en cours) |
 | **Bandes** | Progression, statut, alertes (couleurs `couleurs_bandes` en config, défauts code) |
 | **Jetons** | Puces filtres HISTORIQUE, onglets Paramètres, chips dossiers |

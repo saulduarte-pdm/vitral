@@ -31,7 +31,7 @@ Un exécutable à lancer, sans installateur, sans compte, sans télémétrie.
 
 | | |
 |---|---|
-| **Un fond par écran** | Images et vidéos, tirées des dossiers que vous choisissez. Chaque écran a le sien. |
+| **Un fond par écran** | Images et vidéos, tirées des dossiers que vous choisissez. Une vidéo à la fois, ou une par écran si vous cochez l'option. |
 | **Favoris et bannis** | Une étoile pour garder, une interdiction pour ne plus revoir. Jouer seulement les favoris, ou tout sauf eux. |
 | **Profils** | Plusieurs jeux de dossiers, chacun avec son historique. |
 | **Discret par nature** | Il vit dans la zone de notification et peut geler un écran couvert par une application en plein écran. |
