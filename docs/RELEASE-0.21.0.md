@@ -25,16 +25,25 @@ ni retagger une release antérieure.
       `GPL-3.0.txt`
 - [ ] Coller les notes ci-dessous dans la release GitHub
 
-## Avant de rendre le dépôt public
+## Ouverture au public
 
-- [ ] Choisir entre ce dépôt et un dépôt neuf : les anciennes pull requests
-      gardent l'historique d'avant la réécriture
-- [ ] Releases antérieures à la 0.21.0 : leur zip contient `mpv.exe` sans le
-      texte de la GPL. Le compléter ou retirer ces zips
-- [ ] Réglages du dépôt, Social preview : `docs/img/apercu-social.png`
-- [ ] Une fois public : activer le signalement privé de failles (Settings,
-      Security), vers lequel pointent `SECURITY.md` et `CODE_OF_CONDUCT.md`, et
-      protéger `main`
+Décision du 2026-12-25 : un dépôt neuf devient public, l'actuel reste privé en
+archive. Les anciennes pull requests et releases n'y figurent pas.
+
+- [ ] Fusionner tout ce qui doit partir, puis renommer le dépôt actuel en
+      `vitral-archive`
+- [ ] Créer `vitral`, vide et privé, sous le même compte : les liens de la
+      documentation restent justes
+- [ ] Cloner `main` seule, sans les tags, y remplacer l'ancien identifiant
+      GitHub avec `git filter-repo` (auteurs, messages, fichiers), relancer
+      gitleaks, puis pousser
+- [ ] CI verte sur le dépôt neuf, encore privé
+- [ ] Description, sujets, et Social preview : `docs/img/apercu-social.png`
+- [ ] `CHANGELOG.md` : retirer les liens de comparaison des versions sans tag
+      dans le dépôt neuf
+- [ ] Poser le tag 0.21.0 dans le dépôt neuf, pas dans l'archive
+- [ ] Passer en public, activer le signalement privé de failles (Settings,
+      Security) et protéger `main`
 
 ## Notes de release
 
