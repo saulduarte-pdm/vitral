@@ -1,6 +1,6 @@
 # Backlog — STOP rouge : verrou de l’interface (suivant relance)
 
-**Statut :** **fait** (2026-09-17, PR [#22](https://github.com/saulduarte-pdm/vitral/pull/22)). Recette compacte + étendu sur l’exe release.  
+**Statut :** **fait** (2026-09-17, PR #22). Recette compacte + étendu sur l’exe release.  
 **Date d'observation :** 2026-09-15.  
 **Périmètre :** vue compacte et vue étendue (même `bande_transport`).
 

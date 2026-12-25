@@ -1,6 +1,6 @@
 # Backlog — Veille d'écran : Vitral est l'écran de veille, images d'amorce
 
-**Statut :** **recette Windows OK** (2026-10-04, `feat/veille-ecran-phase1`, commit `59cc342`). Phases 1 et 2 : plein écran, aperçu, gel, STOP. PR [#35](https://github.com/saulduarte-pdm/vitral/pull/35) fusionnée le 2026-10-04 (merge `177dc37`).  
+**Statut :** **recette Windows OK** (2026-10-04, `feat/veille-ecran-phase1`, commit `59cc342`). Phases 1 et 2 : plein écran, aperçu, gel, STOP. PR #35 fusionnée le 2026-10-04 (merge `177dc37`).  
 **Plan :** [`superpowers/plans/2026-10-02-veille-ecran.md`](superpowers/plans/2026-10-02-veille-ecran.md).  
 **Date d'observation :** 2026-09-24. Précision 2026-09-24 : ce n'est pas un produit supplémentaire. Cadrage 2026-10-02. Code 2026-10-03.  
 **Périmètre :** Vitral s'affiche comme écran de veille Windows, avec les images d'amorce. L'utilisateur l'active par une case dans les paramètres Vitral.

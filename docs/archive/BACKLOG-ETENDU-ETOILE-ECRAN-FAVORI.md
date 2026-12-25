@@ -1,6 +1,6 @@
 # Backlog — Tray : étoile d’état devant Écran 1 / Écran 2
 
-**Statut :** **fait** (2026-09-14, PR [#14](https://github.com/saulduarte-pdm/vitral/pull/14), recette OK).  
+**Statut :** **fait** (2026-09-14, PR #14, recette OK).  
 **Date d'observation :** 2026-09-12 ; **périmètre corrigé** 2026-09-14.
 
 ## Correction
