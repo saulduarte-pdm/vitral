@@ -48,7 +48,14 @@ pub fn apply_style(ctx: &egui::Context, palette: Palette) {
         style.visuals.widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0, palette.hairline);
         style.visuals.widgets.inactive.bg_stroke = egui::Stroke::new(1.0, palette.hairline);
 
-        style.visuals.selection.bg_fill = palette.oxide;
+        // Texte choisi d'une liste : en clair, le bleu d'egui sur brique est
+        // illisible ; meme choix que les puces (brique sur oxide pale).
+        if palette.est_clair() {
+            style.visuals.selection.bg_fill = palette.oxide_dim;
+            style.visuals.selection.stroke.color = palette.oxide_label();
+        } else {
+            style.visuals.selection.bg_fill = palette.oxide;
+        }
         style.visuals.hyperlink_color = palette.oxide;
 
         style.spacing.button_padding = egui::vec2(12.0, 6.0);
@@ -658,9 +665,11 @@ mod tests {
         let pal = crate::ds::palette::Palette::papier();
         apply_style(&ctx, pal);
         let style = ctx.style();
-        assert_eq!(style.visuals.selection.bg_fill, pal.oxide);
+        let selection = style.visuals.selection;
+        assert_eq!(selection.bg_fill, pal.oxide_dim);
+        assert!(crate::ds::contraste(selection.stroke.color, selection.bg_fill) >= 4.5);
         assert_eq!(style.visuals.hyperlink_color, pal.oxide);
-        assert_ne!(style.visuals.selection.bg_fill, ACCENT);
+        assert_ne!(selection.bg_fill, ACCENT);
         assert_eq!(style.visuals.panel_fill, pal.bg);
     }
 

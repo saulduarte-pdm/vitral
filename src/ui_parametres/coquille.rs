@@ -35,7 +35,7 @@ pub(in crate::ui_parametres) fn poser(app: &App, ui: &mut egui::Ui) -> Option<Co
         ui.label(
             egui::RichText::new(tr(lang, TrKey::AideInterface))
                 .size(FONT_UI_SMALL)
-                .color(ui.visuals().weak_text_color()),
+                .color(encre_faible(ui)),
         );
     });
     choix

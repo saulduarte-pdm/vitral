@@ -53,7 +53,7 @@ pub(in crate::ui_bas) fn poser(app: &mut App, ui: &mut egui::Ui, ecrans_actifs: 
         libelle_capitale(
             ui,
             tr(lang, TrKey::AmorceProchain),
-            ui.visuals().weak_text_color(),
+            crate::ds::encre_faible(ui),
         );
         for ligne in &lignes {
             ui.horizontal(|ui| {

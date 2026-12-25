@@ -52,7 +52,11 @@ impl App {
         {
             // Epuises en ambre si > 0 (docs/DESIGN.md : plus d'orange
             // hors Demarrer/Arreter).
-            let epuises_color = if n_epuises > 0 { Some(AMBER) } else { None };
+            let epuises_color = if n_epuises > 0 {
+                Some(palette_ui(ui).lisible(AMBER))
+            } else {
+                None
+            };
             let mut chips: Vec<(String, &str, Option<egui::Color32>)> = vec![
                 (
                     n_dossiers.to_string(),
@@ -98,11 +102,10 @@ impl App {
         {
             let w = largeur_colonnes_egales(ui.available_width(), ui.spacing().item_spacing.x, 3);
             ui.horizontal(|ui| {
-                let label_ajouter = egui::RichText::new(icon_label(
+                let label_ajouter = icon_label(
                     Icon::FolderPlus,
                     tr(self.interface.lang, TrKey::BtnAjouterDossier),
-                ))
-                .color(egui::Color32::WHITE);
+                );
                 if button_utility_sized(ui, label_ajouter, w).clicked() {
                     self.pick_folders();
                 }
@@ -116,8 +119,7 @@ impl App {
                 {
                     self.refresh();
                 }
-                let label_filtrer = egui::RichText::new(tr(self.interface.lang, TrKey::BtnFiltrer))
-                    .color(egui::Color32::WHITE);
+                let label_filtrer = tr(self.interface.lang, TrKey::BtnFiltrer);
                 if button_utility_sized(ui, label_filtrer, w).clicked() {
                     self.interface.show_filter = !self.interface.show_filter;
                 }
@@ -146,7 +148,7 @@ impl App {
                     if button_neutral_sized(
                         ui,
                         egui::RichText::new(tr(self.interface.lang, TrKey::BtnToutSupprimer))
-                            .color(COLOR_ERROR),
+                            .color(palette_ui(ui).lisible(COLOR_ERROR)),
                         w,
                         BTN_H_MD,
                     )
@@ -172,7 +174,7 @@ impl App {
                         self.interface.lang,
                         TrKey::BtnConfirmerToutRecommencer,
                     ))
-                    .color(egui::Color32::LIGHT_RED),
+                    .color(palette_ui(ui).lisible(egui::Color32::LIGHT_RED)),
                     w,
                     BTN_H_MD,
                 )
@@ -183,7 +185,7 @@ impl App {
                 if button_neutral_sized(
                     ui,
                     egui::RichText::new(tr(self.interface.lang, TrKey::BtnAnnuler))
-                        .color(COLOR_ERROR),
+                        .color(palette_ui(ui).lisible(COLOR_ERROR)),
                     w,
                     BTN_H_MD,
                 )
@@ -202,7 +204,7 @@ impl App {
                 if button_neutral_sized(
                     ui,
                     egui::RichText::new(tr(self.interface.lang, TrKey::BtnConfirmerRetraitTout))
-                        .color(egui::Color32::LIGHT_RED),
+                        .color(palette_ui(ui).lisible(egui::Color32::LIGHT_RED)),
                     w,
                     BTN_H_MD,
                 )
@@ -213,7 +215,7 @@ impl App {
                 if button_neutral_sized(
                     ui,
                     egui::RichText::new(tr(self.interface.lang, TrKey::BtnAnnuler))
-                        .color(COLOR_ERROR),
+                        .color(palette_ui(ui).lisible(COLOR_ERROR)),
                     w,
                     BTN_H_MD,
                 )
@@ -312,7 +314,10 @@ impl App {
                         .unwrap_or_else(|| full.clone());
                     ui.horizontal(|ui| {
                         // Icone dossier coloree (ambre) ancree a gauche.
-                        ui.colored_label(AMBER, char::from(Icon::Folder).to_string());
+                        ui.colored_label(
+                            palette_ui(ui).lisible(AMBER),
+                            char::from(Icon::Folder).to_string(),
+                        );
                         // Layout droite-a-gauche : croix (droite), Recommencer, compteur,
                         // puis nom + chemin sur deux lignes (gauche, largeur restante).
                         // Troncature manuelle : `Label::truncate()` provoque une

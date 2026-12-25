@@ -71,7 +71,8 @@ fn poser_historique(app: &mut App, ui: &mut egui::Ui) {
                 let w = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
                 if button_neutral_sized(
                     ui,
-                    egui::RichText::new(tr(lang, TrKey::BtnEffacerHistorique)).color(COLOR_ERROR),
+                    egui::RichText::new(tr(lang, TrKey::BtnEffacerHistorique))
+                        .color(palette_ui(ui).lisible(COLOR_ERROR)),
                     w,
                     BTN_H_MD,
                 )

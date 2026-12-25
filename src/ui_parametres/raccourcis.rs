@@ -102,13 +102,10 @@ pub(in crate::ui_parametres) fn poser(app: &mut App, ui: &mut egui::Ui) {
             } else if is_conflict {
                 (
                     format!("{}{suffixe}", hotkeys::display_combo(combo)),
-                    COLOR_ERROR,
+                    palette_ui(ui).lisible(COLOR_ERROR),
                 )
             } else {
-                (
-                    hotkeys::display_combo(combo),
-                    ui.visuals().weak_text_color(),
-                )
+                (hotkeys::display_combo(combo), encre_faible(ui))
             };
             ui.horizontal(|ui| {
                 // `add_sized` CENTRE son widget dans la cellule : les libelles

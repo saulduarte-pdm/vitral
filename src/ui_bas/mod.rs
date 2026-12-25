@@ -87,11 +87,8 @@ pub(in crate::ui_bas) fn ligne_message(app: &mut App, ui: &mut egui::Ui) {
         };
         let pal = palette_ui(ui);
         let (temoin_couleur_msg, encre) = match niveau {
-            NiveauStatut::Info => (
-                ui.visuals().weak_text_color(),
-                ui.visuals().weak_text_color(),
-            ),
-            NiveauStatut::Avertissement => (AMBER, ui.visuals().text_color()),
+            NiveauStatut::Info => (crate::ds::encre_faible(ui), crate::ds::encre_faible(ui)),
+            NiveauStatut::Avertissement => (pal.lisible(AMBER), ui.visuals().text_color()),
             NiveauStatut::Erreur => (pal.oxide_label(), ui.visuals().text_color()),
         };
         ui.add_space(SPACING_XS);
@@ -116,10 +113,11 @@ pub(in crate::ui_bas) fn ligne_message(app: &mut App, ui: &mut egui::Ui) {
     let nom_accessible = tr(app.interface.lang, TrKey::StatusLigne).to_owned();
     ui.add_space(SPACING_XS);
     let libelle_bouton = tr(app.interface.lang, TrKey::BtnRecommencerCycleInline).to_owned();
+    let ambre = palette_ui(ui).lisible(AMBER);
     let relance = ligne_statut_action(
         ui,
         &texte,
-        AMBER,
+        ambre,
         ui.visuals().text_color(),
         &nom_accessible,
         &libelle_bouton,

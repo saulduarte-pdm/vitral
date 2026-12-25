@@ -9,7 +9,7 @@
 
 use egui::{Color32, Response, RichText, Ui};
 
-use crate::ds::palette::{palette_ui, Palette};
+use crate::ds::palette::{encre_faible, palette_ui, Palette};
 use crate::ds::tokens::{
     ACTION_BTN_H, CHIP_H, CHIP_W, FAVORI, FONT_MONO_MICRO, FONT_UI_SMALL, MEDIA_IMG, MEDIA_VID,
     MONO_TRACKING, PILL_H, PISTE_H, PISTE_MARGE, RADIUS,
@@ -88,7 +88,7 @@ pub fn temoin(ui: &mut Ui, etat: TemoinEtat) {
     match etat {
         TemoinEtat::Eteint => {
             ui.painter()
-                .circle_filled(rect.center(), 3.5, ui.visuals().weak_text_color());
+                .circle_filled(rect.center(), 3.5, encre_faible(ui));
         }
         TemoinEtat::Lecture => {
             ui.painter().circle_filled(rect.center(), 3.5, pal.oxide);
@@ -133,7 +133,11 @@ fn pole_clair(pal: &Palette) -> Color32 {
 /// Encre Bannir : rose pastel de la famille oxyde (réversible).
 /// Distinct de `COLOR_ERROR` (erreurs vraies) et de `encre_corbeille`.
 pub fn encre_bannir(pal: &Palette) -> Color32 {
-    melange(pal.oxide_label(), pole_clair(pal), BAN_MELANGE_CLAIR)
+    pal.lisible(melange(
+        pal.oxide_label(),
+        pole_clair(pal),
+        BAN_MELANGE_CLAIR,
+    ))
 }
 
 /// Encre Corbeille : oxyde plus saturé que Bannir, moins que `COLOR_ERROR`.
@@ -144,14 +148,14 @@ pub fn encre_corbeille(pal: &Palette) -> Color32 {
 /// Accent du glyphe (or / pastel bannir). Fonction pure, testable hors egui.
 pub fn accent_glyphe(teinte: TeinteGlyphe, pal: &Palette) -> Color32 {
     match teinte {
-        TeinteGlyphe::Favori => FAVORI,
+        TeinteGlyphe::Favori => pal.lisible(FAVORI),
         TeinteGlyphe::Ban => encre_bannir(pal),
     }
 }
 
 /// Fond, filet et encre d'un chip étoile / ban.
 /// Repos : chrome neutre, glyphe déjà teinté. Enclenché : case teintée,
-/// glyphe blanc (contraste sur l'or / le pastel).
+/// glyphe blanc, ou à l'encre du thème en clair (contraste sur la case).
 pub fn couleurs_glyphe(
     allume: bool,
     teinte: TeinteGlyphe,
@@ -164,7 +168,11 @@ pub fn couleurs_glyphe(
         (
             melange(accent, pal.bg, 0.55),
             egui::Stroke::new(1.0, accent),
-            Color32::WHITE,
+            if pal.est_clair() {
+                pal.ink
+            } else {
+                Color32::WHITE
+            },
         )
     } else {
         (chrome_fond, chrome_filet, accent)
@@ -237,7 +245,7 @@ pub fn libelle_capitale(ui: &mut Ui, texte: &str, couleur: Color32) -> Response 
 /// Sans aplat : l'oxyde plein reste réservé au transport.
 pub fn badge_type(ui: &mut Ui, texte: &str, est_video: bool) -> Response {
     let pal = palette_ui(ui);
-    let encre = encre_type_media(est_video);
+    let encre = pal.lisible(encre_type_media(est_video));
     let filet = filet_badge_type(pal.bg, encre);
     egui::Frame::none()
         .stroke(egui::Stroke::new(1.0, filet))
@@ -257,7 +265,7 @@ pub fn badge_type(ui: &mut Ui, texte: &str, est_video: bool) -> Response {
 /// pour la colonne TYPE de la table (etendu.rs).
 pub fn badge_type_chip(ui: &mut Ui, texte: &str, est_video: bool) -> Response {
     let pal = palette_ui(ui);
-    let encre = encre_type_media(est_video);
+    let encre = pal.lisible(encre_type_media(est_video));
     let filet = filet_badge_type(pal.bg, encre);
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(CHIP_W, CHIP_H), egui::Sense::hover());
     ui.painter().rect_stroke(

@@ -17,13 +17,7 @@ pub(in crate::ui_bas) fn poser_compact(app: &mut App, ui: &mut egui::Ui) {
             egui::Layout::left_to_right(egui::Align::Center),
             |ui| {
                 ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-                texte_median(
-                    ui,
-                    lbl_int,
-                    FONT_BODY,
-                    ui.visuals().weak_text_color(),
-                    PIED_H,
-                );
+                texte_median(ui, lbl_int, FONT_BODY, encre_faible(ui), PIED_H);
                 texte_median(ui, &valeur, FONT_BODY, ui.visuals().text_color(), PIED_H);
                 plus_moins_median(ui, PIED_H, PIED_PLUSMOINS_S, false, || {
                     bump_interval(app, -1)
