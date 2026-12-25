@@ -5,13 +5,12 @@ a six langues d’interface ; la fiche Store n’a de texte prêt que pour ces d
 Catégorie : Personnalisation. Prix : gratuit. Âge : questionnaire IARC, pas de
 contenu en ligne, pas de partage.
 
-Captures de la fiche : pas encore dans le dépôt. Il en faut une de la console
-actuelle, sans chemin de dossier, plus une vue compacte, une vue étendue et
-Paramètres. Logo 300×300 : `packaging/store/Assets/Square300x300Logo.png`.
+Captures : `docs/img/` contient la vue compacte et la vue étendue, sans chemin
+de dossier. Il manque Paramètres. Logo 300×300 : `packaging/store/Assets/Square300x300Logo.png`.
 
 URL de confidentialité, une fois le fichier poussé sur `main` :
 
-https://github.com/Sauldu/vitral/blob/main/packaging/store/PRIVACY.md
+https://github.com/saulduarte-pdm/vitral/blob/main/packaging/store/PRIVACY.md
 
 ## fr-FR
 
