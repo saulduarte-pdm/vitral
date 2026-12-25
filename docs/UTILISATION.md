@@ -4,7 +4,7 @@ Vitral tourne sur Windows 11. L'accueil du dépôt, le téléchargement et la
 vérification SHA256 sont dans le [README](../README.md).
 
 Le binaire de la release **v0.20.0** (2026-09-09) ne contient pas tout ce qui
-est décrit ici. L'écran de veille, le gel par écran, le mode hors favoris,
+est décrit ici. L'interface Moderne, l'écran de veille, le gel par écran, le mode hors favoris,
 l'accrochage à la barre, la corbeille et l'étoile du menu de notification, et
 « Tout recommencer » sont dans le code de `main`. Les obtenir demande de
 compiler le dépôt.
@@ -248,7 +248,9 @@ l'image diffère de celui de l'écran).
 
 Une fenêtre maximisée ou en plein écran arrête la rotation et la vidéo de
 cet écran seulement. Le bureau, le calque Cursor et le clavier tactile ne
-déclenchent pas ce gel. Les autres écrans continuent.
+déclenchent pas ce gel. Les autres écrans continuent. Ce gel est actif par
+défaut ; la case **Mettre en pause si une application est en plein écran**
+(Paramètres, Général, bande SYSTÈME) le désactive.
 
 Flux typique : ajouter un ou plusieurs dossiers, vérifier le nombre d'images
 trouvé, régler l'intervalle, puis Démarrer.
@@ -336,6 +338,9 @@ L'application place une icône dans la zone de notification dès le lancement.
 
 - Fermer la fenêtre (bouton X) ou la réduire ne quitte **pas** l'application :
   la fenêtre est masquée et la rotation continue en arrière-plan.
+- Un **clic gauche** sur l'icône ouvre un petit panneau : le fond de chaque
+  écran et les mêmes actions que son sous-menu. Un clic ailleurs ou Échap le
+  ferme.
 - Un **double-clic** sur l'icône affiche la fenêtre.
 - Un **clic droit** sur l'icône ouvre le menu :
   - **Vitral** (en-tête) : affiche la fenêtre.
@@ -364,6 +369,7 @@ L'application place une icône dans la zone de notification dès le lancement.
     ou **Hors favoris** (les deux derniers s'excluent).
   - **Écran noir / Quitter** : met tous les écrans au noir puis quitte.
   - **Quitter** : termine l'application.
+  - **Interface** (sous-menu) : passe de Legacy à Moderne et retour.
 - Afficher la fenêtre — par double-clic, par l'en-tête du menu, par le
   raccourci « Afficher / masquer la fenêtre », ou en relançant l'exécutable —
   la **remet dans la surface que vous aviez quittée** : vue compacte, vue
@@ -389,16 +395,17 @@ démarre pas, l'application reste utilisable à la souris et au clavier.
 Les vidéos résident dans les mêmes dossiers que les images.
 Extensions reconnues : mp4, webm, mkv, avi, mov.
 
-Une seule vidéo est lue à la fois (tous écrans confondus). La lecture est
-sans son.
+Par défaut, une seule vidéo est lue à la fois, tous écrans confondus. La case
+**Plusieurs vidéos simultanées** (Paramètres, Général, bande SYSTÈME) en permet
+une par écran. La lecture est sans son.
 
 La durée d'affichage d'une vidéo est sa durée réelle de lecture : la rotation
 attend la fin de la vidéo, l'intervalle configuré (`interval_secs`) ne
 s'applique pas aux vidéos. Concrètement, l'écran portant une vidéo est exclu
 des lots appliqués par l'intervalle tant que la vidéo n'est pas terminée ;
 dès qu'elle se termine, l'écran est remplacé immédiatement (sans attendre le
-tick suivant) ; le minuteur d'intervalle des autres écrans n'est pas modifié
-(leur cadence reste inchangée).
+tick suivant). Les autres écrans gardent leur fond, et le minuteur, commun à tous
+les écrans, repart pour un intervalle complet.
 Une vidéo très longue (plus longue que l'intervalle configuré) occupe donc
 son écran jusqu'à sa fin naturelle ou jusqu'à une action manuelle : « Fond
 suivant » (raccourci, menu de notification ou bouton) ou un saut (+1 min /
@@ -417,7 +424,8 @@ le conteneur concerné, résout ce point.
 
 Le lecteur `mpv.exe` est fourni dans le zip de release (à côté de
 `vitral.exe`). Ce zip contient `vitral.exe`, `vitral.scr`, `mpv.exe`,
-les empreintes SHA256, LICENSE et les notices des tiers.
+les empreintes SHA256, LICENSE, les notices des tiers, les licences des
+bibliothèques Rust et le texte de la GPL.
 Aucun téléchargement supplémentaire n'est nécessaire.
 
 En cas de compilation depuis les sources, placer un `mpv.exe` (build portable,

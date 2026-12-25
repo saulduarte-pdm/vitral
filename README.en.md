@@ -22,6 +22,7 @@ One executable to run. No installer, no account, no telemetry.
 ## What it does
 
 - **One wallpaper per screen**: images and videos, from the folders you choose.
+  One video at a time, or one per screen if you turn the option on.
 - **Favorites and bans**: a star to keep, a ban to never see again. Play only
   favorites, or everything but them.
 - **Profiles**: several sets of folders, each with its own history.

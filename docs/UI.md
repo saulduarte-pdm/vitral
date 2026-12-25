@@ -1,6 +1,8 @@
 # Interface utilisateur
 
-Guide de la console Vitral après la refonte Claude Design (commit `f70f755`).
+Guide de l'interface **Legacy**, celle du premier lancement. L'interface
+**Moderne** est décrite dans [`DESIGN.md`](DESIGN.md#interface-moderne) et dans
+le [mode d'emploi](UTILISATION.md).
 
 ---
 
@@ -61,14 +63,14 @@ Un puits par écran actif (M1, M2, …) :
 - Chrono `mm:ss` et durée totale (vidéo) ou tirets (image)
 - Badge **VID** (sable) ou **IMG** (cyan)
 - Seeks −10 / −1 / +1 / +10 minutes (vidéo en cours)
-- Ban et favori (glyphes teintés). Raccourcis globaux : Win+Maj+G (favori) et Win+Maj+X (bannir) sur l'écran sous le curseur — [`BACKLOG-RACCOURCIS-FAV-BAN.md`](archive/BACKLOG-RACCOURCIS-FAV-BAN.md). Flash ~1 s après ban qui remplace : **livré** 2026-09-14 (PR #9, `rearm_timer`) — [`BACKLOG-ROTATION-FLASH-APRES-BAN-FAV.md`](archive/BACKLOG-ROTATION-FLASH-APRES-BAN-FAV.md). Favori : timer inchangé.
+- Favori, ban et corbeille (glyphes teintés). Raccourcis globaux : Win+Maj+G (favori) et Win+Maj+X (bannir) sur l'écran sous le curseur — [`BACKLOG-RACCOURCIS-FAV-BAN.md`](archive/BACKLOG-RACCOURCIS-FAV-BAN.md). Flash ~1 s après ban qui remplace : **livré** 2026-09-14 (PR #9, `rearm_timer`) — [`BACKLOG-ROTATION-FLASH-APRES-BAN-FAV.md`](archive/BACKLOG-ROTATION-FLASH-APRES-BAN-FAV.md). Favori : timer inchangé.
 - Vue compacte : libellés puits `M1`–`M9` en `FONT_CHRONO` ; `M10+` en `FONT_MONO_MICRO` afin de tenir dans le slot 22 px (sans élargissement ni troncature). Étendu inchangé. Recette visuelle runtime OK (2026-09-09) — [`BACKLOG-PUITS-LABEL-M-COMPACT.md`](archive/BACKLOG-PUITS-LABEL-M-COMPACT.md).
 
 En vue étendue avec 2+ écrans : grille deux colonnes, chrono condensé.
 
 ### Table session (étendu uniquement)
 
-Filtres en puces : **TOUT** · **FAVORIS** · **BANNIS** · **VID** · **IMG**
+Filtres en puces : **TOUT** · **FAVORIS** · **BANNIS** · **VIDÉOS** · **IMAGES** · **JOURNAL**
 
 Colonnes : HEURE, ÉCR, FICHIER, TYPE, VUE, ACTIONS (Ouvrir, Bannir, Corbeille, étoile).
 - Listes événementielles (bannis, favoris, table FAVORIS/BANNIS, journal session) : **plus récent en haut**. Dossiers : tri Nom / Ajout / Avancement inchangé — [`BACKLOG-LISTES-PLUS-RECENT-EN-HAUT.md`](archive/BACKLOG-LISTES-PLUS-RECENT-EN-HAUT.md).
@@ -76,7 +78,7 @@ Colonnes : HEURE, ÉCR, FICHIER, TYPE, VUE, ACTIONS (Ouvrir, Bannir, Corbeille, 
 
 ### Pied
 
-**Compact** : cadre INTERVALLE (± 20 px) · Vue étendue · engrenage
+**Compact** : cadre INTERVALLE (± 20 px) · Vue étendue · engrenage · Quitter
 
 **Étendu** : INTERVALLE · Réinitialiser le cycle · Quitter (encre saumon)
 
@@ -94,7 +96,7 @@ accessibles ; CTA Ajouter un dossier et Paramètres au centre.
 | Compact ↔ étendu | Pied : « Vue étendue » / bande statut : « Vue compacte ». Depuis Paramètres compacte, « Vue étendue » ferme Paramètres et ouvre la console étendue. |
 | Paramètres | Engrenage (pied compact ou statut étendu) |
 | Retour | Haut de la page Paramètres (revient à la vue d’où on a ouvert, compacte inchangée) |
-| Quitter | Pied étendu ou menu tray |
+| Quitter | Pied (compact ou étendu) ou menu tray |
 | Masquer | Croix ou réduire (fenêtre hors écran, rotation continue) |
 
 Afficher depuis le tray restaure le dernier mode (compact, étendu ou Paramètres
@@ -104,9 +106,10 @@ sur son onglet) pour la session en cours.
 
 ## Tray
 
+- **Clic gauche** → panneau des actions par écran
 - **Double-clic gauche** → afficher la fenêtre
-- **Clic droit** → menu : Démarrer/Arrêter, suivant, précédent, pause, Profils,
-  Écran noir / Quitter, Quitter
+- **Clic droit** → menu : Démarrer/Arrêter, suivant, précédent, pause, un
+  sous-menu par écran, Profils, Écran noir / Quitter, Quitter, Interface
 - **Argument `--tray`** → démarrage masqué
 
 ---
