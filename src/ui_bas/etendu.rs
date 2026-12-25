@@ -73,7 +73,7 @@ pub(in crate::ui_bas) fn poser_pied(
                     egui::Button::new(
                         egui::RichText::new(lib)
                             .size(FONT_REGIE_ACTION)
-                            .color(ui.visuals().weak_text_color()),
+                            .color(encre_faible(ui)),
                     )
                     .min_size(egui::vec2(w, BTN_H_MD))
                     .rounding(egui::Rounding::same(RADIUS)),
@@ -107,7 +107,7 @@ fn cadre_intervalle(app: &mut App, ui: &mut egui::Ui) {
                 ui,
                 lbl_int,
                 FONT_MONO_MICRO,
-                ui.visuals().weak_text_color(),
+                encre_faible(ui),
                 PIED_ETENDU_H,
             );
             poser_valeur(app, ui, PIED_ETENDU_H);
@@ -204,7 +204,7 @@ fn bande_statut(app: &mut App, ui: &mut egui::Ui) {
                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                     temoin(ui, led);
                     let encre = if matches!(led, TemoinEtat::Eteint) {
-                        ui.visuals().weak_text_color()
+                        encre_faible(ui)
                     } else {
                         ui.visuals().text_color()
                     };
@@ -212,7 +212,7 @@ fn bande_statut(app: &mut App, ui: &mut egui::Ui) {
                     ui.label(
                         egui::RichText::new(synthese)
                             .size(FONT_MONO_SMALL)
-                            .color(ui.visuals().weak_text_color())
+                            .color(encre_faible(ui))
                             .monospace(),
                     );
                 });
@@ -273,7 +273,7 @@ fn table_historique(app: &mut App, ui: &mut egui::Ui, ctx: &egui::Context) {
                 ui.label(
                     egui::RichText::new(tr(lang, TrKey::JournalVide))
                         .size(FONT_UI_SMALL)
-                        .color(ui.visuals().weak_text_color()),
+                        .color(encre_faible(ui)),
                 );
                 return;
             }
@@ -388,7 +388,7 @@ fn ligne_journal(ui: &mut egui::Ui, ligne: &crate::journal::LigneJournal, cols: 
                         egui::RichText::new(&heure)
                             .size(FONT_MONO_SMALL)
                             .monospace()
-                            .color(ui.visuals().weak_text_color()),
+                            .color(encre_faible(ui)),
                     )
                     .truncate(),
                 );
@@ -525,7 +525,7 @@ fn ligne_table(app: &mut App, ui: &mut egui::Ui, entree: &EntreeHistorique, cols
         "—".into()
     };
     let encre = if banni {
-        ui.visuals().weak_text_color()
+        encre_faible(ui)
     } else {
         ui.visuals().text_color()
     };
@@ -540,7 +540,7 @@ fn ligne_table(app: &mut App, ui: &mut egui::Ui, entree: &EntreeHistorique, cols
                     egui::RichText::new(&heure)
                         .size(FONT_MONO_SMALL)
                         .monospace()
-                        .color(ui.visuals().weak_text_color()),
+                        .color(encre_faible(ui)),
                 )
                 .truncate(),
             );
@@ -552,7 +552,7 @@ fn ligne_table(app: &mut App, ui: &mut egui::Ui, entree: &EntreeHistorique, cols
                         .size(FONT_MONO_MICRO)
                         .strong()
                         .monospace()
-                        .color(ui.visuals().weak_text_color()),
+                        .color(encre_faible(ui)),
                 )
                 .truncate(),
             );
@@ -577,7 +577,7 @@ fn ligne_table(app: &mut App, ui: &mut egui::Ui, entree: &EntreeHistorique, cols
                     egui::RichText::new(vue)
                         .size(FONT_MONO_SMALL)
                         .monospace()
-                        .color(ui.visuals().weak_text_color()),
+                        .color(encre_faible(ui)),
                 )
                 .truncate(),
             );

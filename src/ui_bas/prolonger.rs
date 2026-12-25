@@ -179,7 +179,7 @@ pub(in crate::ui_bas) fn poser(app: &mut App, ui: &mut egui::Ui, ecrans_actifs: 
                         // glyphe "interdit".
                         let glyphe_fav = char::from(Icon::Star).to_string();
                         let texte_fav = if deja_favori {
-                            egui::RichText::new(glyphe_fav).color(FAVORI)
+                            egui::RichText::new(glyphe_fav).color(palette_ui(ui).lisible(FAVORI))
                         } else {
                             egui::RichText::new(glyphe_fav)
                         };
@@ -216,7 +216,7 @@ pub(in crate::ui_bas) fn poser(app: &mut App, ui: &mut egui::Ui, ecrans_actifs: 
                                 TrKey::LabelDureePlaceholder,
                             ))
                             .size(FONT_BODY)
-                            .color(ui.visuals().weak_text_color())
+                            .color(encre_faible(ui))
                         } else {
                             egui::RichText::new(dur)
                                 .size(FONT_BODY)

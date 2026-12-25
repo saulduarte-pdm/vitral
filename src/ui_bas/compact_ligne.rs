@@ -274,6 +274,7 @@ fn seek_txt(
     w: f32,
 ) {
     // Actif : chrome neutre. Éteint : encre faible.
+    let encre = palette_ui(ui).lisible(encre);
     let resp = bouton_texte_centre(ui, label, w, SEEK_H, actif, encre)
         .on_hover_text(format!("{label} {unite}"));
     if actif && resp.clicked() {

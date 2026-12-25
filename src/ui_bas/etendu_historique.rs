@@ -146,7 +146,7 @@ pub(in crate::ui_bas) fn bande_onglets(app: &mut App, ui: &mut egui::Ui) {
                 ui.label(
                     egui::RichText::new(libelle_compteur_entrees(n, tr(lang, TrKey::LabelEntrees)))
                         .size(FONT_MONO_SMALL)
-                        .color(ui.visuals().weak_text_color())
+                        .color(encre_faible(ui))
                         .monospace(),
                 );
             });
@@ -161,7 +161,7 @@ fn libelle_compteur_entrees(n: usize, entrees: &str) -> String {
 /// Titre « HISTORIQUE » : même corps et même médiane que les puces TOUT / FAVORIS.
 fn titre_historique(ui: &mut egui::Ui, texte: &str) {
     let h = SEEK_H + 4.0;
-    let couleur = ui.visuals().weak_text_color();
+    let couleur = encre_faible(ui);
     let font = egui::FontId::monospace(FONT_MONO_SMALL);
     let galley = ui.fonts(|f| f.layout_no_wrap(texte.to_owned(), font, couleur));
     let (rect, _) =
@@ -220,12 +220,12 @@ fn encre_filtre(
 /// Puits oxide_dim + filet oxide à la sélection ; mot VID/IMG toujours teinté.
 fn onglet(ui: &mut egui::Ui, actif: bool, lib: &str, filtre: FiltreEtendu) -> egui::Response {
     let pal = palette_ui(ui);
-    let encre = encre_filtre(
+    let encre = pal.lisible(encre_filtre(
         filtre,
         actif,
         pal.oxide_label(),
-        ui.visuals().weak_text_color(),
-    );
+        encre_faible(ui),
+    ));
     let txt = egui::RichText::new(lib)
         .size(FONT_MONO_SMALL)
         .monospace()

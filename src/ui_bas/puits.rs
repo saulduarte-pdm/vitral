@@ -113,7 +113,7 @@ fn puits_un_ecran(
                     let couleur_chrono = if est_vid {
                         ui.visuals().text_color()
                     } else {
-                        ui.visuals().weak_text_color()
+                        encre_faible(ui)
                     };
                     // Trois groupes explicites, poses en sequence strictement
                     // LTR : media (M{n} + chrono + badge), actions (Etoile ->
@@ -188,7 +188,7 @@ fn puits_un_ecran(
                         ui.label(
                             egui::RichText::new(tr(lang, TrKey::LabelArrete))
                                 .size(FONT_UI_SMALL)
-                                .color(ui.visuals().weak_text_color()),
+                                .color(encre_faible(ui)),
                         );
                     } else {
                         ui.add_sized(
@@ -200,7 +200,7 @@ fn puits_un_ecran(
                                     .color(if est_vid {
                                         ui.visuals().text_color()
                                     } else {
-                                        ui.visuals().weak_text_color()
+                                        encre_faible(ui)
                                     }),
                             ),
                         );
@@ -211,7 +211,7 @@ fn puits_un_ecran(
                                 egui::RichText::new(duree_totale)
                                     .size(FONT_CHRONO)
                                     .monospace()
-                                    .color(ui.visuals().weak_text_color()),
+                                    .color(encre_faible(ui)),
                             ),
                         );
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -248,7 +248,7 @@ fn libelle_moniteur_puits(ui: &mut egui::Ui, i: usize, taille: f32) {
                 .size(taille)
                 .strong()
                 .monospace()
-                .color(ui.visuals().weak_text_color()),
+                .color(encre_faible(ui)),
         ),
     );
 }

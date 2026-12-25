@@ -12,6 +12,37 @@ pub struct Palette {
     pub oxide_dim: Color32,
 }
 
+/// Luminance relative WCAG.
+fn luminance(c: Color32) -> f32 {
+    let canal = |v: u8| {
+        let v = f32::from(v) / 255.0;
+        if v <= 0.04045 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * canal(c.r()) + 0.7152 * canal(c.g()) + 0.0722 * canal(c.b())
+}
+
+/// Retire une part du blanc d'un pastel : assombri tel quel, il virerait au
+/// gris.
+fn saturer(c: Color32) -> Color32 {
+    let blanc = (f32::from(c.r().min(c.g()).min(c.b())) * 0.6) as u8;
+    Color32::from_rgb(c.r() - blanc, c.g() - blanc, c.b() - blanc)
+}
+
+fn assombrir(c: Color32, facteur: f32) -> Color32 {
+    let canal = |v: u8| (f32::from(v) * facteur).round() as u8;
+    Color32::from_rgb(canal(c.r()), canal(c.g()), canal(c.b()))
+}
+
+/// Rapport de contraste WCAG entre deux couleurs opaques.
+pub fn contraste(a: Color32, b: Color32) -> f32 {
+    let (a, b) = (luminance(a), luminance(b));
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+
 fn rgb(h: u32) -> Color32 {
     Color32::from_rgb(
         ((h >> 16) & 0xFF) as u8,
@@ -157,6 +188,32 @@ impl Palette {
         }
     }
 
+    pub fn est_clair(self) -> bool {
+        self.bg.r() > 128
+    }
+
+    /// `encre` telle quelle sur un theme sombre. En clair, la meme teinte
+    /// assombrie jusqu'au contraste de texte (4,5) sur les fonds du theme.
+    /// Les accents (ambre, or, pastels) sont choisis pour le sombre.
+    pub fn lisible(self, encre: Color32) -> Color32 {
+        if !self.est_clair() {
+            return encre;
+        }
+        let assez = |c: Color32| {
+            [self.bg, self.surface, self.oxide_dim]
+                .into_iter()
+                .all(|fond| contraste(c, fond) >= 4.5)
+        };
+        if assez(encre) {
+            return encre;
+        }
+        let franche = saturer(encre);
+        (0..=20u8)
+            .map(|pas| assombrir(franche, 1.0 - f32::from(pas) * 0.05))
+            .find(|c| assez(*c))
+            .unwrap_or(self.ink)
+    }
+
     /// Encre oxide lisible : saumon sur fond sombre, brique sur Papier.
     pub fn oxide_label(self) -> Color32 {
         if self.bg.r() > 128 {
@@ -192,6 +249,17 @@ impl Palette {
 /// Palette posée par `apply_style` pour les widgets sans `App`.
 pub const PALETTE_MEM_ID: &str = "vitral.palette";
 
+/// Encre des textes secondaires. En clair, le gris d'egui (a mi-chemin du
+/// fond) tombe sous le contraste de texte : la palette fournit le sien.
+pub fn encre_faible(ui: &egui::Ui) -> Color32 {
+    let pal = palette_ui(ui);
+    if pal.est_clair() {
+        pal.ink_muted
+    } else {
+        ui.visuals().weak_text_color()
+    }
+}
+
 pub fn palette_ui(ui: &egui::Ui) -> Palette {
     ui.ctx()
         .data(|d| d.get_temp::<Palette>(egui::Id::new(PALETTE_MEM_ID)))
@@ -219,6 +287,45 @@ mod tests {
         assert_eq!(hex(Palette::graphite().bg), "#111315");
         assert_eq!(hex(Palette::graphite().oxide_label()), "#F0A493");
         assert_eq!(hex(Palette::papier().oxide_label()), "#8E3520");
+    }
+
+    #[test]
+    fn les_accents_restent_lisibles_en_clair() {
+        use crate::ds::tokens::{
+            AMBER, COLOR_ERROR, FAVORI, MEDIA_IMG, MEDIA_VID, SEEK_BACK_INK, SEEK_FWD_INK,
+        };
+        let accents = [
+            Color32::WHITE,
+            AMBER,
+            COLOR_ERROR,
+            FAVORI,
+            MEDIA_IMG,
+            MEDIA_VID,
+            SEEK_BACK_INK,
+            SEEK_FWD_INK,
+        ];
+        for pal in [Palette::papier(), Palette::instrument_jour()] {
+            for accent in accents {
+                let encre = pal.lisible(accent);
+                for fond in [pal.bg, pal.surface, pal.oxide_dim] {
+                    assert!(contraste(encre, fond) >= 4.5, "{accent:?} sur {fond:?}");
+                }
+            }
+        }
+        for pal in [Palette::papier(), Palette::instrument_jour()] {
+            for fond in [pal.bg, pal.surface] {
+                assert!(contraste(pal.ink_muted, fond) >= 4.5, "{fond:?}");
+            }
+        }
+        for pal in [
+            Palette::graphite(),
+            Palette::ardoise(),
+            Palette::instrument_nuit(),
+        ] {
+            for accent in accents {
+                assert_eq!(pal.lisible(accent), accent);
+            }
+        }
     }
 
     #[test]

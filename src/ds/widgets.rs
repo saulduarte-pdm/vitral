@@ -1,7 +1,7 @@
 use egui::{Color32, Response, RichText, Ui};
 
 use crate::ds::icons::Icon;
-use crate::ds::palette::palette_ui;
+use crate::ds::palette::{encre_faible, palette_ui};
 use crate::ds::tokens::{
     BANDE_TITRE_GAP, BANDE_TITRE_SIZE, BANDE_TITRE_TRACKING, BTN_H_LG, BTN_H_MD, COLOR_EMPTY,
     COLOR_ERROR, COLOR_WARNING, FONT_BODY, FONT_BUTTON, FONT_UI_SMALL, LABEL_SLOT_W, PIED_BTN,
@@ -122,7 +122,7 @@ pub fn label_elide_px(ui: &mut egui::Ui, full: &str, tooltip: &str) -> egui::Res
 pub fn label_elide_px_weak(ui: &mut egui::Ui, full: &str, tooltip: &str) -> egui::Response {
     let font_id = egui::TextStyle::Small.resolve(ui.style());
     let available = ui.available_width();
-    let weak_color = ui.visuals().weak_text_color();
+    let weak_color = encre_faible(ui);
     let text = {
         let font_id_clone = font_id.clone();
         let text_owned = full.to_owned();
@@ -316,7 +316,7 @@ pub fn status_label(ui: &mut Ui, text: &str, kind: StatusKind) -> Response {
         StatusKind::Warning => COLOR_WARNING,
         StatusKind::Empty => COLOR_EMPTY,
     };
-    ui.colored_label(color, text)
+    ui.colored_label(palette_ui(ui).lisible(color), text)
 }
 
 /// Bouton plein en couleur primaire (orange), texte blanc. Hierarchie primaire lecture.
@@ -336,7 +336,9 @@ pub fn small_button_utility(ui: &mut Ui, text: &str) -> Response {
 
 /// Bouton danger compact : fond secondaire du theme, texte en COLOR_ERROR. Taille small.
 pub fn small_button_danger(ui: &mut Ui, text: &str) -> Response {
-    ui.add(egui::Button::new(RichText::new(text).color(COLOR_ERROR)).small())
+    ui.add(
+        egui::Button::new(RichText::new(text).color(palette_ui(ui).lisible(COLOR_ERROR))).small(),
+    )
 }
 
 /// Button whose label flips between `label_on` (when `active`) and `label_off`.

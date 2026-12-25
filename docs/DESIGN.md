@@ -86,6 +86,10 @@ Seconde coquille, à côté de Legacy que décrit le reste de ce document. Code 
 
 Variantes : **Graphite** (défaut sombre), **Ardoise**, **Papier** (clair).
 
+Les accents sont choisis pour le sombre. Une encre d'accent passe par
+`Palette::lisible`, qui la fonce en clair jusqu'au contraste 4,5 ; un texte
+secondaire passe par `encre_faible`. Pas de blanc fixe hors aplat coloré.
+
 | Jeton | Graphite | Rôle |
 |---|---|---|
 | bg | `#111315` | Fond fenêtre |

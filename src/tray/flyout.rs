@@ -123,13 +123,13 @@ pub(crate) fn dessiner_contenu(
                             ui.label(
                                 egui::RichText::new("—")
                                     .italics()
-                                    .color(ui.visuals().weak_text_color()),
+                                    .color(crate::ds::encre_faible(ui)),
                             );
                         } else {
                             ui.label(
                                 egui::RichText::new(&etat.nom)
                                     .size(12.0)
-                                    .color(ui.visuals().weak_text_color()),
+                                    .color(crate::ds::encre_faible(ui)),
                             );
                         }
                         let actif = !etat.nom.is_empty();

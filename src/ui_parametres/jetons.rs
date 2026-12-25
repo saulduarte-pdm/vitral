@@ -97,7 +97,7 @@ pub(in crate::ui_parametres) fn poser(app: &mut App, ui: &mut egui::Ui) {
                         egui::RichText::new(&hexa)
                             .size(FONT_MONO_SMALL)
                             .monospace()
-                            .color(ui.visuals().weak_text_color()),
+                            .color(encre_faible(ui)),
                     ),
                 );
                 if ui.color_edit_button_srgba(&mut couleur).changed() {
@@ -107,7 +107,7 @@ pub(in crate::ui_parametres) fn poser(app: &mut App, ui: &mut egui::Ui) {
                 ui.label(
                     egui::RichText::new(usage(lang, i))
                         .size(FONT_UI_SMALL)
-                        .color(ui.visuals().weak_text_color()),
+                        .color(encre_faible(ui)),
                 );
             });
         }

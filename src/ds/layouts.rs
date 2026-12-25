@@ -1,6 +1,6 @@
 use egui::{Color32, RichText, Ui};
 
-use crate::ds::palette::palette_ui;
+use crate::ds::palette::{encre_faible, palette_ui};
 use crate::ds::tokens::{FONT_MONO_MICRO, MONO_TRACKING, SPACING_XS};
 
 /// Vertical scroll area bounded to `max_h` pixels with a stable egui ID.
@@ -74,7 +74,7 @@ pub fn table_en_tete_lib(ui: &mut Ui, texte: &str) {
                 .strong()
                 .monospace()
                 .extra_letter_spacing(MONO_TRACKING)
-                .color(ui.visuals().weak_text_color()),
+                .color(encre_faible(ui)),
         )
         .truncate(),
     );

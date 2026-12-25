@@ -78,6 +78,10 @@ Depuis `v0.20.0` (2026-09-09). Version préparée ; le tag n'est pas posé.
 
 ### Corrigé
 
+- **Thème clair** : « Ajouter un dossier » et « Filtrer » étaient écrits en
+  blanc sur crème. Les autres textes trop pâles (sauts, badges, étoile, bannir,
+  ambre, textes secondaires, choix d'une liste) sont foncés, dans les deux
+  interfaces. Les thèmes sombres ne changent pas.
 - **Paramètres, Profil** : en espagnol, « Eliminar » sortait de la fenêtre. Le
   champ de nom rétrécit avant les boutons.
 - **Infobulles** : une longue infobulle revient à la ligne avant le bord de la

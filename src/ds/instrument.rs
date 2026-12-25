@@ -747,23 +747,7 @@ pub fn ligne_choix(ui: &mut Ui, actif: bool, nom: &str, add: impl FnOnce(&mut Ui
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn luminance(c: Color32) -> f32 {
-        let canal = |v: u8| {
-            let v = f32::from(v) / 255.0;
-            if v <= 0.04045 {
-                v / 12.92
-            } else {
-                ((v + 0.055) / 1.055).powf(2.4)
-            }
-        };
-        0.2126 * canal(c.r()) + 0.7152 * canal(c.g()) + 0.0722 * canal(c.b())
-    }
-
-    fn contraste(a: Color32, b: Color32) -> f32 {
-        let (a, b) = (luminance(a), luminance(b));
-        (a.max(b) + 0.05) / (a.min(b) + 0.05)
-    }
+    use crate::ds::palette::contraste;
 
     #[test]
     fn les_textes_porteurs_de_sens_passent_aa() {

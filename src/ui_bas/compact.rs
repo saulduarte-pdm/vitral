@@ -144,7 +144,7 @@ fn bande_statut(app: &mut App, ui: &mut egui::Ui) {
                 super::ContenuBandeCompacte::Overlay { texte, niveau } => {
                     let pal = palette_ui(ui);
                     let encre = match niveau {
-                        crate::app_interface::NiveauStatut::Info => ui.visuals().weak_text_color(),
+                        crate::app_interface::NiveauStatut::Info => encre_faible(ui),
                         crate::app_interface::NiveauStatut::Avertissement => {
                             ui.visuals().text_color()
                         }
@@ -180,7 +180,7 @@ fn bande_statut(app: &mut App, ui: &mut egui::Ui) {
                 }
                 super::ContenuBandeCompacte::Idle => {
                     let encre = if matches!(led, TemoinEtat::Eteint) {
-                        ui.visuals().weak_text_color()
+                        encre_faible(ui)
                     } else {
                         ui.visuals().text_color()
                     };
@@ -189,18 +189,14 @@ fn bande_statut(app: &mut App, ui: &mut egui::Ui) {
                         ui.label(
                             egui::RichText::new(comptes)
                                 .size(FONT_MONO_SMALL)
-                                .color(ui.visuals().weak_text_color())
+                                .color(encre_faible(ui))
                                 .monospace(),
                         );
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             ui.allocate_ui(egui::vec2(96.0, ui.spacing().interact_size.y), |ui| {
                                 label_elide_px(ui, &profil_libelle, &profil_libelle);
                             });
-                            libelle_capitale(
-                                ui,
-                                tr(lang, TrKey::LabelProfil),
-                                ui.visuals().weak_text_color(),
-                            );
+                            libelle_capitale(ui, tr(lang, TrKey::LabelProfil), encre_faible(ui));
                         });
                     }
                 }
@@ -238,19 +234,19 @@ fn etat_vide(app: &mut App, ui: &mut egui::Ui) {
     ui.label(
         egui::RichText::new(tr(lang, TrKey::TexteAucuneSource))
             .size(FONT_UI_SMALL)
-            .color(ui.visuals().weak_text_color()),
+            .color(encre_faible(ui)),
     );
     ui.add_space(8.0);
     ui.label(
         egui::RichText::new(tr(lang, TrKey::AideEtatVideMasquer))
             .size(FONT_UI_SMALL)
-            .color(ui.visuals().weak_text_color()),
+            .color(encre_faible(ui)),
     );
     ui.add_space(8.0);
     ui.label(
         egui::RichText::new(tr(lang, TrKey::EtatVideIntervalleHint))
             .size(FONT_UI_SMALL)
-            .color(ui.visuals().weak_text_color()),
+            .color(encre_faible(ui)),
     );
     ui.add_space(12.0);
     ui.horizontal(|ui| {
@@ -439,13 +435,7 @@ fn bande_pied(app: &mut App, ui: &mut egui::Ui) {
                 })
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing.x = 6.0;
-                    texte_median(
-                        ui,
-                        lbl_int,
-                        FONT_MONO_MICRO,
-                        ui.visuals().weak_text_color(),
-                        PIED_H,
-                    );
+                    texte_median(ui, lbl_int, FONT_MONO_MICRO, encre_faible(ui), PIED_H);
                     poser_valeur(app, ui, PIED_H);
                     plus_moins_median(ui, PIED_H, PLUSMOINS_S, false, || bump_interval(app, -1));
                     plus_moins_median(ui, PIED_H, PLUSMOINS_S, true, || bump_interval(app, 1));
