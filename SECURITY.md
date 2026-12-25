@@ -15,5 +15,3 @@ Le détail du canal est dans [docs/POUR-LES-IA.md](docs/POUR-LES-IA.md).
 Ne pas ouvrir de ticket public pour une faille. Le signalement se fait en privé, par un avis de sécurité GitHub :
 
 <https://github.com/saulduarte-pdm/vitral/security/advisories/new>
-
-<!-- TODO: confirmer que l'URL publique du dépôt reste github.com/saulduarte-pdm/vitral. Tant que le dépôt est privé, seuls les comptes autorisés peuvent ouvrir cet avis. -->

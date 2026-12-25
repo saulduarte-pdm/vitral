@@ -2,7 +2,7 @@
 
 Index du dossier `docs/`. Le mode d'emploi décrit le code de `main`.
 Le binaire téléchargeable reste la release indiquée dans le
-[README](../README.md).
+[README](../README.md) ([English](../README.en.md)).
 
 ## Pour les utilisateurs
 

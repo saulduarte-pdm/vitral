@@ -3,8 +3,19 @@ updates:
   - package-ecosystem: cargo
     directory: "/"
     schedule:
-      interval: weekly
+      interval: monthly
+    # Versions figees par choix : une montee se decide, elle ne s'automatise pas.
+    ignore:
+      - dependency-name: eframe
+      - dependency-name: egui
+      - dependency-name: windows
+    groups:
+      cargo:
+        patterns: ["*"]
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
-      interval: weekly
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

@@ -36,9 +36,7 @@ Ce code de conduite s’applique à la fois au sein des espaces du projet ainsi 
 
 ## Application
 
-Les cas de comportements abusifs, harcelants ou tout autre comportement inacceptables peuvent être signalés aux dirigeant·e·s de la communauté responsables de l’application du code de conduite à [INSÉRER UNE ADRESSE EMAIL]. Toutes les plaintes seront examinées et feront l’objet d’une enquête rapide et équitable.
-
-<!-- TODO: remplacer [INSÉRER UNE ADRESSE EMAIL] par une adresse dédiée du mainteneur. Ne pas ouvrir de ticket public pour un signalement de conduite. -->
+Les cas de comportements abusifs, harcelants ou tout autre comportement inacceptables peuvent être signalés aux dirigeant·e·s de la communauté responsables de l’application du code de conduite par un [signalement privé](https://github.com/saulduarte-pdm/vitral/security/advisories/new), jamais dans un ticket public. Toutes les plaintes seront examinées et feront l’objet d’une enquête rapide et équitable.
 
 Tou·te·s les dirigeant·e·s de la communauté sont tenu·e·s de respecter la vie privée et la sécurité des personnes ayant signalé un incident.
 

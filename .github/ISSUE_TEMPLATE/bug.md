@@ -6,7 +6,7 @@ title: ""
 
 ## Version
 
-<!-- Numéro affiché ou nom du zip. Exemple : 0.20.0. Pas de chemin de disque. -->
+<!-- Numéro affiché ou nom du zip. Exemple : 0.21.0. Pas de chemin de disque. -->
 
 ## Windows 11
 
