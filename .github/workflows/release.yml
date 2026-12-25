@@ -76,7 +76,9 @@ jobs:
             "target/release/vitral.scr.sha256",
             "target/release/mpv.exe.sha256",
             "LICENSE",
-            "packaging/store/THIRD-PARTY-NOTICES.txt"
+            "packaging/store/THIRD-PARTY-NOTICES.txt",
+            "packaging/store/RUST-LICENSES.txt",
+            "packaging/store/licences/GPL-3.0.txt"
           ) -DestinationPath "target/release/vitral.zip"
 
       - name: Publier sur la release GitHub

@@ -66,8 +66,8 @@ skills-lock.json
 PROMPT-*.md
 
 # Audits de redesign produits par des modeles tiers (Fabl, Grok, Kimi) :
-# matiere brute d'arbitrage. La synthese fermee est SYNTHESE-DESIGN.md, elle,
-# versionnee.
+# matiere brute d'arbitrage. La synthese fermee est
+# docs/interne/SYNTHÈSE-DESIGN.md, elle, versionnee.
 *-AUDIT-REDESIGN.md
 
 # Note de travail sur l'encodage des docs : constat ponctuel, pas une spec.
@@ -78,7 +78,8 @@ NOTE-ENCODAGE-DOC.md
 ci.log
 
 # Maquettes du redesign A1 exportees (3 Mo de PNG + l'archive). Brouillons
-# visuels ; les arbitrages qu'elles ont produits sont dans SYNTHESE-DESIGN.md.
+# visuels ; les arbitrages qu'elles ont produits sont dans
+# docs/interne/SYNTHÈSE-DESIGN.md.
 Vitral UI redesign mockups/
 Vitral UI redesign mockups.zip
 
@@ -92,3 +93,12 @@ Vitral UI redesign mockups.zip
 *.bak
 *.tmp
 *.old
+
+# Binaire local du wrapper .scr. La CI le recompile depuis
+# tools/rustc_wrapper_bin.rs. Le .pdb est un artefact de link.
+/tools/rustc_wrapper.exe
+/tools/rustc_wrapper.pdb
+*.pdb
+
+# Regle Cursor deposee a la racine, hors depot.
+/000-regle-1-jamais-de-flatterie.mdc

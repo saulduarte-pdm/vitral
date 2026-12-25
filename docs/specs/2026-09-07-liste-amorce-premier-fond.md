@@ -2,8 +2,8 @@
 
 **Date :** 2026-09-07
 **Statut :** **livré** lot 1 (2026-09-07) — `src/ui_bas/amorce_ui.rs` (`c8dab24`, `a54ee0c`). Lot 2 (logs délai) **pas fait**, seulement si le ressenti reste mauvais.
-**Fiches amont :** [`BACKLOG-AMORCE-LANCEMENT-PREMIER-FOND.md`](../BACKLOG-AMORCE-LANCEMENT-PREMIER-FOND.md), moteur livré [`2026-08-16-amorce-persistee-premiers-fonds.md`](2026-08-16-amorce-persistee-premiers-fonds.md)
-**Inventaire lié :** [`BACKLOG-CODE-DORMANT.md`](../BACKLOG-CODE-DORMANT.md) §1 (fonctionnalité dormante : UI absente)
+**Fiches amont :** [`BACKLOG-AMORCE-LANCEMENT-PREMIER-FOND.md`](../archive/BACKLOG-AMORCE-LANCEMENT-PREMIER-FOND.md), moteur livré [`2026-08-16-amorce-persistee-premiers-fonds.md`](../archive/specs/2026-08-16-amorce-persistee-premiers-fonds.md)
+**Inventaire lié :** [`BACKLOG-CODE-DORMANT.md`](../archive/BACKLOG-CODE-DORMANT.md) §1 (fonctionnalité dormante : UI absente)
 
 ## 0. Décisions prises
 

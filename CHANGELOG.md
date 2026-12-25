@@ -7,7 +7,9 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
-Depuis `v0.20.0` (2026-09-09). Pas encore tagué ; la crate reste en 0.20.0.
+## [0.21.0] — à publier
+
+Depuis `v0.20.0` (2026-09-09). Version préparée ; le tag n'est pas posé.
 
 ### Ajouté
 
@@ -62,7 +64,9 @@ Depuis `v0.20.0` (2026-09-09). Pas encore tagué ; la crate reste en 0.20.0.
   changent l'état. Zaps, pause, tick et puits sont verrouillés. Le second
   STOP reprend le lot.
 - **Zip de release** : il contient `vitral.exe`, `vitral.scr`, `mpv.exe`,
-  les empreintes SHA256, LICENSE et les notices des tiers.
+  les empreintes SHA256, LICENSE, les notices des tiers, les licences des
+  bibliothèques Rust et le texte de la GPL, sous laquelle `mpv.exe` est
+  distribué.
 - **Journal** : `diagnostic.log` est écrit à côté de l'exécutable si ce
   dossier est inscriptible, sinon dans `%APPDATA%\Vitral`.
 - **Démarrage Windows** : si la valeur Run « Vitral » existe, la commande est
@@ -1043,22 +1047,23 @@ Première version.
 - Tests unitaires : playlist, scan/filtre d'extensions, round-trip et clamp de
   la configuration.
 
-[Non publié]: https://github.com/Sauldu/vitral/compare/v0.20.0...HEAD
-[0.20.0]: https://github.com/Sauldu/vitral/compare/v0.19.0-alpha1...v0.20.0
-[0.15.1]: https://github.com/Sauldu/vitral/compare/v0.15.0...v0.15.1
-[0.15.0]: https://github.com/Sauldu/vitral/compare/v0.14.0...v0.15.0
-[0.14.0]: https://github.com/Sauldu/vitral/compare/v0.13.0...v0.14.0
-[0.13.0]: https://github.com/Sauldu/vitral/compare/v0.12.0...v0.13.0
-[0.12.0]: https://github.com/Sauldu/vitral/compare/v0.11.0...v0.12.0
-[0.11.0]: https://github.com/Sauldu/vitral/compare/v0.10.0...v0.11.0
-[0.10.0]: https://github.com/Sauldu/vitral/compare/v0.9.0...v0.10.0
-[0.9.0]: https://github.com/Sauldu/vitral/compare/v0.8.0...v0.9.0
-[0.8.0]: https://github.com/Sauldu/vitral/compare/v0.7.1...v0.8.0
-[0.7.1]: https://github.com/Sauldu/vitral/compare/v0.7.0...v0.7.1
-[0.7.0]: https://github.com/Sauldu/vitral/compare/v0.6.0...v0.7.0
-[0.6.0]: https://github.com/Sauldu/vitral/compare/v0.5.0...v0.6.0
-[0.5.0]: https://github.com/Sauldu/vitral/compare/v0.4.0...v0.5.0
-[0.4.0]: https://github.com/Sauldu/vitral/compare/v0.3.0...v0.4.0
-[0.3.0]: https://github.com/Sauldu/vitral/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/Sauldu/vitral/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/Sauldu/vitral/releases/tag/v0.1.0
+[Non publié]: https://github.com/saulduarte-pdm/vitral/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/saulduarte-pdm/vitral/compare/v0.20.0...v0.21.0
+[0.20.0]: https://github.com/saulduarte-pdm/vitral/compare/v0.19.0-alpha1...v0.20.0
+[0.15.1]: https://github.com/saulduarte-pdm/vitral/compare/v0.15.0...v0.15.1
+[0.15.0]: https://github.com/saulduarte-pdm/vitral/compare/v0.14.0...v0.15.0
+[0.14.0]: https://github.com/saulduarte-pdm/vitral/compare/v0.13.0...v0.14.0
+[0.13.0]: https://github.com/saulduarte-pdm/vitral/compare/v0.12.0...v0.13.0
+[0.12.0]: https://github.com/saulduarte-pdm/vitral/compare/v0.11.0...v0.12.0
+[0.11.0]: https://github.com/saulduarte-pdm/vitral/compare/v0.10.0...v0.11.0
+[0.10.0]: https://github.com/saulduarte-pdm/vitral/compare/v0.9.0...v0.10.0
+[0.9.0]: https://github.com/saulduarte-pdm/vitral/compare/v0.8.0...v0.9.0
+[0.8.0]: https://github.com/saulduarte-pdm/vitral/compare/v0.7.1...v0.8.0
+[0.7.1]: https://github.com/saulduarte-pdm/vitral/compare/v0.7.0...v0.7.1
+[0.7.0]: https://github.com/saulduarte-pdm/vitral/compare/v0.6.0...v0.7.0
+[0.6.0]: https://github.com/saulduarte-pdm/vitral/compare/v0.5.0...v0.6.0
+[0.5.0]: https://github.com/saulduarte-pdm/vitral/compare/v0.4.0...v0.5.0
+[0.4.0]: https://github.com/saulduarte-pdm/vitral/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/saulduarte-pdm/vitral/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/saulduarte-pdm/vitral/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/saulduarte-pdm/vitral/releases/tag/v0.1.0

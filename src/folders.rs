@@ -139,7 +139,7 @@ mod chemins_a_purger_tests {
         // (is_dir) et ne doit pas etre reevaluee pour chaque entree. Avec
         // 36 000 entrees vues et 78 dossiers configures, l'evaluation dans la
         // boucle faisait jusqu'a 2,8 millions d'appels et pesait 1,6 s au
-        // premier demarrage (voir docs/specs/2026-08-15-latence-demarrage-thread-ui.md).
+        // premier demarrage (voir docs/archive/specs/2026-08-15-latence-demarrage-thread-ui.md).
         let entrees: Vec<PathBuf> = (0..500)
             .map(|i| PathBuf::from(format!("C:/fonds/nature/img{i}.jpg")))
             .collect();

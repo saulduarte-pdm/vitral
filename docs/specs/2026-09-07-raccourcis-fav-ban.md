@@ -2,8 +2,8 @@
 
 **Date :** 2026-09-07
 **Statut :** livré, recette OK 2026-09-08
-**Fiche amont :** [`BACKLOG-RACCOURCIS-FAV-BAN.md`](../BACKLOG-RACCOURCIS-FAV-BAN.md)
-**Design :** [`2026-09-07-raccourcis-fav-ban-design.md`](../superpowers/specs/2026-09-07-raccourcis-fav-ban-design.md)
+**Fiche amont :** [`BACKLOG-RACCOURCIS-FAV-BAN.md`](../archive/BACKLOG-RACCOURCIS-FAV-BAN.md)
+**Design :** [`2026-09-07-raccourcis-fav-ban-design.md`](../archive/superpowers/specs/2026-09-07-raccourcis-fav-ban-design.md)
 
 ## 0. Décisions prises
 
@@ -104,8 +104,8 @@ Pas de test COM `GetCursorPos` en CI.
 
 ## Hors périmètre
 
-- Refactor `impl App` (fiche [`BACKLOG-APP-METHODES-DOMAINES.md`](../BACKLOG-APP-METHODES-DOMAINES.md)).
-- Flash ~1 s après favori ([`BACKLOG-ROTATION-FLASH-APRES-BAN-FAV.md`](../BACKLOG-ROTATION-FLASH-APRES-BAN-FAV.md)).
+- Refactor `impl App` (fiche [`BACKLOG-APP-METHODES-DOMAINES.md`](../archive/BACKLOG-APP-METHODES-DOMAINES.md)).
+- Flash ~1 s après favori ([`BACKLOG-ROTATION-FLASH-APRES-BAN-FAV.md`](../archive/BACKLOG-ROTATION-FLASH-APRES-BAN-FAV.md)).
 - Alignement / séparateurs bande statut.
 - Changer les 6 combos existants.
 

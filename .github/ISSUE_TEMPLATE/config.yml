@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Signaler une faille de sécurité
+    url: https://github.com/saulduarte-pdm/vitral/security/advisories/new
+    about: En privé, jamais dans un ticket public.
+  - name: Mode d'emploi
+    url: https://github.com/saulduarte-pdm/vitral/blob/main/docs/UTILISATION.md
+    about: Configuration, raccourcis, vidéo, écran de veille.

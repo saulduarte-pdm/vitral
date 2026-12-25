@@ -2,8 +2,8 @@
 
 **Date :** 2026-09-07
 **Statut :** **livré** (2026-09-07) — recette OK sur `target\release\vitral.exe` (`acb7420`).
-**Fiche amont :** [`BACKLOG-ROTATION-PRECEDENT-SUIVANT.md`](../BACKLOG-ROTATION-PRECEDENT-SUIVANT.md)
-**Design :** [`2026-09-07-rotation-precedent-suivant-design.md`](../superpowers/specs/2026-09-07-rotation-precedent-suivant-design.md)
+**Fiche amont :** [`BACKLOG-ROTATION-PRECEDENT-SUIVANT.md`](../archive/BACKLOG-ROTATION-PRECEDENT-SUIVANT.md)
+**Design :** [`2026-09-07-rotation-precedent-suivant-design.md`](../archive/superpowers/specs/2026-09-07-rotation-precedent-suivant-design.md)
 
 ## 0. Décisions prises
 

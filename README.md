@@ -1,94 +1,167 @@
-# Vitral
+<p align="center">
+  <img src="docs/img/vitral-banniere.png" alt="Vitral : deux écrans, un fond différent sur chacun, et la fenêtre compacte de l'application" width="100%">
+</p>
 
-Rotateur de fonds d'écran multiécran pour Windows 11, pensé pour une machine
-de MAO (production audio temps réel) : empreinte minimale, disque silencieux
-entre deux changements, aucune image chargée en RAM.
+<p align="center">
+  <a href="https://github.com/saulduarte-pdm/vitral/actions/workflows/ci.yml"><img src="https://github.com/saulduarte-pdm/vitral/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <img src="https://img.shields.io/badge/Windows-11-6AAEFF" alt="Windows 11">
+  <img src="https://img.shields.io/badge/Rust-stable-C45131?logo=rust" alt="Rust stable">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-AB8DFA" alt="Licence MIT"></a>
+</p>
 
-![Plateforme](https://img.shields.io/badge/plateforme-Windows%2011-blue)
-![Licence](https://img.shields.io/badge/licence-MIT-blue)
+<p align="center">
+  <strong>Français</strong> · <a href="README.en.md">English</a>
+</p>
 
-Une image ou une vidéo par écran, une icône dans la zone de notification,
-six langues. L'écran de veille Windows (`vitral.scr`, case dans Paramètres)
-affiche l'amorce — les images du prochain démarrage — une par écran, jusqu'au
-mouvement. Le détail est dans le [mode d'emploi](docs/UTILISATION.md).
+<p align="center">
+  <a href="https://github.com/saulduarte-pdm/vitral/releases/latest"><strong>Télécharger</strong></a> ·
+  <a href="docs/UTILISATION.md">Mode d'emploi</a> ·
+  <a href="CHANGELOG.md">Nouveautés</a> ·
+  <a href="CONTRIBUTING.md">Contribuer</a>
+</p>
 
-## Téléchargement
+Vitral fait tourner vos images et vos vidéos en fond d'écran, **une par
+moniteur**, sur Windows 11. Il est né sur une machine de production audio en
+temps réel : il doit se faire oublier. Entre deux changements, il ne touche pas
+au disque et ne garde aucune image en mémoire.
 
-Le fichier à prendre est le **zip** de la page
-[Releases](https://github.com/saulduarte-pdm/vitral/releases). Il contient
-`vitral.exe`, `vitral.scr`, `mpv.exe`, les empreintes SHA256, `LICENSE` et
-les notices des tiers (`packaging/store/THIRD-PARTY-NOTICES.txt`).
+Un exécutable à lancer, sans installateur, sans compte, sans télémétrie.
 
-La release publiée est **v0.20.0** (2026-09-09). Elle précède l'écran de
-veille et ce contenu de zip. Compiler `main` donne le produit actuel. Le
-prochain tag `v*` produira le zip décrit ci-dessus.
+## Ce qu'il fait
 
-L'exécutable n'est pas signé. Au premier lancement, SmartScreen peut afficher
-« Windows a protégé votre ordinateur ». Choisir « Informations
-complémentaires », puis « Exécuter quand même ».
+| | |
+|---|---|
+| **Un fond par écran** | Images et vidéos, tirées des dossiers que vous choisissez. Chaque écran a le sien. |
+| **Favoris et bannis** | Une étoile pour garder, une interdiction pour ne plus revoir. Jouer seulement les favoris, ou tout sauf eux. |
+| **Profils** | Plusieurs jeux de dossiers, chacun avec son historique. |
+| **Discret par nature** | Il vit dans la zone de notification et peut geler un écran couvert par une application en plein écran. |
+| **Raccourcis globaux** | Suivant, précédent, pause, favori, bannir, sans quitter votre logiciel. |
+| **Écran noir immédiat** | Un bouton éteint les fonds et verrouille la rotation. |
+| **Écran de veille** | Vitral peut aussi devenir l'écran de veille de Windows. |
+| **Six langues** | Français, anglais, espagnol, portugais, hindi, chinois. |
 
-Vérifier l'empreinte jointe, par exemple `vitral.exe.sha256` :
+## À quoi il ressemble
+
+<p align="center">
+  <img src="docs/img/moderne-compacte-sombre.png" alt="Vue compacte de l'interface Moderne, thème sombre : lecture en cours, une rangée par écran" width="49%">
+  <img src="docs/img/moderne-compacte-claire.png" alt="Vue compacte de l'interface Moderne, thème clair, avec une vidéo en cours" width="49%">
+</p>
+
+Une rangée par écran : choisir un fichier, passer au suivant, mettre en favori,
+bannir, jeter à la corbeille. Pour une vidéo, reculer ou avancer d'une ou de dix
+minutes.
+
+<details>
+<summary><strong>Voir la vue étendue et l'interface Legacy</strong></summary>
+
+<p align="center">
+  <img src="docs/img/moderne-etendue-sombre.png" alt="Vue étendue : historique filtrable, transport et réglages rapides" width="70%">
+</p>
+
+La vue étendue ajoute l'historique, filtrable par favoris, bannis, vidéos ou
+images, et le journal.
+
+<p align="center">
+  <img src="docs/img/legacy-compacte.png" alt="Vue compacte de l'interface Legacy" width="60%">
+</p>
+
+Vitral a deux présentations. **Legacy** est celle du premier lancement.
+**Moderne** se choisit dans Paramètres, Général, Interface.
+
+</details>
+
+## Installer
+
+1. Télécharger `vitral.zip` sur la page
+   [Releases](https://github.com/saulduarte-pdm/vitral/releases/latest).
+2. L'extraire dans un dossier à vous, par exemple `%LOCALAPPDATA%\Vitral\`.
+3. Lancer `vitral.exe`, ajouter un dossier d'images, démarrer.
+
+> [!NOTE]
+> L'exécutable n'est pas signé. Au premier lancement, SmartScreen peut afficher
+> « Windows a protégé votre ordinateur ». Choisir « Informations
+> complémentaires », puis « Exécuter quand même ».
+
+La version publiée est la **0.20.0** (2026-09-09). Cette page décrit le code de
+`main`, qui deviendra la **0.21.0** : l'interface Moderne, l'écran de veille, le
+gel écran par écran et le mode hors favoris n'arrivent qu'avec elle. D'ici là,
+il faut [compiler](#compiler) pour les essayer.
+
+<details>
+<summary><strong>Vérifier le téléchargement</strong></summary>
+
+Chaque exécutable du zip a son empreinte SHA256 à côté de lui :
 
 ```powershell
 (Get-FileHash vitral.exe -Algorithm SHA256).Hash
+Get-Content vitral.exe.sha256
 ```
 
-Les deux empreintes doivent être identiques (la casse ne compte pas). Même
-contrôle pour `vitral.scr.sha256` et `mpv.exe.sha256`.
+Les deux empreintes doivent être identiques. La casse ne compte pas.
 
-Le Microsoft Store est préparé dans [`packaging/store`](packaging/store)
-(manifeste, script, logos, confidentialité, fiche). La fiche n'est pas en
-ligne. winget, Chocolatey et crates.io ne sont pas des canaux de ce dépôt.
+</details>
 
-## Dettes connues
+## La sobriété d'abord
 
-- **Windows 11 seulement.** Windows 10 n'est pas pris en charge.
-- **Binaire non signé.** Pas de promesse de signature. L'avertissement
-  SmartScreen au premier lancement reste attendu.
+Vitral a été pensé pour ne pas perturber un traitement audio en temps réel.
+Ces règles passent avant toute nouvelle fonction :
 
-## Agents
-
-Vitral est pilotable par une IA, sur la même machine, par le pipe
-`\\.\pipe\vitral-acp-v1` (UTF-8 sans BOM, impersonation Identification, même
-utilisateur et même session). Les neuf capacités et les interdits — autre
-session, API Internet, SmartScreen comme preuve de pilotage — sont dans
-[AGENTS.md](AGENTS.md). La preuve qu'une IA pilote Vitral, c'est ce pipe.
-
-## Contraintes
-
-L'application est pensée pour ne pas perturber un traitement audio temps réel :
-
-- aucune image décodée ni chargée en RAM (le shell Windows peint le fond) ;
+- aucune image décodée ni chargée en RAM : le shell Windows peint le fond, mpv
+  lit les vidéos ;
 - aucune activité disque entre deux changements ;
-- pas de watcher de fichiers : le scan est ponctuel ;
-- attente dormante, pas de thread de polling.
+- pas de surveillance des dossiers : ils sont lus à la demande ;
+- pas de boucle d'attente : l'application dort jusqu'au prochain changement.
+
+## Vie privée
+
+Pas de compte, pas de télémétrie, aucune connexion à Internet. Les réglages et
+l'historique restent dans `%APPDATA%\Vitral`. Voir la
+[politique de confidentialité](packaging/store/PRIVACY.md) et la page
+[Sécurité](SECURITY.md).
+
+## Pilotage par une IA
+
+Un programme de la même session Windows peut lire l'état de Vitral et commander
+la rotation par un pipe local, `\\.\pipe\vitral-acp-v1`. Rien ne passe par
+Internet. Les capacités et les limites sont dans [AGENTS.md](AGENTS.md).
 
 ## Compiler
 
-Windows 11, Rust stable, cible `x86_64-pc-windows-msvc`
-([rustup](https://rustup.rs/), Visual Studio Build Tools pour le linker).
+Windows 11, [Rust](https://rustup.rs/) et les Visual Studio Build Tools (C++).
 
 ```powershell
-rustup default stable-x86_64-pc-windows-msvc
+git clone https://github.com/saulduarte-pdm/vitral.git
+cd vitral
+rustc --edition 2021 -O -o tools/rustc_wrapper.exe tools/rustc_wrapper_bin.rs
 cargo build --release
 ```
 
-Le binaire est `target/release/vitral.exe`. Le même build produit
-`target/release/vitral.scr`. S'il manque `tools/rustc_wrapper.exe`, la marche
-à suivre est dans le [mode d'emploi](docs/UTILISATION.md#compiler). Les
-contrôles avant une contribution sont dans [CONTRIBUTING.md](CONTRIBUTING.md).
+Le résultat est `target/release/vitral.exe`, avec `vitral.scr` à côté pour
+l'écran de veille. Les vidéos demandent en plus un `mpv.exe` dans le même
+dossier. Le détail est dans le [mode d'emploi](docs/UTILISATION.md#compiler).
+
+## Limites connues
+
+- Windows 11 seulement. Windows 10 n'est pas pris en charge.
+- Exécutable non signé, sans promesse de signature.
+- Pas de winget, de Chocolatey ni de crates.io. Le paquet Microsoft Store est
+  préparé, il n'est pas en ligne.
 
 ## Documentation
 
-- [Mode d'emploi](docs/UTILISATION.md)
-- [Index de la documentation](docs/README.md)
-- [Journal des versions](CHANGELOG.md)
-- [Contribuer](CONTRIBUTING.md)
-- [Note pour les assistants](docs/POUR-LES-IA.md)
-- [Agents](AGENTS.md)
-- [Sécurité](SECURITY.md)
-- [llms.txt](llms.txt)
+[Mode d'emploi](docs/UTILISATION.md) ·
+[Toute la documentation](docs/README.md) ·
+[Journal des versions](CHANGELOG.md) ·
+[Contribuer](CONTRIBUTING.md) ·
+[Note pour les assistants](docs/POUR-LES-IA.md) ·
+[llms.txt](llms.txt)
 
 ## Licence
 
-MIT. Voir [`LICENSE`](LICENSE). Copyright (c) 2026 SaulDuarte.
+Le code de Vitral est sous licence [MIT](LICENSE), copyright (c) 2026
+SaulDuarte. Le zip contient aussi `mpv.exe`, un programme séparé sous licence
+GPL, et des bibliothèques Rust : leurs textes sont listés dans
+[THIRD-PARTY-NOTICES.txt](packaging/store/THIRD-PARTY-NOTICES.txt).
+
+Les écrans de la bannière sont une illustration. Les fenêtres sont de vraies
+captures, prises sous Windows 11 avec des fichiers de test.

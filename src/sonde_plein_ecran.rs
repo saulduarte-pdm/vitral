@@ -1,6 +1,6 @@
 //! Sonde Win32 de la pause selective plein ecran (voir
-//! docs/specs/2026-07-25-pause-selective-plein-ecran.md et
-//! docs/BACKLOG-PAUSE-PLEIN-ECRAN-RESSOURCES.md).
+//! docs/archive/specs/2026-07-25-pause-selective-plein-ecran.md et
+//! docs/archive/BACKLOG-PAUSE-PLEIN-ECRAN-RESSOURCES.md).
 //!
 //! Seule partie Win32 du chantier : c'est ce qui garde `src/plein_ecran.rs`
 //! pur et testable. La sonde enumere les fenetres top-level et decide, via

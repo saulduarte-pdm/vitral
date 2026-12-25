@@ -28,4 +28,4 @@ Aucune donnée personnelle n’est vendue, louée ou transmise à un tiers par V
 
 ## Contact
 
-Questions : ouvrir un ticket sur https://github.com/Sauldu/vitral/issues
+Questions : ouvrir un ticket sur https://github.com/saulduarte-pdm/vitral/issues

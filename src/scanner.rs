@@ -180,7 +180,7 @@ impl Playlist {
     ///
     /// Contrairement a `next_matching`, cette methode ne modifie ni le
     /// curseur ni `order` : elle sert a construire une amorce a persister
-    /// (docs/specs/2026-08-16-amorce-persistee-premiers-fonds.md) sans
+    /// (docs/archive/specs/2026-08-16-amorce-persistee-premiers-fonds.md) sans
     /// perturber le tirage reel de la rotation. Renvoie une liste plus
     /// courte (voire vide) si moins de `count` chemins acceptables distincts
     /// restent apres le curseur.

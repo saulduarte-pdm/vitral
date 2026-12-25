@@ -9,3 +9,9 @@ Le pilotage local passe par le pipe nommé `\\.\pipe\vitral-acp-v1`, pour le mê
 L'exécutable publié n'est pas signé. Windows SmartScreen peut avertir au premier lancement. Cet avertissement n'est pas un canal de pilotage.
 
 Le détail du canal est dans [docs/POUR-LES-IA.md](docs/POUR-LES-IA.md).
+
+## Signaler une faille
+
+Ne pas ouvrir de ticket public pour une faille. Le signalement se fait en privé, par un avis de sécurité GitHub :
+
+<https://github.com/saulduarte-pdm/vitral/security/advisories/new>

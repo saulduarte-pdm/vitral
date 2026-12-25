@@ -11,7 +11,7 @@
 
 Ce document décrit l'interface **telle qu'implémentée** après la refonte Claude
 Design. Les écarts documentés par rapport à la maquette figurent dans
-`claudedesign.md`.
+[`interne/claudedesign.md`](interne/claudedesign.md).
 
 ---
 
@@ -191,5 +191,5 @@ flowchart TD
 
 ## Écarts vs maquette
 
-Voir la section dédiée dans `claudedesign.md` (barre de titre native, NOIR 72 px,
+Voir la section dédiée dans [`interne/claudedesign.md`](interne/claudedesign.md) (barre de titre native, NOIR 72 px,
 transport au pied étendu, seeks cyan/sable, typo Segoe UI, etc.).

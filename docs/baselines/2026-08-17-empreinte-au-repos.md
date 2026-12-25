@@ -11,7 +11,7 @@
 ## Protocole reproductible
 
 Outil : `tools/bench_idle.ps1`, dont la specification complete est
-`docs/specs/2026-07-22-p2-4-benchmark-idle.md`. Session PowerShell elevee
+`docs/archive/specs/2026-07-22-p2-4-benchmark-idle.md`. Session PowerShell elevee
 requise (xperf et `powercfg /energy` l'exigent tous deux).
 
 Cinq indicateurs, mesures sur une fenetre de duree fixe (10 minutes par

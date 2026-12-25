@@ -268,7 +268,7 @@ impl App {
     /// playlist est chargee : cette fonction est appelee apres chaque fond
     /// applique, donc a chaque rotation, ce qui garantit que l'amorce
     /// persistee survit a un plantage, un kill ou une extinction Windows
-    /// (docs/specs/2026-08-16-amorce-persistee-premiers-fonds.md). Quand
+    /// (docs/archive/specs/2026-08-16-amorce-persistee-premiers-fonds.md). Quand
     /// aucune playlist n'est chargee (au demarrage, et lors de la pose de
     /// l'amorce elle-meme), l'amorce persistee est laissee telle quelle.
     pub(crate) fn persist_state(&mut self) {
@@ -354,7 +354,7 @@ impl App {
 
     /// Arme un (re)scan des dossiers en tache de fond et retourne aussitot.
     ///
-    /// Ne bloque plus le thread UI (docs/specs/2026-08-15-latence-demarrage-
+    /// Ne bloque plus le thread UI (docs/archive/specs/2026-08-15-latence-demarrage-
     /// thread-ui.md, lot 2) : le calcul (disque + calcul sur chemins) est
     /// delegue a `refresh::lancer`, qui l'execute dans un thread separe et
     /// livre son resultat via un canal etiquete par generation. Ne touche NI
@@ -639,13 +639,13 @@ fn main() -> eframe::Result<()> {
                 crate::ds::Palette::pour_coquille(app.interface.coquille, &app.config, sys_dark);
             crate::ds::apply_style(&cc.egui_ctx, pal);
             // Ecoute WM_QUERYENDSESSION/WM_ENDSESSION (extinction propre,
-            // docs/specs/2026-07-26-gestion-extinction-windows.md) : demarree
+            // docs/archive/specs/2026-07-26-gestion-extinction-windows.md) : demarree
             // une seule fois ici, ou le contexte egui est disponible.
             extinction::ecouter(
                 std::sync::Arc::clone(&app.rotation.extinction),
                 cc.egui_ctx.clone(),
             );
-            // Pre-chauffage du scan (docs/specs/2026-08-15-latence-demarrage-
+            // Pre-chauffage du scan (docs/archive/specs/2026-08-15-latence-demarrage-
             // thread-ui.md) : le lot 2 a sorti refresh() du thread UI, donc le
             // clic sur Demarrer repond en 4 ms, mais le premier fond
             // n'apparaissait toujours qu'apres le scan (~2 s) puisque celui-ci

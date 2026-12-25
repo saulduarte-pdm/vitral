@@ -60,7 +60,7 @@ impl App {
 /// route, faux = arret. Partage par le bouton et par le menu tray.
 ///
 /// Au premier demarrage (playlist vide), `refresh()` ne bloque plus : elle
-/// arme un scan de fond et retourne aussitot (docs/specs/2026-08-15-
+/// arme un scan de fond et retourne aussitot (docs/archive/specs/2026-08-15-
 /// latence-demarrage-thread-ui.md, lot 2). `executer_bascule` pose alors
 /// `demarrage_apres_refresh` et rend la main sans `apply_next`/`rearm_timer` ;
 /// c'est `update` qui enchainera ces deux appels des que le resultat du
@@ -78,7 +78,7 @@ pub(in crate::app_update) fn executer_bascule(app: &mut App, demarrer: bool) {
             app.media.refresh_rx.is_some(),
         );
         if !matches!(decision, crate::refresh::DemarrageBascule::Immediat) {
-            // Amorce persistee (docs/specs/2026-08-16-amorce-persistee-
+            // Amorce persistee (docs/archive/specs/2026-08-16-amorce-persistee-
             // premiers-fonds.md) : playlist vide, mais les derniers
             // chemins que la rotation precedente allait poser ont pu
             // etre persistes a la derniere rotation. Les poser tout de
