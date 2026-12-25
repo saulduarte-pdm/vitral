@@ -1,6 +1,6 @@
 # Backlog — Paramètres depuis la compacte : « Vue étendue » laisse un Retour géant
 
-**Statut :** **fait** (2026-09-17, PR [#23](https://github.com/saulduarte-pdm/vitral/pull/23)).  
+**Statut :** **fait** (2026-09-17, PR #23).  
 **Date d'observation :** 2026-09-14.  
 **Périmètre :** page Paramètres ouverte depuis la **vue compacte**, bouton **Vue étendue** du bandeau haut (à côté de Retour). Pas le pied compact, pas l’engrenage.
 

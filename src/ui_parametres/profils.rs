@@ -8,20 +8,73 @@
 use crate::app_media;
 use crate::ds::*;
 use crate::historique;
-use crate::i18n::{tr, TrKey};
+use crate::i18n::{tr, Lang, TrKey};
 use crate::profil;
 use crate::App;
 
 /// Largeur du selecteur de profil : assez pour un libelle courant sans
 /// s'etirer avec le nom le plus long de la liste.
 const PROFIL_COMBO_W: f32 = 140.0;
-/// Largeur plancher du champ de nom, une fois les boutons servis a droite.
-const PROFIL_NOM_MIN_W: f32 = 120.0;
+/// Largeur plancher du champ de nom, une fois les boutons servis a droite. Le
+/// champ cede avant les boutons : a 120, « Eliminar » sortait de la fenetre.
+const PROFIL_NOM_MIN_W: f32 = 64.0;
+/// Marge interne horizontale du champ de nom, valeur par defaut d'egui.
+const PROFIL_NOM_PAD_X: f32 = 4.0;
 /// Marge horizontale des trois actions : plus courte que le `button_padding`
 /// du theme (12), pour que « Supprimer » tienne dans la largeur de la fenetre.
 const PROFIL_BOUTON_PAD_X: f32 = 6.0;
 /// Ecart entre les trois actions, plus court que l'`item_spacing` du theme.
 const PROFIL_BOUTON_GAP: f32 = 4.0;
+
+/// Bouton clique dans la rangee du profil.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ActionProfil {
+    Nouveau,
+    Renommer,
+    Supprimer,
+}
+
+/// Fin de la rangee : champ de nom, puis les trois actions jusqu'au bord droit.
+///
+/// Tout en left_to_right, avec la largeur du champ CALCULEE : un sous-layout
+/// `right_to_left` reclamait toute la largeur restante et poussait la page
+/// au-dela du bord de la fenetre (colonnes tronquees, boutons hors champ).
+fn champ_nom_et_actions(ui: &mut egui::Ui, lang: Lang, nom: &mut String) -> Option<ActionProfil> {
+    let boutons = [
+        (TrKey::BtnProfilNouveau, false, ActionProfil::Nouveau),
+        (TrKey::BtnProfilRenommer, false, ActionProfil::Renommer),
+        (TrKey::BtnProfilSupprimer, true, ActionProfil::Supprimer),
+    ];
+    // Padding et ecart locaux : le theme (12 px) poussait « Supprimer » hors
+    // du bord droit. On restaure ensuite pour le reste de la page.
+    let pad_theme = ui.spacing().button_padding;
+    let gap_theme = ui.spacing().item_spacing.x;
+    ui.spacing_mut().button_padding.x = PROFIL_BOUTON_PAD_X;
+    let w_boutons: f32 = boutons
+        .iter()
+        .map(|(cle, ..)| largeur_bouton_action(ui, tr(lang, *cle)))
+        .sum();
+    // `desired_width` exclut les marges du champ. L'ecart qui suit le champ est
+    // encore celui du theme, les deux autres sont les ecarts courts.
+    let w_reste = w_boutons + gap_theme + 2.0 * PROFIL_BOUTON_GAP + 2.0 * PROFIL_NOM_PAD_X;
+    let w_champ = (ui.available_width() - w_reste).max(PROFIL_NOM_MIN_W);
+    ui.add(
+        egui::TextEdit::singleline(nom)
+            .hint_text(tr(lang, TrKey::LabelNomProfil))
+            .margin(egui::Margin::symmetric(PROFIL_NOM_PAD_X, 2.0))
+            .desired_width(w_champ),
+    );
+    ui.spacing_mut().item_spacing.x = PROFIL_BOUTON_GAP;
+    let mut action = None;
+    for (cle, accent, valeur) in boutons {
+        if bouton_action(ui, tr(lang, cle), accent).clicked() {
+            action = Some(valeur);
+        }
+    }
+    ui.spacing_mut().button_padding = pad_theme;
+    ui.spacing_mut().item_spacing.x = gap_theme;
+    action
+}
 
 /// Pose la carte Profils dans `ui`. Le separateur de section qui la precede
 /// reste a la charge du parent.
@@ -98,40 +151,14 @@ pub(in crate::ui_parametres) fn poser(app: &mut App, ui: &mut egui::Ui) {
                     action_hors = Some(hors);
                 }
             }
-            // Tout en left_to_right, avec la largeur du champ CALCULEE : un
-            // sous-layout `right_to_left` reclamait toute la largeur restante
-            // et poussait la page au-dela du bord de la fenetre (colonnes
-            // tronquees, boutons hors champ).
-            let l_nouveau = tr(app.interface.lang, TrKey::BtnProfilNouveau);
-            let l_renommer = tr(app.interface.lang, TrKey::BtnProfilRenommer);
-            let l_supprimer = tr(app.interface.lang, TrKey::BtnProfilSupprimer);
-            // Padding et ecart locaux : le theme (12 px) poussait « Supprimer »
-            // hors du bord droit. On restaure ensuite pour le reste de la page.
-            let pad_theme = ui.spacing().button_padding;
-            let gap_theme = ui.spacing().item_spacing.x;
-            ui.spacing_mut().button_padding.x = PROFIL_BOUTON_PAD_X;
-            let w_boutons = largeur_bouton_action(ui, l_nouveau)
-                + largeur_bouton_action(ui, l_renommer)
-                + largeur_bouton_action(ui, l_supprimer)
-                + 3.0 * PROFIL_BOUTON_GAP;
-            let w_champ = (ui.available_width() - w_boutons).max(PROFIL_NOM_MIN_W);
-            ui.add(
-                egui::TextEdit::singleline(&mut app.profils_state.profil_nom_input)
-                    .hint_text(tr(app.interface.lang, TrKey::LabelNomProfil))
-                    .desired_width(w_champ),
+            let action = champ_nom_et_actions(
+                ui,
+                app.interface.lang,
+                &mut app.profils_state.profil_nom_input,
             );
-            ui.spacing_mut().item_spacing.x = PROFIL_BOUTON_GAP;
-            if bouton_action(ui, l_nouveau, false).clicked() {
-                action_nouveau = true;
-            }
-            if bouton_action(ui, l_renommer, false).clicked() {
-                action_renommer = true;
-            }
-            if bouton_action(ui, l_supprimer, true).clicked() {
-                action_supprimer = true;
-            }
-            ui.spacing_mut().button_padding = pad_theme;
-            ui.spacing_mut().item_spacing.x = gap_theme;
+            action_nouveau = action == Some(ActionProfil::Nouveau);
+            action_renommer = action == Some(ActionProfil::Renommer);
+            action_supprimer = action == Some(ActionProfil::Supprimer);
         });
 
         if let Some(nom) = bascule_vers {
@@ -220,4 +247,55 @@ pub(in crate::ui_parametres) fn poser(app: &mut App, ui: &mut egui::Ui) {
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Bord droit de la rangee du profil et bord droit utile de sa bande, dans
+    /// une fenetre Parametres a sa largeur minimale.
+    fn bords_rangee(lang: Lang) -> (f32, f32) {
+        let ctx = egui::Context::default();
+        apply_style(&ctx, Palette::graphite());
+        let entree = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(PARAMS_MIN_W, 600.0),
+            )),
+            ..Default::default()
+        };
+        let mut bords = (0.0, 0.0);
+        let _ = ctx.run(entree, |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                bande(ui, |ui| {
+                    let utile = ui.max_rect().right();
+                    let rangee = ui.horizontal(|ui| {
+                        egui::ComboBox::from_id_salt("temoin")
+                            .width(PROFIL_COMBO_W)
+                            .selected_text(tr(lang, TrKey::ProfilDefaut))
+                            .show_ui(ui, |_| {});
+                        setting_checkbox(ui, &mut false, tr(lang, TrKey::LibJouerFavoris));
+                        setting_checkbox(ui, &mut false, tr(lang, TrKey::LibHorsFavoris));
+                        champ_nom_et_actions(ui, lang, &mut String::new());
+                    });
+                    bords = (rangee.response.rect.right(), utile);
+                });
+            });
+        });
+        bords
+    }
+
+    /// Langues latines seulement : les fontes embarquees dans egui n'ont ni le
+    /// devanagari ni les sinogrammes, leur largeur y serait fausse.
+    #[test]
+    fn la_rangee_du_profil_tient_dans_la_fenetre() {
+        for lang in [Lang::Fr, Lang::En, Lang::Es, Lang::Pt] {
+            let (rangee, utile) = bords_rangee(lang);
+            assert!(
+                rangee <= utile + 0.5,
+                "{lang:?} : la rangee finit a {rangee}, la bande a {utile}"
+            );
+        }
+    }
 }

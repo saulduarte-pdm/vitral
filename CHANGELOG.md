@@ -78,6 +78,10 @@ Depuis `v0.20.0` (2026-09-09). Version préparée ; le tag n'est pas posé.
 
 ### Corrigé
 
+- **Paramètres, Profil** : en espagnol, « Eliminar » sortait de la fenêtre. Le
+  champ de nom rétrécit avant les boutons.
+- **Infobulles** : une longue infobulle revient à la ligne avant le bord de la
+  vue compacte Legacy, au lieu d'y être rognée.
 - **Fond précédent** : un écran sans fond précédent garde sa vidéo. Elle était
   coupée sans que rien ne la remplace.
 - **Gel par écran** : le clavier tactile (TabTip) ne gèle plus l'écran qu'il
@@ -1048,22 +1052,4 @@ Première version.
   la configuration.
 
 [Non publié]: https://github.com/saulduarte-pdm/vitral/compare/v0.21.0...HEAD
-[0.21.0]: https://github.com/saulduarte-pdm/vitral/compare/v0.20.0...v0.21.0
-[0.20.0]: https://github.com/saulduarte-pdm/vitral/compare/v0.19.0-alpha1...v0.20.0
-[0.15.1]: https://github.com/saulduarte-pdm/vitral/compare/v0.15.0...v0.15.1
-[0.15.0]: https://github.com/saulduarte-pdm/vitral/compare/v0.14.0...v0.15.0
-[0.14.0]: https://github.com/saulduarte-pdm/vitral/compare/v0.13.0...v0.14.0
-[0.13.0]: https://github.com/saulduarte-pdm/vitral/compare/v0.12.0...v0.13.0
-[0.12.0]: https://github.com/saulduarte-pdm/vitral/compare/v0.11.0...v0.12.0
-[0.11.0]: https://github.com/saulduarte-pdm/vitral/compare/v0.10.0...v0.11.0
-[0.10.0]: https://github.com/saulduarte-pdm/vitral/compare/v0.9.0...v0.10.0
-[0.9.0]: https://github.com/saulduarte-pdm/vitral/compare/v0.8.0...v0.9.0
-[0.8.0]: https://github.com/saulduarte-pdm/vitral/compare/v0.7.1...v0.8.0
-[0.7.1]: https://github.com/saulduarte-pdm/vitral/compare/v0.7.0...v0.7.1
-[0.7.0]: https://github.com/saulduarte-pdm/vitral/compare/v0.6.0...v0.7.0
-[0.6.0]: https://github.com/saulduarte-pdm/vitral/compare/v0.5.0...v0.6.0
-[0.5.0]: https://github.com/saulduarte-pdm/vitral/compare/v0.4.0...v0.5.0
-[0.4.0]: https://github.com/saulduarte-pdm/vitral/compare/v0.3.0...v0.4.0
-[0.3.0]: https://github.com/saulduarte-pdm/vitral/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/saulduarte-pdm/vitral/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/saulduarte-pdm/vitral/releases/tag/v0.1.0
+[0.21.0]: https://github.com/saulduarte-pdm/vitral/releases/tag/v0.21.0

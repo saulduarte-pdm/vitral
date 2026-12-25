@@ -3,7 +3,7 @@
 **Statut :** **fait**. Chantier clos.  
 **Date d'observation :** 2026-09-18.  
 **Date de clôture :** 2026-09-18.  
-**Branche :** `feat/mode-hors-favoris` ([PR #26](https://github.com/saulduarte-pdm/vitral/pull/26)).  
+**Branche :** `feat/mode-hors-favoris` (PR #26).  
 **Spec :** [`docs/archive/superpowers/specs/2026-09-18-mode-hors-favoris-design.md`](superpowers/specs/2026-09-18-mode-hors-favoris-design.md).  
 **Plan :** [`docs/archive/superpowers/plans/2026-09-18-mode-hors-favoris.md`](superpowers/plans/2026-09-18-mode-hors-favoris.md).  
 **Périmètre :** source de rotation. Mode analogue à « Jouer les favoris » qui passe **toutes** les images et vidéos **sauf** celles déjà en favoris.

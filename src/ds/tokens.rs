@@ -52,6 +52,7 @@ pub fn apply_style(ctx: &egui::Context, palette: Palette) {
         style.visuals.hyperlink_color = palette.oxide;
 
         style.spacing.button_padding = egui::vec2(12.0, 6.0);
+        style.spacing.tooltip_width = INFOBULLE_W;
         style
             .text_styles
             .insert(TextStyle::Heading, FontId::proportional(FONT_TITLE));
@@ -314,6 +315,10 @@ pub const STAT_POWER_COMPACT_SIZE: f32 = 22.0;
 pub const WINDOW_MIN_W: f32 = 760.0;
 // Largeur de la fenetre en mode compact (maquette plus etroite que le mode etendu).
 pub const COMPACT_W: f32 = 480.0;
+/// Largeur de retour a la ligne des infobulles. Les 500 px par defaut d'egui
+/// depassaient la fenetre compacte Legacy : la fin des lignes etait rognee. Les
+/// 24 px retires couvrent le cadre de l'infobulle et son filet.
+pub const INFOBULLE_W: f32 = COMPACT_W - 24.0;
 // Plafond de largeur de la fenetre quand la revue (historique en
 // cours/precedentes) est ouverte : la largeur reelle s'ajuste a la ligne la
 // plus longue (App::review_needed_w) sans depasser ce plafond ni la zone de
@@ -657,6 +662,34 @@ mod tests {
         assert_eq!(style.visuals.hyperlink_color, pal.oxide);
         assert_ne!(style.visuals.selection.bg_fill, ACCENT);
         assert_eq!(style.visuals.panel_fill, pal.bg);
+    }
+
+    #[test]
+    fn une_longue_infobulle_tient_dans_la_fenetre_compacte() {
+        let ctx = egui::Context::default();
+        apply_style(&ctx, crate::ds::palette::Palette::graphite());
+        let ecran = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(COMPACT_W, 600.0));
+        let texte = "Profil au nom beaucoup trop long pour la bande ".repeat(4);
+        let mut contenu = egui::Rect::NOTHING;
+        // Deux passes : egui ne connait la taille de l'infobulle qu'a la seconde.
+        for _ in 0..2 {
+            let entree = egui::RawInput {
+                screen_rect: Some(ecran),
+                ..Default::default()
+            };
+            let _ = ctx.run(entree, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    ui.label("Profil").show_tooltip_ui(|ui| {
+                        // Meme borne que `on_hover_text`.
+                        ui.set_max_width(ui.spacing().tooltip_width);
+                        contenu = ui.label(&texte).rect;
+                    });
+                });
+            });
+        }
+        let cadre = contenu.expand2(ctx.style().spacing.menu_margin.sum() / 2.0);
+        assert!(cadre.left() >= ecran.left(), "cadre {cadre:?}");
+        assert!(cadre.right() <= ecran.right(), "cadre {cadre:?}");
     }
 
     #[test]

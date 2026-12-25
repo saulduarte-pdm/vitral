@@ -1,6 +1,6 @@
 # Backlog — Image « ratée » (~1 s) après ban ou favori
 
-**Statut :** **livré** pour le **ban qui remplace** (PR [#9](https://github.com/saulduarte-pdm/vitral/pull/9), `ecc13b6`, mergé `493a1a9`). Recette 2026-09-14 : le fond de remplacement tient l’intervalle entier. Favori : timer inchangé (pas de pose).  
+**Statut :** **livré** pour le **ban qui remplace** (PR #9, `ecc13b6`, mergé `493a1a9`). Recette 2026-09-14 : le fond de remplacement tient l’intervalle entier. Favori : timer inchangé (pas de pose).  
 **Date d'observation :** 2026-09-07. **Livraison :** 2026-09-14.
 
 ## Décision

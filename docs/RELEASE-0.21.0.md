@@ -35,12 +35,12 @@ archive. Les anciennes pull requests et releases n'y figurent pas.
 - [ ] Créer `vitral`, vide et privé, sous le même compte : les liens de la
       documentation restent justes
 - [ ] Cloner `main` seule, sans les tags, y remplacer l'ancien identifiant
-      GitHub avec `git filter-repo` (auteurs, messages, fichiers), relancer
-      gitleaks, puis pousser
+      GitHub avec `git filter-repo` (auteurs, messages, fichiers), retirer des
+      messages les lignes `Claude-Session:`, relancer gitleaks, puis pousser
+- [ ] Dans ce clone, régler `user.name` et `user.email` sur le compte GitHub
+      avant tout nouveau commit
 - [ ] CI verte sur le dépôt neuf, encore privé
 - [ ] Description, sujets, et Social preview : `docs/img/apercu-social.png`
-- [ ] `CHANGELOG.md` : retirer les liens de comparaison des versions sans tag
-      dans le dépôt neuf
 - [ ] Poser le tag 0.21.0 dans le dépôt neuf, pas dans l'archive
 - [ ] Passer en public, activer le signalement privé de failles (Settings,
       Security) et protéger `main`
