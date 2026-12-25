@@ -10,7 +10,8 @@ ni retagger une release antérieure.
 
 - [ ] Recette « Interface Moderne » à deux écrans ([RECETTE.md](RECETTE.md)),
       sur un binaire release reconstruit juste avant
-- [ ] Passage d'une vidéo à une image : pas d'éclair noir gênant
+- [x] Passage d'une vidéo à une image : pas d'éclair noir gênant (vérifié à
+      l'œil le 2026-12-25, un écran)
 - [ ] `cargo test --locked` et `cargo build --release --locked`
 - [ ] Si `Cargo.lock` a changé : `python tools/gen_licences_rust.py`
 - [ ] Remplacer « à publier » par la date dans `CHANGELOG.md`
