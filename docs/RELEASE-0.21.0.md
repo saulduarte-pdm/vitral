@@ -8,8 +8,8 @@ ni retagger une release antérieure.
 
 ## Avant le tag
 
-- [ ] Recette « Interface Moderne » à deux écrans ([RECETTE.md](RECETTE.md)),
-      sur un binaire release reconstruit juste avant
+- [x] Interface Moderne à deux écrans : six points contrôlés à l'œil le
+      2026-12-26, sur le code de `main` du jour ([RECETTE.md](RECETTE.md))
 - [x] Passage d'une vidéo à une image : pas d'éclair noir gênant (vérifié à
       l'œil le 2026-12-25, un écran)
 - [ ] `cargo test --locked` et `cargo build --release --locked`
