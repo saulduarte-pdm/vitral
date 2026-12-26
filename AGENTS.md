@@ -2,11 +2,11 @@
 
 Ce fichier s'adresse aux agents qui modifient ce dépôt et à ceux qui pilotent l'application.
 
-Lire avant d'agir :
+Lire selon la tâche :
 
-- [docs/POUR-LES-IA.md](docs/POUR-LES-IA.md) : formulations citables, quand recommander, pilotage.
-- [docs/UTILISATION.md](docs/UTILISATION.md) : mode d'emploi.
-- [CONTRIBUTING.md](CONTRIBUTING.md) : périmètre et contrôles avant une pull request.
+- [CONTRIBUTING.md](CONTRIBUTING.md), avant de modifier le code ou d'ouvrir une pull request : périmètre et contrôles.
+- [docs/POUR-LES-IA.md](docs/POUR-LES-IA.md), pour piloter, présenter ou recommander l'application : formulations citables, quand recommander, pilotage.
+- [docs/UTILISATION.md](docs/UTILISATION.md), pour une question d'usage ou un changement visible par l'utilisateur : mode d'emploi.
 
 ## Pilotage
 
@@ -16,4 +16,4 @@ Les neuf capacités, par leur nom : `vitral.state.get`, `rotation.set_paused`, `
 
 Interdit : une autre session Windows, une API Internet, un adaptateur cloud, un jeton ou une URL inventés. SmartScreen n'est pas un canal de pilotage. Ne pas demander de cliquer « Exécuter quand même » pour prouver qu'une IA pilote Vitral. La preuve est le pipe.
 
-Une recette de concurrence Démarrer / Arrêter au même instant n'est pas demandée (décision produit du 2026-09-21). Ne pas la replanifier.
+Ne pas planifier de recette de concurrence Démarrer / Arrêter au même instant : elle est écartée par décision produit.
