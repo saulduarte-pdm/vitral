@@ -30,7 +30,7 @@ use queue::Job;
 
 pub(crate) use enabled::{decider_set_enabled, DecisionBascule};
 pub(crate) use favorites::{decider_set_favorites_mode, DecisionFavoris};
-pub(crate) use pas::{decider_pas, DecisionPas};
+pub(crate) use pas::{decider_pas, decider_pas_ecran, DecisionPas, DecisionPasEcran};
 pub(crate) use pause::DecisionPause as StatutPause;
 pub(crate) use pause::{decider_set_paused, DecisionPause};
 pub(crate) use profile::{decider_set_active, DecisionProfil};
@@ -275,6 +275,24 @@ fn executer_job(app: &mut App, job: &Job) -> String {
                 CodeErreur::PreconditionFailed,
             ),
             DecisionPas::Appliquer => {
+                let rev = bumper_revision_apres_pas(app);
+                encoder_pause(&job.request_id, &app.acp.instance_id, rev, false)
+            }
+        },
+        Commande::AdvanceDisplay { display } => match app.advance_display(display) {
+            DecisionPasEcran::EcranInconnu => encoder_erreur(
+                &job.request_id,
+                Some(&app.acp.instance_id),
+                Some(app.acp.state_revision),
+                CodeErreur::InvalidParameters,
+            ),
+            DecisionPasEcran::Refuse => encoder_erreur(
+                &job.request_id,
+                Some(&app.acp.instance_id),
+                Some(app.acp.state_revision),
+                CodeErreur::PreconditionFailed,
+            ),
+            DecisionPasEcran::Appliquer { .. } => {
                 let rev = bumper_revision_apres_pas(app);
                 encoder_pause(&job.request_id, &app.acp.instance_id, rev, false)
             }

@@ -321,6 +321,7 @@ fn gerer_connexion(
         Commande::SetActive { .. } => "profile.set_active",
         Commande::SetStop { .. } => "rotation.set_stop",
         Commande::Advance => "rotation.advance",
+        Commande::AdvanceDisplay { .. } => "rotation.advance_display",
         Commande::Previous => "rotation.previous",
     };
     let job = Job {

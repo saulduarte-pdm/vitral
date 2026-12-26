@@ -34,8 +34,8 @@ Depuis `v0.20.0` (2026-09-09). Version préparée ; le tag n'est pas posé.
   tray, `config.json`). Le scan exclut les favoris.
 - **Pipe local** `\\.\pipe\vitral-acp-v1` : même utilisateur, même session.
   Vitral reste utilisable si le pipe échoue. Contrôle local du même poste
-  (état, pause, Démarrer/Arrêter, STOP, suivant/précédent, profil actif,
-  favoris, hors favoris). Pas d'API publique ni d'adaptateur.
+  (état, pause, Démarrer/Arrêter, STOP, suivant/précédent, suivant sur un seul
+  écran, profil actif, favoris, hors favoris). Pas d'API publique ni d'adaptateur.
 - **Accrochage à la barre** : case « Accrocher la fenêtre à la barre »
   (Paramètres, écrans), cochée par défaut. La fenêtre se colle à la tranche
   de la barre (haut, bas, gauche, droite) ; décochée, elle revient au coin

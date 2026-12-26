@@ -1,6 +1,6 @@
 # Backlog — Suivant par écran (ne pas avancer les deux d'un coup)
 
-**Statut :** **codé le 2026-12-24** dans l’interface Moderne (bouton de chaque voie), recette Windows à faire. Pas dans Legacy, le tray, les raccourcis ni le pipe local. Décisions : [`specs/2026-10-02-interface-moderne-v2.md`](../specs/2026-10-02-interface-moderne-v2.md).  
+**Statut :** **codé le 2026-12-24** dans l’interface Moderne (bouton de chaque voie), recette Windows à faire. Aussi par le pipe local depuis le 2026-12-26 (`rotation.advance_display`). Pas dans Legacy, le tray ni les raccourcis. Décisions : [`specs/2026-10-02-interface-moderne-v2.md`](../specs/2026-10-02-interface-moderne-v2.md).  
 **Date d'observation :** 2026-09-24.  
 **Périmètre :** transport manuel. Le tick automatique n'est pas le sujet.
 

@@ -14,7 +14,7 @@ Spec historique priorisée (soldée) : [`specs/2026-07-02-backlog.md`](archive/s
 | Fiche | Sujet | Reprise |
 |--------|--------|---------|
 | [`BACKLOG-INTERFACE-MODERNE-V2.md`](archive/BACKLOG-INTERFACE-MODERNE-V2.md) | Seconde interface, à côté de Legacy | Codé le 2026-12-24. Fusionné (PR #42), essayé sur Windows à un écran. Reste l’essai à deux écrans ([`RECETTE.md`](RECETTE.md)). |
-| [`BACKLOG-SUIVANT-PAR-ECRAN.md`](archive/BACKLOG-SUIVANT-PAR-ECRAN.md) | Suivant sur un seul écran | Codé dans Moderne. Tray, raccourcis et pipe local : non demandés. |
+| [`BACKLOG-SUIVANT-PAR-ECRAN.md`](archive/BACKLOG-SUIVANT-PAR-ECRAN.md) | Suivant sur un seul écran | Codé dans Moderne et dans le pipe local (`rotation.advance_display`). Tray et raccourcis : non demandés. |
 | [`specs/2026-10-02-interface-moderne-v2.md`](specs/2026-10-02-interface-moderne-v2.md) | P4 : dossier assigné à un écran | Pas commencé : modèle à trancher avant tout code. |
 
 ### Partiel / optionnel
