@@ -164,8 +164,10 @@ Legacy.
 Pour un essai sans rien enregistrer : `vitral.exe --moderne` ou
 `vitral.exe --legacy`. Ces arguments sont ignorés si Vitral tourne déjà.
 
-**Couleurs de Moderne.** Paramètres → Général → Thème → « Perso » : choisir un
-fond et une couleur principale. Clair, Sombre ou Auto remettent les couleurs
+**Couleurs de Moderne.** Paramètres → Général → Thème → « Perso » : cliquer
+un des six modèles, ou choisir soi-même un fond et une couleur principale, en
+partant d'un modèle ou non. Un modèle ne fait pas perdre vos couleurs : elles
+restent proposées au bout de la rangée. Clair, Sombre ou Auto remettent les couleurs
 d'origine sans oublier les vôtres.
 
 Dans Moderne, chaque écran a sa voie. L'icône dossier ouvre l'historique de

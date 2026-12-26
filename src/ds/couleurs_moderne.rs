@@ -19,6 +19,17 @@ const CONTRASTE_TEXTE: f32 = 4.5;
 const CONTRASTE_FILET: f32 = 3.0;
 const PAS: u8 = 50;
 
+/// Modeles proposes sous la puce « Perso » : (fond, couleur principale). Les
+/// fonds sont deja lisibles tels quels, `fond_retenu` ne les change pas.
+pub const MODELES: [(&str, &str); 6] = [
+    ("#0E1A2B", "#3FA9FF"),
+    ("#1B1230", "#C38BFF"),
+    ("#0F1F17", "#3DDC84"),
+    ("#F6EBD8", "#C2410C"),
+    ("#E3ECF7", "#1D4ED8"),
+    ("#CCCCCC", "#E11D74"),
+];
+
 /// Premiere nuance entre `depart` et `vers` qui satisfait `ok`.
 fn avancer(depart: Color32, vers: Color32, ok: impl Fn(Color32) -> bool) -> Color32 {
     (0..=PAS)
@@ -73,6 +84,30 @@ impl CouleursModerne {
             actif: true,
             fond: super::palette::hex(ins.sol),
             accent: super::palette::hex(ins.signal_temoin),
+            libre: None,
+        }
+    }
+
+    /// Vrai si ces couleurs sont exactement `fond` et `accent`.
+    pub fn est(&self, fond: &str, accent: &str) -> bool {
+        self.fond.eq_ignore_ascii_case(fond) && self.accent.eq_ignore_ascii_case(accent)
+    }
+
+    /// Passe a un autre couple. Des couleurs composees a la main (ni modele,
+    /// ni couleurs d'origine) sont mises de cote dans `libre`.
+    pub fn remplacer(&mut self, fond: &str, accent: &str) {
+        let connu = MODELES.iter().any(|(f, a)| self.est(f, a))
+            || [true, false].into_iter().any(|sombre| {
+                let origine = Self::du_theme(sombre);
+                self.est(&origine.fond, &origine.accent)
+            });
+        let (fond, accent) = (fond.to_owned(), accent.to_owned());
+        let ancien = (
+            std::mem::replace(&mut self.fond, fond),
+            std::mem::replace(&mut self.accent, accent),
+        );
+        if !connu {
+            self.libre = Some(ancien);
         }
     }
 
@@ -184,6 +219,32 @@ mod tests {
             N.into_iter()
                 .flat_map(move |g| N.into_iter().map(move |b| Color32::from_rgb(r, g, b)))
         })
+    }
+
+    #[test]
+    fn modeles_affiches_tels_quels() {
+        for (fond, accent) in MODELES {
+            let fond = parse_hex(fond).unwrap();
+            assert!(parse_hex(accent).is_some());
+            assert_eq!(fond_retenu(fond), fond);
+        }
+    }
+
+    #[test]
+    fn un_modele_met_de_cote_les_couleurs_composees() {
+        let mut c = CouleursModerne::du_theme(true);
+        // Partir des couleurs d'origine ou d'un modele : rien a garder.
+        c.remplacer(MODELES[0].0, MODELES[0].1);
+        c.remplacer(MODELES[1].0, MODELES[1].1);
+        assert!(c.est(MODELES[1].0, MODELES[1].1));
+        assert_eq!(c.libre, None);
+        // Modele retouche : il devient une composition, gardee a son tour.
+        c.accent = "#FF8800".into();
+        c.remplacer(MODELES[2].0, MODELES[2].1);
+        let libre = c.libre.clone().unwrap();
+        assert_eq!(libre, (MODELES[1].0.to_owned(), "#FF8800".to_owned()));
+        c.remplacer(&libre.0, &libre.1);
+        assert!(c.est(MODELES[1].0, "#FF8800"));
     }
 
     #[test]

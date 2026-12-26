@@ -302,6 +302,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::AideInterface => "Changes the presentation only. Rotation, pause and the current wallpapers stay as they are.",
         TrKey::BtnChoisir => "Choose a wallpaper for this screen…",
         TrKey::BtnPoser => "Apply",
+        TrKey::ModelesCouleurs => "Presets",
         TrKey::CouleurFond => "Background",
         TrKey::CouleurPrincipale => "Main color",
         TrKey::BtnRetablirCouleurs => "Original colors",

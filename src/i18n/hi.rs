@@ -300,6 +300,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::AideInterface => "केवल प्रस्तुति बदलती है। रोटेशन, विराम और मौजूदा वॉलपेपर वैसे ही रहते हैं।",
         TrKey::BtnChoisir => "इस स्क्रीन के लिए वॉलपेपर चुनें…",
         TrKey::BtnPoser => "लगाएँ",
+        TrKey::ModelesCouleurs => "प्रीसेट",
         TrKey::CouleurFond => "पृष्ठभूमि",
         TrKey::CouleurPrincipale => "मुख्य रंग",
         TrKey::BtnRetablirCouleurs => "मूल रंग",

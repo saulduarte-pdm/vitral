@@ -206,6 +206,10 @@ pub struct CouleursModerne {
     pub actif: bool,
     pub fond: String,
     pub accent: String,
+    /// Dernier couple (fond, couleur principale) compose a la main, mis de
+    /// cote quand un modele le remplace. Omis tant qu'il n'y en a pas.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub libre: Option<(String, String)>,
 }
 
 /// Configuration persistée sur disque.

@@ -301,6 +301,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::AideInterface => "Cambia solo la presentación. La rotación, la pausa y los fondos actuales no se modifican.",
         TrKey::BtnChoisir => "Elegir un fondo para esta pantalla…",
         TrKey::BtnPoser => "Aplicar",
+        TrKey::ModelesCouleurs => "Modelos",
         TrKey::CouleurFond => "Fondo",
         TrKey::CouleurPrincipale => "Color principal",
         TrKey::BtnRetablirCouleurs => "Colores originales",

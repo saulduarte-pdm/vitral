@@ -295,6 +295,7 @@ mod tests {
                 actif: true,
                 fond: "#102040".into(),
                 accent: "#40C0FF".into(),
+                libre: None,
             }),
             theme: ThemeMode::Dark,
             ..Default::default()

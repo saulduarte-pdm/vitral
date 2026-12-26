@@ -295,6 +295,7 @@ pub(super) fn tr(key: TrKey) -> &'static str {
         TrKey::AideInterface => "仅更改外观。轮换、暂停和当前壁纸保持不变。",
         TrKey::BtnChoisir => "为此屏幕选择壁纸…",
         TrKey::BtnPoser => "应用",
+        TrKey::ModelesCouleurs => "预设",
         TrKey::CouleurFond => "背景",
         TrKey::CouleurPrincipale => "主色",
         TrKey::BtnRetablirCouleurs => "恢复原色",
