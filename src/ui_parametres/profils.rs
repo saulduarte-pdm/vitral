@@ -236,6 +236,7 @@ pub(in crate::ui_parametres) fn poser(app: &mut App, ui: &mut egui::Ui) {
                         app.media.monitor_count as usize,
                         app_media::HISTORIQUE_MAX,
                     );
+                    app.historique_state.oublier_recul();
                     app.media.folder_images.clear();
                     app.profils_state.profil_nom_input = app.config.profil_actif.clone();
                     app.persist();

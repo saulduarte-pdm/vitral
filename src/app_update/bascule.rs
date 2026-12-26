@@ -47,6 +47,12 @@ impl App {
             DecisionBascule::Occupe => DecisionBascule::Occupe,
             DecisionBascule::Appliquer { enabled } => {
                 self.rotation.running = enabled;
+                if enabled {
+                    // `next_tick` date d'avant l'arret : sans ce rearmement, la
+                    // minuterie poserait un premier lot avant la bascule, qui
+                    // le remplacerait aussitot par le sien.
+                    self.rearm_timer();
+                }
                 self.rotation.pending_bascule = Some(enabled);
                 self.rotation.pending_frames = 0;
                 diag::log(&format!("running={enabled} cause=set_rotation_enabled"));
@@ -258,6 +264,22 @@ mod tests_bascule {
             app.set_rotation_enabled(true),
             DecisionBascule::DejaDansLEtat
         );
+        assert_eq!(app.rotation.pending_bascule, Some(true));
+    }
+
+    #[test]
+    fn demarrer_ne_laisse_pas_la_minuterie_tirer_avant_la_bascule() {
+        let mut app = fixture_test();
+        app.config.interval_secs = 60;
+        app.rotation.next_tick = Instant::now() - Duration::from_secs(1);
+        let _ = app.set_rotation_enabled(true);
+        assert!(!crate::app_update::minuterie::timer_doit_tirer(
+            app.rotation.running,
+            app.rotation.pause_reste.is_some(),
+            app.interface.quitting,
+            Instant::now() >= app.rotation.next_tick,
+            app.rotation.ecran_noir,
+        ));
         assert_eq!(app.rotation.pending_bascule, Some(true));
     }
 
