@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="docs/img/vitral-banniere.png" alt="Vitral : deux écrans, un fond différent sur chacun, et la fenêtre compacte de l'application" width="100%">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/vitral-banniere.png">
+    <img src="docs/img/vitral-banniere.webp" alt="Vitral : deux écrans, un fond différent sur chacun, et la fenêtre de l'application qui passe d'un thème à l'autre" width="100%">
+  </picture>
 </p>
 
 <p align="center">
@@ -27,6 +30,26 @@ au disque et ne garde aucune image en mémoire.
 
 Un exécutable à lancer, sans installateur, sans compte, sans télémétrie.
 
+## À vos couleurs
+
+<p align="center">
+  <img src="docs/img/themes.webp" alt="La même fenêtre dans huit thèmes : sombre, clair, et six modèles bleu nuit, violet, vert, sable, bleu clair et gris rosé" width="100%">
+</p>
+
+Clair, sombre, ou calé sur Windows. Six modèles en un clic. Et si aucun ne vous
+va, choisissez un fond et une couleur principale : Vitral en déduit le reste et
+ajuste les textes pour qu'ils restent lisibles.
+
+<p align="center">
+  <img src="docs/img/reglage-couleurs.webp" alt="Réglage du thème : clair, sombre, auto ou perso, six modèles, puis le fond et la couleur principale au choix" width="100%">
+</p>
+
+## Une rangée par écran
+
+Choisir un fichier, passer au suivant, mettre en favori, bannir, jeter à la
+corbeille : chaque écran a ses boutons, et les autres ne bougent pas. Pour une
+vidéo, reculer ou avancer d'une ou de dix minutes.
+
 ## Ce qu'il fait
 
 | | |
@@ -38,18 +61,8 @@ Un exécutable à lancer, sans installateur, sans compte, sans télémétrie.
 | **Raccourcis globaux** | Suivant, précédent, pause, favori, bannir, sans quitter votre logiciel. |
 | **Écran noir immédiat** | Un bouton éteint les fonds et verrouille la rotation. |
 | **Écran de veille** | Vitral peut aussi devenir l'écran de veille de Windows. |
+| **Vos couleurs** | Clair, sombre, six modèles, ou un fond et une couleur principale à vous. |
 | **Six langues** | Français, anglais, espagnol, portugais, hindi, chinois. |
-
-## À quoi il ressemble
-
-<p align="center">
-  <img src="docs/img/moderne-compacte-sombre.png" alt="Vue compacte de l'interface Moderne, thème sombre : lecture en cours, une rangée par écran" width="49%">
-  <img src="docs/img/moderne-compacte-claire.png" alt="Vue compacte de l'interface Moderne, thème clair, avec une vidéo en cours" width="49%">
-</p>
-
-Une rangée par écran : choisir un fichier, passer au suivant, mettre en favori,
-bannir, jeter à la corbeille. Pour une vidéo, reculer ou avancer d'une ou de dix
-minutes.
 
 <details>
 <summary><strong>Voir la vue étendue et l'interface Legacy</strong></summary>
@@ -84,8 +97,9 @@ dans Paramètres, Général, Interface.
 > complémentaires », puis « Exécuter quand même ».
 
 La version publiée est la **0.20.0** (2026-09-09). Cette page décrit le code de
-`main`, qui deviendra la **0.21.0** : l'interface Moderne, l'écran de veille, le
-gel écran par écran et le mode hors favoris n'arrivent qu'avec elle. D'ici là,
+`main`, qui deviendra la **0.21.0** : l'interface Moderne et ses
+couleurs, l'écran de veille, le gel écran par écran et le mode hors favoris
+n'arrivent qu'avec elle. D'ici là,
 il faut [compiler](#compiler) pour les essayer.
 
 <details>
@@ -164,5 +178,6 @@ SaulDuarte. Le zip contient aussi `mpv.exe`, un programme séparé sous licence
 GPL, et des bibliothèques Rust : leurs textes sont listés dans
 [THIRD-PARTY-NOTICES.txt](packaging/store/THIRD-PARTY-NOTICES.txt).
 
-Les écrans de la bannière sont une illustration. Les fenêtres sont de vraies
-captures, prises sous Windows 11 avec des fichiers de test.
+Les fonds en vitrail sont une illustration. Les fenêtres sont de vraies captures
+de l'application, avec des fichiers de test. Celles des thèmes ont été prises
+sous Wine, avec deux écrans simulés : sous Windows 11, la police est Segoe UI.
