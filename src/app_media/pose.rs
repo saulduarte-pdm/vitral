@@ -303,7 +303,9 @@ impl App {
         self.kill_all_videos();
     }
 
-    /// Repose le lot conserve dans `current_batch` apres un ecran noir.
+    /// Repose le lot conserve dans `current_batch` apres un ecran noir. Sans
+    /// l'enregistrer : le fond courant n'a pas change, il ne doit pas devenir
+    /// son propre « Fond precedent ».
     pub(crate) fn restaurer_apres_noir(&mut self) {
         let lot = self.media.current_batch.clone();
         for (ecran, chemin) in lot.iter().enumerate() {
@@ -312,7 +314,7 @@ impl App {
             }
             // La pause posee par l'ecran noir est levee juste apres : une video
             // demarre donc en lecture.
-            let _ = self.poser_media(ecran, chemin, true, false);
+            let _ = self.poser_media(ecran, chemin, false, false);
         }
     }
 
@@ -332,7 +334,8 @@ impl App {
 
     /// Comme `apply_media_on`, avec choix d'appeler `enregistrer_precedent`.
     ///
-    /// `enregistrer == false` : pose de recul (Fond precedent). La pile
+    /// `enregistrer == false` : pose de recul (Fond precedent) ou reprise apres
+    /// un ecran noir. La pile
     /// `historique` et `previous_batch` ne bougent pas.
     ///
     /// `en_pause` : une video demarre figee sur sa premiere image. Passe a mpv

@@ -116,6 +116,7 @@ Depuis `v0.20.0` (2026-09-09). Version préparée ; le tag n'est pas posé.
   illisible dès quelques chiffres. Démarrer / Arrêter reste le témoin de
   session.
 - **Démarrer** ne pose plus deux séries de fonds coup sur coup.
+- **Fond précédent** après « Noir » puis reprise recule dès le premier appui.
 - **Suivant** après « Fond précédent » : passer en favoris ou changer de profil
   ne fait plus ressortir un fond de l'ancienne source.
 - **Pipe** : pause, STOP et zaps peignent le chrome du transport. Suivant /
