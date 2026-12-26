@@ -44,6 +44,7 @@ pub(crate) struct CorpsProjection {
     pub(crate) displays: DisplaysProj,
     pub(crate) video: VideoProj,
     pub(crate) mpv: MpvProj,
+    pub(crate) interface: InterfaceProj,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -76,6 +77,13 @@ pub(crate) struct MpvProj {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct InterfaceProj {
+    pub(crate) name: &'static str,
+    /// Modele de couleurs en vigueur, a partir de 1 ; `null` sans modele.
+    pub(crate) color_preset: Option<usize>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub(crate) struct Snapshot {
     pub(crate) instance_id: String,
     pub(crate) state_revision: u64,
@@ -96,6 +104,8 @@ pub(crate) struct EntreeProjection<'a> {
     pub(crate) sessions_en_pause: usize,
     pub(crate) mpv_absent: bool,
     pub(crate) mpv_verifie: bool,
+    pub(crate) interface: &'static str,
+    pub(crate) modele_couleurs: Option<usize>,
 }
 
 pub(crate) fn projeter(e: EntreeProjection<'_>) -> CorpsProjection {
@@ -140,6 +150,10 @@ pub(crate) fn projeter(e: EntreeProjection<'_>) -> CorpsProjection {
             playback,
         },
         mpv: MpvProj { present },
+        interface: InterfaceProj {
+            name: e.interface,
+            color_preset: e.modele_couleurs,
+        },
     }
 }
 
@@ -178,6 +192,8 @@ mod tests {
             sessions_en_pause: 0,
             mpv_absent: false,
             mpv_verifie: false,
+            interface: "moderne",
+            modele_couleurs: None,
         }
     }
 
@@ -189,6 +205,17 @@ mod tests {
         assert!(json.contains("\"kind\":\"profile\""));
         assert!(json.contains("\"playback\":\"none\""));
         assert!(json.contains("\"present\":\"unknown\""));
+    }
+
+    #[test]
+    fn interface_et_modele_exposes() {
+        let mut e = base();
+        let json = serde_json::to_string(&projeter(e)).expect("json");
+        assert!(json.contains(r#""interface":{"name":"moderne","color_preset":null}"#));
+        e = base();
+        e.modele_couleurs = Some(3);
+        let json = serde_json::to_string(&projeter(e)).expect("json");
+        assert!(json.contains(r#""color_preset":3"#));
     }
 
     #[test]

@@ -37,7 +37,7 @@ Le mainteneur a demandé de finir l’interface sans validation intermédiaire. 
 
 ### Suivant par écran
 
-Tirage dans la playlist courante pour un seul écran. Les autres écrans, leurs vidéos et la pause ne bougent pas. Sans média à tirer, un message le dit : ce geste ne noircit rien et n’arrête pas la rotation. Présent dans la voie Moderne ; pas encore dans le tray, les raccourcis ni le pipe local.
+Tirage dans la playlist courante pour un seul écran. Les autres écrans, leurs vidéos et la pause ne bougent pas. Sans média à tirer, un message le dit : ce geste ne noircit rien et n’arrête pas la rotation. Présent dans la voie Moderne ; aussi par le pipe local (`rotation.advance_display`) ; pas encore dans le tray ni les raccourcis.
 
 ### Disposition : retour du mainteneur (2026-12-24)
 

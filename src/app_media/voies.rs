@@ -458,10 +458,11 @@ impl App {
     /// par `kill_all_videos`, ni par `apply_batch_on`.
     ///
     /// La video deja en place n'est coupee qu'apres une pose reussie : en cas
-    /// d'echec, elle continue.
-    fn poser_sur_ecran(&mut self, ecran: usize, chemin: &Path) {
+    /// d'echec, elle continue. Rend vrai si le fond est pose.
+    fn poser_sur_ecran(&mut self, ecran: usize, chemin: &Path) -> bool {
         let avait_video = self.media.videos.iter().any(|v| v.screen == ecran);
         let erreur = self.apply_media_on(ecran, chemin);
+        let pose = erreur.is_none();
         match erreur {
             None => {
                 if avait_video {
@@ -487,6 +488,7 @@ impl App {
             v.raise();
         }
         self.persist_state();
+        pose
     }
 
     /// Le media qui vient d'etre pose a la main tient un intervalle complet de
@@ -505,19 +507,38 @@ impl App {
     /// autres ecrans et leur video en place, garde la pause.
     ///
     /// Sans media a tirer, l'ecran garde son fond : ce geste ne noircit rien
-    /// et n'arrete pas la rotation.
-    pub(crate) fn suivant_sur_ecran(&mut self, ecran: usize) {
+    /// et n'arrete pas la rotation. Rend vrai si un fond a ete pose.
+    pub(crate) fn suivant_sur_ecran(&mut self, ecran: usize) -> bool {
         if !self.voies_actives() || self.ecran_fige(ecran) || !self.ecran_utilisable(ecran) {
-            return;
+            return false;
         }
         diag::log(&format!("action: fond suivant ecran {ecran}"));
         match self.tirer_pour_ecran(ecran) {
             Some(chemin) => self.poser_sur_ecran(ecran, &chemin),
-            None => self.interface.status.poser(
-                tr(self.interface.lang, TrKey::StatutRienPourCetEcran),
-                NiveauStatut::Avertissement,
-            ),
+            None => {
+                self.interface.status.poser(
+                    tr(self.interface.lang, TrKey::StatutRienPourCetEcran),
+                    NiveauStatut::Avertissement,
+                );
+                false
+            }
         }
+    }
+
+    /// `suivant_sur_ecran` pour le pipe local. `display` part de 1, comme M1
+    /// et M2 dans l'interface. Refuse tant qu'une pose est en cours sur cet
+    /// ecran, comme le bouton.
+    pub(crate) fn advance_display(&mut self, display: u64) -> crate::acp::DecisionPasEcran {
+        use crate::acp::DecisionPasEcran;
+        let decision =
+            crate::acp::decider_pas_ecran(self.voies_actives(), self.media.monitor_count, display);
+        if let DecisionPasEcran::Appliquer { ecran } = decision {
+            let en_cours = self.vue_voie(ecran).verdict == Some(Verdict::EnCours);
+            if en_cours || !self.suivant_sur_ecran(ecran) {
+                return DecisionPasEcran::Refuse;
+            }
+        }
+        decision
     }
 
     fn tirer_pour_ecran(&mut self, ecran: usize) -> Option<PathBuf> {
@@ -815,11 +836,26 @@ mod tests {
             .push(VideoSession::factice(&p("autre.mp4"), 99));
         let lot = app.media.current_batch.clone();
 
-        app.suivant_sur_ecran(0);
+        assert!(!app.suivant_sur_ecran(0));
 
         assert!(app.rotation.running);
         assert_eq!(app.media.current_batch, lot);
         assert_eq!(app.media.videos.len(), 1, "l'autre ecran garde sa video");
+    }
+
+    #[test]
+    fn le_pipe_refuse_un_ecran_sans_rien_poser() {
+        use crate::acp::DecisionPasEcran;
+        let mut app = app_en_marche();
+        app.media.monitor_count = 2;
+        app.media.playlist = Some(scanner::Playlist::new(Vec::new()));
+        let lot = app.media.current_batch.clone();
+        assert_eq!(app.advance_display(3), DecisionPasEcran::EcranInconnu);
+        assert_eq!(app.advance_display(0), DecisionPasEcran::EcranInconnu);
+        assert_eq!(app.advance_display(1), DecisionPasEcran::Refuse, "vide");
+        app.rotation.ecran_noir = true;
+        assert_eq!(app.advance_display(1), DecisionPasEcran::Refuse, "STOP");
+        assert_eq!(app.media.current_batch, lot);
     }
 
     #[test]

@@ -12,7 +12,10 @@ pub(crate) const CAP_SET_EXCLUDE_FAVORITES_MODE: &str = "source.set_exclude_favo
 pub(crate) const CAP_SET_ACTIVE: &str = "profile.set_active";
 pub(crate) const CAP_SET_STOP: &str = "rotation.set_stop";
 pub(crate) const CAP_ADVANCE: &str = "rotation.advance";
+pub(crate) const CAP_ADVANCE_DISPLAY: &str = "rotation.advance_display";
 pub(crate) const CAP_PREVIOUS: &str = "rotation.previous";
+pub(crate) const CAP_SET_INTERFACE: &str = "interface.set_active";
+pub(crate) const CAP_SET_COLOR_PRESET: &str = "interface.set_color_preset";
 pub(crate) const TAILLE_MAX: usize = 65_536;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -66,7 +69,10 @@ pub(crate) enum Commande {
     SetActive { name: String },
     SetStop { enabled: bool },
     Advance,
+    AdvanceDisplay { display: u64 },
     Previous,
+    SetInterface { name: String },
+    SetColorPreset { preset: u64 },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -247,10 +253,19 @@ fn parser_objet(obj: &Map<String, Value>) -> Result<Requete, CodeErreur> {
             verifier_objet_vide(params)?;
             Commande::Advance
         }
+        CAP_ADVANCE_DISPLAY => Commande::AdvanceDisplay {
+            display: extraire_entier(params, "display")?,
+        },
         CAP_PREVIOUS => {
             verifier_objet_vide(params)?;
             Commande::Previous
         }
+        CAP_SET_INTERFACE => Commande::SetInterface {
+            name: extraire_chaine(params, "name")?,
+        },
+        CAP_SET_COLOR_PRESET => Commande::SetColorPreset {
+            preset: extraire_entier(params, "preset")?,
+        },
         _ => return Err(CodeErreur::UnknownCapability),
     };
     Ok(Requete {
@@ -286,6 +301,18 @@ fn extraire_bool(params: &Value, cle: &str) -> Result<bool, CodeErreur> {
         Some(Value::Bool(v)) => Ok(*v),
         _ => Err(CodeErreur::InvalidParameters),
     }
+}
+
+fn extraire_entier(params: &Value, cle: &str) -> Result<u64, CodeErreur> {
+    let Value::Object(m) = params else {
+        return Err(CodeErreur::InvalidParameters);
+    };
+    if m.len() != 1 {
+        return Err(CodeErreur::InvalidParameters);
+    }
+    m.get(cle)
+        .and_then(Value::as_u64)
+        .ok_or(CodeErreur::InvalidParameters)
 }
 
 fn extraire_chaine(params: &Value, cle: &str) -> Result<String, CodeErreur> {
@@ -466,6 +493,62 @@ mod tests {
     fn advance_cle_extra_est_invalide() {
         let ligne = r#"{"protocol_version":1,"request_id":"r1","capability":"rotation.advance","params":{"x":1}}"#;
         assert_eq!(parser_requete(ligne), Err(CodeErreur::InvalidParameters));
+    }
+
+    #[test]
+    fn advance_display_entier_est_accepte() {
+        let ligne = r#"{"protocol_version":1,"request_id":"d1","capability":"rotation.advance_display","params":{"display":2}}"#;
+        let q = parser_requete(ligne).expect("advance_display");
+        assert_eq!(q.commande, Commande::AdvanceDisplay { display: 2 });
+    }
+
+    #[test]
+    fn advance_display_autre_parametre_est_invalide() {
+        for params in [
+            r#"{}"#,
+            r#"{"display":"2"}"#,
+            r#"{"display":-1}"#,
+            r#"{"display":1.5}"#,
+            r#"{"display":1,"x":1}"#,
+        ] {
+            let ligne = format!(
+                r#"{{"protocol_version":1,"request_id":"r1","capability":"rotation.advance_display","params":{params}}}"#
+            );
+            assert_eq!(parser_requete(&ligne), Err(CodeErreur::InvalidParameters));
+        }
+    }
+
+    #[test]
+    fn interface_et_modele_sont_acceptes() {
+        let cas = [
+            (
+                r#""interface.set_active","params":{"name":"moderne"}"#,
+                Commande::SetInterface {
+                    name: "moderne".to_owned(),
+                },
+            ),
+            (
+                r#""interface.set_color_preset","params":{"preset":3}"#,
+                Commande::SetColorPreset { preset: 3 },
+            ),
+        ];
+        for (fin, attendue) in cas {
+            let ligne = format!(r#"{{"protocol_version":1,"request_id":"i1","capability":{fin}}}"#);
+            assert_eq!(
+                parser_requete(&ligne).expect("interface").commande,
+                attendue
+            );
+        }
+    }
+
+    #[test]
+    fn modele_refuse_une_couleur_libre() {
+        for params in [r##"{"preset":"#FF0000"}"##, r##"{"fond":"#FF0000"}"##] {
+            let ligne = format!(
+                r#"{{"protocol_version":1,"request_id":"i1","capability":"interface.set_color_preset","params":{params}}}"#
+            );
+            assert_eq!(parser_requete(&ligne), Err(CodeErreur::InvalidParameters));
+        }
     }
 
     #[test]

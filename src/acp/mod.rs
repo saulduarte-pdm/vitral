@@ -5,6 +5,7 @@ pub(crate) mod contract;
 mod enabled;
 mod favorites;
 pub(crate) mod identite;
+mod interface;
 mod pas;
 mod pause;
 mod pipe;
@@ -30,7 +31,8 @@ use queue::Job;
 
 pub(crate) use enabled::{decider_set_enabled, DecisionBascule};
 pub(crate) use favorites::{decider_set_favorites_mode, DecisionFavoris};
-pub(crate) use pas::{decider_pas, DecisionPas};
+pub(crate) use interface::{coquille_nommee, decider_modele, nom_coquille, DecisionInterface};
+pub(crate) use pas::{decider_pas, decider_pas_ecran, DecisionPas, DecisionPasEcran};
 pub(crate) use pause::DecisionPause as StatutPause;
 pub(crate) use pause::{decider_set_paused, DecisionPause};
 pub(crate) use profile::{decider_set_active, DecisionProfil};
@@ -279,6 +281,24 @@ fn executer_job(app: &mut App, job: &Job) -> String {
                 encoder_pause(&job.request_id, &app.acp.instance_id, rev, false)
             }
         },
+        Commande::AdvanceDisplay { display } => match app.advance_display(display) {
+            DecisionPasEcran::EcranInconnu => encoder_erreur(
+                &job.request_id,
+                Some(&app.acp.instance_id),
+                Some(app.acp.state_revision),
+                CodeErreur::InvalidParameters,
+            ),
+            DecisionPasEcran::Refuse => encoder_erreur(
+                &job.request_id,
+                Some(&app.acp.instance_id),
+                Some(app.acp.state_revision),
+                CodeErreur::PreconditionFailed,
+            ),
+            DecisionPasEcran::Appliquer { .. } => {
+                let rev = bumper_revision_apres_pas(app);
+                encoder_pause(&job.request_id, &app.acp.instance_id, rev, false)
+            }
+        },
         Commande::Previous => match app.previous() {
             DecisionPas::RotationArretee => encoder_erreur(
                 &job.request_id,
@@ -291,7 +311,37 @@ fn executer_job(app: &mut App, job: &Job) -> String {
                 encoder_pause(&job.request_id, &app.acp.instance_id, rev, false)
             }
         },
+        Commande::SetInterface { ref name } => {
+            let decision = app.set_interface(name);
+            repondre_interface(app, &job.request_id, decision)
+        }
+        Commande::SetColorPreset { preset } => {
+            let decision = app.set_modele_couleurs(preset);
+            repondre_interface(app, &job.request_id, decision)
+        }
     }
+}
+
+fn repondre_interface(app: &mut App, request_id: &str, decision: DecisionInterface) -> String {
+    let code = match decision {
+        DecisionInterface::Inconnu => CodeErreur::InvalidParameters,
+        DecisionInterface::Refuse => CodeErreur::PreconditionFailed,
+        DecisionInterface::Appliquer | DecisionInterface::DejaDansLEtat => {
+            synchroniser_revision(app);
+            return encoder_pause(
+                request_id,
+                &app.acp.instance_id,
+                app.acp.state_revision,
+                decision == DecisionInterface::DejaDansLEtat,
+            );
+        }
+    };
+    encoder_erreur(
+        request_id,
+        Some(&app.acp.instance_id),
+        Some(app.acp.state_revision),
+        code,
+    )
 }
 
 pub(crate) fn synchroniser_revision(app: &mut App) {
@@ -336,6 +386,8 @@ fn corps_depuis_app(app: &App) -> CorpsProjection {
         sessions_en_pause,
         mpv_absent: app.media.mpv_absent,
         mpv_verifie,
+        interface: nom_coquille(app.interface.coquille),
+        modele_couleurs: app.modele_couleurs(),
     })
 }
 

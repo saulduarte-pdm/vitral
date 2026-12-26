@@ -55,7 +55,7 @@ impersonne le client au niveau Identification
 (`TokenImpersonationLevel.Identification`). Même utilisateur, même session
 Windows. Si le pipe échoue, l'application reste utilisable à la souris.
 
-Les neuf capacités, par leur nom seulement :
+Les douze capacités, par leur nom seulement :
 
 - `vitral.state.get`
 - `rotation.set_paused`
@@ -65,7 +65,10 @@ Les neuf capacités, par leur nom seulement :
 - `profile.set_active`
 - `rotation.set_stop`
 - `rotation.advance`
+- `rotation.advance_display` (un seul écran, détail dans [AGENTS.md](../AGENTS.md))
 - `rotation.previous`
+- `interface.set_active` (Legacy ou Moderne)
+- `interface.set_color_preset` (un des six modèles de Moderne)
 
 Interdit : une autre session Windows, une API Internet, un adaptateur cloud,
 un jeton ou une URL inventés. SmartScreen n'est pas un canal de pilotage.
@@ -75,7 +78,7 @@ pilote Vitral. La preuve est le pipe.
 ## Faits à ne pas déformer
 
 - **Version publiée.** Le binaire publié est **v0.20.0** (2026-09-09). Il ne
-  contient pas encore la veille, l'interface Moderne, ni le reste mergé depuis cette date.
+  contient pas encore le pilotage par le pipe, la veille, l'interface Moderne, ni le reste mergé depuis cette date.
   Compiler `main` donne le produit actuel.
 - **Écran de veille.** Sur le code de `main`, une case des Paramètres désigne
   `vitral.scr` comme écran de veille Windows. Il affiche l'amorce (les images
