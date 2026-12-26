@@ -1,6 +1,6 @@
 # Politique de confidentialité — Vitral
 
-Dernière mise à jour : 5 octobre 2026.
+Dernière mise à jour : 26 décembre 2026.
 
 Vitral est un programme Windows qui change le fond d’écran à partir de dossiers que vous choisissez sur votre ordinateur. Cette politique décrit ce qui reste sur la machine.
 
@@ -14,7 +14,7 @@ Sur l’ordinateur, Vitral lit :
 - la configuration et l’historique de rotation, dans `%APPDATA%\Vitral\` (`config.json`, `state.json`) ;
 - quelques réglages Windows que vous activez vous-même : lancement au démarrage, écran de veille, fond d’écran.
 
-Vitral écrit uniquement ces réglages, et un journal local `diagnostic.log` si l’écriture est possible. Rien de tout cela n’est transmis.
+Vitral écrit uniquement ces réglages et deux journaux locaux : `diagnostic.log`, et `acp-audit.jsonl` pour les commandes reçues d’un autre programme de votre session. Rien de tout cela n’est transmis.
 
 ## Programmes sur la même session
 

@@ -137,8 +137,8 @@ l'historique restent dans `%APPDATA%\Vitral`. Voir la
 ## Pilotage par une IA
 
 Un programme de la même session Windows peut lire l'état de Vitral et commander
-la rotation par un pipe local, `\\.\pipe\vitral-acp-v1`. Rien ne passe par
-Internet. Les capacités et les limites sont dans [AGENTS.md](AGENTS.md).
+la rotation, l'interface et les modèles de couleurs par un pipe local,
+`\\.\pipe\vitral-acp-v1`. Rien ne passe par Internet. Les capacités et les limites sont dans [AGENTS.md](AGENTS.md).
 
 ## Compiler
 

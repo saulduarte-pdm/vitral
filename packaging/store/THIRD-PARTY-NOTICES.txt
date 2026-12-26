@@ -13,9 +13,9 @@ components, so the binary is distributed under the GNU General Public License,
 version 3. The full text is in GPL-3.0.txt.
 
 Corresponding source for mpv.exe:
-- mpv, commit 304426c: https://github.com/mpv-player/mpv
+- mpv, commit afd386480c: https://github.com/mpv-player/mpv
 - build scripts, and the list of every bundled library with its source,
-  release 20260610: https://github.com/shinchiro/mpv-winbuild-cmake
+  release 20261210: https://github.com/shinchiro/mpv-winbuild-cmake
 
 The binary is unmodified. The exact archive and its SHA256 are pinned in
 .github/workflows/release.yml in the Vitral repository.
