@@ -6,7 +6,7 @@
 //! se partagent la largeur restante de la bande pour que la rangée aille
 //! jusqu'au bord au lieu de laisser un vide après le bouton.
 
-use crate::config::{SombreVariante, ThemeMode};
+use crate::config::{Coquille, CouleursModerne, SombreVariante, ThemeMode};
 use crate::ds::*;
 use crate::i18n::{tr, TrKey};
 use crate::App;
@@ -17,6 +17,10 @@ pub(in crate::ui_parametres) struct Choix {
     pub mode: Option<ThemeMode>,
     pub variante: Option<SombreVariante>,
     pub bascule_jetons: bool,
+    /// Moderne : passer aux couleurs personnalisees.
+    pub perso_moderne: bool,
+    /// Moderne : fond et couleur principale en cours d'edition.
+    pub couleurs: Option<super::couleurs::Edition>,
 }
 
 /// Répartit `surplus` sur `n` puces. Fonction pure, extraite pour être
@@ -50,6 +54,8 @@ pub(in crate::ui_parametres) fn poser(app: &App, ui: &mut egui::Ui) -> Choix {
         mode: None,
         variante: None,
         bascule_jetons: false,
+        perso_moderne: false,
+        couleurs: None,
     };
 
     bande_section(ui, tr(lang, TrKey::TitreBandeTheme), |ui| {
@@ -57,6 +63,7 @@ pub(in crate::ui_parametres) fn poser(app: &App, ui: &mut egui::Ui) -> Choix {
         // trois habillages sont des variantes de nuit. Moderne ne les connait
         // pas : seuls ses modes sont proposes.
         let moderne = app.moderne();
+        let perso = moderne && app.config.couleurs_moderne().is_some();
         let sombre_visible = !moderne
             && (matches!(cur, ThemeMode::Dark)
                 || (cur == ThemeMode::Auto && ui.visuals().dark_mode));
@@ -101,8 +108,16 @@ pub(in crate::ui_parametres) fn poser(app: &App, ui: &mut egui::Ui) -> Choix {
             |ui| {
                 piste_segmentee(ui, |ui| {
                     for (i, (mode, texte)) in modes.iter().enumerate() {
-                        if puce(ui, cur == *mode, texte, nat[i] + part).clicked() {
+                        let choisi = cur == *mode && !perso;
+                        if puce(ui, choisi, texte, nat[i] + part).clicked() {
                             choix.mode = Some(*mode);
+                        }
+                    }
+                    if moderne {
+                        let texte = tr(lang, TrKey::HabillagePerso);
+                        let w = largeur_puce(ui, texte);
+                        if puce(ui, perso, texte, w).clicked() && !perso {
+                            choix.perso_moderne = true;
                         }
                     }
                 });
@@ -122,6 +137,9 @@ pub(in crate::ui_parametres) fn poser(app: &App, ui: &mut egui::Ui) -> Choix {
                 }
             },
         );
+        if moderne {
+            choix.couleurs = super::couleurs::poser(app, ui);
+        }
     });
     choix
 }
@@ -129,8 +147,32 @@ pub(in crate::ui_parametres) fn poser(app: &App, ui: &mut egui::Ui) -> Choix {
 /// Applique les intentions rendues par `poser`. Séparé du rendu : `App` y est
 /// emprunté en mutable, ce que la closure de rendu ne permet pas.
 pub(in crate::ui_parametres) fn appliquer(app: &mut App, choix: Choix, sys_dark: bool) {
+    if let Some(edition) = choix.couleurs {
+        app.config.couleurs_moderne = Some(edition.couleurs);
+        if edition.ecrire {
+            app.persist();
+        }
+    }
     if let Some(t) = choix.mode {
         app.config.theme = t;
+        // Les couleurs de Moderne restent en reserve pour « Perso ».
+        if let Some(couleurs) = app.config.couleurs_moderne.as_mut() {
+            if app.interface.coquille == Coquille::Moderne {
+                couleurs.actif = false;
+            }
+        }
+        app.persist();
+    }
+    if choix.perso_moderne {
+        // Premiere fois : partir des couleurs a l'ecran.
+        let mut couleurs = app
+            .config
+            .couleurs_moderne
+            .take()
+            .filter(|c| c.lire().is_some())
+            .unwrap_or_else(|| CouleursModerne::du_theme(sys_dark));
+        couleurs.actif = true;
+        app.config.couleurs_moderne = Some(couleurs);
         app.persist();
     }
     if let Some(v) = choix.variante {
@@ -202,5 +244,65 @@ mod tests {
                 assert_eq!(l.iter().filter(|b| *b == a).count(), 1, "{a} en double");
             }
         }
+    }
+
+    fn choix_vide() -> Choix {
+        Choix {
+            mode: None,
+            variante: None,
+            bascule_jetons: false,
+            perso_moderne: false,
+            couleurs: None,
+        }
+    }
+
+    #[test]
+    fn perso_de_moderne_ne_touche_pas_aux_couleurs_de_legacy() {
+        let mut app = crate::app_update::tests_support::fixture_test();
+        app.interface.coquille = Coquille::Moderne;
+        let legacy = Palette::ardoise().vers_perso();
+        app.config.palette_perso = Some(legacy.clone());
+        app.config.sombre_variante = SombreVariante::Perso;
+
+        let perso = Choix {
+            perso_moderne: true,
+            ..choix_vide()
+        };
+        appliquer(&mut app, perso, true);
+        assert_eq!(
+            app.config.couleurs_moderne,
+            Some(CouleursModerne::du_theme(true))
+        );
+        assert_eq!(app.config.palette_perso, Some(legacy));
+        assert_eq!(app.config.sombre_variante, SombreVariante::Perso);
+
+        // Revenir a un theme garde les couleurs en reserve.
+        let clair = Choix {
+            mode: Some(ThemeMode::Light),
+            ..choix_vide()
+        };
+        appliquer(&mut app, clair, true);
+        assert!(app.config.couleurs_moderne().is_none());
+        let relue = crate::config::Config::load(&app.config_path);
+        assert!(relue.couleurs_moderne.is_some_and(|c| !c.actif));
+        let _ = std::fs::remove_file(&app.config_path);
+    }
+
+    #[test]
+    fn legacy_ignore_les_couleurs_de_moderne() {
+        let config = crate::config::Config {
+            couleurs_moderne: Some(CouleursModerne {
+                actif: true,
+                fond: "#102040".into(),
+                accent: "#40C0FF".into(),
+            }),
+            theme: ThemeMode::Dark,
+            ..Default::default()
+        };
+        assert_eq!(
+            Palette::pour_coquille(Coquille::Legacy, &config, true),
+            Palette::graphite()
+        );
+        assert!(Palette::pour_coquille(Coquille::Moderne, &config, true).accent_libre);
     }
 }

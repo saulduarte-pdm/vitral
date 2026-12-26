@@ -50,7 +50,7 @@ pub fn apply_style(ctx: &egui::Context, palette: Palette) {
 
         // Texte choisi d'une liste : en clair, le bleu d'egui sur brique est
         // illisible ; meme choix que les puces (brique sur oxide pale).
-        if palette.est_clair() {
+        if palette.est_clair() || palette.accent_libre {
             style.visuals.selection.bg_fill = palette.oxide_dim;
             style.visuals.selection.stroke.color = palette.oxide_label();
         } else {

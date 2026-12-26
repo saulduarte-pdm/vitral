@@ -10,10 +10,13 @@ pub struct Palette {
     pub ink_muted: Color32,
     pub oxide: Color32,
     pub oxide_dim: Color32,
+    /// Couleur principale choisie par l'utilisateur (Moderne) : les encres de
+    /// la famille oxyde la suivent, le danger garde son rouge.
+    pub accent_libre: bool,
 }
 
 /// Luminance relative WCAG.
-fn luminance(c: Color32) -> f32 {
+pub fn luminance(c: Color32) -> f32 {
     let canal = |v: u8| {
         let v = f32::from(v) / 255.0;
         if v <= 0.04045 {
@@ -43,6 +46,12 @@ pub fn contraste(a: Color32, b: Color32) -> f32 {
     (a.max(b) + 0.05) / (a.min(b) + 0.05)
 }
 
+/// Melange lineaire de `a` vers `b` (`t` de 0 a 1).
+pub fn melanger(a: Color32, b: Color32, t: f32) -> Color32 {
+    let c = |x: u8, y: u8| (f32::from(x) + (f32::from(y) - f32::from(x)) * t).round() as u8;
+    Color32::from_rgb(c(a.r(), b.r()), c(a.g(), b.g()), c(a.b(), b.b()))
+}
+
 fn rgb(h: u32) -> Color32 {
     Color32::from_rgb(
         ((h >> 16) & 0xFF) as u8,
@@ -70,6 +79,7 @@ impl Palette {
             ink_muted: rgb(0x8F9398),
             oxide: rgb(0xD8624A),
             oxide_dim: rgb(0x2B1C19),
+            accent_libre: false,
         }
     }
 
@@ -82,6 +92,7 @@ impl Palette {
             ink_muted: rgb(0x6A675C),
             oxide: rgb(0xB84A31),
             oxide_dim: rgb(0xF6E2DA),
+            accent_libre: false,
         }
     }
 
@@ -94,6 +105,7 @@ impl Palette {
             ink_muted: rgb(0x869099),
             oxide: rgb(0xD8624A),
             oxide_dim: rgb(0x2E1D1B),
+            accent_libre: false,
         }
     }
 
@@ -108,6 +120,7 @@ impl Palette {
             ink_muted: parse_hex(&p.ink_muted)?,
             oxide: parse_hex(&p.oxide)?,
             oxide_dim: parse_hex(&p.oxide_dim)?,
+            accent_libre: false,
         })
     }
 
@@ -122,6 +135,7 @@ impl Palette {
             ink_muted: rgb(0xC2C0BA),
             oxide: rgb(0xF07A58),
             oxide_dim: rgb(0x3A1F18),
+            accent_libre: false,
         }
     }
 
@@ -135,16 +149,23 @@ impl Palette {
             ink_muted: rgb(0x585854),
             oxide: rgb(0xB0432A),
             oxide_dim: rgb(0xF8E3DC),
+            accent_libre: false,
         }
     }
 
-    /// Palette de l'interface peinte. Moderne ne connait que Clair, Sombre et
-    /// Auto : les habillages sombres et les jetons Perso restent a Legacy.
+    /// Palette de l'interface peinte. Moderne a Clair, Sombre, Auto et ses
+    /// propres couleurs ; les habillages sombres et les jetons Perso restent a
+    /// Legacy.
     pub fn pour_coquille(
         coquille: Coquille,
         config: &crate::config::Config,
         sys_dark: bool,
     ) -> Self {
+        if coquille == Coquille::Moderne {
+            if let Some((fond, accent)) = config.couleurs_moderne() {
+                return super::Instrument::perso(fond, accent).palette_perso();
+            }
+        }
         match (coquille, config.theme) {
             (Coquille::Legacy, _) => Self::depuis_config(config, sys_dark),
             (Coquille::Moderne, ThemeMode::Light) => Self::instrument_jour(),
@@ -189,13 +210,17 @@ impl Palette {
     }
 
     pub fn est_clair(self) -> bool {
-        self.bg.r() > 128
+        luminance(self.bg) > 0.18
     }
 
     /// `encre` telle quelle sur un theme sombre. En clair, la meme teinte
     /// assombrie jusqu'au contraste de texte (4,5) sur les fonds du theme.
     /// Les accents (ambre, or, pastels) sont choisis pour le sombre.
     pub fn lisible(self, encre: Color32) -> Color32 {
+        if self.accent_libre {
+            let fonds = [self.bg, self.surface, self.oxide_dim];
+            return super::couleurs_moderne::ajuster(encre, &fonds, !self.est_clair(), 4.5);
+        }
         if !self.est_clair() {
             return encre;
         }
@@ -216,7 +241,9 @@ impl Palette {
 
     /// Encre oxide lisible : saumon sur fond sombre, brique sur Papier.
     pub fn oxide_label(self) -> Color32 {
-        if self.bg.r() > 128 {
+        if self.accent_libre {
+            self.oxide
+        } else if self.est_clair() {
             rgb(0x8E3520)
         } else {
             rgb(0xF0A493)

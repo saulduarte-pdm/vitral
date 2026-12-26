@@ -8,6 +8,7 @@
 mod avance;
 mod bannis;
 mod coquille;
+mod couleurs;
 mod dossiers;
 mod ecrans;
 mod favoris;

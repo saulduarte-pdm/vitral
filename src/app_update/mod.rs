@@ -72,12 +72,24 @@ fn executer_debut_de_frame(app: &mut App, ctx: &egui::Context) {
 fn executer_apres_hwnd(app: &mut App, ctx: &egui::Context) {
     fenetre::autoplay(app);
     // Applique la préférence de thème (clair / sombre / suivi système).
-    ctx.set_theme(egui::ThemePreference::from(app.config.theme));
+    // Des couleurs personnalisees imposent le leur : celui du fond choisi.
+    let perso = app
+        .config
+        .couleurs_moderne()
+        .filter(|_| app.interface.coquille == crate::config::Coquille::Moderne);
+    ctx.set_theme(match perso {
+        Some((fond, _)) if crate::ds::fond_sombre(fond) => egui::ThemePreference::Dark,
+        Some(_) => egui::ThemePreference::Light,
+        None => egui::ThemePreference::from(app.config.theme),
+    });
     // Apres set_theme, ctx.theme() reflete le clair/sombre resolu (Auto inclus).
     let sys_dark = ctx.theme() == egui::Theme::Dark;
     let pal = crate::ds::Palette::pour_coquille(app.interface.coquille, &app.config, sys_dark);
     if app.interface.cached_palette != Some(pal) {
         app.interface.cached_palette = Some(pal);
+        if let Some((fond, accent)) = perso {
+            crate::ds::Instrument::perso(fond, accent).poser_perso(ctx);
+        }
         crate::ds::apply_style(ctx, pal);
     }
     fenetre::installer_handlers(app, ctx);

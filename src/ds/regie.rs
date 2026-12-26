@@ -130,9 +130,22 @@ fn pole_clair(pal: &Palette) -> Color32 {
     }
 }
 
+/// Palette d'usine du meme cote (clair ou sombre) : bannir et supprimer
+/// gardent leur rouge quand la couleur principale est libre.
+fn famille_oxyde(pal: &Palette) -> Palette {
+    if pal.est_clair() {
+        Palette::instrument_jour()
+    } else {
+        Palette::instrument_nuit()
+    }
+}
+
 /// Encre Bannir : rose pastel de la famille oxyde (réversible).
 /// Distinct de `COLOR_ERROR` (erreurs vraies) et de `encre_corbeille`.
 pub fn encre_bannir(pal: &Palette) -> Color32 {
+    if pal.accent_libre {
+        return pal.lisible(encre_bannir(&famille_oxyde(pal)));
+    }
     pal.lisible(melange(
         pal.oxide_label(),
         pole_clair(pal),
@@ -142,6 +155,9 @@ pub fn encre_bannir(pal: &Palette) -> Color32 {
 
 /// Encre Corbeille : oxyde plus saturé que Bannir, moins que `COLOR_ERROR`.
 pub fn encre_corbeille(pal: &Palette) -> Color32 {
+    if pal.accent_libre {
+        return pal.lisible(encre_corbeille(&famille_oxyde(pal)));
+    }
     melange(pal.oxide_label(), pal.oxide, CORBEILLE_MELANGE_OXIDE)
 }
 
@@ -319,8 +335,11 @@ pub fn largeur_bouton_action(ui: &Ui, texte: &str) -> f32 {
 /// decale le curseur du parent : les boutons voisins se chevauchent et le
 /// cluster deborde de sa bande (constate sur Favoris et Bannis).
 pub fn bouton_action(ui: &mut Ui, texte: &str, accent: bool) -> Response {
-    let couleur = if accent {
-        palette_ui(ui).oxide_label()
+    let pal = palette_ui(ui);
+    let couleur = if accent && pal.accent_libre {
+        encre_corbeille(&pal)
+    } else if accent {
+        pal.oxide_label()
     } else {
         ui.visuals().text_color()
     };

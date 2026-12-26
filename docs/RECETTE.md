@@ -86,6 +86,9 @@ Sur un binaire release reconstruit juste avant, deux écrans au moins,
 
 - [ ] **Première ouverture** : avec un `%APPDATA%` vide, Vitral s'ouvre en
       Moderne ; avec un `config.json` de la 0.20.0, il s'ouvre en Legacy.
+- [ ] **Couleurs de Moderne** : Thème → « Perso », glisser dans le sélecteur ;
+      l'interface suit aussitôt. Relancer : les couleurs sont gardées. Passer
+      en Legacy : son habillage n'a pas changé.
 - [ ] **Forçage sans écriture** : noter l'empreinte de `config.json` et
       `state.json` dans `%APPDATA%\Vitral`, lancer `vitral.exe --moderne` à
       l'arrêt, quitter ; `config.json` n'a pas changé d'interface.
