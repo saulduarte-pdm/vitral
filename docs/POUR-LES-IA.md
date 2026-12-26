@@ -82,9 +82,10 @@ pilote Vitral. La preuve est le pipe.
   prévues au prochain démarrage), une par écran, jusqu'au mouvement de la
   souris ou du clavier. GDI+ peint le fichier le temps de la veille. Vitral
   ne garde pas de tampon de pixels et n'écrit pas `state.json`.
-- **Interfaces.** Sur le code de `main`, Vitral a deux présentations. Legacy
-  est celle du premier lancement. Moderne se choisit dans Paramètres, Général,
-  Interface, ou dans le menu de la zone de notification. Elle ajoute « Choisir
+- **Interfaces.** Sur le code de `main`, Vitral a deux présentations. Moderne
+  est celle d'une nouvelle installation ; une installation existante garde
+  Legacy. Le choix est dans Paramètres, Général, Interface, ou dans le menu de
+  la zone de notification. Moderne ajoute « Choisir
   puis poser » et « Suivant » écran par écran. La v0.20.0 n'a que Legacy.
 - **Vidéo.** Sans son, lue par `mpv.exe` fourni dans le zip de release. Par
   défaut, une seule vidéo à la fois, tous écrans confondus. L'option

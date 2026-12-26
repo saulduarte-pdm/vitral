@@ -1,7 +1,7 @@
 # Interface utilisateur
 
-Guide de l'interface **Legacy**, celle du premier lancement. L'interface
-**Moderne** est décrite dans [`DESIGN.md`](DESIGN.md#interface-moderne) et dans
+Guide de l'interface **Legacy**, que gardent les installations antérieures à la
+0.21.0. L'interface **Moderne**, celle d'une nouvelle installation, est décrite dans [`DESIGN.md`](DESIGN.md#interface-moderne) et dans
 le [mode d'emploi](UTILISATION.md).
 
 ---

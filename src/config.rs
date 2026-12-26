@@ -297,8 +297,8 @@ pub struct Config {
     /// Intervalles de session (durée, pause, répétitions, preset).
     #[serde(default, skip_serializing_if = "IntervallesSession::est_defaut")]
     pub intervalles_session: IntervallesSession,
-    /// Interface choisie durablement. Omise tant qu'elle vaut Legacy, pour ne
-    /// pas reecrire une config anterieure.
+    /// Interface choisie durablement. Omise tant qu'elle vaut Legacy : son
+    /// absence designe une config anterieure a Moderne (voir `Config::load`).
     #[serde(default, skip_serializing_if = "Coquille::est_legacy")]
     pub coquille: Coquille,
 }
@@ -389,11 +389,19 @@ impl Config {
     /// Charge la config depuis `path`, ou renvoie une config par défaut
     /// si le fichier est absent ou invalide. L'intervalle lu est toujours
     /// ramené au minimum autorisé (`MIN_INTERVAL_SECS`).
+    ///
+    /// Fichier absent = nouvelle installation : elle s'ouvre en Moderne. Un
+    /// fichier présent mais sans `coquille` ou illisible vient d'une
+    /// installation existante, qui garde Legacy.
     pub fn load(path: &Path) -> Self {
-        let mut config: Self = std::fs::read_to_string(path)
-            .ok()
-            .and_then(|s| serde_json::from_str(&s).ok())
-            .unwrap_or_default();
+        let mut config: Self = match std::fs::read_to_string(path) {
+            Ok(s) => serde_json::from_str(&s).unwrap_or_default(),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Self {
+                coquille: Coquille::Moderne,
+                ..Self::default()
+            },
+            Err(_) => Self::default(),
+        };
         config.interval_secs = config.interval_secs.max(MIN_INTERVAL_SECS);
         config.intervalles_session.normaliser();
         crate::profil::normaliser(&mut config);
@@ -1006,6 +1014,7 @@ mod tests {
                     nom: String::new(),
                     folders: Vec::new(),
                 }],
+                coquille: Coquille::Moderne,
                 ..Config::default()
             }
         );

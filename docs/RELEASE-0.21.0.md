@@ -50,8 +50,9 @@ archive. Les anciennes pull requests et releases n'y figurent pas.
 
 > **Une nouvelle interface, et chaque écran devient indépendant.**
 >
-> - **Interface Moderne**, en option : une rangée par écran, thème clair ou
->   sombre. Paramètres, Général, Interface. Legacy reste l'interface par défaut.
+> - **Interface Moderne** : une rangée par écran, thème clair ou sombre. Une
+>   nouvelle installation s'ouvre avec elle. Si vous utilisiez déjà Vitral, vous
+>   gardez Legacy ; Moderne est dans Paramètres, Général, Interface.
 > - **Choisir puis poser** : préparez le fond d'un écran sans rien changer aux
 >   autres.
 > - **Suivant par écran** : un écran avance, les autres gardent leur fond.

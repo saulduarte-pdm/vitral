@@ -98,6 +98,29 @@ mod tests {
     }
 
     #[test]
+    fn nouvelle_installation_en_moderne_config_existante_en_legacy() {
+        let chemin =
+            std::env::temp_dir().join(format!("vitral_coquille_neuve_{}.json", std::process::id()));
+        let _ = std::fs::remove_file(&chemin);
+        let mut config = Config::load(&chemin);
+        assert_eq!(config.coquille, Coquille::Moderne);
+        assert!(!chemin.exists(), "le chargement n'ecrit rien");
+
+        // Le premier enregistrement garde Moderne ; un passage a Legacy tient
+        // aussi, bien qu'il soit omis du fichier.
+        for coquille in [Coquille::Moderne, Coquille::Legacy] {
+            config.coquille = coquille;
+            config.save(&chemin).unwrap();
+            assert_eq!(Config::load(&chemin).coquille, coquille);
+        }
+
+        // Config enregistree avant l'arrivee de Moderne.
+        std::fs::write(&chemin, r#"{"folders":[],"interval_secs":300}"#).unwrap();
+        assert_eq!(Config::load(&chemin).coquille, Coquille::Legacy);
+        let _ = std::fs::remove_file(&chemin);
+    }
+
+    #[test]
     fn legacy_est_omis_du_json_et_moderne_relu() {
         let legacy = serde_json::to_string(&Config::default()).unwrap();
         assert!(!legacy.contains("coquille"));

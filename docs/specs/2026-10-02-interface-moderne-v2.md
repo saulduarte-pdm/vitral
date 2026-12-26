@@ -17,7 +17,7 @@ Le mainteneur a demandé de finir l’interface sans validation intermédiaire. 
 ### Coquille
 
 - Reprise depuis zéro sur `main`, selon le contrat du jalon C : le stash local n’a pas servi.
-- Legacy reste le défaut partout, y compris pour une installation neuve, tant que la recette Windows n’est pas faite.
+- Moderne est le défaut d’une installation neuve (`config.json` absent), décision du mainteneur du 2026-12-26 après l’essai à deux écrans. Une config existante sans `coquille`, ou illisible, reste en Legacy.
 - Moderne ne propose que Clair, Sombre et Auto. Les habillages sombres et les jetons Perso restent à Legacy et ne sont pas effacés.
 
 ### Les trois blocages du jalon P
@@ -66,7 +66,7 @@ La disposition des maquettes, une voie de trois rangées par écran, est **rejet
 | **Réflexion** | Fermer les trois blocages du jalon P, puis le suivant par écran et le P4, dans cet ordre | Coder `poser_choisi`, un suivant ciblé, ou une assignation dossier → écran |
 | **Implémentation** | Rejouer le jalon C sur le `main` d’aujourd’hui, puis la recette témoin | Appliquer le stash tel quel ; dessiner Moderne ; changer le moteur média |
 
-Moderne par défaut pour les nouvelles installations n’est acquis que lorsque le jalon P est signé. Jusque-là, Legacy reste le défaut, y compris pour une installation neuve.
+Moderne par défaut pour les nouvelles installations : acquis le 2026-12-26 (voir « Coquille » plus haut).
 
 ---
 
@@ -95,7 +95,7 @@ Aucune fonction actuelle ne disparaît, ne devient inaccessible, ni ne change de
 
 ### Contrat
 
-- Défaut : `Legacy`. Le champ `coquille` n’est pas écrit dans le JSON tant qu’il vaut Legacy, pour ne pas réécrire une config antérieure.
+- Défaut : `Moderne` sans `config.json`, `Legacy` pour toute config existante. Le champ `coquille` n’est pas écrit dans le JSON tant qu’il vaut Legacy, pour ne pas réécrire une config antérieure.
 - `--legacy` et `--moderne` ne valent que pour ce processus. Le dernier des deux l’emporte. `--tray` ne force rien. Ils n’appellent pas `persist` ni `persist_state`.
 - Une seconde instance sort **avant** de lire ces drapeaux. Elle réveille la fenêtre. Elle ne change pas la coquille du processus déjà vivant.
 - Le choix durable passe par Paramètres → Général → bande Interface, ou par le menu tray « Interface » placé **après** Quitter (pour ne pas décaler les sous-menus d’écran). Ce geste écrit `config.json` et laisse `state.json` intact. Il ne change ni le lot, ni la pause, ni un scan en cours.
