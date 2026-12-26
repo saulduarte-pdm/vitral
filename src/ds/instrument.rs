@@ -26,6 +26,7 @@ pub const IN_H_TABLE: f32 = 36.0;
 const IN_RAYON: f32 = 3.0;
 const IN_TEMOIN: f32 = 6.0;
 const IN_ICONE: f32 = 16.0;
+const INSTRUMENT_MEM_ID: &str = "vitral.instrument";
 
 pub const IN_F_TITRE: f32 = 18.0;
 pub const IN_F_CORPS: f32 = 14.0;
@@ -52,6 +53,8 @@ pub struct Instrument {
     pub danger: Color32,
     pub ok: Color32,
     pub info: Color32,
+    /// VID et sauts avant : cuivre fixe, oppose au bleu de `info`.
+    pub avant: Color32,
     pub favori: Color32,
     /// Encre sur un aplat vif (etiquette, bouton en vigueur).
     pub sur_vif: Color32,
@@ -90,6 +93,7 @@ impl Instrument {
         danger: rgb(0xFF6B61),
         ok: rgb(0x6FCF8E),
         info: rgb(0x6AAEFF),
+        avant: rgb(0xF07A58),
         favori: rgb(0xAB8DFA),
         sur_vif: rgb(0x121314),
         trace: rgb(0x3A1F18),
@@ -117,6 +121,7 @@ impl Instrument {
         danger: rgb(0xB42318),
         ok: rgb(0x1B7137),
         info: rgb(0x1F5FAD),
+        avant: rgb(0xB0432A),
         favori: rgb(0x6840C2),
         sur_vif: Color32::WHITE,
         trace: rgb(0xF8E3DC),
@@ -124,9 +129,18 @@ impl Instrument {
         ecart_touches: IN_GAP_XS,
     };
 
+    /// Range les jetons personnalises pour `de`, a cote de la palette.
+    pub fn poser_perso(self, ctx: &egui::Context) {
+        ctx.data_mut(|d| d.insert_temp(egui::Id::new(INSTRUMENT_MEM_ID), self));
+    }
+
     /// Theme de la palette posee par `apply_style`.
     pub fn de(ui: &Ui) -> Self {
-        if palette_ui(ui) == Palette::instrument_jour() {
+        let palette = palette_ui(ui);
+        if palette.accent_libre {
+            ui.data(|d| d.get_temp(egui::Id::new(INSTRUMENT_MEM_ID)))
+                .unwrap_or(Self::NUIT)
+        } else if palette == Palette::instrument_jour() {
             Self::JOUR
         } else {
             Self::NUIT

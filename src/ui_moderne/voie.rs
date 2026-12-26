@@ -63,7 +63,7 @@ fn poser(app: &mut App, ui: &mut egui::Ui, ecran: usize) {
 pub(super) fn etiquette_type(ui: &mut egui::Ui, lang: Lang, chemin: &Path) {
     let ins = Instrument::de(ui);
     let (cle, couleur) = if scanner::is_video(chemin) {
-        (TrKey::LabelVid, ins.signal_temoin)
+        (TrKey::LabelVid, ins.avant)
     } else {
         (TrKey::LabelImg, ins.info)
     };
@@ -227,11 +227,7 @@ fn sauts(app: &mut App, ui: &mut egui::Ui, ecran: usize, e: &EtatsLigneEcran) {
             if Touche::texte(libelle)
                 .mono()
                 .large(w)
-                .encre(if secs < 0 {
-                    ins.info
-                } else {
-                    ins.signal_temoin
-                })
+                .encre(if secs < 0 { ins.info } else { ins.avant })
                 .nom(&nom)
                 .actif(permis)
                 .poser(ui)

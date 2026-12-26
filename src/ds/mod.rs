@@ -6,6 +6,7 @@
 //! 4. L'import `use crate::ds::*` est réservé aux modules UI. Les modules non-UI n'importent pas `ds`.
 //! 5. Les constantes de taille (`WINDOW_MIN_W`, `SCROLL_REVIEW_H`…) sont les seules sources de vérité.
 
+pub mod couleurs_moderne;
 pub mod icons;
 pub mod instrument;
 pub mod layouts;
@@ -14,6 +15,7 @@ pub mod regie;
 pub mod tokens;
 pub mod widgets;
 
+pub use couleurs_moderne::*;
 pub use icons::*;
 pub use instrument::*;
 pub use layouts::*;

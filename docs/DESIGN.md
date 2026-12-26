@@ -70,6 +70,13 @@ Seconde coquille, à côté de Legacy que décrit le reste de ce document. Code 
 | relevé / filet | `#292B2F` / `#3D4046` | `#FFFFFF` / `#C4C4BF` |
 | encre / encre 2 | `#F5F4F1` / `#C2C0BA` | `#1A1A19` / `#585854` |
 
+**Perso** (`src/ds/couleurs_moderne.rs`) : l'utilisateur choisit le fond et la
+couleur principale, tout le reste s'en déduit. Un fond de teinte moyenne est
+assombri ou éclairci. Chaque encre est ajustée jusqu'au contraste 4,5. Jaune,
+violet, rouge, bleu et le cuivre de VID et des sauts avant gardent leur teinte.
+Six modèles (`MODELES`) servent de départ ; des couleurs composées à la main
+remplacées par un modèle restent proposées à côté.
+
 ### Composants
 
 | Composant | Rôle |

@@ -18,7 +18,7 @@ Le mainteneur a demandé de finir l’interface sans validation intermédiaire. 
 
 - Reprise depuis zéro sur `main`, selon le contrat du jalon C : le stash local n’a pas servi.
 - Moderne est le défaut d’une installation neuve (`config.json` absent), décision du mainteneur du 2026-12-26 après l’essai à deux écrans. Une config existante sans `coquille`, ou illisible, reste en Legacy.
-- Moderne ne propose que Clair, Sombre et Auto. Les habillages sombres et les jetons Perso restent à Legacy et ne sont pas effacés.
+- Moderne propose Clair, Sombre, Auto et, depuis le 2026-12-26, Perso (un fond et une couleur principale). Les habillages sombres et les jetons Perso restent à Legacy et ne sont pas effacés.
 
 ### Les trois blocages du jalon P
 

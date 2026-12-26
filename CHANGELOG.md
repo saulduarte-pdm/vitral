@@ -17,6 +17,11 @@ Depuis `v0.20.0` (2026-09-09). Version préparée ; le tag n'est pas posé.
   Général → Interface ou dans le menu tray. Une nouvelle installation
   s'ouvre en Moderne ; une installation existante garde Legacy, inchangée. `--moderne` et `--legacy` forcent l'une ou l'autre
   pour une seule exécution, sans rien écrire.
+- **Couleurs personnalisées** (Moderne) : Paramètres → Général → Thème →
+  « Perso », six modèles en un clic, ou un fond et une couleur principale au
+  choix. Les textes restent lisibles
+  quel que soit le choix ; pause, favori, suppression et types gardent leur
+  teinte. L'habillage Perso de Legacy est indépendant et ne change pas.
 - **Choisir puis poser** (Moderne) : choisir un fichier pour un écran dans son
   historique, les favoris ou le disque ne change rien ; « Poser » l'applique à
   cet écran seulement. Un échec de pose s'affiche sur la voie de l'écran.

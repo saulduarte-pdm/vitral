@@ -199,6 +199,19 @@ pub struct PalettePerso {
     pub oxide_dim: String,
 }
 
+/// Fond et couleur principale de Moderne (hex `#RRGGBB`). `actif` faux : le
+/// theme Clair / Sombre / Auto s'applique, les couleurs restent en reserve.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct CouleursModerne {
+    pub actif: bool,
+    pub fond: String,
+    pub accent: String,
+    /// Dernier couple (fond, couleur principale) compose a la main, mis de
+    /// cote quand un modele le remplace. Omis tant qu'il n'y en a pas.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub libre: Option<(String, String)>,
+}
+
 /// Configuration persistée sur disque.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Config {
@@ -301,6 +314,10 @@ pub struct Config {
     /// absence designe une config anterieure a Moderne (voir `Config::load`).
     #[serde(default, skip_serializing_if = "Coquille::est_legacy")]
     pub coquille: Coquille,
+    /// Couleurs personnalisees de Moderne. Distinctes de `palette_perso`, qui
+    /// reste a Legacy. Absent = jamais choisies.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub couleurs_moderne: Option<CouleursModerne>,
 }
 
 /// Valeur par defaut du champ `recursive` (vrai) pour les configs anciennes
@@ -372,11 +389,17 @@ impl Default for Config {
             couleurs_bandes: CouleursBandes::default(),
             intervalles_session: IntervallesSession::default(),
             coquille: Coquille::Legacy,
+            couleurs_moderne: None,
         }
     }
 }
 
 impl Config {
+    /// Fond et couleur principale en vigueur dans Moderne, s'il y en a.
+    pub fn couleurs_moderne(&self) -> Option<(egui::Color32, egui::Color32)> {
+        self.couleurs_moderne.as_ref().filter(|c| c.actif)?.lire()
+    }
+
     /// Mode d'affichage au lancement : compact sauf si l'utilisateur a coche
     /// "Toujours demarrer en vue etendue".
     ///
@@ -501,6 +524,7 @@ mod tests_persistance_0_15_1 {
             recursive: false,
             theme: ThemeMode::Dark,
             coquille: Coquille::Legacy,
+            couleurs_moderne: None,
             sombre_variante: SombreVariante::Graphite,
             palette_perso: None,
             folder_sort: FolderSort::Nom,
@@ -892,6 +916,7 @@ mod tests {
             recursive: false,
             theme: ThemeMode::Light,
             coquille: Coquille::Legacy,
+            couleurs_moderne: None,
             sombre_variante: SombreVariante::Graphite,
             palette_perso: None,
             folder_sort: FolderSort::Ajout,
@@ -1166,6 +1191,7 @@ mod tests {
             recursive: true,
             theme: ThemeMode::Auto,
             coquille: Coquille::Legacy,
+            couleurs_moderne: None,
             sombre_variante: SombreVariante::Graphite,
             palette_perso: None,
             folder_sort: FolderSort::Nom,
@@ -1214,6 +1240,7 @@ mod tests {
             recursive: true,
             theme: ThemeMode::Auto,
             coquille: Coquille::Legacy,
+            couleurs_moderne: None,
             sombre_variante: SombreVariante::Graphite,
             palette_perso: None,
             folder_sort: FolderSort::Ajout,
@@ -1264,6 +1291,7 @@ mod tests {
             recursive: true,
             theme: ThemeMode::Auto,
             coquille: Coquille::Legacy,
+            couleurs_moderne: None,
             sombre_variante: SombreVariante::Graphite,
             palette_perso: None,
             folder_sort: FolderSort::Ajout,
@@ -1312,6 +1340,7 @@ mod tests {
             recursive: true,
             theme: ThemeMode::Auto,
             coquille: Coquille::Legacy,
+            couleurs_moderne: None,
             sombre_variante: SombreVariante::Graphite,
             palette_perso: None,
             folder_sort: FolderSort::Ajout,
@@ -1360,6 +1389,7 @@ mod tests {
             recursive: true,
             theme: ThemeMode::Auto,
             coquille: Coquille::Legacy,
+            couleurs_moderne: None,
             sombre_variante: SombreVariante::Graphite,
             palette_perso: None,
             folder_sort: FolderSort::Ajout,
