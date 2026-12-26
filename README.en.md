@@ -49,8 +49,8 @@ which will become **0.21.0**: the Modern interface, the screensaver, per-screen
 freezing and the "all but favorites" mode only arrive with it. Until then,
 build from source to try them.
 
-Legacy is the interface you get on first launch. Modern, shown above, is in
-Settings.
+A new installation opens in Modern, shown above. If you already used Vitral, it
+keeps Legacy; you can switch in Settings.
 
 ## Quiet first
 

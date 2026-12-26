@@ -14,8 +14,8 @@ Depuis `v0.20.0` (2026-09-09). Version préparée ; le tag n'est pas posé.
 ### Ajouté
 
 - **Interface Moderne** : seconde présentation, choisie dans Paramètres →
-  Général → Interface ou dans le menu tray. Legacy reste l'interface par
-  défaut et ne change pas. `--moderne` et `--legacy` forcent l'une ou l'autre
+  Général → Interface ou dans le menu tray. Une nouvelle installation
+  s'ouvre en Moderne ; une installation existante garde Legacy, inchangée. `--moderne` et `--legacy` forcent l'une ou l'autre
   pour une seule exécution, sans rien écrire.
 - **Choisir puis poser** (Moderne) : choisir un fichier pour un écran dans son
   historique, les favoris ou le disque ne change rien ; « Poser » l'applique à

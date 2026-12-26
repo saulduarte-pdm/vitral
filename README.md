@@ -65,8 +65,9 @@ images, et le journal.
   <img src="docs/img/legacy-compacte.png" alt="Vue compacte de l'interface Legacy" width="60%">
 </p>
 
-Vitral a deux présentations. **Legacy** est celle du premier lancement.
-**Moderne** se choisit dans Paramètres, Général, Interface.
+Vitral a deux présentations. **Moderne** est celle d'une nouvelle installation.
+Si vous utilisiez déjà Vitral, il garde **Legacy**. On passe de l'une à l'autre
+dans Paramètres, Général, Interface.
 
 </details>
 

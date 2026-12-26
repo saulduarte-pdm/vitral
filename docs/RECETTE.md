@@ -84,6 +84,8 @@ contribution sont dans [CONTRIBUTING.md](../CONTRIBUTING.md).
 Sur un binaire release reconstruit juste avant, deux écrans au moins,
 `mpv.exe` à côté de l'exécutable.
 
+- [ ] **Première ouverture** : avec un `%APPDATA%` vide, Vitral s'ouvre en
+      Moderne ; avec un `config.json` de la 0.20.0, il s'ouvre en Legacy.
 - [ ] **Forçage sans écriture** : noter l'empreinte de `config.json` et
       `state.json` dans `%APPDATA%\Vitral`, lancer `vitral.exe --moderne` à
       l'arrêt, quitter ; `config.json` n'a pas changé d'interface.

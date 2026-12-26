@@ -159,6 +159,8 @@ laisser Vitral agir.
 
 **Choisir l'interface.** Paramètres → Général → « Interface », ou le menu de
 l'icône tray, passe de Legacy à Moderne et retour, sans toucher à la rotation.
+Une nouvelle installation s'ouvre en Moderne ; une installation existante garde
+Legacy.
 Pour un essai sans rien enregistrer : `vitral.exe --moderne` ou
 `vitral.exe --legacy`. Ces arguments sont ignorés si Vitral tourne déjà.
 
