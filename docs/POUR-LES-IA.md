@@ -55,7 +55,7 @@ impersonne le client au niveau Identification
 (`TokenImpersonationLevel.Identification`). Même utilisateur, même session
 Windows. Si le pipe échoue, l'application reste utilisable à la souris.
 
-Les dix capacités, par leur nom seulement :
+Les douze capacités, par leur nom seulement :
 
 - `vitral.state.get`
 - `rotation.set_paused`
@@ -67,6 +67,8 @@ Les dix capacités, par leur nom seulement :
 - `rotation.advance`
 - `rotation.advance_display` (un seul écran, détail dans [AGENTS.md](../AGENTS.md))
 - `rotation.previous`
+- `interface.set_active` (Legacy ou Moderne)
+- `interface.set_color_preset` (un des six modèles de Moderne)
 
 Interdit : une autre session Windows, une API Internet, un adaptateur cloud,
 un jeton ou une URL inventés. SmartScreen n'est pas un canal de pilotage.

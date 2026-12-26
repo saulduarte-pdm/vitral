@@ -8,7 +8,9 @@
 //!
 //! `interface.coquille` porte la coquille effective : celle que l'on peint.
 
-use crate::config::Coquille;
+use crate::acp::DecisionInterface;
+use crate::config::{Coquille, CouleursModerne};
+use crate::ds::MODELES;
 use crate::App;
 
 /// Coquille forcee par la ligne de commande, `None` sans drapeau. Le dernier
@@ -53,6 +55,53 @@ impl App {
             self.config.coquille = coquille;
             self.persist();
         }
+    }
+
+    /// `choisir_coquille` pour le pipe local, par nom.
+    pub(crate) fn set_interface(&mut self, nom: &str) -> DecisionInterface {
+        let Some(coquille) = crate::acp::coquille_nommee(nom) else {
+            return DecisionInterface::Inconnu;
+        };
+        if self.interface.coquille == coquille && self.config.coquille == coquille {
+            return DecisionInterface::DejaDansLEtat;
+        }
+        self.choisir_coquille(coquille);
+        DecisionInterface::Appliquer
+    }
+
+    /// Modele de couleurs en vigueur : `None` en Legacy, avec un theme ou avec
+    /// des couleurs composees a la main.
+    pub(crate) fn modele_couleurs(&self) -> Option<usize> {
+        self.config
+            .couleurs_moderne
+            .as_ref()
+            .filter(|c| c.actif && self.moderne())
+            .and_then(CouleursModerne::modele)
+    }
+
+    /// Applique un modele de couleurs de Moderne, comme un clic dans les
+    /// Parametres : des couleurs composees a la main sont mises de cote.
+    pub(crate) fn set_modele_couleurs(&mut self, preset: u64) -> DecisionInterface {
+        let decision = crate::acp::decider_modele(
+            self.moderne(),
+            self.modele_couleurs(),
+            MODELES.len(),
+            preset,
+        );
+        if decision == DecisionInterface::Appliquer {
+            let (fond, accent) = MODELES[(preset - 1) as usize];
+            let mut couleurs = self
+                .config
+                .couleurs_moderne
+                .take()
+                .filter(|c| c.lire().is_some())
+                .unwrap_or_else(|| CouleursModerne::du_theme(true));
+            couleurs.remplacer(fond, accent);
+            couleurs.actif = true;
+            self.config.couleurs_moderne = Some(couleurs);
+            self.persist();
+        }
+        decision
     }
 }
 
@@ -155,6 +204,39 @@ mod tests {
         assert_eq!(app.media.current_batch, lot);
         assert_eq!(app.rotation.pause_reste, reste);
         assert_eq!(app.media.refresh_generation, generation);
+        let _ = std::fs::remove_file(&app.config_path);
+    }
+
+    #[test]
+    fn interface_par_nom_puis_modele_garde_les_couleurs_libres() {
+        let mut app = fixture_test();
+        assert_eq!(app.set_interface("autre"), DecisionInterface::Inconnu);
+        assert_eq!(
+            app.set_interface("legacy"),
+            DecisionInterface::DejaDansLEtat
+        );
+        assert_eq!(app.set_modele_couleurs(1), DecisionInterface::Refuse);
+        assert!(app.config.couleurs_moderne.is_none());
+
+        assert_eq!(app.set_interface("moderne"), DecisionInterface::Appliquer);
+        app.config.couleurs_moderne = Some(CouleursModerne {
+            actif: true,
+            fond: "#102040".into(),
+            accent: "#40C0FF".into(),
+            libre: None,
+        });
+        assert_eq!(app.modele_couleurs(), None);
+        assert_eq!(app.set_modele_couleurs(6), DecisionInterface::Appliquer);
+        assert_eq!(app.modele_couleurs(), Some(6));
+        assert_eq!(app.set_modele_couleurs(6), DecisionInterface::DejaDansLEtat);
+        assert_eq!(app.set_modele_couleurs(7), DecisionInterface::Inconnu);
+
+        let relue = Config::load(&app.config_path);
+        assert_eq!(relue.coquille, Coquille::Moderne);
+        assert_eq!(
+            relue.couleurs_moderne.and_then(|c| c.libre),
+            Some(("#102040".into(), "#40C0FF".into()))
+        );
         let _ = std::fs::remove_file(&app.config_path);
     }
 

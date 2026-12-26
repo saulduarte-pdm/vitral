@@ -86,6 +86,8 @@ Preuves principales à la ref :
 | `rotation.advance` | params `{}` | Même effet que ▶▶ : `App::advance` → `action_next` ; `!running` → `precondition_failed` ; pas de no-op ; `apply_*` / mpv dans le cas d’usage, jamais depuis `acp/` |
 | `rotation.advance_display` | params `{ "display": entier }` | Même effet que « Suivant » d’une voie Moderne : `App::advance_display` → `suivant_sur_ecran` ; `display` part de 1 ; hors `1..=displays.count` → `invalid_parameters` ; arrêt, STOP, écran figé ou exclu, rien de posé → `precondition_failed` |
 | `rotation.previous` | params `{}` | Même spec que `advance` via `App::previous` → `action_previous` |
+| `interface.set_active` | `name: "legacy" \| "moderne"` | Même effet que Paramètres → Interface : `App::set_interface` → `choisir_coquille` ; no-op `already_in_desired_state` ; nom inconnu `invalid_parameters` ; persist dans le cas d’usage, jamais depuis `acp/` |
+| `interface.set_color_preset` | params `{ "preset": 1..=6 }` | Même effet qu’un clic sur un modèle : `App::set_modele_couleurs` ; no-op `already_in_desired_state` ; hors bornes `invalid_parameters` ; Legacy `precondition_failed` ; pas de couleur libre |
 
 ## 4.2 `rotation.set_paused`
 
@@ -123,6 +125,8 @@ favoris membership (chemins), ban, seek mpv, shell (`shellops`), dossiers, confi
 | `displays.count` | `monitor_count` | Device paths, rects |
 | `video.active_sessions` | `videos.len()` | pipes, HWND, chemins |
 | `video.playback` | `none` \| `playing` \| `paused` | JSON mpv |
+| `interface.name` | `legacy` \| `moderne`, présentation affichée | — |
+| `interface.color_preset` | Modèle en vigueur, 1 à 6, ou `null` | Couleurs libres (hex) |
 | `mpv.present` | `unknown` \| `true` \| `false` | SHA, path `mpv.exe`, `EtatIntegriteMpv` |
 | Médias courants / journal / diag | Non | `current_batch`, `diagnostic.log`, JOURNAL |
 
@@ -217,8 +221,8 @@ Plafond extinction Windows existant : 3 s (`src/extinction.rs`). L’ACP ne doit
 |---|---|
 | `protocol_version` | Entier `1` |
 | `request_id` | Chaîne 1–64, `[A-Za-z0-9._-]` uniquement |
-| `capability` | `vitral.state.get`, `rotation.set_paused`, `rotation.set_enabled`, `rotation.set_stop`, `rotation.advance`, `rotation.advance_display`, `rotation.previous`, `source.set_favorites_mode`, `source.set_exclude_favorites_mode` ou `profile.set_active` |
-| `params` | Objet ; `get` : `{}` ; `set_paused` : `{ "paused": bool }` ; `set_enabled` / `set_favorites_mode` / `set_exclude_favorites_mode` / `set_stop` : `{ "enabled": bool }` ; `set_active` : `{ "name": string }` ; `advance_display` : `{ "display": entier }` ; advance / previous : `{}` |
+| `capability` | `vitral.state.get`, `rotation.set_paused`, `rotation.set_enabled`, `rotation.set_stop`, `rotation.advance`, `rotation.advance_display`, `rotation.previous`, `source.set_favorites_mode`, `source.set_exclude_favorites_mode`, `profile.set_active`, `interface.set_active` ou `interface.set_color_preset` |
+| `params` | Objet ; `get` : `{}` ; `set_paused` : `{ "paused": bool }` ; `set_enabled` / `set_favorites_mode` / `set_exclude_favorites_mode` / `set_stop` : `{ "enabled": bool }` ; `profile.set_active` / `interface.set_active` : `{ "name": string }` ; `set_color_preset` : `{ "preset": entier }` ; `advance_display` : `{ "display": entier }` ; advance / previous : `{}` |
 | Extra | Tout champ inconnu → `invalid_request` / `invalid_parameters` |
 
 | Champ réponse | Règle |

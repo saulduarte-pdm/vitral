@@ -93,6 +93,14 @@ impl CouleursModerne {
         self.fond.eq_ignore_ascii_case(fond) && self.accent.eq_ignore_ascii_case(accent)
     }
 
+    /// Numero du modele utilise, a partir de 1 comme dans les Parametres.
+    pub fn modele(&self) -> Option<usize> {
+        MODELES
+            .iter()
+            .position(|(f, a)| self.est(f, a))
+            .map(|i| i + 1)
+    }
+
     /// Passe a un autre couple. Des couleurs composees a la main (ni modele,
     /// ni couleurs d'origine) sont mises de cote dans `libre`.
     pub fn remplacer(&mut self, fond: &str, accent: &str) {

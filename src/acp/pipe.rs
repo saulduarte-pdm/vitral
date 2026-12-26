@@ -323,6 +323,8 @@ fn gerer_connexion(
         Commande::Advance => "rotation.advance",
         Commande::AdvanceDisplay { .. } => "rotation.advance_display",
         Commande::Previous => "rotation.previous",
+        Commande::SetInterface { .. } => "interface.set_active",
+        Commande::SetColorPreset { .. } => "interface.set_color_preset",
     };
     let job = Job {
         request_id: requete.request_id.clone(),
