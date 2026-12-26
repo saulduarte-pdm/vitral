@@ -4,6 +4,10 @@ on:
   push:
     tags:
       - "v*"
+  # Repetition : fabrique le zip sans rien publier quand ce fichier change.
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
 
 permissions:
   contents: write
@@ -14,16 +18,32 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          # Le jeton d'ecriture ne sert qu'a la derniere etape : ne pas le
+          # laisser dans .git/config pendant la compilation.
+          persist-credentials: false
+
+      - name: Verifier que le tag correspond a Cargo.toml
+        if: github.event_name == 'push'
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          if ($env:GITHUB_REF_NAME -ne "v$version") {
+            Write-Error "Tag $env:GITHUB_REF_NAME, mais Cargo.toml est en $version"
+            exit 1
+          }
 
       - name: Installer la toolchain Rust epinglee (rust-toolchain.toml)
         run: rustup show
 
+      # Ce depot ne garde que ses dernieres versions : le lien finit en 404. Le
+      # verifier avant de poser un tag (docs/RELEASE-0.21.0.md).
       - name: Telecharger mpv portable (version epinglee)
         shell: pwsh
         run: |
-          $url  = "https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/20260610/mpv-x86_64-v3-20260610-git-304426c.7z"
+          $url  = "https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/20261210/mpv-x86_64-v3-20261210-git-afd386480c.7z"
           $dest = "mpv.7z"
-          $expectedSha256 = "13DA23B4706B2114F8614866F3CDC073522E23C082291F86657E6C60066309AE"
+          $expectedSha256 = "4D6D4285DEF350CD7BB1A9172E6350EEBFBE5753FF424252E0A21126DA6507F8"
           Invoke-WebRequest -Uri $url -OutFile $dest
           $actualSha256 = (Get-FileHash $dest -Algorithm SHA256).Hash
           if ($actualSha256 -ne $expectedSha256) {
@@ -80,8 +100,19 @@ jobs:
             "packaging/store/RUST-LICENSES.txt",
             "packaging/store/licences/GPL-3.0.txt"
           ) -DestinationPath "target/release/vitral.zip"
+          Expand-Archive target/release/vitral.zip -DestinationPath zip-controle
+          Get-ChildItem zip-controle | Format-Table Name, Length
+
+      - name: Garder le zip d'une repetition, pour l'essayer
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vitral-repetition
+          path: target/release/vitral.zip
+          retention-days: 14
 
       - name: Publier sur la release GitHub
+        if: github.event_name == 'push'
         uses: softprops/action-gh-release@3d0d9888cb7fd7b750713d6e236d1fcb99157228 # v3.0.2
         with:
           files: |

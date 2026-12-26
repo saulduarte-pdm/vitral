@@ -76,6 +76,9 @@ Depuis `v0.20.0` (2026-09-09). Version préparée ; le tag n'est pas posé.
   les empreintes SHA256, LICENSE, les notices des tiers, les licences des
   bibliothèques Rust et le texte de la GPL, sous laquelle `mpv.exe` est
   distribué.
+- **Lecteur vidéo** : `mpv.exe` passe de la compilation du 2026-06-10 à celle du
+  2026-12-10 (mpv 0.42.0-269, FFmpeg d'un commit de décembre). Elle inclut les
+  correctifs de sécurité de FFmpeg publiés entre les deux.
 - **Journal** : `diagnostic.log` est écrit à côté de l'exécutable si ce
   dossier est inscriptible, sinon dans `%APPDATA%\Vitral`.
 - **Démarrage Windows** : si la valeur Run « Vitral » existe, la commande est

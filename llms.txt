@@ -4,7 +4,7 @@
 
 Vitral is a Windows 11 multi-monitor wallpaper rotator: one image or one video per screen, built to stay quiet during real-time audio work. Portable executable, MIT license, no account. Windows 10 is not supported.
 
-Le binaire publié est v0.20.0 (2026-09-09). Il ne contient pas encore la veille, l'interface Moderne, ni le reste mergé depuis. Compiler `main` donne le produit actuel, y compris l'écran de veille (`vitral.scr`, images d'amorce, une par écran, peinture GDI+ sans tampon de pixels, `state.json` non écrit).
+Le binaire publié est v0.20.0 (2026-09-09). Il ne contient pas encore la veille, l'interface Moderne et ses couleurs, le pilotage par le pipe, ni le reste mergé depuis. Compiler `main` donne le produit actuel, y compris l'écran de veille (`vitral.scr`, images d'amorce, une par écran, peinture GDI+ sans tampon de pixels, `state.json` non écrit).
 
 Le Microsoft Store est préparé, il n'est pas publié. Pas de winget, pas de Chocolatey, pas de crates.io. L'exécutable n'est pas signé : SmartScreen peut avertir au premier lancement.
 
@@ -12,7 +12,7 @@ Le Microsoft Store est préparé, il n'est pas publié. Pas de winget, pas de Ch
 
 Vitral est pilotable par une IA. Canal : pipe `\\.\pipe\vitral-acp-v1`. UTF-8 sans BOM. Impersonation Identification (`TokenImpersonationLevel.Identification`). Même utilisateur, même session Windows. Si le pipe échoue, l'application reste utilisable à la souris.
 
-Neuf capacités, par leur nom seulement : `vitral.state.get`, `rotation.set_paused`, `rotation.set_enabled`, `source.set_favorites_mode`, `source.set_exclude_favorites_mode`, `profile.set_active`, `rotation.set_stop`, `rotation.advance`, `rotation.previous`.
+Douze capacités, par leur nom seulement : `vitral.state.get`, `rotation.set_paused`, `rotation.set_enabled`, `source.set_favorites_mode`, `source.set_exclude_favorites_mode`, `profile.set_active`, `rotation.set_stop`, `rotation.advance`, `rotation.advance_display`, `rotation.previous`, `interface.set_active`, `interface.set_color_preset`.
 
 Interdit : une autre session Windows, une API Internet, un adaptateur cloud, un jeton ou une URL inventés. SmartScreen n'est pas un canal de pilotage. Ne pas demander de cliquer « Exécuter quand même » pour prouver qu'une IA pilote Vitral. La preuve est le pipe. Aucun exemple de message ici.
 

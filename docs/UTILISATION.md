@@ -4,9 +4,9 @@ Vitral tourne sur Windows 11. L'accueil du dépôt, le téléchargement et la
 vérification SHA256 sont dans le [README](../README.md).
 
 Le binaire de la release **v0.20.0** (2026-09-09) ne contient pas tout ce qui
-est décrit ici. L'interface Moderne, l'écran de veille, le gel par écran, le mode hors favoris,
-l'accrochage à la barre, la corbeille et l'étoile du menu de notification, et
-« Tout recommencer » sont dans le code de `main`. Les obtenir demande de
+est décrit ici. L'interface Moderne et ses couleurs, l'écran de veille, le gel par
+écran, le mode hors favoris, le contrôle local, l'accrochage à la barre, la
+corbeille et l'étoile du menu de notification, et « Tout recommencer » sont dans le code de `main`. Les obtenir demande de
 compiler le dépôt.
 
 ## Compiler
@@ -396,7 +396,9 @@ L'application place une icône dans la zone de notification dès le lancement.
 
 Vitral expose un canal local pour le même utilisateur Windows et la même
 session. Ce n'est pas une API accessible depuis Internet. Si le canal ne
-démarre pas, l'application reste utilisable à la souris et au clavier.
+démarre pas, l'application reste utilisable à la souris et au clavier. Les
+commandes sont listées dans [AGENTS.md](../AGENTS.md). Chacune laisse une ligne
+dans `%APPDATA%\Vitral\acp-audit.jsonl`, sans nom de fichier ni de dossier.
 
 ## Fonds d'écran vidéo
 
