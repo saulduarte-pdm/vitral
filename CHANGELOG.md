@@ -63,6 +63,9 @@ Depuis `v0.20.0` (2026-09-09). Version préparée ; le tag n'est pas posé.
 
 ### Modifié
 
+- **Icône** : un V en deux verres sur un carreau violet remplace l'écran au
+  soleil couchant (exécutable, fenêtre, menu et zone de notification). Elle
+  reste grise quand la rotation est arrêtée.
 - **Profil par défaut** : libellé raccourci en « Défaut » (six langues) ; l'ancien
   était coupé. Les profils enregistrés ne changent pas.
 - **STOP** : tant que l'écran est noir, seuls STOP (désarmer) et Arrêter

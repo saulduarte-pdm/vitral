@@ -8,8 +8,8 @@ use tray_icon::Icon;
 
 /// Icone 32x32 de la zone de notification : RGBA brut embarque (aucun decodage).
 ///
-/// Logo stitch (moniteur montagnes) : couleurs quand la rotation est active,
-/// version grisee quand elle est en pause.
+/// Logo V en verre (tools/gen_icons.py) : couleurs quand la rotation est
+/// active, version grisee quand elle est arretee.
 pub(super) fn make_icon(paused: bool) -> Icon {
     let rgba = if paused {
         include_bytes!("../../assets/tray-pause-32.rgba").to_vec()
