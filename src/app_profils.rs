@@ -188,6 +188,11 @@ impl App {
             self.media.monitor_count as usize,
             app_media::HISTORIQUE_MAX,
         );
+        // Le recul designait les piles de l'ancienne source. Meme cle (mode
+        // hors favoris) : les piles restent, le recul aussi.
+        if cle_avant != cle_apres {
+            self.historique_state.oublier_recul();
+        }
         self.persist_state();
     }
 }
@@ -241,6 +246,31 @@ mod tests_favoris_acp {
         let _ = app.basculer_favoris(true);
         assert!(app.config.favoris_actif);
         assert!(!app.config.hors_favoris_actif);
+    }
+
+    fn reculer(app: &mut crate::App) {
+        app.historique_state.recul_index = 1;
+        app.historique_state.lot_avant_recul = vec!["ancien.jpg".into()];
+    }
+
+    #[test]
+    fn changer_de_source_abandonne_le_recul() {
+        let mut app = fixture_test();
+        for actif in [true, false] {
+            reculer(&mut app);
+            let _ = app.basculer_favoris(actif);
+            assert_eq!(app.historique_state.recul_index, 0);
+            assert!(app.historique_state.lot_avant_recul.is_empty());
+        }
+    }
+
+    #[test]
+    fn hors_favoris_garde_le_recul_du_meme_profil() {
+        let mut app = fixture_test();
+        reculer(&mut app);
+        let _ = app.basculer_hors_favoris(true);
+        assert_eq!(app.historique_state.recul_index, 1);
+        assert!(!app.historique_state.lot_avant_recul.is_empty());
     }
 
     #[test]
@@ -335,12 +365,14 @@ mod tests_profil_acp {
     fn appliquer_change_profil() {
         let mut app = fixture_test();
         installer_deux_profils(&mut app);
+        app.historique_state.recul_index = 2;
         assert_eq!(
             app.basculer_profil("Detente"),
             DecisionProfil::Appliquer {
                 name: "Detente".to_owned()
             }
         );
+        assert_eq!(app.historique_state.recul_index, 0);
         assert_eq!(app.config.profil_actif, "Detente");
         assert!(!app.config.favoris_actif);
     }

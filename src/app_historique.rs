@@ -44,6 +44,15 @@ pub(crate) struct HistoriqueState {
     pub(crate) session: HistoriqueSession,
 }
 
+impl HistoriqueState {
+    /// Abandonne un retour en arriere en cours : le prochain « Suivant » tire
+    /// dans la source active au lieu de remonter vers l'ancien present.
+    pub(crate) fn oublier_recul(&mut self) {
+        self.recul_index = 0;
+        self.lot_avant_recul.clear();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::HistoriqueState;
