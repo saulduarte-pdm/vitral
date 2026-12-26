@@ -1,7 +1,6 @@
 # Documentation
 
-Index du dossier `docs/`. Le mode d'emploi décrit le code de `main`.
-Le binaire téléchargeable reste la release indiquée dans le
+Index du dossier `docs/`. La version téléchargeable est indiquée dans le
 [README](../README.md) ([English](../README.en.md)).
 
 ## Pour les utilisateurs
@@ -21,8 +20,8 @@ Le binaire téléchargeable reste la release indiquée dans le
 - [Plan](PLAN.md) — découpage d'implémentation.
 - [Journal des versions](../CHANGELOG.md).
 - [Sécurité](../SECURITY.md).
-- [Note de release v0.20.0](RELEASE-0.20.0.md) — dernière release taguée.
-- [Note de release v0.21.0](RELEASE-0.21.0.md) — préparée, tag absent.
+- [Note de release v0.20.0](RELEASE-0.20.0.md) — release précédente.
+- [Note de release v0.21.0](RELEASE-0.21.0.md) — liste de publication, et ses [notes](notes/v0.21.0.md).
 - [Chantier A1](interne/PLAN-A1.md) — plan, décisions, recette et synthèse, hors vitrine.
 
 Les specs datées de septembre 2026 et après restent dans [specs/](specs/). Les deux revues ACP du 2026-09-10 sont dans l'archive. Les invariants tiennent dans [specs/2026-09-10-acp-poc-invariants.md](specs/2026-09-10-acp-poc-invariants.md).

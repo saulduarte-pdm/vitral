@@ -3,11 +3,8 @@
 Vitral tourne sur Windows 11. L'accueil du dépôt, le téléchargement et la
 vérification SHA256 sont dans le [README](../README.md).
 
-Le binaire de la release **v0.20.0** (2026-09-09) ne contient pas tout ce qui
-est décrit ici. L'interface Moderne et ses couleurs, l'écran de veille, le gel par
-écran, le mode hors favoris, le contrôle local, l'accrochage à la barre, la
-corbeille et l'étoile du menu de notification, et « Tout recommencer » sont dans le code de `main`. Les obtenir demande de
-compiler le dépôt.
+Cette page décrit la version **0.21.0**. La lecture des vidéos demande un
+processeur avec AVX2.
 
 ## Compiler
 
