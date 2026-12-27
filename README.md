@@ -96,11 +96,8 @@ dans Paramètres, Général, Interface.
 > « Windows a protégé votre ordinateur ». Choisir « Informations
 > complémentaires », puis « Exécuter quand même ».
 
-La version publiée est la **0.20.0** (2026-09-09). Cette page décrit le code de
-`main`, qui deviendra la **0.21.0** : l'interface Moderne et ses
-couleurs, l'écran de veille, le gel écran par écran et le mode hors favoris
-n'arrivent qu'avec elle. D'ici là,
-il faut [compiler](#compiler) pour les essayer.
+La version actuelle est la **0.21.0**. Les nouveautés sont dans le
+[journal des versions](CHANGELOG.md).
 
 <details>
 <summary><strong>Vérifier le téléchargement</strong></summary>

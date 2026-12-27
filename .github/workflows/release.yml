@@ -32,6 +32,10 @@ jobs:
             Write-Error "Tag $env:GITHUB_REF_NAME, mais Cargo.toml est en $version"
             exit 1
           }
+          if (-not (Test-Path "docs/notes/$env:GITHUB_REF_NAME.md")) {
+            Write-Error "Notes absentes : docs/notes/$env:GITHUB_REF_NAME.md"
+            exit 1
+          }
 
       - name: Installer la toolchain Rust epinglee (rust-toolchain.toml)
         run: rustup show
@@ -122,4 +126,4 @@ jobs:
             target/release/vitral.scr
             target/release/vitral.scr.sha256
             target/release/mpv.exe.sha256
-          generate_release_notes: true
+          body_path: docs/notes/${{ github.ref_name }}.md

@@ -7,9 +7,9 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
-## [0.21.0] — à publier
+## [0.21.0] — 2026-12-27
 
-Depuis `v0.20.0` (2026-09-09). Version préparée ; le tag n'est pas posé.
+Depuis `v0.20.0` (2026-09-09).
 
 ### Ajouté
 

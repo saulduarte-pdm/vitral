@@ -63,12 +63,7 @@ adjusts the text so it stays readable.
 > The executable is not signed. On first launch SmartScreen may show "Windows
 > protected your PC". Choose "More info", then "Run anyway".
 
-The published version is **0.20.0** (2026-09-09). This page describes `main`,
-which will become **0.21.0**: the Modern interface and its colors, the
-screensaver, per-screen freezing and the "all but favorites" mode only arrive
-with it. Until then, build from source to try them.
-
-A new installation opens in Modern, shown above. If you already used Vitral, it
+The current version is **0.21.0**. A new installation opens in Modern, shown above. If you already used Vitral, it
 keeps Legacy; you can switch in Settings.
 
 ## Quiet first

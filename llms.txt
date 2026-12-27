@@ -4,7 +4,7 @@
 
 Vitral is a Windows 11 multi-monitor wallpaper rotator: one image or one video per screen, built to stay quiet during real-time audio work. Portable executable, MIT license, no account. Windows 10 is not supported.
 
-Le binaire publié est v0.20.0 (2026-09-09). Il ne contient pas encore la veille, l'interface Moderne et ses couleurs, le pilotage par le pipe, ni le reste mergé depuis. Compiler `main` donne le produit actuel, y compris l'écran de veille (`vitral.scr`, images d'amorce, une par écran, peinture GDI+ sans tampon de pixels, `state.json` non écrit).
+Le binaire publié est v0.21.0. Il comprend l'interface Moderne et ses couleurs, le pilotage par le pipe et l'écran de veille (`vitral.scr`, images d'amorce, une par écran, peinture GDI+ sans tampon de pixels, `state.json` non écrit).
 
 Le Microsoft Store est préparé, il n'est pas publié. Pas de winget, pas de Chocolatey, pas de crates.io. L'exécutable n'est pas signé : SmartScreen peut avertir au premier lancement.
 
