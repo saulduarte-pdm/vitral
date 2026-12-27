@@ -1,8 +1,7 @@
 # Release v0.21.0
 
-**Préparée, non publiée.** Le tag `v0.21.0` n'existe pas. Le pousser lance
-`.github/workflows/release.yml`, qui publie aussitôt la release. Ne pas déplacer
-ni retagger une release antérieure.
+**Publiée** le 2026-12-27, tag `v0.21.0` sur `100feed`. Artefacts fabriqués par
+`.github/workflows/release.yml`. Ne pas déplacer ce tag.
 
 `Cargo.toml` est en `0.21.0` et `CHANGELOG.md` a sa section `[0.21.0]`.
 
@@ -17,21 +16,21 @@ ni retagger une release antérieure.
 - [x] Vidéo avec le nouveau `mpv.exe` (20261210) : lecture, sauts, pause, passage
       à une image, une vidéo par écran. Contrôlé à l'œil le 2026-12-26, sur
       Windows à deux écrans
-- [ ] Le lien mpv de `release.yml` répond encore : son dépôt supprime les
+- [x] Le lien mpv de `release.yml` répond encore : son dépôt supprime les
       anciennes versions
-- [ ] `cargo test --locked` et `cargo build --release --locked`
-- [ ] Si `Cargo.lock` a changé : `python tools/gen_licences_rust.py`
+- [x] `cargo test --locked` et `cargo build --release --locked`
+- [x] Si `Cargo.lock` a changé : `python tools/gen_licences_rust.py`
 - [x] Remplacer « à publier » par la date dans `CHANGELOG.md`
 - [x] README (français et anglais), `llms.txt`, `docs/POUR-LES-IA.md` et
       `docs/UTILISATION.md` : la version publiée devient la 0.21.0
 
 ## Tag
 
-- [ ] `git tag v0.21.0` sur `main` à jour, puis `git push origin v0.21.0`
-- [ ] Le zip contient `vitral.exe`, `vitral.scr`, `mpv.exe`, les trois
+- [x] Tag `v0.21.0` créé sur `main` depuis la page GitHub des releases
+- [x] Le zip contient `vitral.exe`, `vitral.scr`, `mpv.exe`, les trois
       empreintes, `LICENSE`, `THIRD-PARTY-NOTICES.txt`, `RUST-LICENSES.txt` et
       `GPL-3.0.txt`
-- [ ] La page de la release affiche les notes de `docs/notes/v0.21.0.md`
+- [x] La page de la release affiche les notes de `docs/notes/v0.21.0.md`
 
 ## Ouverture au public
 
@@ -49,7 +48,7 @@ archive. Les anciennes pull requests et releases n'y figurent pas.
       avant tout nouveau commit
 - [x] CI verte sur le dépôt neuf, encore privé
 - [ ] Description, sujets, et Social preview : `docs/img/apercu-social.png`
-- [ ] Poser le tag 0.21.0 dans le dépôt neuf, pas dans l'archive, et vérifier la
+- [x] Poser le tag 0.21.0 dans le dépôt neuf, pas dans l'archive, et vérifier la
       release avant de passer en public
 - [ ] Passer en public, puis dans Settings : signalement privé de failles,
       alertes Dependabot, protection des secrets à l'envoi, règle sur `main`
