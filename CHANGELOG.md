@@ -13,6 +13,9 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
   processeur jusqu'au relâchement.
 - **Icône de la zone de notification** : après un survol, un minuteur de 15 ms
   pouvait continuer à tourner une fois le curseur parti. Il s'arrête désormais.
+- **Analyse des dossiers** : en mode « hors favoris », chaque média était comparé
+  à tous les favoris un par un, ce qui occupait un cœur plusieurs dizaines de
+  secondes sur une grande collection. La recherche est maintenant immédiate.
 
 ### Modifié
 
