@@ -1,7 +1,7 @@
 # Configuration de cargo-audit (job "audit" de ci.yml).
 #
 # Advisories ignorees avec justification. A reevaluer si l'arbre de
-# dependances change (cargo tree -i quick-xml --target all).
+# dependances change (cargo tree -i quick-xml --target all, puis zbus).
 
 [advisories]
 ignore = [
@@ -11,4 +11,9 @@ ignore = [
     # quick-xml 0.39, aucune mise a jour compatible disponible.
     "RUSTSEC-2026-0194",
     "RUSTSEC-2026-0195",
+    # zbus 5.16.0 (deni de service sur D-Bus, avis du 2026-12-26) : tire
+    # uniquement par rfd -> ashpd (boites de dialogue Linux), jamais compile
+    # pour la cible Windows livree. Corrige en 6.9.0, que ashpd 0.11 n'accepte
+    # pas.
+    "RUSTSEC-2026-0724",
 ]
