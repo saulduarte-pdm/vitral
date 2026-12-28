@@ -7,6 +7,18 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Corrigé
+
+- **Raccourcis globaux** : garder un raccourci enfoncé n'occupe plus un cœur du
+  processeur jusqu'au relâchement.
+- **Icône de la zone de notification** : après un survol, un minuteur de 15 ms
+  pouvait continuer à tourner une fois le curseur parti. Il s'arrête désormais.
+
+### Modifié
+
+- Dépendances : `global-hotkey` 0.11, `tray-icon` 0.29, `rfd` 0.18, `rand` 0.10,
+  `sha2` 0.11. Le menu de l'icône s'ouvre au relâchement du clic droit.
+
 ## [0.21.0] — 2026-12-27
 
 Depuis `v0.20.0` (2026-09-09).

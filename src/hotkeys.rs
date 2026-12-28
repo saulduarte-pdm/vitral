@@ -1,4 +1,4 @@
-//! Raccourcis clavier globaux (global-hotkey 0.6). Event-driven : aucun
+//! Raccourcis clavier globaux (global-hotkey 0.11). Event-driven : aucun
 //! polling actif. L'UI est réveillée même fenêtre masquée via un handler
 //! qui appelle `ctx.request_repaint()`.
 //!

@@ -77,7 +77,7 @@ impl Audit {
 pub(crate) fn hasher_id(request_id: &str) -> String {
     let mut h = Sha256::new();
     h.update(request_id.as_bytes());
-    format!("{:x}", h.finalize())
+    h.finalize().iter().map(|x| format!("{x:02x}")).collect()
 }
 
 fn ecrire_boucle(rx: mpsc::Receiver<Ligne>, chemin: PathBuf, hors_cloud: bool, pertes: &AtomicU64) {
@@ -163,6 +163,14 @@ mod tests {
         let h = hasher_id("secret-id");
         assert_eq!(h.len(), 64);
         assert!(!h.contains("secret"));
+    }
+
+    #[test]
+    fn hash_vecteur_de_test_abc() {
+        assert_eq!(
+            hasher_id("abc"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
     }
 
     #[test]

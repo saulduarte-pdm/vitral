@@ -51,7 +51,7 @@ impl Tray {
         let legacy_id = self.legacy_item.id().clone();
         let moderne_id = self.moderne_item.id().clone();
 
-        MenuEvent::set_event_handler(Some(move |ev: MenuEvent| {
+        MenuEvent::set_event_handler(Some(Arc::new(move |ev: MenuEvent| {
             let action = if ev.id == startstop_id {
                 Some(TrayAction::StartStop)
             } else if ev.id == next_id {
@@ -96,7 +96,7 @@ impl Tray {
             if let Some(a) = action {
                 enfiler(&shared, a);
             }
-        }));
+        })));
 
         let shared_icone = Arc::clone(&self.shared);
         TrayIconEvent::set_event_handler(Some(move |event| match event {
