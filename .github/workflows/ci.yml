@@ -12,7 +12,7 @@ jobs:
   check:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # branche stable, resolue le 2026-07-22 (pas de tag semver publie par ce depot)
         with:
           components: rustfmt, clippy
@@ -20,7 +20,7 @@ jobs:
       # Cargo ne demarre pas tant qu'il n'est pas produit ici.
       - name: Compiler le wrapper vitral.scr
         run: rustc --edition 2021 -O -o tools/rustc_wrapper.exe tools/rustc_wrapper_bin.rs
-      - uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Check production source line limit
         run: pwsh -File tools/count_lignes_production.ps1
       - name: Format
@@ -35,7 +35,7 @@ jobs:
   audit:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # branche stable, resolue le 2026-07-22 (pas de tag semver publie par ce depot)
       - name: Install cargo-audit
         run: cargo install cargo-audit --locked --version 0.22.2
@@ -49,7 +49,7 @@ jobs:
   licences:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # cargo-deny lance cargo metadata, qui execute rustc-wrapper.
       # L'exe Windows n'existe pas sur ce runner. On retire le reglage
       # pour ce job seulement : le fichier versionne reste inchange.
@@ -58,6 +58,6 @@ jobs:
       - name: Controle des licences
         # Le binaire prebuild de l'action evite de recompiler cargo-deny a
         # chaque execution. Configuration : deny.toml a la racine.
-        uses: EmbarkStudios/cargo-deny-action@3c6349835b2b7b196a839186cb8b78e02f7b5f25 # v2.1.1
+        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
         with:
           command: check licenses
