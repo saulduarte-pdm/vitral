@@ -92,14 +92,23 @@ pub(crate) fn calculer_avec(
             // lieu de rester bloque.
             let mut all: Vec<PathBuf> = Vec::new();
             let t = std::time::Instant::now();
+            // Ensembles et non listes : un `Vec::contains` par media coutait
+            // medias x favoris comparaisons (61 500 x 5 400, un coeur occupe
+            // plus de 20 s a chaque scan).
+            let banned: HashSet<&PathBuf> = entrees.banned.iter().collect();
+            let favoris: HashSet<&PathBuf> = if entrees.hors_favoris_actif {
+                entrees.favoris.iter().collect()
+            } else {
+                HashSet::new()
+            };
             let folder_images: Vec<Vec<PathBuf>> = entrees
                 .folders
                 .iter()
                 .map(|folder| {
                     let imgs: Vec<PathBuf> = scan(folder, entrees.recursive)
                         .into_iter()
-                        .filter(|p| !entrees.banned.contains(p) && !entrees.unreadable.contains(p))
-                        .filter(|p| !entrees.hors_favoris_actif || !entrees.favoris.contains(p))
+                        .filter(|p| !banned.contains(p) && !entrees.unreadable.contains(p))
+                        .filter(|p| !favoris.contains(p))
                         .collect();
                     all.extend(imgs.iter().cloned());
                     imgs
