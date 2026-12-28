@@ -76,7 +76,8 @@ pub fn calculer_sha256(chemin: &Path) -> Option<String> {
         }
         hasher.update(&tampon[..n]);
     }
-    Some(format!("{:x}", hasher.finalize()))
+    let empreinte = hasher.finalize();
+    Some(empreinte.iter().map(|x| format!("{x:02x}")).collect())
 }
 
 /// Empreinte de reference compilee dans le binaire, ou `None` pour un build

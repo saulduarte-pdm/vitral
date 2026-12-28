@@ -9,6 +9,9 @@ updates:
       - dependency-name: eframe
       - dependency-name: egui
       - dependency-name: windows
+      # Chaque version ajoute des icones inutilisees a la police embarquee
+      # (840 Ko en 1.24, 1,08 Mo en 1.96).
+      - dependency-name: lucide-icons
     groups:
       cargo:
         patterns: ["*"]
